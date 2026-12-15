@@ -1,0 +1,75 @@
+# Glossary
+
+Terms you might meet in this project, one or two lines each. Alphabetical. New terms are added as features land.
+
+**argon2**: A password hashing algorithm built to be slow and memory-hungry on purpose, so guessing passwords by brute force is expensive. We store the argon2 hash, never the password.
+
+**Bundler**: A tool (Vite, tsup, esbuild) that follows your imports and combines many source files into a few output files a browser or Node can run.
+
+**CI (continuous integration)**: Running the checks (lint, tests, build) automatically on every push, on a clean machine. Ours is GitHub Actions.
+
+**Centipawn**: One hundredth of a pawn. How engines express an advantage: +150 means White is up the equivalent of 1.5 pawns.
+
+**chess.js**: A JavaScript library that knows the rules of chess: legal moves, check, mate, and reading and writing FEN and PGN.
+
+**chessground**: The board UI library that Lichess uses. It draws the board and handles dragging pieces, but knows nothing about the rules.
+
+**COOP / COEP**: Two HTTP headers (Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy). Together they make a page "cross-origin isolated", which the browser requires before it allows `SharedArrayBuffer`. Multi-threaded Stockfish needs `SharedArrayBuffer`.
+
+**CSRF (cross-site request forgery)**: An attack where another website makes your browser send a request to our API, and the browser attaches your login cookie automatically. Defended with SameSite cookies and checks on the request origin.
+
+**Dexie**: A small library that makes IndexedDB pleasant to use (promises, simple queries, schema versions).
+
+**ESLint**: A tool that reads code and reports likely bugs and bad patterns without running it.
+
+**FEN (Forsyth-Edwards Notation)**: One line of text that describes a chess position: piece placement, side to move, castling rights, en passant square, halfmove clock, fullmove number.
+
+**Gate**: A check at the end of a roadmap phase that must pass before the next phase starts.
+
+**GPL-3**: A "copyleft" open-source license. Anyone may use and change the code, but if they distribute it, they must share their source under GPL-3 too. We must use it because Stockfish and chessground are GPL-3.
+
+**httpOnly cookie**: A cookie the browser sends with requests but JavaScript on the page can't read. If an attacker injects a script into the page, it still can't steal the session.
+
+**IndexedDB**: A database built into every browser. It stores much more than localStorage and doesn't block the page.
+
+**Lockfile (`pnpm-lock.yaml`)**: Records the exact version of every installed package, so every machine installs the same thing.
+
+**Migration**: A versioned script that changes the database schema (add a table, add a column). Migrations run in order, so every database ends up with the same schema.
+
+**Monorepo**: One Git repository holding several related packages or apps. Ours holds core, web and api.
+
+**ORM (object-relational mapper)**: A library that lets you work with database tables through code instead of writing SQL strings by hand. Ours is Drizzle, which stays close to SQL.
+
+**PGlite**: PostgreSQL compiled to WASM. It runs inside a Node process, so tests get a real Postgres without installing a server.
+
+**PGN (Portable Game Notation)**: The standard text format for a whole chess game: headers (players, date, result) and the moves.
+
+**Ply**: One move by one side. A "move" in chess notation is two plies (White's and Black's).
+
+**pnpm workspace**: pnpm's feature for monorepos. Packages in the repo can depend on each other with `workspace:*`.
+
+**Position key**: Our name for a FEN with the last two fields (move counters) removed, so the same position matches no matter which move it was reached on. See `packages/core/src/position-key.ts`.
+
+**Prettier**: A code formatter. It rewrites code into one consistent style.
+
+**Spaced repetition**: Reviewing something just before you'd forget it. Each success pushes the next review further away; a failure brings it back soon.
+
+**Stockfish**: The strongest open-source chess engine. We run a WASM build of it in the browser.
+
+**Symlink**: A file system entry that points to another folder. pnpm uses them (junctions on Windows) to link workspace packages.
+
+**TypeScript**: JavaScript with types. The types are checked at build time and removed before the code runs.
+
+**UCI (Universal Chess Interface)**: The text protocol for talking to chess engines. You send `position fen ...` and `go depth 18`, the engine replies with `info ...` lines and finally `bestmove e2e4`.
+
+**Vite**: The dev server and bundler for the web app. Fast because in development it serves files as native ES modules instead of bundling everything.
+
+**Vitest**: The test runner for core and the API. Same API as Jest, but built on Vite.
+
+**WASM (WebAssembly)**: A compact binary format browsers can run at close to native speed. Stockfish's C++ code is compiled to WASM so it runs in the browser.
+
+**Web Worker**: A background thread in the browser. Code in a worker can't touch the page, but it can run heavy work (like Stockfish) without freezing the UI. It talks to the page by sending messages.
+
+**Win probability**: An engine evaluation turned into "chance to win" (0 to 100%). A drop from 60% to 30% matters a lot; a drop from +9 to +7 pawns doesn't. That's why we score mistakes this way and not in centipawns.
+
+**Zod**: A library that checks data at runtime (request bodies, environment variables) against a schema, and gives you the matching TypeScript type for free.

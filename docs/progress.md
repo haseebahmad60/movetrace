@@ -4,12 +4,22 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 
 ## Where we are
 
-**Phase A: monorepo, CI, empty web app.** In progress (started Dec 15, 2026).
+**Phase A: done (Dec 15, 2026), except the live deploy.** Phase B starting.
+
+Phase A gate check:
+
+- Monorepo installs: yes.
+- CI green: yes, https://github.com/haseebahmad60/movetrace/actions
+- Empty web app deployable: the build output (`apps/web/dist`) includes `_headers` with COOP/COEP, and `vite preview` shows `crossOriginIsolated = yes`. The actual Cloudflare Pages deploy waits on Haseeb's Cloudflare account. That doesn't block Phase B, so Phase B goes ahead.
 
 ## Done
 
 - Copied the plan to docs/plan.md.
-- Wrote CLAUDE.md (working rules), this file, and docs/decisions.md.
+- CLAUDE.md (working rules), this file, docs/decisions.md (D-001 to D-009).
+- pnpm monorepo: packages/core (positionKey + tests), apps/web (React shell, non-blue theme, footer link), apps/api (Fastify, /health, config validation + tests).
+- ESLint, Prettier, strict TypeScript, GitHub Actions CI.
+- Public repo https://github.com/haseebahmad60/movetrace (approved by Haseeb Dec 15).
+- Learn notes 01 to 03, glossary, interview questions, README with CI badge.
 
 ## Phase A plan
 
@@ -29,17 +39,17 @@ Gate: the monorepo installs, CI is green on GitHub, and the empty web app builds
 
 Phase B: Chess.com import client with rate limiting, Dexie stores, Stockfish worker, mistake classifier, benchmark for the 100-games gate.
 
-## Open questions and asks for Haseeb
+## Answered
 
-Batched. Nothing below blocks the local work; I keep building while these wait.
+- GitHub: public repo approved and created.
+- Chess.com test username: `haseebatchess`.
+- Buy me a coffee: no page yet, placeholder in `apps/web/src/links.ts`.
+- Hosting: free `pages.dev` address; Neon dev branch for local API work (D-008).
 
-1. **GitHub repo.** You're logged in to `gh` as haseebahmad60. May I create `haseebahmad60/movetrace` as a **public** repo and push to it? Public is needed for a free CI badge and a public demo, and fits GPL-3. (Creating a public repo can't really be undone, since forks and caches can copy it.)
-2. **Cloudflare account** (for Pages). Needed to actually deploy the web app. Free tier. Only you can create it.
-3. **Render and Neon accounts.** Not needed until Phase C/D. Free tiers.
-4. **Your Chess.com username.** I'll use it as the test account for imports and the 100-games benchmark.
-5. **Buy me a coffee URL.** If you don't have a page yet, I'll leave a placeholder.
-6. **Name.** The plan left "project name and domain" open. I'm using "Movetrace". A custom domain costs money, so I'll use the free `*.pages.dev` address unless you say otherwise.
-7. **Local Postgres.** Docker isn't installed. For tests I plan to use PGlite (real Postgres compiled to WASM, runs in-process, no install). For running the API locally against a real server, either install Docker Desktop, or we use a free Neon dev branch. Your choice, not needed until Phase C.
+## Open asks for Haseeb
+
+1. **Create the free accounts yourself** (sign-up needs your email, password and verification, so I can't do it): Cloudflare first, then Neon and Render. When done, tell me, and I'll walk you through connecting them. Never paste passwords or API keys in chat; I'll tell you where to put them.
+2. **Buy me a coffee URL**, whenever you make the page.
 
 ## Questions about the plan
 
