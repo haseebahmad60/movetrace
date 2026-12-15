@@ -35,18 +35,26 @@ Gate: the monorepo installs, CI is green on GitHub, and the empty web app builds
 8. Push to GitHub and get CI green.
 9. Learn notes: 01-monorepo.md, 02-typescript-config.md, 03-ci.md. Start glossary.md and interview-questions.md.
 
-## Phase B status (Dec 15, end of session)
+## Phase B: done (Dec 16, 2026)
 
-Done and tested in packages/core: win probability, classifier, PGN/clock parsing, Chess.com import with PoliteFetcher (rate limiting), phase, motifs (hanging piece, fork, missed mate, back rank), structureKey, findMistakes, UCI parsing. 84 core tests.
-Done in apps/web (builds, not yet tried in a browser): Dexie db, Engine worker wrapper, engine pool (one lite single-threaded Stockfish per core minus one, depth 14), import, games and mistakes pages.
-Node speed test: lite-single, depth 14 = about 200 ms per position on one core.
+Gate passed: **100 rapid games analyzed in 12.6 minutes** (limit 15) in headless Chromium on Haseeb's 4-core laptop, 3 engine workers, depth 14. Run with `apps/web/scripts/benchmark.mjs`.
 
-## Next
+Notes on the benchmark:
 
-1. Run the web app in a browser, import haseebatchess rapid games, analyze 100, and record the time (the Phase B gate).
-2. Decisions to write: D-010 (skip inaccuracies), D-011 (phase rule), D-012 (engine pool of single-threaded engines instead of one multi-threaded engine; no SharedArrayBuffer needed), D-013 (depth 14 from the benchmark), engine talks to the main thread directly (no extra analysis worker).
-3. Learn notes 04 to 07 (import and rate limiting, classifier, Stockfish worker, motifs), glossary and interview questions for Phase B.
-4. Deployment: another thread is setting up Neon and Render; Cloudflare Pages settings are in render.yaml's sibling message in the thread.
+- Chess.com's bot protection blocks headless Chrome, so the benchmark replays the account's archives from local files (`CHESSCOM_DIR`). A normal browser imports directly. The archives were downloaded once with curl, slowly, one request at a time.
+- The live mistake counter during the run was wrong (a race between workers, now fixed in `analyze.ts`). A 12-game rerun found 14 mistakes, about 1.2 per game.
+- 12.6 minutes is close to the limit. Ideas if a slower laptop fails it: use all cores instead of cores minus one, or depth 13.
+
+Built in Phase B: win probability, classifier, PGN and clock parsing, Chess.com import with rate limiting, phase, motifs, structureKey, findMistakes, UCI parsing (84 core tests); engine pool, Dexie database, Import, Games and Mistakes pages. Decisions D-010 to D-015, learn notes 04 to 07.
+
+## Next: Phase C
+
+1. Puzzles (core): build from blunders, mistakes and missed wins, weight by drop. Shuffled order with no two from the same game within 10, and grouped by game. Accept any move that keeps the result.
+2. Spaced repetition scheduler (core), retire after repeated success.
+3. Puzzle page with chessground (non-blue board theme).
+4. Deja vu (core + web): repeated positions and pawn structures with record.
+5. API: Drizzle schema (plan's tables plus puzzle_attempts), migrations, auth (argon2, sessions, httpOnly cookies, CSRF check), sync routes. Tests with PGlite.
+6. Web: sign up / log in, sync queue, settings page with Buy me a coffee link.
 
 ## Answered
 

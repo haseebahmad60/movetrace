@@ -31,7 +31,7 @@ if (process.env.CHESSCOM_DIR) {
 }
 page.on('console', (m) => m.type() === 'error' && console.log('[page error]', m.text()));
 await page.goto(url);
-console.log('crossOriginIsolated:', await page.evaluate(() => crossOriginIsolated));
+console.log('crossOriginIsolated:', await page.evaluate(() => globalThis.crossOriginIsolated));
 console.log('cores:', await page.evaluate(() => navigator.hardwareConcurrency));
 
 await page.getByPlaceholder('username').fill(username);

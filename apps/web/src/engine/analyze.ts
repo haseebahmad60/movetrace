@@ -79,7 +79,10 @@ export async function analyzeGames(
     for (let game = todo.shift(); game; game = todo.shift()) {
       if (opts.signal?.aborted) return;
       try {
-        progress.mistakes += await analyzeGame(engine, game, depth);
+        // Await first, then add. "progress.mistakes += await x" would read the old
+        // total before waiting, and parallel workers would overwrite each other's counts.
+        const found = await analyzeGame(engine, game, depth);
+        progress.mistakes += found;
       } catch (err) {
         console.error(`Analysis failed for ${game.id}`, err);
         progress.failed++;
