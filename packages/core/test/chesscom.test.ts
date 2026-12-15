@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import fixture from './fixtures/chesscom-month.json';
+import { archivesInRange, archivesUrl, fromChessCom, type ChessComGame } from '../src/chesscom';
+
+const games = fixture.games as ChessComGame[];
+const ME = 'haseebatchess';
+
+describe('archivesUrl', () => {
+  it('lowercases the username', () => {
+    expect(archivesUrl('HaseebAtChess')).toBe(
+      'https://api.chess.com/pub/player/haseebatchess/games/archives',
+    );
+  });
+});
+
+describe('archivesInRange', () => {
+  const months = ['2026/09', '2026/10', '2026/11', '2026/12'].map(
+    (m) => `https://api.chess.com/pub/player/x/games/${m}`,
+  );
+
+  it('keeps everything with no range', () => {
+    expect(archivesInRange(months)).toHaveLength(4);
+  });
+
+  it('keeps months that overlap the range, including partial months', () => {
+    const r = archivesInRange(months, new Date('2026-10-20'), new Date('2026-11-05'));
+    expect(r.map((u) => u.slice(-7))).toEqual(['2026/10', '2026/11']);
+  });
+});
+
+describe('fromChessCom', () => {
+  it('reads a game from the player’s side', () => {
+    const g = fromChessCom(games[0]!, ME)!;
+    expect(g.platform).toBe('chesscom');
+    expect(g.id).toBe(`chesscom:${g.platformGameId}`);
+    expect(g.timeClass).toBe('rapid');
+    expect(g.timeControl).toBe('600');
+    expect(g.account).toBe(ME);
+    expect(['white', 'black']).toContain(g.color);
+    expect(g.openingEco).toMatch(/^[A-E]\d\d$/);
+    expect(g.playedAt).toBe(games[0]!.end_time * 1000);
+  });
+
+  it('maps results: win, loss, and draw by repetition', () => {
+    const results = games.map((raw) => fromChessCom(raw, ME)!.result);
+    // Fixture game 4 is a draw by repetition.
+    expect(results[3]).toBe('draw');
+    for (const r of results) expect(['win', 'loss', 'draw']).toContain(r);
+  });
+
+  it('matches the username case-insensitively', () => {
+    expect(fromChessCom(games[0]!, 'HaseebAtChess')).not.toBeNull();
+  });
+
+  it('skips variants and games without the player', () => {
+    expect(fromChessCom({ ...games[0]!, rules: 'chess960' }, ME)).toBeNull();
+    expect(fromChessCom(games[0]!, 'someone_else')).toBeNull();
+  });
+});

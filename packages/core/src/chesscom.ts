@@ -1,0 +1,99 @@
+import type { Color } from './eval';
+import type { Game, GameResult, TimeClass } from './game';
+
+/** The parts of a Chess.com game (from the monthly archive endpoint) we use. */
+export interface ChessComGame {
+  url: string;
+  pgn?: string;
+  time_control: string;
+  end_time: number;
+  rated?: boolean;
+  uuid: string;
+  time_class: string;
+  rules: string;
+  white: ChessComPlayer;
+  black: ChessComPlayer;
+  eco?: string;
+}
+
+interface ChessComPlayer {
+  username: string;
+  rating?: number;
+  result: string;
+}
+
+const API = 'https://api.chess.com/pub';
+
+/** Chess.com results that count as a draw. Everything else that isn't "win" is a loss. */
+const DRAW_RESULTS = new Set([
+  'agreed',
+  'repetition',
+  'stalemate',
+  'insufficient',
+  '50move',
+  'timevsinsufficient',
+]);
+
+export function archivesUrl(username: string): string {
+  return `${API}/player/${encodeURIComponent(username.toLowerCase())}/games/archives`;
+}
+
+/**
+ * Keeps the monthly archive URLs that overlap [from, to].
+ * Archive URLs end in /YYYY/MM, so we can filter months without downloading them.
+ */
+export function archivesInRange(archives: string[], from?: Date, to?: Date): string[] {
+  const fromKey = from ? from.getUTCFullYear() * 100 + from.getUTCMonth() + 1 : -Infinity;
+  const toKey = to ? to.getUTCFullYear() * 100 + to.getUTCMonth() + 1 : Infinity;
+  return archives.filter((url) => {
+    const m = /\/(\d{4})\/(\d{2})$/.exec(url);
+    if (!m) return false;
+    const key = Number(m[1]) * 100 + Number(m[2]);
+    return key >= fromKey && key <= toKey;
+  });
+}
+
+function resultFor(own: string): GameResult {
+  if (own === 'win') return 'win';
+  if (DRAW_RESULTS.has(own)) return 'draw';
+  return 'loss';
+}
+
+function ecoCode(pgn: string): string | null {
+  return /\[ECO "([A-E]\d\d)"\]/.exec(pgn)?.[1] ?? null;
+}
+
+/**
+ * Turns a raw Chess.com game into our Game, from `username`'s point of view.
+ * Returns null for games we can't analyze: variants (Chess960 etc.), or no PGN.
+ */
+export function fromChessCom(raw: ChessComGame, username: string): Game | null {
+  if (raw.rules !== 'chess' || !raw.pgn) return null;
+  const me = username.toLowerCase();
+  let color: Color;
+  if (raw.white.username.toLowerCase() === me) color = 'white';
+  else if (raw.black.username.toLowerCase() === me) color = 'black';
+  else return null;
+
+  const own = raw[color];
+  const opp = raw[color === 'white' ? 'black' : 'white'];
+  const id = raw.url.split('/').pop() ?? raw.uuid;
+
+  return {
+    id: `chesscom:${id}`,
+    platform: 'chesscom',
+    platformGameId: id,
+    account: me,
+    url: raw.url,
+    pgn: raw.pgn,
+    playedAt: raw.end_time * 1000,
+    timeClass: raw.time_class as TimeClass,
+    timeControl: raw.time_control,
+    color,
+    result: resultFor(own.result),
+    opponent: opp.username,
+    playerRating: own.rating ?? null,
+    opponentRating: opp.rating ?? null,
+    openingEco: ecoCode(raw.pgn),
+  };
+}
