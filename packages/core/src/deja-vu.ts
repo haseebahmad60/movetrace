@@ -1,0 +1,112 @@
+import type { GameResult } from './game';
+import { positionKey } from './position-key';
+import { structureKey } from './structure-key';
+
+/** One game, reduced to what deja vu needs. `fens` are the positions before each ply. */
+export interface DejaVuGame {
+  id: string;
+  result: GameResult;
+  fens: string[];
+}
+
+export interface Record3 {
+  wins: number;
+  draws: number;
+  losses: number;
+}
+
+export interface RepeatedPattern {
+  key: string;
+  /** A real FEN where this key occurred, so the UI can draw it. */
+  exampleFen: string;
+  /** In how many different games the player reached it. */
+  games: number;
+  record: Record3;
+  /** Score in percent: (wins + draws / 2) / games. */
+  scorePct: number;
+  /** How many of the player's mistakes happened exactly here. */
+  mistakes: number;
+  gameIds: string[];
+}
+
+export interface DejaVuOptions {
+  /** Ignore positions before this ply (the first moves repeat in every game). */
+  minPly: number;
+  /** Only report patterns seen in at least this many games. */
+  minGames: number;
+}
+
+export const POSITION_DEFAULTS: DejaVuOptions = { minPly: 10, minGames: 3 };
+export const STRUCTURE_DEFAULTS: DejaVuOptions = { minPly: 20, minGames: 3 };
+
+/**
+ * Finds positions (or pawn structures) the player reaches again and again.
+ *
+ * 1. For each game, collect the set of keys seen from `minPly` on. A Set, so a position
+ *    that repeats inside one game counts once for that game.
+ * 2. Count games per key in a Map: key -> games list. One pass over all positions,
+ *    so it's O(total plies), fast even for thousands of games.
+ * 3. Keep keys seen in `minGames` or more games, add the record and mistake count,
+ *    and sort by how often they come up.
+ */
+export function findRepeated(
+  games: DejaVuGame[],
+  keyOf: (fen: string) => string,
+  mistakeKeys: string[],
+  opts: DejaVuOptions,
+): RepeatedPattern[] {
+  const byKey = new Map<string, { exampleFen: string; games: DejaVuGame[] }>();
+
+  for (const game of games) {
+    const seen = new Set<string>();
+    game.fens.forEach((fen, ply) => {
+      if (ply < opts.minPly) return;
+      const key = keyOf(fen);
+      if (seen.has(key)) return;
+      seen.add(key);
+      const entry = byKey.get(key) ?? { exampleFen: fen, games: [] };
+      entry.games.push(game);
+      byKey.set(key, entry);
+    });
+  }
+
+  const mistakeCount = new Map<string, number>();
+  for (const k of mistakeKeys) mistakeCount.set(k, (mistakeCount.get(k) ?? 0) + 1);
+
+  const out: RepeatedPattern[] = [];
+  for (const [key, { exampleFen, games: list }] of byKey) {
+    if (list.length < opts.minGames) continue;
+    const record: Record3 = { wins: 0, draws: 0, losses: 0 };
+    for (const g of list) {
+      if (g.result === 'win') record.wins++;
+      else if (g.result === 'draw') record.draws++;
+      else record.losses++;
+    }
+    out.push({
+      key,
+      exampleFen,
+      games: list.length,
+      record,
+      scorePct: Math.round(((record.wins + record.draws / 2) / list.length) * 100),
+      mistakes: mistakeCount.get(key) ?? 0,
+      gameIds: list.map((g) => g.id),
+    });
+  }
+  return out.sort((a, b) => b.games - a.games || b.mistakes - a.mistakes);
+}
+
+export function repeatedPositions(
+  games: DejaVuGame[],
+  mistakePositionKeys: string[],
+  opts = POSITION_DEFAULTS,
+) {
+  return findRepeated(games, positionKey, mistakePositionKeys, opts);
+}
+
+export function repeatedStructures(
+  games: DejaVuGame[],
+  mistakeStructureKeys: string[],
+  opts = STRUCTURE_DEFAULTS,
+) {
+  return findRepeated(games, structureKey, mistakeStructureKeys, opts);
+}
