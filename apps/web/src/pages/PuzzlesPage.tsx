@@ -102,7 +102,7 @@ export function PuzzlesPage() {
           </p>
         </div>
       ) : (
-        <div className="puzzle">
+        <div className="puzzle" data-testid="puzzle" data-fen={puzzle.fen}>
           <Board
             key={puzzle.id}
             fen={boardFen(puzzle)}

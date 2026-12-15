@@ -14,3 +14,5 @@ Chess training app project plan.md
 apps/web/public/engine/
 .cache/
 .pglite/
+test-results/
+playwright-report/
