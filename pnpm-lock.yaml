@@ -80,7 +80,11 @@ importers:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.16)
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      chess.js:
+        specifier: ^1.4.0
+        version: 1.4.0
 
 packages:
 
@@ -871,6 +875,9 @@ packages:
   chai@6.3.0:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
+
+  chess.js@1.4.0:
+    resolution: {integrity: sha512-BBJgrrtKQOzFLonR0l+k64A98NLemPwNsCskwb+29bRwobUa4iTm51E1kwGPbWXAcfdDa18nad6vpPPKPWarqw==}
 
   chokidar@5.0.0:
     resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
@@ -2328,6 +2335,8 @@ snapshots:
   caniuse-lite@1.0.30001833: {}
 
   chai@6.3.0: {}
+
+  chess.js@1.4.0: {}
 
   chokidar@5.0.0:
     dependencies:

@@ -1,0 +1,18 @@
+# Render Blueprint for the API. Render reads this file when you create a
+# "Blueprint" from the repo. Explained in docs/learn/04-deployment.md.
+services:
+  - type: web
+    name: movetrace-api
+    runtime: node
+    plan: free
+    branch: main
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @movetrace/api build
+    startCommand: node apps/api/dist/server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      # Secrets are set in the Render dashboard, never in this file.
+      - key: DATABASE_URL
+        sync: false
