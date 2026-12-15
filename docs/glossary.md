@@ -24,7 +24,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **CI (continuous integration)**: Running the checks (lint, tests, build) automatically on every push, on a clean machine. Ours is GitHub Actions.
 
+**Cold start**: The wait when a sleeping server has to start before answering. Render's free plan sleeps after about 15 idle minutes, so the first request after that takes 30 to 60 seconds.
+
 **Composite primary key**: A primary key made of two or more columns together, like (mistake_id, tag_id) in `mistake_tags`.
+
+**Container / image (Docker)**: An image is a frozen file system with everything an app needs to run (Node, code, dependencies). A container is a running copy of an image, isolated from the rest of the machine.
 
 **Cookie flags (httpOnly, Secure, SameSite)**: httpOnly hides the cookie from JavaScript; Secure sends it only over HTTPS; SameSite=Lax stops the browser from sending it with POSTs that come from other sites.
 
@@ -38,13 +42,23 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Dexie**: A small library that makes IndexedDB pleasant to use (promises, simple queries, schema versions).
 
+**Docker Compose**: A tool that starts several containers together from one file (`compose.yaml`), here PostgreSQL and the API.
+
 **Drizzle**: The TypeScript ORM we use. You describe tables in TypeScript and write queries that look like SQL; it also generates migration files.
 
 **ECO code**: A letter and two digits (A00 to E99) naming a chess opening, from the Encyclopaedia of Chess Openings.
 
+**End-to-end (e2e) test**: A test that drives the whole app like a user, through a real browser, the real API and a real database. Slow, but catches bugs between the parts.
+
+**Environment variable**: A setting given to a program from outside, like `DATABASE_URL`. Keeps secrets and per-environment values out of the code.
+
 **ESLint**: A tool that reads code and reports likely bugs and bad patterns without running it.
 
 **FEN (Forsyth-Edwards Notation)**: One line of text that describes a chess position: piece placement, side to move, castling rights, en passant square, halfmove clock, fullmove number.
+
+**Fixture**: Saved test data, like the month of Chess.com games in `packages/core/test/fixtures`. Makes tests repeatable.
+
+**Flaky test**: A test that sometimes passes and sometimes fails without any code change, usually because of timing or outside services.
 
 **Foreign key**: A column that must match a row in another table, like `games.account_id` pointing at `chess_accounts.id`. `ON DELETE CASCADE` deletes the child rows when the parent goes.
 
@@ -57,6 +71,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Hash table (engine)**: Memory where Stockfish remembers positions it already searched. Cleared with `ucinewgame` between games.
 
 **Headless browser**: A real browser running without a window, controlled by a script. Playwright uses one for tests and our benchmark.
+
+**Health check**: A cheap endpoint (`/health`) a host calls to see if the server is alive. Render only sends traffic once it answers.
 
 **Heuristic**: A simple rule of thumb that is right most of the time but not always. Our motif detectors are heuristics.
 
@@ -80,6 +96,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Motif**: A recurring tactical idea, like a fork, a pin or a back-rank mate.
 
+**Multi-stage build**: A Dockerfile with several `FROM` steps. Early stages build; the last one copies only what's needed to run, so the final image is small.
+
 **Normalization / third normal form**: Designing tables so every fact is stored once, in the table it belongs to. Avoids copies that can disagree.
 
 **Offline-first**: The app saves to the device first and syncs to the server later, so it works without a connection.
@@ -93,6 +111,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **PGlite**: PostgreSQL compiled to WASM. It runs inside a Node process, so tests get a real Postgres without installing a server.
 
 **PGN (Portable Game Notation)**: The standard text format for a whole chess game: headers (players, date, result) and the moves.
+
+**Playwright**: A library that controls real browsers (Chromium, Firefox, WebKit) from code. Used for the e2e tests and the benchmark.
 
 **Ply**: One move by one side. A "move" in chess notation is two plies (White's and Black's).
 
@@ -131,6 +151,10 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Structure key**: Our name for the board with only the pawns kept, so the same pawn structure matches whatever the pieces are doing. See `packages/core/src/structure-key.ts`.
 
 **Symlink**: A file system entry that points to another folder. pnpm uses them (junctions on Windows) to link workspace packages.
+
+**Test pyramid**: Many fast unit tests at the bottom, fewer integration tests in the middle, a few slow end-to-end tests at the top.
+
+**Timing attack**: Guessing a secret by measuring how long a comparison takes (a normal string compare stops at the first wrong character). `timingSafeEqual` always takes the same time.
 
 **Transaction (database)**: A group of writes that either all happen or none do. We save a game's evals and mistakes in one Dexie transaction.
 

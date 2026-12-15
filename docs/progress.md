@@ -4,7 +4,7 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 
 ## Where we are
 
-**Phase C: done (Dec 16, 2026). Phase D (tests, deployment, README, demo) is next.**
+**Phase D: all code and docs done (Dec 16, 2026). The gate (a public demo) waits on the live deploy**, which needs two dashboard steps from Haseeb (see Open asks).
 
 ## Phase gates
 
@@ -42,13 +42,19 @@ Checked by hand in headless Chromium against a local API on PGlite: import, anal
 - Tests: 111 in core, 23 in the API.
 - Docs: decisions D-001 to D-022, learn notes 01 to 12, glossary (76 terms), interview questions (39).
 
-## Next: Phase D
+## Phase D: done so far
 
-1. Playwright end-to-end tests (import from a saved fixture, analyze, puzzle, sign up and sync), run in CI.
-2. Deployment config: Cloudflare Pages (build settings, `API_ORIGIN` for the Pages Function), Render (`render.yaml` with `ALLOWED_ORIGINS` and `COOKIE_SECURE`), Neon (`DATABASE_URL`).
-3. README with an architecture diagram and demo instructions.
-4. docs/final-summary.md and a final pass on interview-questions.md.
-5. Learn notes on testing and deployment.
+- Playwright end-to-end tests (`e2e/`, `pnpm e2e`): import, analyze, solve a puzzle, sign up and sync, plus quick page checks. CI runs them in their own job.
+- API Dockerfile and `compose.yaml`; CI builds the image and checks `/health`.
+- `render.yaml` with every variable; the Pages proxy sends the client IP with a shared secret so rate limits are per user (D-024).
+- README with an architecture diagram, demo steps and deploy settings.
+- docs/final-summary.md, learn notes 13 (testing) and 14 (deployment), decisions D-023 to D-025, glossary (88 terms), interview questions (51).
+
+## Next
+
+1. Once Render and Pages exist: set the variables from docs/learn/14-deployment.md, open the pages.dev address, and run through the demo steps in the README.
+2. Put the live address in the README.
+3. When Haseeb has a Buy me a coffee page, put its URL in `apps/web/src/links.ts`.
 
 ## Answered
 
@@ -60,7 +66,9 @@ Checked by hand in headless Chromium against a local API on PGlite: import, anal
 
 ## Open asks for Haseeb
 
-1. **Buy me a coffee URL**, whenever you make the page.
+1. **Create the Render web service** in the dashboard (Render's connector refuses without a card on file; the dashboard allows free services without one). Settings are in docs/learn/14-deployment.md. The deploy thread then adds the secrets.
+2. **Create the Cloudflare Pages project** with Connect to Git. Use root directory `apps/web`, build command `pnpm build`, output `dist`. With the repo root as root directory, the `/api` proxy would not deploy.
+3. **Buy me a coffee URL**, whenever you make the page.
 
 ## Questions about the plan
 

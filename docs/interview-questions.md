@@ -107,6 +107,15 @@ Dependency injection. `PoliteFetcher` takes `fetchFn`, `sleep` and `now` as opti
 **Q: Where did your test data come from?**
 Real games from the test account, with the opponents' usernames replaced, in `packages/core/test/fixtures/chesscom-month.json`. Real data catches format details (clock comments, result strings) that made-up data would miss.
 
+**Q: How do your API tests talk to a database without a database server?**
+PGlite: real Postgres compiled to WebAssembly, running inside the test process. Each test file gets a fresh in-memory database with the real migrations applied (`apps/api/test/helpers.ts`). Requests go in with `app.inject()`, so no port is opened. Because it's real Postgres, a wrong query fails the test, which a mock would never catch. Decision D-020.
+
+**Q: What do your end-to-end tests cover, and how do they stay reliable?**
+One long test walks the main flow: import, analyze with real Stockfish, solve a puzzle, sign up, sync (`e2e/train.spec.ts`). Three short ones check that pages open, the support link exists, and a wrong password is refused. Reliability comes from three things: Chess.com is replaced by a saved fixture with `page.route()`, the API starts on an empty in-memory database every run, and assertions retry until true instead of sleeping a fixed time. To solve the puzzle, the test reads the answer from IndexedDB, so it doesn't hard-code a position. Decision D-023.
+
+**Q: How do you test a puzzle answer by clicking a board?**
+chessground accepts click-from, click-to. The test takes the board's bounding box, divides it into 8 by 8 squares, flips the coordinates when the board is shown from Black's side, and clicks the centers of the two squares from the UCI move.
+
 ## Performance
 
 **Q: How do you keep the UI responsive during analysis?**
@@ -129,10 +138,31 @@ It makes the install fail if `package.json` and `pnpm-lock.yaml` disagree. So CI
 **Q: Why does the web app need special headers (COOP/COEP)?**
 Multi-threaded Stockfish uses `SharedArrayBuffer`, which browsers only allow on "cross-origin isolated" pages, to defend against Spectre-style timing attacks. Those two headers turn isolation on. They're set in `apps/web/public/_headers` for Cloudflare Pages and in `apps/web/vite.config.ts` for the dev server.
 
+**Q: How is the app deployed?**
+Three free services. Cloudflare Pages serves the static app with COOP/COEP headers and runs a Pages Function that forwards `/api/*` to the API. Render runs the Fastify API, which runs migrations on start. Neon hosts Postgres. See `render.yaml`, `apps/web/functions/api/[[path]].ts` and docs/learn/14-deployment.md.
+
+**Q: Your API sits behind a proxy. What broke, and how did you fix it?**
+Rate limits are per IP, but behind the Pages proxy every request comes from a Cloudflare address, so all users would share one limit of 10 logins a minute. The proxy now sends the real IP in `x-client-ip` with a shared secret header. The API believes `x-client-ip` only when the secret matches, compared with `timingSafeEqual` so the secret can't be guessed by timing. Plain `X-Forwarded-For` was rejected because anyone calling Render directly can forge it. `clientIp` in `apps/api/src/app.ts`, decision D-024.
+
+**Q: Explain your Dockerfile.**
+A shared base copies only the `package.json` files and the lockfile, so Docker can cache the install layers until dependencies change. One stage installs production dependencies, another installs everything and builds with tsup. The final stage copies production `node_modules`, the bundle and the migrations, and runs as the `node` user, not root. CI builds the image and calls `/health` on it. `apps/api/Dockerfile`, decision D-025.
+
+**Q: What happens when you deploy a database change?**
+Drizzle generates a numbered SQL file in `apps/api/drizzle`. The server applies any new files on start, and Drizzle records which ones ran in its own table, so each runs once. For one server that's enough. With several servers, I'd run migrations as a separate release step so they don't race, and write them to be backward compatible (add a column, deploy, then remove the old one later).
+
+**Q: What are the weak points of free hosting here?**
+Render's free service sleeps, so the first login after a quiet period waits 30 to 60 seconds. Neon's free plan has storage and compute limits. The app is designed around that: analysis and puzzles run in the browser and don't need the server, so only login and sync feel the cold start.
+
 ## Trade-offs
 
 **Q: Why TypeScript 6 when 7 is out?**
 typescript-eslint doesn't support 7 yet, and type-aware lint rules were worth more than faster type checks. Decision D-006.
+
+**Q: Why analyze in the browser instead of on a server?**
+Engine time is the expensive part. On a server, every user's analysis would cost CPU we'd pay for. In the browser it uses the user's own cores, for free, and works offline. The costs: weaker engine settings (lite network, depth 14), slower on old laptops, and the results live in one browser until synced.
+
+**Q: Why server sessions instead of JWT?**
+A session row can be deleted, which logs the user out everywhere at once. A JWT stays valid until it expires. For a small app with one API, a database lookup per request is cheap. Decision D-019.
 
 ## Bugs worth telling
 
@@ -141,4 +171,13 @@ During the 100-game benchmark the live "mistakes found" counter went down (3, th
 
 ## What would you do differently
 
-(Filled in as the project goes.)
+**Q: If you started again, what would you change?**
+
+- **Multi-move puzzles.** Puzzles are one move deep. Following the engine's line for two or three moves would train real calculation, at the cost of checking every move of the line.
+- **Stronger motif detection.** The detectors look one move ahead. Running a short engine line and checking what is actually won would label tactics more accurately.
+- **Sync full games, compressed.** Only mistakes and progress sync now, so on a new device deja vu needs a re-import. Storing PGNs compressed on the server would fix that at small cost.
+- **Engine settings per device.** Depth and worker count are fixed. Measuring the device for a few seconds first and picking depth from that would keep slow laptops under the time limit.
+- **E2E tests earlier.** The stale-server bug and the proxy rate-limit problem were both "between the parts" issues. Writing the end-to-end test at the start of Phase C would have found them sooner.
+
+**Q: How would this scale to many users?**
+The heavy part already scales, since each user brings their own CPU. The API mostly does batched upserts. Next steps would be: a paid always-on API instance with two copies behind a load balancer, a shared store for rate limits (Redis) because in-memory limits are per instance, migrations as a release step, and indexes checked with `EXPLAIN ANALYZE` on real data sizes.
