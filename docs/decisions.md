@@ -135,3 +135,21 @@ One entry per technical decision: what we chose, why, and what else we looked at
 **Chose:** Analysis and puzzle attempts write to a local `syncQueue` table in the same transaction as the data itself. "Sync" (and logging in) sends the queue: games with their mistakes first, then reviews and attempts. Items leave the queue only after the server accepts them. The server ignores a repeated attempt (unique on user, mistake, time).
 **Why:** The app keeps working offline, and a failed sync just retries later. Sending games first matters because the server can only store a review for a mistake it knows. Making the server ignore duplicates means retrying is always safe (the request is "idempotent").
 **Considered:** Syncing on every change (chatty, fails offline); full two-way sync with conflict resolution (much more code; local data wins is enough for one user on a few devices).
+
+## D-023: End-to-end tests replay Chess.com and run the real API on PGlite
+
+**Chose:** Playwright tests in `e2e/` at the repo root. Playwright starts the real API (in-memory PGlite) and the built web app, and drives Chromium. Requests to `api.chess.com` are answered from the core test fixture (one month, four real games). The main test imports, analyzes, solves a puzzle (it reads the right answer from IndexedDB and clicks it), signs up and syncs. CI runs them in their own job.
+**Why:** Unit tests can't catch a broken wire between pages, workers, the proxy and the API. A few slow tests that walk the whole flow catch those. Chess.com blocks headless browsers, and a live site would make tests flaky anyway. Solving the puzzle by reading the stored answer keeps the test exact without hard-coding positions.
+**Considered:** Mocking the API in the browser (wouldn't test cookies, the proxy or the database); testing against live Chess.com (blocked, and flaky).
+
+## D-024: The Pages proxy sends the client IP with a shared secret
+
+**Chose:** The Pages Function adds `x-client-ip` (from Cloudflare's `cf-connecting-ip`) and `x-proxy-secret`. The API's rate limiter uses `x-client-ip` only when the secret matches `PROXY_SECRET`, compared with `timingSafeEqual`. Otherwise it uses the connection's IP.
+**Why:** Behind the proxy every request comes from a Cloudflare address. Without this, all users would share one login limit (10 per minute) and one global limit, so a busy minute would lock everyone out. The secret stops a caller who goes straight to Render from faking `x-client-ip` to dodge the limits.
+**Considered:** Fastify's `trustProxy` with `X-Forwarded-For` (anyone calling Render directly can forge it); no rate limits per IP (no protection against password guessing).
+
+## D-025: A Dockerfile and compose file, but Docker stays optional
+
+**Chose:** `apps/api/Dockerfile` (production deps, build, and a slim runtime stage) and `compose.yaml` (API plus PostgreSQL 17). CI builds the image and checks `/health`. Render still builds with Node directly from `render.yaml`.
+**Why:** The plan asks for Docker basics: an image for the API and Postgres in compose. Haseeb's laptop has no Docker, so local work uses PGlite (D-020), and building the image in CI proves the Dockerfile works. Render's native Node build is faster on the free plan than building an image.
+**Considered:** Deploying the image on Render (slower builds, same result); no Docker at all (misses a learning goal of the plan).

@@ -4,25 +4,110 @@
 
 A chess training web app. It imports your Chess.com games, analyzes them with Stockfish in your browser, finds your blunders, mistakes and missed wins, and trains you on the mistakes you keep repeating. Its "deja vu" view shows the positions and pawn structures you reach again and again, and how you score in them.
 
-Status: early development (Phase A of 4). See [docs/progress.md](docs/progress.md).
+Status: MVP feature complete. See [docs/progress.md](docs/progress.md).
+
+## What it does
+
+1. **Import** games from one or more Chess.com accounts, filtered by time control and date. Requests go one at a time, so Chess.com's rate limits are respected.
+2. **Analyze** every position with Stockfish (compiled to WebAssembly) in a pool of Web Workers, on your own device. A move is a mistake when it drops your win chance by 20 points, a blunder at 30, and a missed win when you throw away a winning position. Positions that are already decided are skipped.
+3. **Tag** each mistake with the game phase, your clock time, and motifs: hanging piece, fork, missed mate, back rank.
+4. **Puzzles** are made from your own mistakes, weighted by how bad they were. Shuffled (never two from the same game within 10 puzzles) or grouped by game. Spaced repetition brings each one back after 1 day, 3 days, then longer, and retires it after 4 solves in a row. Any move that keeps the result is accepted, not only the engine's first choice.
+5. **Deja vu** lists positions and pawn structures you have reached in 3 or more games, with your score in them.
+6. **Accounts** are optional. With one, your mistakes and puzzle progress sync to the server and come back on another device. Every puzzle attempt is logged.
+
+## Architecture
+
+```mermaid
+%%{init: {'theme': 'neutral'}}%%
+flowchart LR
+  subgraph Browser
+    UI[React pages]
+    W[Stockfish workers<br/>WASM, one per core]
+    IDB[(IndexedDB<br/>Dexie)]
+    Core[packages/core<br/>classifier, puzzles,<br/>scheduler, deja vu]
+    UI --> Core
+    UI <--> W
+    UI <--> IDB
+  end
+  CC[Chess.com<br/>public API]
+  subgraph Cloudflare Pages
+    Static[static files<br/>+ COOP/COEP headers]
+    Fn[Pages Function<br/>/api proxy]
+  end
+  subgraph Render
+    API[Fastify API<br/>auth, sync, stats]
+  end
+  PG[(Neon<br/>PostgreSQL)]
+  UI -- games JSON --> CC
+  Browser -- loads app --> Static
+  UI -- /api/* same site --> Fn
+  Fn -- x-client-ip + secret --> API
+  API -- Drizzle --> PG
+```
+
+The heavy work (engine analysis) runs in the browser, so the server stays small and free to host. The server only stores what must follow the user between devices: mistakes, puzzle reviews and attempts.
+
+- `packages/core`: pure TypeScript chess logic with no browser or server code, used by both apps. Most unit tests live here.
+- `apps/web`: React + Vite. Stockfish runs in Web Workers. Data lives in IndexedDB first and syncs through a queue (offline first).
+- `apps/api`: Fastify + Zod + Drizzle on PostgreSQL. Session cookies (httpOnly, SameSite=Lax), argon2 password hashes, an Origin check against CSRF, rate limits.
+- `apps/web/functions`: a Cloudflare Pages Function that forwards `/api/*` to Render, so the browser only ever talks to one site and the session cookie stays first-party.
+
+Every design choice and the alternatives are in [docs/decisions.md](docs/decisions.md).
+
+## Try the demo
+
+Live: _the pages.dev address goes here once deployed_ (see [docs/progress.md](docs/progress.md)).
+
+1. On **Import**, type a Chess.com username (try `haseebatchess`), keep "rapid" ticked and click Import.
+2. On **Games**, set "Games to analyze" to 10 and click Analyze. Each game takes 10 to 30 seconds, depending on your CPU. The page stays usable.
+3. **Mistakes** lists what the engine found, with tags. **Puzzles** turns them into exercises: drag a piece to answer.
+4. **Deja vu** needs more games. Import a few months of games and analyze 50 or more to see repeated positions.
+5. **Account**: create an account to sync your progress. Open the app in another browser, log in, and your puzzles come back.
+
+The engine needs a recent desktop browser. A laptop works best; phones are slow at analysis.
 
 ## Run it locally
 
-Needs Node 24 and pnpm 11.
+Needs Node 24 and pnpm 11. No database install needed: the API can use PGlite, a Postgres that runs inside Node.
 
 ```sh
 pnpm install
-pnpm dev:web     # web app on http://localhost:5173
+cp apps/api/.env.example apps/api/.env   # then set DATABASE_URL=pglite://.pglite
 pnpm dev:api     # API on http://localhost:3000
-pnpm check       # lint, format check, typecheck, tests
+pnpm dev:web     # web app on http://localhost:5173 (proxies /api to the API)
 ```
 
-## Layout
+With Docker you can run the API against a real PostgreSQL instead: `docker compose up --build`.
 
-- `packages/core`: shared chess logic (position keys, classifier, scheduler)
-- `apps/web`: React + Vite app; Stockfish runs here in a Web Worker
-- `apps/api`: Fastify API for accounts and sync
-- `docs/`: plan, progress, decisions, learning notes, glossary
+### Tests
+
+```sh
+pnpm check       # lint, format check, typecheck, unit and API tests
+pnpm e2e         # Playwright end-to-end tests (first time: pnpm exec playwright install chromium)
+```
+
+The end-to-end tests build the web app, start the API on an in-memory database, and drive Chromium through import, analysis, a puzzle, sign up and sync. Chess.com blocks headless browsers, so the tests answer its API from a saved month of games.
+
+## Deploying
+
+- **Database**: Neon. Copy the connection string.
+- **API**: Render, from `render.yaml`. Set `DATABASE_URL`, `ALLOWED_ORIGINS` (the pages.dev address) and `PROXY_SECRET`. Migrations run when the server starts.
+- **Web**: Cloudflare Pages. Root directory `apps/web`, build command `pnpm build`, output `dist`. Variables: `NODE_VERSION=24`, `API_ORIGIN` (the Render address) and `PROXY_SECRET` (the same value as on Render).
+
+Step by step, with the reasons, in [docs/learn/14-deployment.md](docs/learn/14-deployment.md).
+
+## Documentation
+
+- [docs/plan.md](docs/plan.md): the original plan
+- [docs/progress.md](docs/progress.md): what's done and what's next
+- [docs/decisions.md](docs/decisions.md): every technical decision, with alternatives
+- [docs/learn/](docs/learn/): one note per feature, in study order
+- [docs/glossary.md](docs/glossary.md) and [docs/interview-questions.md](docs/interview-questions.md)
+- [docs/final-summary.md](docs/final-summary.md): how it all fits together
+
+## Support
+
+If Movetrace helps you, there's a Buy me a coffee link in the app's footer.
 
 ## License
 
