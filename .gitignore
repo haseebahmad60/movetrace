@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.vite/
+playwright-report/
+test-results/
+# the uploaded copy of the plan; docs/plan.md is the tracked one
+Chess training app project plan.md
