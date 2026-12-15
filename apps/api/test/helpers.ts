@@ -1,11 +1,7 @@
-import { PGlite } from '@electric-sql/pglite';
-import { drizzle } from 'drizzle-orm/pglite';
-import { migrate } from 'drizzle-orm/pglite/migrator';
 import { fileURLToPath } from 'node:url';
 import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
-import type { Db } from '../src/db/client';
-import * as schema from '../src/db/schema';
+import { createDb } from '../src/db/client';
 
 export const ORIGIN = 'http://localhost:5173';
 
@@ -14,18 +10,16 @@ export const ORIGIN = 'http://localhost:5173';
  * Each test file gets a clean database, and no Postgres server is needed.
  */
 export async function createTestApp() {
-  const client = new PGlite();
-  const pg = drizzle(client, { schema });
-  await migrate(pg, { migrationsFolder: fileURLToPath(new URL('../drizzle', import.meta.url)) });
-  const db = pg as unknown as Db;
   const config = loadConfig({ DATABASE_URL: 'pglite://memory', ALLOWED_ORIGINS: ORIGIN });
-  const app = await buildApp({ db, config });
+  const database = await createDb(config.DATABASE_URL);
+  await database.migrate(fileURLToPath(new URL('../drizzle', import.meta.url)));
+  const app = await buildApp({ db: database.db, config });
   return {
     app,
-    db,
+    db: database.db,
     close: async () => {
       await app.close();
-      await client.close();
+      await database.close();
     },
   };
 }

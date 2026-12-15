@@ -14,6 +14,8 @@ export interface Puzzle {
   kind: MistakeKind;
   /** How much win chance the real move lost. Bigger means the puzzle shows up more. */
   weight: number;
+  /** Win chance (0-100) for the side to move with the best move. Used to check other answers. */
+  bestWin: number;
 }
 
 export function puzzleFromMistake(m: Mistake): Puzzle {
@@ -25,6 +27,7 @@ export function puzzleFromMistake(m: Mistake): Puzzle {
     solutionUci: m.bestUci,
     kind: m.kind,
     weight: m.drop,
+    bestWin: m.winBefore,
   };
 }
 
@@ -108,12 +111,16 @@ function winFor(e: Eval, mover: 'white' | 'black'): number {
   return winPercent(forColor(toCentipawns(e), mover));
 }
 
-/** Expected result for `mover`, from its win chance. */
-export function outcomeOf(e: Eval, mover: 'white' | 'black'): Outcome {
-  const w = winFor(e, mover);
+/** Expected result from a win chance. */
+export function outcomeOfWin(w: number): Outcome {
   if (w >= 70) return 'win';
   if (w <= 30) return 'loss';
   return 'draw';
+}
+
+/** Expected result for `mover`, from an eval. */
+export function outcomeOf(e: Eval, mover: 'white' | 'black'): Outcome {
+  return outcomeOfWin(winFor(e, mover));
 }
 
 const RANK: Record<Outcome, number> = { loss: 0, draw: 1, win: 2 };
@@ -126,14 +133,14 @@ const RANK: Record<Outcome, number> = { loss: 0, draw: 1, win: 2 };
  * Rule 2 stops the original mistake from being accepted when it lands just inside
  * the same bucket.
  *
- * `bestEval` is the eval of the puzzle position (what the best move achieves), and
- * `moveEval` is the eval after the player's move, both White's view.
+ * `bestWin` is the mover's win chance with the best move (the mistake's winBefore), and
+ * `moveEval` is the engine's eval after the player's move, White's view.
  * `moveEval` with mate 0 means the player's move delivered checkmate.
  */
-export function keepsResult(ply: number, bestEval: Eval, moveEval: Eval): boolean {
-  const mover = moverOf(ply);
+export function keepsResult(ply: number, bestWin: number, moveEval: Eval): boolean {
   if (moveEval.mate === 0) return true;
-  const sameOrBetter = RANK[outcomeOf(moveEval, mover)] >= RANK[outcomeOf(bestEval, mover)];
-  const notAMistake = winFor(bestEval, mover) - winFor(moveEval, mover) < MISTAKE_DROP;
+  const moveWin = winFor(moveEval, moverOf(ply));
+  const sameOrBetter = RANK[outcomeOfWin(moveWin)] >= RANK[outcomeOfWin(bestWin)];
+  const notAMistake = bestWin - moveWin < MISTAKE_DROP;
   return sameOrBetter && notAMistake;
 }

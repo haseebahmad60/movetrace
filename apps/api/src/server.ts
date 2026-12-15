@@ -5,7 +5,7 @@ import { loadConfig } from './config';
 import { createDb } from './db/client';
 
 const config = loadConfig();
-const database = createDb(config.DATABASE_URL);
+const database = await createDb(config.DATABASE_URL);
 
 // Both src/server.ts and the built dist/server.js sit one folder below apps/api,
 // so ../drizzle finds the migrations in both cases.

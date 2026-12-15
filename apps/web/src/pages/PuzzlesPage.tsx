@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Puzzle } from '@movetrace/core';
 import { Board } from '../components/Board';
@@ -37,6 +38,18 @@ export function PuzzlesPage() {
   }, [order]);
 
   const puzzle = queue?.[index];
+
+  /**
+   * What the board shows: the puzzle position, or after a correct answer the position
+   * after that move. After a wrong answer we go back to the start position and draw the
+   * best move as an arrow.
+   */
+  function boardFen(p: Puzzle): string {
+    if ((status !== 'solved' && status !== 'checking') || !played) return p.fen;
+    const chess = new Chess(p.fen);
+    chess.move({ from: played.slice(0, 2), to: played.slice(2, 4), promotion: played[4] });
+    return chess.fen();
+  }
 
   useEffect(() => {
     if (!puzzle) return;
@@ -92,11 +105,11 @@ export function PuzzlesPage() {
         <div className="puzzle">
           <Board
             key={puzzle.id}
-            fen={puzzle.fen}
+            fen={boardFen(puzzle)}
             orientation={puzzle.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
             onMove={status === 'solving' ? onMove : undefined}
-            arrow={status === 'failed' || status === 'solved' ? puzzle.solutionUci : null}
-            lastMove={played}
+            arrow={status === 'failed' ? puzzle.solutionUci : null}
+            lastMove={status === 'solved' || status === 'checking' ? played : null}
           />
           <div className="puzzle-side">
             <p className={`kind-${puzzle.kind}`}>{KIND_LABEL[puzzle.kind]}.</p>

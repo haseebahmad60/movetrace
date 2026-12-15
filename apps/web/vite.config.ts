@@ -11,6 +11,10 @@ const isolationHeaders = {
 
 export default defineConfig({
   plugins: [react()],
-  server: { headers: isolationHeaders },
-  preview: { headers: isolationHeaders },
+  server: {
+    headers: isolationHeaders,
+    // /api/* goes to the local API, so the session cookie is same-site (decision D-018).
+    proxy: { '/api': 'http://localhost:3000' },
+  },
+  preview: { headers: isolationHeaders, proxy: { '/api': 'http://localhost:3000' } },
 });

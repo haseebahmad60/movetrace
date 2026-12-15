@@ -35,9 +35,6 @@ const CHECK_DEPTH = 12;
  */
 export async function isCorrect(puzzle: Puzzle, uci: string): Promise<boolean> {
   if (uci === puzzle.solutionUci) return true;
-  const analysis = await db.analyses.get(puzzle.gameId);
-  const bestEval = analysis?.positions[puzzle.ply]?.eval;
-  if (!bestEval) return false;
 
   const chess = new Chess(puzzle.fen);
   chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
@@ -45,7 +42,7 @@ export async function isCorrect(puzzle: Puzzle, uci: string): Promise<boolean> {
 
   checker ??= new Engine();
   const { eval: moveEval } = await checker.analyze(chess.fen(), CHECK_DEPTH);
-  return keepsResult(puzzle.ply, bestEval, moveEval);
+  return keepsResult(puzzle.ply, puzzle.bestWin, moveEval);
 }
 
 /** Saves the attempt, updates the review schedule, and queues both for sync. */

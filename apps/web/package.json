@@ -9,7 +9,7 @@
     "build": "node scripts/copy-engine.mjs && vite build",
     "preview": "vite preview",
     "test": "vitest run --passWithNoTests",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json && tsc -p functions/tsconfig.json"
   },
   "dependencies": {
     "@movetrace/core": "workspace:*",

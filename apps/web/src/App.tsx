@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BUY_ME_A_COFFEE_URL } from './links';
+import { AccountPage } from './pages/AccountPage';
 import { DejaVuPage } from './pages/DejaVuPage';
 import { GamesPage } from './pages/GamesPage';
 import { ImportPage } from './pages/ImportPage';
@@ -12,6 +13,7 @@ const PAGES = {
   mistakes: { label: 'Mistakes', Component: MistakesPage },
   puzzles: { label: 'Puzzles', Component: PuzzlesPage },
   dejavu: { label: 'Deja vu', Component: DejaVuPage },
+  account: { label: 'Account', Component: AccountPage },
 } as const;
 
 type PageId = keyof typeof PAGES;

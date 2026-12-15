@@ -1,5 +1,6 @@
 import { findMistakes, pliesFromPgn, type Game, type PositionAnalysis } from '@movetrace/core';
 import { db, type StoredMistake } from '../db';
+import { queueSync } from '../sync';
 import { Engine } from './engine';
 
 /** Search depth per position. Chosen by the Phase B benchmark (docs/decisions.md D-013). */
@@ -33,10 +34,11 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
   const ms = Math.round(performance.now() - start);
 
   // One transaction: either the game's evals and mistakes are all saved, or none are.
-  await db.transaction('rw', db.analyses, db.mistakes, async () => {
+  await db.transaction('rw', db.analyses, db.mistakes, db.syncQueue, async () => {
     await db.analyses.put({ gameId: game.id, depth, positions, analyzedAt: Date.now(), ms });
     await db.mistakes.where('gameId').equals(game.id).delete();
     await db.mistakes.bulkPut(mistakes);
+    await queueSync('game', { gameId: game.id });
   });
   return mistakes.length;
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { winPercent } from '../src/eval';
 import { groupedByGame, keepsResult, outcomeOf, shuffledOrder, type Puzzle } from '../src/puzzles';
 import { seededRng } from '../src/random';
 
@@ -110,29 +111,29 @@ describe('outcomeOf', () => {
 describe('keepsResult', () => {
   // ply 0 = White to move in the puzzle.
   it('accepts another move that still wins', () => {
-    expect(keepsResult(0, { cp: 600 }, { cp: 450 })).toBe(true);
-    expect(keepsResult(0, { mate: 2 }, { mate: 4 })).toBe(true);
+    expect(keepsResult(0, winPercent(600), { cp: 450 })).toBe(true);
+    expect(keepsResult(0, 100, { mate: 4 })).toBe(true);
   });
 
   it('rejects a move that turns a win into a draw', () => {
-    expect(keepsResult(0, { cp: 500 }, { cp: 40 })).toBe(false);
+    expect(keepsResult(0, winPercent(500), { cp: 40 })).toBe(false);
   });
 
   it('rejects a move that stays in the same bucket but is itself a mistake', () => {
     // Draw bucket both times (50% -> about 31%), but a 19+ point drop... use a 20+ drop.
-    expect(keepsResult(0, { cp: 40 }, { cp: -200 })).toBe(false);
+    expect(keepsResult(0, winPercent(40), { cp: -200 })).toBe(false);
   });
 
   it('accepts an equal alternative in a level position', () => {
-    expect(keepsResult(0, { cp: 20 }, { cp: 0 })).toBe(true);
+    expect(keepsResult(0, winPercent(20), { cp: 0 })).toBe(true);
   });
 
   it('accepts any checkmate', () => {
-    expect(keepsResult(0, { mate: 1 }, { mate: 0 })).toBe(true);
+    expect(keepsResult(0, 100, { mate: 0 })).toBe(true);
   });
 
   it('works for Black', () => {
-    expect(keepsResult(1, { cp: -500 }, { cp: -350 })).toBe(true);
-    expect(keepsResult(1, { cp: -500 }, { cp: 0 })).toBe(false);
+    expect(keepsResult(1, winPercent(500), { cp: -350 })).toBe(true);
+    expect(keepsResult(1, winPercent(500), { cp: 0 })).toBe(false);
   });
 });

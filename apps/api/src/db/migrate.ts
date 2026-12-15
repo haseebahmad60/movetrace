@@ -4,7 +4,7 @@ import { loadConfig } from '../config';
 import { createDb } from './client';
 
 const config = loadConfig();
-const { migrate, close } = createDb(config.DATABASE_URL);
+const { migrate, close } = await createDb(config.DATABASE_URL);
 await migrate(fileURLToPath(new URL('../../drizzle', import.meta.url)));
 await close();
 console.log('Migrations applied');
