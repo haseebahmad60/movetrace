@@ -9,3 +9,4 @@ export * from './phase';
 export * from './motifs';
 export * from './mistakes';
 export { structureKey } from './structure-key';
+export * from './uci';

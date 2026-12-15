@@ -1,33 +1,41 @@
-import { positionKey } from '@movetrace/core';
+import { useState } from 'react';
 import { BUY_ME_A_COFFEE_URL } from './links';
+import { GamesPage } from './pages/GamesPage';
+import { ImportPage } from './pages/ImportPage';
+import { MistakesPage } from './pages/MistakesPage';
 
-const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const PAGES = {
+  import: { label: 'Import', Component: ImportPage },
+  games: { label: 'Games', Component: GamesPage },
+  mistakes: { label: 'Mistakes', Component: MistakesPage },
+} as const;
+
+type PageId = keyof typeof PAGES;
 
 export function App() {
-  const isolated = typeof window !== 'undefined' && window.crossOriginIsolated;
+  const [page, setPage] = useState<PageId>('import');
+  const { Component } = PAGES[page];
 
   return (
     <div className="page">
       <header className="header">
         <span className="logo">Movetrace</span>
+        <nav className="nav">
+          {(Object.keys(PAGES) as PageId[]).map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={id === page ? 'nav-link active' : 'nav-link'}
+              onClick={() => setPage(id)}
+            >
+              {PAGES[id].label}
+            </button>
+          ))}
+        </nav>
       </header>
 
       <main className="main">
-        <h1>Learn from the mistakes you keep making.</h1>
-        <p>
-          Import your Chess.com games, analyze them on your own device, and train on the positions
-          you get wrong again and again.
-        </p>
-        <p className="muted">Coming soon. This is the Phase A shell.</p>
-
-        <dl className="status">
-          <dt>Shared core package</dt>
-          <dd>
-            <code>{positionKey(START_FEN)}</code>
-          </dd>
-          <dt>Cross-origin isolated (needed for fast Stockfish)</dt>
-          <dd>{isolated ? 'yes' : 'no'}</dd>
-        </dl>
+        <Component />
       </main>
 
       <footer className="footer">

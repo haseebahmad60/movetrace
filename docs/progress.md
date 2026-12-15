@@ -35,9 +35,18 @@ Gate: the monorepo installs, CI is green on GitHub, and the empty web app builds
 8. Push to GitHub and get CI green.
 9. Learn notes: 01-monorepo.md, 02-typescript-config.md, 03-ci.md. Start glossary.md and interview-questions.md.
 
+## Phase B status (Dec 15, end of session)
+
+Done and tested in packages/core: win probability, classifier, PGN/clock parsing, Chess.com import with PoliteFetcher (rate limiting), phase, motifs (hanging piece, fork, missed mate, back rank), structureKey, findMistakes, UCI parsing. 84 core tests.
+Done in apps/web (builds, not yet tried in a browser): Dexie db, Engine worker wrapper, engine pool (one lite single-threaded Stockfish per core minus one, depth 14), import, games and mistakes pages.
+Node speed test: lite-single, depth 14 = about 200 ms per position on one core.
+
 ## Next
 
-Phase B: Chess.com import client with rate limiting, Dexie stores, Stockfish worker, mistake classifier, benchmark for the 100-games gate.
+1. Run the web app in a browser, import haseebatchess rapid games, analyze 100, and record the time (the Phase B gate).
+2. Decisions to write: D-010 (skip inaccuracies), D-011 (phase rule), D-012 (engine pool of single-threaded engines instead of one multi-threaded engine; no SharedArrayBuffer needed), D-013 (depth 14 from the benchmark), engine talks to the main thread directly (no extra analysis worker).
+3. Learn notes 04 to 07 (import and rate limiting, classifier, Stockfish worker, motifs), glossary and interview questions for Phase B.
+4. Deployment: another thread is setting up Neon and Render; Cloudflare Pages settings are in render.yaml's sibling message in the thread.
 
 ## Answered
 
