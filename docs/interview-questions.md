@@ -76,6 +76,11 @@ Multi-threaded Stockfish uses `SharedArrayBuffer`, which browsers only allow on 
 **Q: Why TypeScript 6 when 7 is out?**
 typescript-eslint doesn't support 7 yet, and type-aware lint rules were worth more than faster type checks. Decision D-006.
 
+## Bugs worth telling
+
+**Q: Tell me about a bug you found.**
+During the 100-game benchmark the live "mistakes found" counter went down (3, then 1). The code was `progress.mistakes += await analyzeGame(...)` inside each of three parallel worker loops. JavaScript reads `progress.mistakes` before the `await`, so each loop added its result to a stale total and overwrote the others. It's a classic lost-update race, the same thing that happens with two database transactions doing read-modify-write. Fix: await first into a local variable, then add (`apps/web/src/engine/analyze.ts`). The saved mistakes were always correct; only the display was wrong.
+
 ## What would you do differently
 
 (Filled in as the project goes.)
