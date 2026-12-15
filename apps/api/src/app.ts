@@ -1,12 +1,30 @@
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import Fastify from 'fastify';
+import Fastify, { type FastifyRequest } from 'fastify';
+import { timingSafeEqual } from 'node:crypto';
 import { SESSION_COOKIE, userForToken } from './auth';
 import type { Config } from './config';
 import type { Db } from './db/client';
 import { authRoutes } from './routes/auth';
 import { statsRoutes } from './routes/stats';
 import { syncRoutes } from './routes/sync';
+
+/**
+ * The user's IP address, for rate limiting. In production every request arrives through
+ * the Cloudflare Pages proxy, so req.ip is Cloudflare's address, the same for everyone.
+ * The proxy sends the real address in x-client-ip, plus a shared secret. We only believe
+ * x-client-ip when the secret matches; anyone calling the API directly could fake it.
+ */
+export function clientIp(req: FastifyRequest, proxySecret: string | undefined): string {
+  const sent = req.headers['x-proxy-secret'];
+  const ip = req.headers['x-client-ip'];
+  if (!proxySecret || typeof sent !== 'string' || typeof ip !== 'string' || !ip) return req.ip;
+  const a = Buffer.from(sent);
+  const b = Buffer.from(proxySecret);
+  // timingSafeEqual takes the same time however many characters match, so an attacker
+  // can't guess the secret one character at a time by measuring response times.
+  return a.length === b.length && timingSafeEqual(a, b) ? ip : req.ip;
+}
 
 export interface AppDeps {
   db: Db;
@@ -26,7 +44,11 @@ export async function buildApp({ db, config, logger = false }: AppDeps) {
 
   await app.register(cookie);
   // Global limit is generous; signup and login set their own stricter limit.
-  await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  await app.register(rateLimit, {
+    max: 300,
+    timeWindow: '1 minute',
+    keyGenerator: (req) => clientIp(req, config.PROXY_SECRET),
+  });
 
   app.decorateRequest('user', null);
 

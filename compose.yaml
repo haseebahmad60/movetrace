@@ -1,0 +1,35 @@
+# Optional: run the API against a real PostgreSQL on your machine, like production.
+#   docker compose up --build
+# The API is then on http://localhost:3000 and `pnpm dev:web` talks to it.
+# Without Docker, use PGlite instead (DATABASE_URL=pglite://.pglite, decision D-020).
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: movetrace
+      POSTGRES_PASSWORD: movetrace-local-only
+      POSTGRES_DB: movetrace
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'movetrace']
+      interval: 2s
+      retries: 15
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      DATABASE_URL: postgres://movetrace:movetrace-local-only@db:5432/movetrace
+      ALLOWED_ORIGINS: http://localhost:5173,http://localhost:4173
+    ports:
+      - '3000:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

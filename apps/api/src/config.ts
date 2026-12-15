@@ -25,6 +25,12 @@ const envSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   SESSION_DAYS: z.coerce.number().int().positive().default(30),
+  /**
+   * Shared secret between the Cloudflare Pages proxy and the API. When a request carries
+   * it, the API trusts the proxy's x-client-ip header for rate limiting. Without it,
+   * every user would share the proxy's IP address, and so one rate limit.
+   */
+  PROXY_SECRET: z.string().min(16, 'PROXY_SECRET must be at least 16 characters').optional(),
 });
 
 export type Config = z.infer<typeof envSchema>;

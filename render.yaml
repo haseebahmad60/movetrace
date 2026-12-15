@@ -1,5 +1,5 @@
 # Render Blueprint for the API. Render reads this file when you create a
-# "Blueprint" from the repo. Explained in docs/learn/04-deployment.md.
+# "Blueprint" from the repo. Explained in docs/learn/14-deployment.md.
 services:
   - type: web
     name: movetrace-api
@@ -13,6 +13,16 @@ services:
     envVars:
       - key: NODE_VERSION
         value: '24'
+      # Cookies only over HTTPS. Render serves HTTPS, so this is safe to turn on.
+      - key: COOKIE_SECURE
+        value: 'true'
+      # The web app's address, e.g. https://movetrace.pages.dev (the CSRF Origin check).
+      # Set in the dashboard, because it is only known once Cloudflare Pages exists.
+      - key: ALLOWED_ORIGINS
+        sync: false
       # Secrets are set in the Render dashboard, never in this file.
       - key: DATABASE_URL
         sync: false
+      # A long random value, the same as PROXY_SECRET on Cloudflare Pages.
+      - key: PROXY_SECRET
+        generateValue: true

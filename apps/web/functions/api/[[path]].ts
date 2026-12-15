@@ -9,11 +9,19 @@
  */
 interface Env {
   API_ORIGIN: string;
+  /** The same value as PROXY_SECRET on Render. Set it as an encrypted variable. */
+  PROXY_SECRET?: string;
 }
 
 export const onRequest = async (context: { request: Request; env: Env }) => {
   const url = new URL(context.request.url);
   const target = new URL(url.pathname + url.search, context.env.API_ORIGIN);
   // Pass the original request on, with the browser's Origin header (used for the CSRF check).
-  return fetch(new Request(target, context.request));
+  const request = new Request(target, context.request);
+  // Tell the API who the user really is, so rate limits are per user, not per proxy.
+  // set() overwrites anything the browser sent under these names.
+  request.headers.set('x-client-ip', context.request.headers.get('cf-connecting-ip') ?? '');
+  if (context.env.PROXY_SECRET) request.headers.set('x-proxy-secret', context.env.PROXY_SECRET);
+  else request.headers.delete('x-proxy-secret');
+  return fetch(request);
 };
