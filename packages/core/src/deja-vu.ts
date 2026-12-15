@@ -1,3 +1,4 @@
+import type { Color } from './eval';
 import type { GameResult } from './game';
 import { positionKey } from './position-key';
 import { structureKey } from './structure-key';
@@ -5,6 +6,8 @@ import { structureKey } from './structure-key';
 /** One game, reduced to what deja vu needs. `fens` are the positions before each ply. */
 export interface DejaVuGame {
   id: string;
+  /** The player's color. Patterns are split by color: the same position as White and as Black are different experiences. */
+  color: Color;
   result: GameResult;
   fens: string[];
 }
@@ -16,7 +19,9 @@ export interface Record3 {
 }
 
 export interface RepeatedPattern {
+  /** The player's color plus the position or structure key, like "white|<key>". */
   key: string;
+  color: Color;
   /** A real FEN where this key occurred, so the UI can draw it. */
   exampleFen: string;
   /** In how many different games the player reached it. */
@@ -42,6 +47,9 @@ export const STRUCTURE_DEFAULTS: DejaVuOptions = { minPly: 20, minGames: 3 };
 /**
  * Finds positions (or pawn structures) the player reaches again and again.
  *
+ * Keys are prefixed with the player's color ("white|..."), and `mistakeKeys` must use
+ * the same form (see `dejaVuKey`).
+ *
  * 1. For each game, collect the set of keys seen from `minPly` on. A Set, so a position
  *    that repeats inside one game counts once for that game.
  * 2. Count games per key in a Map: key -> games list. One pass over all positions,
@@ -61,7 +69,7 @@ export function findRepeated(
     const seen = new Set<string>();
     game.fens.forEach((fen, ply) => {
       if (ply < opts.minPly) return;
-      const key = keyOf(fen);
+      const key = dejaVuKey(game.color, keyOf(fen));
       if (seen.has(key)) return;
       seen.add(key);
       const entry = byKey.get(key) ?? { exampleFen: fen, games: [] };
@@ -84,6 +92,7 @@ export function findRepeated(
     }
     out.push({
       key,
+      color: list[0]!.color,
       exampleFen,
       games: list.length,
       record,
@@ -93,6 +102,10 @@ export function findRepeated(
     });
   }
   return out.sort((a, b) => b.games - a.games || b.mistakes - a.mistakes);
+}
+
+export function dejaVuKey(color: Color, key: string): string {
+  return `${color}|${key}`;
 }
 
 export function repeatedPositions(

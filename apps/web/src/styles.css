@@ -256,3 +256,39 @@ progress {
 .kind-missed_win {
   color: var(--warning);
 }
+
+select {
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.puzzle {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.puzzle > .table {
+  flex: 1;
+  min-width: 18rem;
+}
+
+.puzzle-side {
+  flex: 1;
+  min-width: 14rem;
+}
+
+.clickable-row {
+  cursor: pointer;
+}
+
+.clickable-row:hover,
+.selected-row {
+  background: var(--border);
+}

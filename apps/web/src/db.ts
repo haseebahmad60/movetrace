@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Game, Mistake, PositionAnalysis } from '@movetrace/core';
+import type { Game, Mistake, PositionAnalysis, ReviewState } from '@movetrace/core';
 
 /** A Chess.com account the user imports from. */
 export interface Account {
@@ -24,6 +24,15 @@ export interface StoredMistake extends Mistake {
   id: string;
 }
 
+/** One try at one puzzle. Kept forever: stats and later gamification are built from it. */
+export interface PuzzleAttempt {
+  id?: number;
+  puzzleId: string;
+  solved: boolean;
+  secondsTaken: number;
+  attemptedAt: number;
+}
+
 /** Things to send to the server when online (filled in Phase C). */
 export interface SyncItem {
   id?: number;
@@ -43,6 +52,8 @@ export const db = new Dexie('movetrace') as Dexie & {
   analyses: EntityTable<GameAnalysis, 'gameId'>;
   mistakes: EntityTable<StoredMistake, 'id'>;
   syncQueue: EntityTable<SyncItem, 'id'>;
+  reviews: EntityTable<ReviewState, 'puzzleId'>;
+  attempts: EntityTable<PuzzleAttempt, 'id'>;
 };
 
 db.version(1).stores({
@@ -51,4 +62,10 @@ db.version(1).stores({
   analyses: 'gameId',
   mistakes: 'id, gameId, kind, positionKey, structureKey',
   syncQueue: '++id',
+});
+
+// Version 2 adds puzzle reviews and attempts. Dexie keeps the old tables as they are.
+db.version(2).stores({
+  reviews: 'puzzleId, dueAt',
+  attempts: '++id, puzzleId, attemptedAt',
 });

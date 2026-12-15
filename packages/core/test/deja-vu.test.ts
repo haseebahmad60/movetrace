@@ -3,8 +3,13 @@ import { pliesFromPgn } from '../src/game';
 import { positionKey } from '../src/position-key';
 import { repeatedPositions, repeatedStructures, type DejaVuGame } from '../src/deja-vu';
 
-function game(id: string, pgn: string, result: DejaVuGame['result']): DejaVuGame {
-  return { id, result, fens: pliesFromPgn(pgn).map((p) => p.fenBefore) };
+function game(
+  id: string,
+  pgn: string,
+  result: DejaVuGame['result'],
+  color: DejaVuGame['color'] = 'white',
+): DejaVuGame {
+  return { id, color, result, fens: pliesFromPgn(pgn).map((p) => p.fenBefore) };
 }
 
 // Same Italian Game opening reached in three games, then they split.
@@ -30,7 +35,14 @@ describe('repeatedPositions', () => {
   it('ignores the early plies', () => {
     const found = repeatedPositions(games, [], { minPly: 10, minGames: 3 });
     const startKey = positionKey('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
-    expect(found.map((f) => f.key)).not.toContain(startKey);
+    expect(found.map((f) => f.key)).not.toContain(`white|${startKey}`);
+  });
+
+  it('keeps White and Black experiences apart', () => {
+    const asBlack = game('b1', `${ITALIAN} 7. h3 h6 *`, 'loss', 'black');
+    const found = repeatedPositions([...games, asBlack], [], { minPly: 10, minGames: 3 });
+    expect(found[0]!.games).toBe(3);
+    expect(found[0]!.color).toBe('white');
   });
 
   it('counts mistakes made in a repeated position', () => {

@@ -1,0 +1,32 @@
+/*
+  Board theme. We use chessground's brown board and cburnett pieces, but its premove
+  colors are blue, and CLAUDE.md says no blue anywhere. These rules replace them with
+  amber. (Premoves are also turned off in Board.tsx, so these are a safety net.)
+*/
+cg-board square.premove-dest {
+  background: radial-gradient(
+    rgba(150, 100, 20, 0.5) 22%,
+    #966414 0,
+    rgba(0, 0, 0, 0.3) 0,
+    rgba(0, 0, 0, 0) 0
+  );
+}
+cg-board square.oc.premove-dest {
+  background: radial-gradient(transparent 0%, transparent 80%, rgba(150, 100, 20, 0.2) 80%);
+}
+cg-board square.premove-dest:hover {
+  background: rgba(150, 100, 20, 0.2);
+}
+cg-board square.current-premove {
+  background-color: rgba(150, 100, 20, 0.5);
+}
+
+.board-wrap {
+  width: min(480px, 100%);
+  aspect-ratio: 1;
+}
+
+.board-wrap .cg-wrap {
+  width: 100%;
+  height: 100%;
+}

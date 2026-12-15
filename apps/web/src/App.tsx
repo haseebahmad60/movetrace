@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { BUY_ME_A_COFFEE_URL } from './links';
+import { DejaVuPage } from './pages/DejaVuPage';
 import { GamesPage } from './pages/GamesPage';
 import { ImportPage } from './pages/ImportPage';
 import { MistakesPage } from './pages/MistakesPage';
+import { PuzzlesPage } from './pages/PuzzlesPage';
 
 const PAGES = {
   import: { label: 'Import', Component: ImportPage },
   games: { label: 'Games', Component: GamesPage },
   mistakes: { label: 'Mistakes', Component: MistakesPage },
+  puzzles: { label: 'Puzzles', Component: PuzzlesPage },
+  dejavu: { label: 'Deja vu', Component: DejaVuPage },
 } as const;
 
 type PageId = keyof typeof PAGES;
