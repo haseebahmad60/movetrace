@@ -58,3 +58,38 @@ One entry per technical decision: what we chose, why, and what else we looked at
 **Chose:** `tsup` bundles apps/api/src/server.ts (and packages/core, see D-005) into one `dist/server.js`. In development, `tsx watch` runs the TypeScript directly.
 **Why:** Node can't run our TypeScript workspace package directly in production. Bundling solves it in one step.
 **Considered:** Running `tsx` in production (works, but slower start and an extra runtime dependency).
+
+## D-010: Skip inaccuracies; thresholds 20 and 30 points of win chance
+
+**Chose:** A move is a mistake if it loses 20 to 30 percentage points of win chance, a blunder at 30 or more. A missed win is going from 70% or more to under 55%. Inaccuracies (10 to 20) are not saved. Code: `packages/core/src/classify.ts`.
+**Why:** These are the Lichess thresholds, which players already understand. Inaccuracies make weak puzzles (often several moves are about equal) and would flood the list.
+**Considered:** Centipawn thresholds (the plan rules them out: -2 pawns at +9 and at 0 are very different), and per-rating thresholds (more complex, no clear gain for the MVP).
+
+## D-011: Decided positions and a simple phase rule
+
+**Chose:** Skip a move if the mover was already at -6 or worse, or was at +6 or better and is still at +3 or better after it. Phase: endgame at 26 points or less of pieces on the board (start is 62), else opening in the first 12 moves, else middlegame.
+**Why:** The plan says skip decided positions. But throwing away a +8 position into a draw is a real mistake, so "still winning after" is the real test, not just "winning before". The phase rule is short enough to explain in an interview.
+**Considered:** Lichess's "divider" (more accurate, much more code).
+
+## D-012: A pool of single-threaded engines, one game per engine
+
+**Chose:** Use Stockfish's "lite single-threaded" build. Start one Web Worker per CPU core minus one (max 6). Each worker takes the next whole game from a shared list.
+**Why:** Games are independent, so running several in parallel scales almost perfectly. A single multi-threaded engine loses some speed to coordination between threads, and needs SharedArrayBuffer (cross-origin isolation). With single-threaded engines the app works even without COOP/COEP headers. We keep the headers anyway so the multi-threaded build stays an option.
+**Considered:** One multi-threaded engine (the plan's default); the full 94 MB network (stronger but very slow to download).
+
+## D-013: The engine talks to the page directly
+
+**Chose:** The Stockfish worker is the only worker. The page sends UCI commands and waits for answers (`apps/web/src/engine/engine.ts`). Parsing the PGN and finding mistakes runs on the page.
+**Why:** The heavy part is the engine search, and that is already off the main thread. Classifying one game takes a few milliseconds, so an extra "analysis worker" in between would add code without making the page smoother.
+**Considered:** A wrapper worker that owns the engine and does the classifying too. Worth it later if profiling shows the page stutters.
+
+## D-014: Depth 14 per position
+
+**Chose:** `go depth 14` for every position.
+**Why:** In Node, the lite engine needs about 200 ms per position at depth 14 and 50 ms at depth 12. Depth 14 is still fast enough for the 15-minute gate with several workers, and finds more tactics than depth 12. The browser benchmark result is recorded in docs/progress.md.
+**Considered:** A fixed node count (more even timing, but node counts were much slower here), time per move (results depend on how busy the laptop is).
+
+## D-015: Playwright browsers live in D:\MoveTrace\.cache
+
+**Chose:** `PLAYWRIGHT_BROWSERS_PATH=D:/MoveTrace/.cache/ms-playwright`. The folder is git-ignored.
+**Why:** By default Playwright downloads Chromium to the C drive, which is short on space, and CLAUDE.md says to keep project files on D.

@@ -4,9 +4,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **argon2**: A password hashing algorithm built to be slow and memory-hungry on purpose, so guessing passwords by brute force is expensive. We store the argon2 hash, never the password.
 
-**Bundler**: A tool (Vite, tsup, esbuild) that follows your imports and combines many source files into a few output files a browser or Node can run.
+**Async generator**: A function written `async function*` that hands back values one at a time with `yield`, waiting between them. Our importer yields one month of games at a time.
 
-**CI (continuous integration)**: Running the checks (lint, tests, build) automatically on every push, on a clean machine. Ours is GitHub Actions.
+**Back-rank mate**: Checkmate by a rook or queen on the king's first rank, when the king's own pawns block its escape.
+
+**Backoff (exponential)**: After a failed request, wait before retrying, and double the wait each time (1 s, 2 s, 4 s...). Stops a client from hammering a busy server.
+
+**Bundler**: A tool (Vite, tsup, esbuild) that follows your imports and combines many source files into a few output files a browser or Node can run.
 
 **Centipawn**: One hundredth of a pawn. How engines express an advantage: +150 means White is up the equivalent of 1.5 pawns.
 
@@ -14,19 +18,35 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **chessground**: The board UI library that Lichess uses. It draws the board and handles dragging pieces, but knows nothing about the rules.
 
+**CI (continuous integration)**: Running the checks (lint, tests, build) automatically on every push, on a clean machine. Ours is GitHub Actions.
+
 **COOP / COEP**: Two HTTP headers (Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy). Together they make a page "cross-origin isolated", which the browser requires before it allows `SharedArrayBuffer`. Multi-threaded Stockfish needs `SharedArrayBuffer`.
+
+**CORS (cross-origin resource sharing)**: Browser rule that a page may only read responses from another site if that site allows it with an `Access-Control-Allow-Origin` header. Chess.com's API allows everyone.
 
 **CSRF (cross-site request forgery)**: An attack where another website makes your browser send a request to our API, and the browser attaches your login cookie automatically. Defended with SameSite cookies and checks on the request origin.
 
+**Dependency injection**: Passing a function's helpers (like `fetch` or a clock) in as parameters instead of hard-coding them, so tests can pass fakes. See `PoliteFetcher`.
+
 **Dexie**: A small library that makes IndexedDB pleasant to use (promises, simple queries, schema versions).
+
+**ECO code**: A letter and two digits (A00 to E99) naming a chess opening, from the Encyclopaedia of Chess Openings.
 
 **ESLint**: A tool that reads code and reports likely bugs and bad patterns without running it.
 
 **FEN (Forsyth-Edwards Notation)**: One line of text that describes a chess position: piece placement, side to move, castling rights, en passant square, halfmove clock, fullmove number.
 
+**Fork**: One piece attacking two or more enemy pieces at once, so the opponent can only save one.
+
 **Gate**: A check at the end of a roadmap phase that must pass before the next phase starts.
 
 **GPL-3**: A "copyleft" open-source license. Anyone may use and change the code, but if they distribute it, they must share their source under GPL-3 too. We must use it because Stockfish and chessground are GPL-3.
+
+**Hash table (engine)**: Memory where Stockfish remembers positions it already searched. Cleared with `ucinewgame` between games.
+
+**Headless browser**: A real browser running without a window, controlled by a script. Playwright uses one for tests and our benchmark.
+
+**Heuristic**: A simple rule of thumb that is right most of the time but not always. Our motif detectors are heuristics.
 
 **httpOnly cookie**: A cookie the browser sends with requests but JavaScript on the page can't read. If an attacker injects a script into the page, it still can't steal the session.
 
@@ -34,9 +54,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Lockfile (`pnpm-lock.yaml`)**: Records the exact version of every installed package, so every machine installs the same thing.
 
+**Logistic curve**: An S-shaped curve, steep in the middle and flat at both ends. We use one to turn centipawns into win percent.
+
 **Migration**: A versioned script that changes the database schema (add a table, add a column). Migrations run in order, so every database ends up with the same schema.
 
 **Monorepo**: One Git repository holding several related packages or apps. Ours holds core, web and api.
+
+**Motif**: A recurring tactical idea, like a fork, a pin or a back-rank mate.
 
 **ORM (object-relational mapper)**: A library that lets you work with database tables through code instead of writing SQL strings by hand. Ours is Drizzle, which stays close to SQL.
 
@@ -52,11 +76,23 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Prettier**: A code formatter. It rewrites code into one consistent style.
 
+**Principal variation (PV)**: The line of moves the engine thinks both sides will play. Its first move is the engine's best move.
+
+**Rate limit**: A cap on how many requests a client may send in some time. Going over it gets `429 Too Many Requests`.
+
+**Refutation**: The opponent's best reply that shows why your move was bad.
+
+**Search depth**: How many plies ahead the engine looks. Deeper is stronger but slower. We use 14.
+
 **Spaced repetition**: Reviewing something just before you'd forget it. Each success pushes the next review further away; a failure brings it back soon.
 
 **Stockfish**: The strongest open-source chess engine. We run a WASM build of it in the browser.
 
+**Structure key**: Our name for the board with only the pawns kept, so the same pawn structure matches whatever the pieces are doing. See `packages/core/src/structure-key.ts`.
+
 **Symlink**: A file system entry that points to another folder. pnpm uses them (junctions on Windows) to link workspace packages.
+
+**Transaction (database)**: A group of writes that either all happen or none do. We save a game's evals and mistakes in one Dexie transaction.
 
 **TypeScript**: JavaScript with types. The types are checked at build time and removed before the code runs.
 

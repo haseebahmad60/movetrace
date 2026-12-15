@@ -12,3 +12,4 @@ test-results/
 # the uploaded copy of the plan; docs/plan.md is the tracked one
 Chess training app project plan.md
 apps/web/public/engine/
+.cache/
