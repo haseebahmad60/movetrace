@@ -1,0 +1,42 @@
+# 11. Offline-first sync
+
+## What it does
+
+Everything is saved in the browser first. When you're logged in, the app sends your mistakes and puzzle progress to the server. On a new browser, logging in brings them back.
+
+## How it works, step by step
+
+1. **Queue on write.** When a game is analyzed (`analyzeGame`) or a puzzle is tried (`recordAttempt`), the same Dexie transaction also adds an item to `syncQueue`: `{ kind: 'game' | 'review' | 'attempt', payload }`. Because it's the same transaction, the data and its queue item are saved together or not at all.
+2. **Send.** `syncNow()` in `apps/web/src/sync.ts` reads the queue:
+   - Games first, grouped by Chess.com account, 100 per request, each with its mistakes: `POST /api/sync/games`.
+   - Then reviews and attempts, 500 per request: `POST /api/sync/progress`.
+   - Items are deleted from the queue only after the server answered OK. If the network fails halfway, the rest stays queued for next time.
+3. **Server side** (`apps/api/src/routes/sync.ts`): validate with Zod, then upsert everything in one transaction. Puzzle ids from the browser look like `chesscom:<game id>:<ply>`; the server turns them into its own mistake ids with a join that also checks ownership. Unknown ids are skipped and counted.
+4. **Pull.** After login, `pullState()` calls `GET /api/sync/state` and fills in accounts, mistakes and reviews that this browser doesn't have. Local data wins where both exist.
+5. **Same-site API.** The browser calls `/api/...` on its own address; Vite (dev) or a Cloudflare Pages Function (production) forwards it to the API. See decision D-018.
+
+## Files to read, in this order
+
+1. `apps/web/src/sync.ts`
+2. `apps/web/src/engine/analyze.ts` and `apps/web/src/puzzles.ts`: where items are queued
+3. `apps/api/src/routes/sync.ts`
+4. `apps/api/test/sync.test.ts`
+5. `apps/web/functions/api/[[path]].ts`: the production proxy
+
+## Behind the scenes
+
+- **Idempotent** means doing it twice has the same effect as once. Upserts make game sync idempotent, and the unique index on (user, mistake, attempted_at) makes attempt sync idempotent. So retrying a sync that half-worked is always safe.
+- **Why games before progress:** a review points at a mistake row. If the mistake isn't on the server yet, there's nothing to point at.
+- **What's not synced:** PGNs and engine evals. They're big and can be rebuilt (re-import, re-analyze). After a pull, puzzles still work because each mistake carries its position, best move and win chance.
+
+## Common mistakes
+
+- Deleting queue items before the server confirms.
+- Sending everything in one giant request (request size limits, long transactions).
+- Trusting ids from the client without the ownership join.
+
+## Try this
+
+1. Analyze a game while the API is stopped, then start it and press "Sync now". What's in `syncQueue` before and after? (Dev tools > Application > IndexedDB.)
+2. What happens if a review is synced before its game? Find the code that handles it.
+3. Design a "server wins" rule for reviews. What information would you need on both sides?

@@ -93,3 +93,45 @@ One entry per technical decision: what we chose, why, and what else we looked at
 
 **Chose:** `PLAYWRIGHT_BROWSERS_PATH=D:/MoveTrace/.cache/ms-playwright`. The folder is git-ignored.
 **Why:** By default Playwright downloads Chromium to the C drive, which is short on space, and CLAUDE.md says to keep project files on D.
+
+## D-016: Puzzles come from all three mistake kinds; one move deep
+
+**Chose:** Every saved blunder, mistake and missed win becomes a puzzle. The puzzle is the position before your move; the task is to find the engine's best move. One move, not a whole line.
+**Why:** Inaccuracies are already filtered out (D-010), so everything left lost at least 20 points of win chance. That's "serious". Severity still matters: it's the weight in the shuffled order. One-move puzzles are honest: the engine's best reply after the first move is often not the only good one, so longer lines would reject good answers.
+**Considered:** Blunders only (too few puzzles for a 1650 player, about 0.5 per game); multi-move lines from the engine's PV (more work, more false "wrong" answers).
+
+## D-017: Accepting other moves, and promotions
+
+**Chose:** A move other than the solution is accepted if the engine (depth 12) says it leads to the same expected result (win 70%+, loss 30% or less, else draw) or better, and does not itself lose 20+ points. Promotions always become a queen.
+**Why:** The MVP says "accept every move that keeps the result". The second rule stops the original mistake from being accepted when it lands just inside the same bucket. The check uses the mistake's stored `winBefore`, not the stored engine evals, so it still works after restoring from the server, where evals aren't kept. Underpromotion puzzles are very rare; a promotion picker can come later.
+**Considered:** Only accepting the engine's move (frustrating when two moves both win).
+
+## D-018: The API is reached through the web app's own address
+
+**Chose:** The browser always calls `/api/...` on the web app's address. In development Vite forwards it to `localhost:3000`. In production a Cloudflare Pages Function (`apps/web/functions/api/[[path]].ts`) forwards it to Render.
+**Why:** The web app (pages.dev) and the API (onrender.com) are different sites. A cookie set by the API would be a third-party cookie, which Safari blocks and which needs `SameSite=None`. Going through one address makes the cookie first-party, so `SameSite=Lax` works everywhere and also blocks most CSRF.
+**Considered:** CORS with credentials and `SameSite=None; Secure` cookies (breaks in Safari, weaker CSRF story); putting both on a custom domain (costs money).
+
+## D-019: Sessions in the database, token hashed
+
+**Chose:** Login creates a random 32-byte token. The cookie holds the token; the `sessions` table holds its SHA-256 hash. Cookies are `httpOnly`, `SameSite=Lax`, and `Secure` in production. Sessions last 30 days. Logout deletes the row. A daily job deletes expired rows.
+**Why:** The plan picks server sessions over JWT because they can be revoked: delete the row and the cookie is dead. Hashing the token means a stolen database backup can't be used to log in. SHA-256 is enough here (unlike passwords) because the token is long and random, so it can't be guessed.
+**Considered:** JWT (can't be revoked before it expires); storing the raw token (simpler, but a database leak becomes an account takeover).
+
+## D-020: PGlite for tests and for local development
+
+**Chose:** API tests run against PGlite, Postgres compiled to WASM, in-memory, one fresh database per test file. `DATABASE_URL=pglite://.pglite` runs the API locally the same way, with data in `apps/api/.pglite`.
+**Why:** No Docker on Haseeb's laptop, and tests should run in CI without a database server. PGlite is real Postgres, so SQL features like `ON CONFLICT`, `array_agg ... FILTER` and `gen_random_uuid()` behave the same as on Neon.
+**Considered:** Mocking the database (tests would pass while the SQL is wrong); SQLite (different SQL dialect); a Neon branch for tests (needs network and a secret in CI).
+
+## D-021: Deja vu is computed in the browser; the server has the SQL version too
+
+**Chose:** The Deja vu page computes repeated positions and pawn structures in the browser from all imported games (`findRepeated` in core). The server has `GET /api/stats/repeated-mistakes`, the plan's SQL query over mistakes.
+**Why:** "Positions you reach again and again" needs every position of every game, and the plan keeps full games in the browser only. The server only has mistakes, so it can answer "positions where you went wrong in 3+ games" but not "positions you reached". Both are useful; the browser version is the main feature. Patterns are split by the player's color, because reaching a position as White and as Black are different experiences.
+**Considered:** Uploading every position to the server (about 80 rows per game; big tables on a free database for little gain).
+
+## D-022: Sync is a queue, games before progress
+
+**Chose:** Analysis and puzzle attempts write to a local `syncQueue` table in the same transaction as the data itself. "Sync" (and logging in) sends the queue: games with their mistakes first, then reviews and attempts. Items leave the queue only after the server accepts them. The server ignores a repeated attempt (unique on user, mistake, time).
+**Why:** The app keeps working offline, and a failed sync just retries later. Sending games first matters because the server can only store a review for a mistake it knows. Making the server ignore duplicates means retrying is always safe (the request is "idempotent").
+**Considered:** Syncing on every change (chatty, fails offline); full two-way sync with conflict resolution (much more code; local data wins is enough for one user on a few devices).

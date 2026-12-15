@@ -4,7 +4,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **argon2**: A password hashing algorithm built to be slow and memory-hungry on purpose, so guessing passwords by brute force is expensive. We store the argon2 hash, never the password.
 
+**Argon2id**: The recommended variant of argon2, resistant to both GPU cracking and side-channel attacks.
+
 **Async generator**: A function written `async function*` that hands back values one at a time with `yield`, waiting between them. Our importer yields one month of games at a time.
+
+**Authentication vs authorization**: Authentication answers "who are you?" (login). Authorization answers "are you allowed to touch this?" (ownership checks on every query).
 
 **Back-rank mate**: Checkmate by a rook or queen on the king's first rank, when the king's own pawns block its escape.
 
@@ -20,6 +24,10 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **CI (continuous integration)**: Running the checks (lint, tests, build) automatically on every push, on a clean machine. Ours is GitHub Actions.
 
+**Composite primary key**: A primary key made of two or more columns together, like (mistake_id, tag_id) in `mistake_tags`.
+
+**Cookie flags (httpOnly, Secure, SameSite)**: httpOnly hides the cookie from JavaScript; Secure sends it only over HTTPS; SameSite=Lax stops the browser from sending it with POSTs that come from other sites.
+
 **COOP / COEP**: Two HTTP headers (Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy). Together they make a page "cross-origin isolated", which the browser requires before it allows `SharedArrayBuffer`. Multi-threaded Stockfish needs `SharedArrayBuffer`.
 
 **CORS (cross-origin resource sharing)**: Browser rule that a page may only read responses from another site if that site allows it with an `Access-Control-Allow-Origin` header. Chess.com's API allows everyone.
@@ -30,11 +38,15 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Dexie**: A small library that makes IndexedDB pleasant to use (promises, simple queries, schema versions).
 
+**Drizzle**: The TypeScript ORM we use. You describe tables in TypeScript and write queries that look like SQL; it also generates migration files.
+
 **ECO code**: A letter and two digits (A00 to E99) naming a chess opening, from the Encyclopaedia of Chess Openings.
 
 **ESLint**: A tool that reads code and reports likely bugs and bad patterns without running it.
 
 **FEN (Forsyth-Edwards Notation)**: One line of text that describes a chess position: piece placement, side to move, castling rights, en passant square, halfmove clock, fullmove number.
+
+**Foreign key**: A column that must match a row in another table, like `games.account_id` pointing at `chess_accounts.id`. `ON DELETE CASCADE` deletes the child rows when the parent goes.
 
 **Fork**: One piece attacking two or more enemy pieces at once, so the opponent can only save one.
 
@@ -50,6 +62,12 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **httpOnly cookie**: A cookie the browser sends with requests but JavaScript on the page can't read. If an attacker injects a script into the page, it still can't steal the session.
 
+**Idempotent**: Doing an operation twice has the same effect as doing it once. Makes retries safe.
+
+**IDOR (insecure direct object reference)**: The bug where a logged-in user can read or change someone else's data just by sending another id. Prevented by checking ownership in every query.
+
+**Index (database)**: A sorted lookup structure on one or more columns that makes searches fast, like the index at the back of a book.
+
 **IndexedDB**: A database built into every browser. It stores much more than localStorage and doesn't block the page.
 
 **Lockfile (`pnpm-lock.yaml`)**: Records the exact version of every installed package, so every machine installs the same thing.
@@ -62,7 +80,15 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Motif**: A recurring tactical idea, like a fork, a pin or a back-rank mate.
 
+**Normalization / third normal form**: Designing tables so every fact is stored once, in the table it belongs to. Avoids copies that can disagree.
+
+**Offline-first**: The app saves to the device first and syncs to the server later, so it works without a connection.
+
 **ORM (object-relational mapper)**: A library that lets you work with database tables through code instead of writing SQL strings by hand. Ours is Drizzle, which stays close to SQL.
+
+**Pages Function**: A small piece of server code Cloudflare Pages runs for some URLs. Ours forwards /api/* to the API.
+
+**Parameterized query**: SQL where user values are sent separately from the query text ($1, $2), so they can never change the query. Prevents SQL injection.
 
 **PGlite**: PostgreSQL compiled to WASM. It runs inside a Node process, so tests get a real Postgres without installing a server.
 
@@ -78,13 +104,27 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Principal variation (PV)**: The line of moves the engine thinks both sides will play. Its first move is the engine's best move.
 
+**Proxy**: A server that receives a request and forwards it to another server.
+
 **Rate limit**: A cap on how many requests a client may send in some time. Going over it gets `429 Too Many Requests`.
+
+**Rate limiting**: Capping requests per client per time window. We use it to slow down password guessing.
 
 **Refutation**: The opponent's best reply that shows why your move was bad.
 
 **Search depth**: How many plies ahead the engine looks. Deeper is stronger but slower. We use 14.
 
+**Seeded random generator**: A random number generator that gives the same sequence for the same starting number (seed). Makes random code testable.
+
+**Session**: The server's record that a browser is logged in. Ours is a row in `sessions`, found through the cookie.
+
+**SHA-256**: A fast hash function. Fine for long random tokens, wrong for passwords (too fast to slow down guessing).
+
+**SM-2**: The spaced repetition algorithm behind Anki. Each item has an interval and an "ease"; success multiplies the interval, failure resets it.
+
 **Spaced repetition**: Reviewing something just before you'd forget it. Each success pushes the next review further away; a failure brings it back soon.
+
+**SQL injection**: An attack where user input is pasted into SQL text and changes what the query does.
 
 **Stockfish**: The strongest open-source chess engine. We run a WASM build of it in the browser.
 
@@ -98,6 +138,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **UCI (Universal Chess Interface)**: The text protocol for talking to chess engines. You send `position fen ...` and `go depth 18`, the engine replies with `info ...` lines and finally `bestmove e2e4`.
 
+**Upsert**: Insert a row, or update it if one with the same unique key exists (`INSERT ... ON CONFLICT DO UPDATE`).
+
 **Vite**: The dev server and bundler for the web app. Fast because in development it serves files as native ES modules instead of bundling everything.
 
 **Vitest**: The test runner for core and the API. Same API as Jest, but built on Vite.
@@ -107,5 +149,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Web Worker**: A background thread in the browser. Code in a worker can't touch the page, but it can run heavy work (like Stockfish) without freezing the UI. It talks to the page by sending messages.
 
 **Win probability**: An engine evaluation turned into "chance to win" (0 to 100%). A drop from 60% to 30% matters a lot; a drop from +9 to +7 pawns doesn't. That's why we score mistakes this way and not in centipawns.
+
+**XSS (cross-site scripting)**: An attacker getting their JavaScript to run on your page. httpOnly cookies limit the damage.
 
 **Zod**: A library that checks data at runtime (request bodies, environment variables) against a schema, and gives you the matching TypeScript type for free.

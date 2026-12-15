@@ -33,10 +33,68 @@ Because the same material loss matters differently depending on the position. Go
 **Q: How do you detect a fork?**
 Replay the mistake, play the opponent's best reply, then check whether the piece that moved attacks two or more of our pieces that are each worth more than it (or the king), using chess.js's `attackers()`. It's a one-move heuristic, not a full tactical proof. `isFork` in `packages/core/src/motifs.ts`.
 
+**Q: How do you build a shuffled puzzle list where two puzzles from the same game are at least 10 apart?**
+Greedy construction with a look-ahead (`shuffledOrder` in `packages/core/src/puzzles.ts`). At each step, drop puzzles whose game was used in the last 10 picks, then pick one at random weighted by severity. Pure random picks can leave several puzzles of one game for the end, so a look-ahead first places any game that needs `(k - 1) * 11 + 1` of the remaining slots. It's the same idea as the "rearrange a string so equal letters are k apart" problem. Tested over 30 seeds with uneven games.
+
+**Q: Explain your spaced repetition scheduler.**
+A simplified SM-2 (`packages/core/src/scheduler.ts`). Success: interval goes 1 day, 3 days, then previous x ease, and ease rises 0.1. Failure: back in 10 minutes, streak reset, ease drops 0.2 (minimum 1.3). Four successes in a row retire the puzzle. It's a pure function that returns a new state, so it's easy to test with fixed timestamps.
+
+**Q: How does deja vu find repeated positions efficiently?**
+One pass over all positions with a hash map from key to games (`findRepeated` in `packages/core/src/deja-vu.ts`). A Set per game makes a position count once per game. That's O(total positions) instead of comparing positions pairwise (O(n²)). Keys are the FEN without move counters, or only the pawns for structures, prefixed with the player's color.
+
+**Q: How do you accept alternative puzzle answers?**
+`keepsResult` in `packages/core/src/puzzles.ts`: the engine evaluates the player's move. It's accepted if the expected result (win, draw or loss, from win percentage) is the same or better than with the best move, and the move doesn't itself lose 20+ points. The second rule stops the original mistake from slipping through.
+
+## Database design and SQL
+
+**Q: Walk me through your schema.**
+users, sessions, chess_accounts, games, mistakes, tags, mistake_tags, puzzle_reviews, puzzle_attempts (`apps/api/src/db/schema.ts`, SQL in `apps/api/drizzle/0000_initial_schema.sql`). Ownership flows user → chess_accounts → games → mistakes. Tags are many-to-many through `mistake_tags`. puzzle_reviews is the current schedule (one row per user and mistake); puzzle_attempts is the full history. PGNs and evals are not on the server: they're large and can be re-downloaded.
+
+**Q: Which indexes did you add and why?**
+Unique (account_id, platform_game_id) on games and (game_id, ply) on mistakes, so re-syncing can't create duplicates and upserts have a target. (user_id, due_at) on puzzle_reviews for "what's due today". position_key and structure_key on mistakes for the deja vu GROUP BY. (user_id, attempted_at) on attempts for history and streaks. Unique (user_id, mistake_id, attempted_at) on attempts so a retried sync doesn't double-count.
+
+**Q: Write the query for positions where a user went wrong in 3 or more games.**
+`apps/api/src/routes/stats.ts`: join mistakes → games → chess_accounts, filter `a.user_id = $1`, GROUP BY position_key, HAVING COUNT(DISTINCT game_id) >= 3, ORDER BY count DESC, LIMIT 20. The WHERE on user_id is both the filter and the authorization check.
+
+**Q: Why keep both puzzle_reviews and puzzle_attempts?**
+Reviews answer "when is this due"; one row per puzzle, overwritten. Attempts answer "what happened, when"; append-only. Streaks, accuracy over time and later XP or badges need the history. Adding the table later would lose everything before that day.
+
+**Q: How do you test SQL without a database server?**
+PGlite, which is real Postgres compiled to WASM. Each test file gets a fresh in-memory database with all migrations applied (`apps/api/test/helpers.ts`). Same SQL features as Neon, no Docker, works in CI. Decision D-020.
+
 ## API design
 
 **Q: How do you handle configuration and secrets?**
 Environment variables, validated once at startup with a Zod schema in `apps/api/src/config.ts`. If something is missing or invalid, the server refuses to start with a clear error instead of failing later. Real values live in `.env` (git-ignored); only `.env.example` is committed.
+
+**Q: What are your API routes?**
+`POST /api/auth/signup|login|logout`, `GET /api/auth/me`, `POST /api/sync/games`, `POST /api/sync/progress`, `GET /api/sync/state`, `GET /api/stats/repeated-mistakes`, `GET /health`. Status codes: 201 on signup, 400 for invalid bodies with a list of issues, 401 not logged in, 403 bad origin, 409 duplicate email, 429 rate limited, 204 on logout.
+
+**Q: How do you validate input?**
+Zod schemas per route (`parseBody` in `apps/api/src/validate.ts`). On failure: 400 with `{ error, issues: [{ path, message }] }`. Limits on every array and string, so one request can't send a million rows.
+
+**Q: How do you make sync safe to retry?**
+Every write is an upsert on a unique key, or an insert that ignores duplicates, inside one transaction. So the same request twice leaves the database the same as once (idempotent). The client deletes queue items only after a 200. See `apps/api/src/routes/sync.ts` and `apps/web/src/sync.ts`.
+
+## Auth and security
+
+**Q: How do you store passwords?**
+argon2id via `@node-rs/argon2` (`apps/api/src/auth.ts`). It's deliberately slow and memory-hard, so brute-forcing a stolen hash is expensive. Never the plain password, never a fast hash.
+
+**Q: Sessions or JWT? Why?**
+Server-side sessions. The cookie holds a random token; the database holds its SHA-256 hash and expiry. Logout or a password change can kill a session instantly by deleting the row. A JWT stays valid until it expires unless you add a blocklist, which is a session table again. Decision D-019.
+
+**Q: How do you prevent CSRF?**
+Three layers. The session cookie is `SameSite=Lax`, so browsers don't send it on cross-site POSTs. An `onRequest` hook rejects POSTs whose Origin isn't ours (`apps/api/src/app.ts`). And routes only accept JSON, which a plain cross-site form can't send.
+
+**Q: How do you prevent users from reading each other's data?**
+Every query on user data filters by the session's user id through a join to `chess_accounts.user_id`, for example `resolvePuzzleIds` in `routes/sync.ts`. The test "a user cannot touch another user's puzzles" in `apps/api/test/sync.test.ts` proves it.
+
+**Q: How do you stop people from finding out which emails have accounts?**
+Login returns the same 401 message for unknown email and wrong password, and for an unknown email still runs argon2 against a dummy hash so the response time is the same.
+
+**Q: Why does the browser call the API through the web app's own address?**
+Different sites would make the session cookie third-party: Safari blocks those, and it would need `SameSite=None`. A Cloudflare Pages Function forwards `/api/*` to Render, so the cookie is first-party. Decision D-018.
 
 ## Testing
 
