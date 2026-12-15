@@ -8,7 +8,7 @@ export interface ChessComGame {
   time_control: string;
   end_time: number;
   rated?: boolean;
-  uuid: string;
+  uuid?: string;
   time_class: string;
   rules: string;
   white: ChessComPlayer;
@@ -77,7 +77,7 @@ export function fromChessCom(raw: ChessComGame, username: string): Game | null {
 
   const own = raw[color];
   const opp = raw[color === 'white' ? 'black' : 'white'];
-  const id = raw.url.split('/').pop() ?? raw.uuid;
+  const id = raw.url.split('/').pop() || raw.uuid || raw.url;
 
   return {
     id: `chesscom:${id}`,
