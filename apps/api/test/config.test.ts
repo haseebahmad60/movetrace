@@ -1,16 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
 
+const DB = { DATABASE_URL: 'postgres://x' };
+
 describe('loadConfig', () => {
-  it('uses defaults when nothing is set', () => {
-    expect(loadConfig({})).toEqual({ PORT: 3000, HOST: '0.0.0.0' });
+  it('uses defaults when only DATABASE_URL is set', () => {
+    const c = loadConfig(DB);
+    expect(c.PORT).toBe(3000);
+    expect(c.COOKIE_SECURE).toBe(false);
+    expect(c.ALLOWED_ORIGINS).toContain('http://localhost:5173');
   });
 
-  it('turns PORT from a string into a number', () => {
-    expect(loadConfig({ PORT: '8080' }).PORT).toBe(8080);
+  it('requires DATABASE_URL', () => {
+    expect(() => loadConfig({})).toThrow(/DATABASE_URL/);
   });
 
-  it('rejects a PORT that is not a number', () => {
-    expect(() => loadConfig({ PORT: 'abc' })).toThrow();
+  it('turns PORT into a number and rejects nonsense', () => {
+    expect(loadConfig({ ...DB, PORT: '8080' }).PORT).toBe(8080);
+    expect(() => loadConfig({ ...DB, PORT: 'abc' })).toThrow();
+  });
+
+  it('splits ALLOWED_ORIGINS on commas', () => {
+    expect(
+      loadConfig({ ...DB, ALLOWED_ORIGINS: 'https://a.dev, https://b.dev' }).ALLOWED_ORIGINS,
+    ).toEqual(['https://a.dev', 'https://b.dev']);
   });
 });

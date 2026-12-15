@@ -1,0 +1,173 @@
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  real,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+/**
+ * The PostgreSQL schema, written in TypeScript with Drizzle.
+ * `pnpm --filter @movetrace/api db:generate` turns changes here into a SQL migration
+ * file in apps/api/drizzle/. Read docs/learn/09-database.md for the walkthrough.
+ */
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Logged-in sessions. `id` is the SHA-256 hash of the token in the user's cookie,
+ * not the token itself, so a leaked database can't be used to log in (decision D-019).
+ */
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('sessions_user_id_idx').on(t.userId)],
+);
+
+export const chessAccounts = pgTable(
+  'chess_accounts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    platform: text('platform', { enum: ['chesscom', 'lichess'] }).notNull(),
+    username: text('username').notNull(),
+    lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('chess_accounts_user_platform_username').on(t.userId, t.platform, t.username),
+  ],
+);
+
+export const games = pgTable(
+  'games',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => chessAccounts.id, { onDelete: 'cascade' }),
+    platformGameId: text('platform_game_id').notNull(),
+    url: text('url').notNull(),
+    playedAt: timestamp('played_at', { withTimezone: true }).notNull(),
+    timeControl: text('time_control').notNull(),
+    timeClass: text('time_class').notNull(),
+    color: text('color', { enum: ['white', 'black'] }).notNull(),
+    result: text('result', { enum: ['win', 'loss', 'draw'] }).notNull(),
+    opponent: text('opponent').notNull(),
+    openingEco: text('opening_eco'),
+    analyzedAt: timestamp('analyzed_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('games_account_platform_game').on(t.accountId, t.platformGameId)],
+);
+
+export const mistakes = pgTable(
+  'mistakes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    gameId: uuid('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    ply: integer('ply').notNull(),
+    fenBefore: text('fen_before').notNull(),
+    playedMove: text('played_move').notNull(),
+    playedSan: text('played_san').notNull(),
+    bestMove: text('best_move').notNull(),
+    winPctBefore: real('win_pct_before').notNull(),
+    winPctAfter: real('win_pct_after').notNull(),
+    kind: text('kind', { enum: ['blunder', 'mistake', 'missed_win'] }).notNull(),
+    phase: text('phase', { enum: ['opening', 'middlegame', 'endgame'] }).notNull(),
+    clockSeconds: real('clock_seconds'),
+    positionKey: text('position_key').notNull(),
+    structureKey: text('structure_key').notNull(),
+  },
+  (t) => [
+    uniqueIndex('mistakes_game_ply').on(t.gameId, t.ply),
+    index('mistakes_position_key_idx').on(t.positionKey),
+    index('mistakes_structure_key_idx').on(t.structureKey),
+  ],
+);
+
+export const tags = pgTable('tags', {
+  id: serial('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  category: text('category', { enum: ['motif', 'strategic'] }).notNull(),
+});
+
+export const mistakeTags = pgTable(
+  'mistake_tags',
+  {
+    mistakeId: uuid('mistake_id')
+      .notNull()
+      .references(() => mistakes.id, { onDelete: 'cascade' }),
+    tagId: integer('tag_id')
+      .notNull()
+      .references(() => tags.id),
+  },
+  (t) => [primaryKey({ columns: [t.mistakeId, t.tagId] })],
+);
+
+export const puzzleReviews = pgTable(
+  'puzzle_reviews',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    mistakeId: uuid('mistake_id')
+      .notNull()
+      .references(() => mistakes.id, { onDelete: 'cascade' }),
+    dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
+    intervalDays: integer('interval_days').notNull(),
+    ease: real('ease').notNull(),
+    successStreak: integer('success_streak').notNull(),
+    retired: boolean('retired').notNull().default(false),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('puzzle_reviews_user_mistake').on(t.userId, t.mistakeId),
+    index('puzzle_reviews_user_due_idx').on(t.userId, t.dueAt),
+  ],
+);
+
+/** Every attempt, forever. Streaks, stats and later gamification are computed from this. */
+export const puzzleAttempts = pgTable(
+  'puzzle_attempts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    mistakeId: uuid('mistake_id')
+      .notNull()
+      .references(() => mistakes.id, { onDelete: 'cascade' }),
+    solved: boolean('solved').notNull(),
+    secondsTaken: integer('seconds_taken').notNull(),
+    attemptedAt: timestamp('attempted_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index('puzzle_attempts_user_time_idx').on(t.userId, t.attemptedAt),
+    // The same attempt sent twice (a retried sync) must not be stored twice.
+    uniqueIndex('puzzle_attempts_dedupe').on(t.userId, t.mistakeId, t.attemptedAt),
+  ],
+);
+
+export const MOTIF_TAGS = ['hanging_piece', 'fork', 'missed_mate', 'back_rank'] as const;
