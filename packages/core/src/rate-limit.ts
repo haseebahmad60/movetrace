@@ -8,6 +8,13 @@
  * 3. on a 429 or a 5xx, wait and retry, doubling the wait each time (exponential backoff).
  */
 
+/** The part of a fetch Response we use. Keeps tests simple to fake. */
+export interface FetchResponseLike {
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+}
+
 export type FetchFn = (url: string) => Promise<FetchResponseLike>;
 
 export interface PoliteFetcherOptions {
