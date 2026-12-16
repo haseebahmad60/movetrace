@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { mistakeInsights } from '@movetrace/core';
 import { db } from '../db';
 
 const KIND_LABEL = { blunder: 'Blunder', mistake: 'Mistake', missed_win: 'Missed win' } as const;
@@ -9,6 +10,7 @@ export function MistakesPage() {
 
   const counts = { blunder: 0, mistake: 0, missed_win: 0 };
   for (const m of sorted) counts[m.kind]++;
+  const insights = mistakeInsights(sorted);
 
   return (
     <section>
@@ -16,6 +18,16 @@ export function MistakesPage() {
       <p>
         {counts.blunder} blunders · {counts.mistake} mistakes · {counts.missed_win} missed wins
       </p>
+      {insights.length > 0 && (
+        <div className="card" data-testid="insights">
+          <h2>Your weak spots</h2>
+          <ul>
+            {insights.map((i) => (
+              <li key={i.text}>{i.text}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <table className="table">
         <thead>
           <tr>

@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { winPercent } from '../src/eval';
-import { groupedByGame, keepsResult, outcomeOf, shuffledOrder, type Puzzle } from '../src/puzzles';
+import {
+  DEJA_VU_BOOST,
+  groupedByGame,
+  keepsResult,
+  markDejaVu,
+  outcomeOf,
+  puzzleLength,
+  shuffledOrder,
+  type Puzzle,
+} from '../src/puzzles';
 import { seededRng } from '../src/random';
 
 function puzzles(
@@ -135,5 +144,40 @@ describe('keepsResult', () => {
   it('works for Black', () => {
     expect(keepsResult(1, winPercent(500), { cp: -350 })).toBe(true);
     expect(keepsResult(1, winPercent(500), { cp: 0 })).toBe(false);
+  });
+});
+
+describe('puzzleLength', () => {
+  it('asks for 3 moves in a clearly winning position', () => {
+    expect(puzzleLength(85)).toBe(3);
+    expect(puzzleLength(99)).toBe(3);
+  });
+
+  it('asks for 2 moves in a good position', () => {
+    expect(puzzleLength(70)).toBe(2);
+    expect(puzzleLength(84.9)).toBe(2);
+  });
+
+  it('asks for 1 move otherwise', () => {
+    expect(puzzleLength(69.9)).toBe(1);
+    expect(puzzleLength(50)).toBe(1);
+  });
+});
+
+describe('markDejaVu', () => {
+  const list = [
+    { id: 'a', weight: 30, dejaVu: false },
+    { id: 'b', weight: 25, dejaVu: false },
+  ];
+
+  it('boosts and labels only the repeated ones', () => {
+    const out = markDejaVu(list, (id) => id === 'b');
+    expect(out[0]).toEqual({ id: 'a', weight: 30, dejaVu: false });
+    expect(out[1]).toEqual({ id: 'b', weight: 25 * DEJA_VU_BOOST, dejaVu: true });
+  });
+
+  it('does not change the input', () => {
+    markDejaVu(list, () => true);
+    expect(list[0]!.weight).toBe(30);
   });
 });

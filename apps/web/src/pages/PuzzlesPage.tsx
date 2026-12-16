@@ -1,11 +1,23 @@
-import { Chess } from 'chess.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Puzzle } from '@movetrace/core';
 import { Board } from '../components/Board';
 import { db } from '../db';
-import { isCorrect, loadPuzzleQueue, recordAttempt, type PuzzleOrder } from '../puzzles';
+import {
+  isCorrect,
+  loadPuzzleQueue,
+  nextStep,
+  play,
+  recordAttempt,
+  type LineStep,
+  type PuzzleFocus,
+  type PuzzleOrder,
+} from '../puzzles';
 
-type Status = 'solving' | 'checking' | 'solved' | 'failed';
+/**
+ * solving: waiting for the player's move. checking: the engine is judging it.
+ * replying: the move was right and the engine is playing the opponent's answer.
+ */
+type Status = 'solving' | 'checking' | 'replying' | 'solved' | 'failed';
 
 const KIND_LABEL = {
   blunder: 'You blundered here',
@@ -13,73 +25,117 @@ const KIND_LABEL = {
   missed_win: 'You missed a win here',
 };
 
-export function PuzzlesPage() {
+export interface PuzzlesPageProps {
+  focus?: PuzzleFocus | null;
+  onClearFocus?: () => void;
+}
+
+const firstStep = (p: Puzzle): LineStep => ({ fen: p.fen, ply: p.ply, bestUci: p.solutionUci });
+
+export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
   const [order, setOrder] = useState<PuzzleOrder>('shuffled');
   const [queue, setQueue] = useState<Puzzle[] | null>(null);
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState<Status>('solving');
+  const [step, setStep] = useState<LineStep | null>(null);
+  /** Which move of the line the player is on, counting from 1. */
+  const [moveNo, setMoveNo] = useState(1);
   const [played, setPlayed] = useState<string | null>(null);
+  /** The last move on the board, to highlight: the player's or the engine's reply. */
+  const [lastMove, setLastMove] = useState<string | null>(null);
   const [gameUrl, setGameUrl] = useState<string | null>(null);
   const started = useRef(0);
 
+  const puzzle = queue?.[index];
+
   useEffect(() => {
     let cancelled = false;
-    void loadPuzzleQueue(order).then((q) => {
+    void loadPuzzleQueue(order, focus).then((q) => {
       if (cancelled) return;
       setQueue(q);
       setIndex(0);
       setStatus('solving');
+      setStep(q[0] ? firstStep(q[0]) : null);
+      setMoveNo(1);
       setPlayed(null);
+      setLastMove(null);
       started.current = Date.now();
     });
     return () => {
       cancelled = true;
     };
-  }, [order]);
-
-  const puzzle = queue?.[index];
-
-  /**
-   * What the board shows: the puzzle position, or after a correct answer the position
-   * after that move. After a wrong answer we go back to the start position and draw the
-   * best move as an arrow.
-   */
-  function boardFen(p: Puzzle): string {
-    if ((status !== 'solved' && status !== 'checking') || !played) return p.fen;
-    const chess = new Chess(p.fen);
-    chess.move({ from: played.slice(0, 2), to: played.slice(2, 4), promotion: played[4] });
-    return chess.fen();
-  }
+  }, [order, focus]);
 
   useEffect(() => {
     if (!puzzle) return;
     void db.games.get(puzzle.gameId).then((g) => setGameUrl(g?.url ?? null));
   }, [puzzle]);
 
-  const onMove = useCallback(
-    async (uci: string) => {
-      if (!puzzle || status !== 'solving') return;
-      setPlayed(uci);
-      setStatus('checking');
-      const ok = await isCorrect(puzzle, uci);
-      await recordAttempt(puzzle, ok, Math.round((Date.now() - started.current) / 1000));
-      setStatus(ok ? 'solved' : 'failed');
+  const finish = useCallback(
+    async (p: Puzzle, solved: boolean) => {
+      await recordAttempt(p, solved, Math.round((Date.now() - started.current) / 1000));
+      setStatus(solved ? 'solved' : 'failed');
     },
-    [puzzle, status],
+    [started],
   );
 
-  function next() {
-    setIndex((i) => i + 1);
+  const onMove = useCallback(
+    async (uci: string) => {
+      if (!puzzle || !step || status !== 'solving') return;
+      setPlayed(uci);
+      setLastMove(uci);
+      setStatus('checking');
+      if (!(await isCorrect(puzzle, step, uci))) return finish(puzzle, false);
+      if (moveNo >= puzzle.moves) return finish(puzzle, true);
+
+      setStatus('replying');
+      const next = await nextStep(step, uci);
+      // No reply possible (the game ended): the line is complete.
+      if (!next) return finish(puzzle, true);
+      setStep(next.next);
+      setMoveNo(moveNo + 1);
+      setPlayed(null);
+      setLastMove(next.reply);
+      setStatus('solving');
+    },
+    [puzzle, step, status, moveNo, finish],
+  );
+
+  function nextPuzzle() {
+    const p = queue?.[index + 1];
+    setIndex(index + 1);
     setStatus('solving');
+    setStep(p ? firstStep(p) : null);
+    setMoveNo(1);
     setPlayed(null);
+    setLastMove(null);
     started.current = Date.now();
+  }
+
+  /**
+   * What the board shows: the current step, or after a correct (or being checked) move,
+   * the position after it. After a wrong move we stay on the step and draw the best move.
+   */
+  function boardFen(s: LineStep): string {
+    if (status === 'failed' || status === 'solving' || !played) return s.fen;
+    return play(s.fen, played).fen();
   }
 
   if (!queue) return <p className="muted">Loading puzzles...</p>;
 
+  const side = puzzle && (puzzle.fen.split(' ')[1] === 'b' ? 'black' : 'white');
+
   return (
     <section>
       <h1>Puzzles</h1>
+      {focus && (
+        <p className="card">
+          Practicing one deja vu pattern: {queue.length} puzzles.{' '}
+          <button type="button" className="nav-link" onClick={onClearFocus}>
+            Back to all puzzles
+          </button>
+        </p>
+      )}
       <div className="row">
         <label>
           Order
@@ -93,34 +149,56 @@ export function PuzzlesPage() {
         </span>
       </div>
 
-      {!puzzle ? (
+      {!puzzle || !step ? (
         <div className="card">
-          <p>No puzzles due right now.</p>
+          <p>{focus ? 'That was the last one.' : 'No puzzles due right now.'}</p>
           <p className="muted">
             Puzzles come from mistakes in your analyzed games. Solved puzzles come back after 1 day,
             3 days, then longer, and retire after 4 solves in a row.
           </p>
         </div>
       ) : (
-        <div className="puzzle" data-testid="puzzle" data-fen={puzzle.fen}>
+        <div
+          className="puzzle"
+          data-testid="puzzle"
+          data-fen={step.fen}
+          data-best={step.bestUci}
+          data-status={status}
+        >
           <Board
             key={puzzle.id}
-            fen={boardFen(puzzle)}
-            orientation={puzzle.fen.split(' ')[1] === 'b' ? 'black' : 'white'}
+            fen={boardFen(step)}
+            orientation={side!}
             onMove={status === 'solving' ? onMove : undefined}
-            arrow={status === 'failed' ? puzzle.solutionUci : null}
-            lastMove={status === 'solved' || status === 'checking' ? played : null}
+            arrow={status === 'failed' ? step.bestUci : null}
+            lastMove={status === 'failed' ? null : lastMove}
           />
           <div className="puzzle-side">
-            <p className={`kind-${puzzle.kind}`}>{KIND_LABEL[puzzle.kind]}.</p>
-            <p>Find the best move for {puzzle.fen.split(' ')[1] === 'b' ? 'Black' : 'White'}.</p>
+            <p>
+              <span className={`kind-${puzzle.kind}`}>{KIND_LABEL[puzzle.kind]}.</span>
+              {puzzle.dejaVu && (
+                <span className="badge" title="You keep reaching this position or structure">
+                  Deja vu
+                </span>
+              )}
+            </p>
+            <p>
+              Find the best move for {side === 'black' ? 'Black' : 'White'}.
+              {puzzle.moves > 1 && (
+                <span className="muted">
+                  {' '}
+                  Move {moveNo} of {puzzle.moves}.
+                </span>
+              )}
+            </p>
             {status === 'checking' && <p className="muted">Checking your move...</p>}
+            {status === 'replying' && <p className="muted">Good. Your opponent replies...</p>}
             {status === 'solved' && <p className="result-win">Correct.</p>}
             {status === 'failed' && (
               <p className="result-loss">Not quite. The arrow shows the best move.</p>
             )}
             {(status === 'solved' || status === 'failed') && (
-              <button type="button" onClick={next}>
+              <button type="button" onClick={nextPuzzle}>
                 Next puzzle
               </button>
             )}

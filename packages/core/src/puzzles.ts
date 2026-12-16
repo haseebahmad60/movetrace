@@ -16,6 +16,38 @@ export interface Puzzle {
   weight: number;
   /** Win chance (0-100) for the side to move with the best move. Used to check other answers. */
   bestWin: number;
+  /** How many of the player's moves the puzzle asks for (see puzzleLength). */
+  moves: number;
+  /** True when the mistake happened in a position or structure the player keeps reaching. */
+  dejaVu: boolean;
+}
+
+/**
+ * How many moves a puzzle asks for, from the win chance with the best move.
+ * A clearly winning position (85%+) has to be converted, so the puzzle goes on for 3 moves:
+ * after each good move the engine replies and you keep going. A good position (70%+)
+ * gets 2 moves. Anything else is about one idea, so 1 move. Decision D-027.
+ */
+export function puzzleLength(bestWin: number): number {
+  if (bestWin >= 85) return 3;
+  if (bestWin >= 70) return 2;
+  return 1;
+}
+
+/** Deja vu puzzles count this many times as much in the shuffled order (decision D-028). */
+export const DEJA_VU_BOOST = 2;
+
+/**
+ * Marks the puzzles whose mistake happened in a repeated position or pawn structure,
+ * and multiplies their weight so they come up more often.
+ */
+export function markDejaVu<T extends Pick<Puzzle, 'id' | 'weight' | 'dejaVu'>>(
+  puzzles: T[],
+  isRepeated: (puzzleId: string) => boolean,
+): T[] {
+  return puzzles.map((p) =>
+    isRepeated(p.id) ? { ...p, dejaVu: true, weight: p.weight * DEJA_VU_BOOST } : p,
+  );
 }
 
 export function puzzleFromMistake(m: Mistake): Puzzle {
@@ -28,6 +60,8 @@ export function puzzleFromMistake(m: Mistake): Puzzle {
     kind: m.kind,
     weight: m.drop,
     bestWin: m.winBefore,
+    moves: puzzleLength(m.winBefore),
+    dejaVu: false,
   };
 }
 

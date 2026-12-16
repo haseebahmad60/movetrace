@@ -29,35 +29,32 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(main.getByText(/^Puzzle 1 of \d+$/)).toBeVisible();
   await expect(main.locator('cg-board')).toBeVisible();
 
-  // Solve it: find the mistake behind the shown position in the page's database,
-  // then play the engine's best move with two clicks (chessground accepts click-click).
-  const fen = await main.getByTestId('puzzle').getAttribute('data-fen');
-  const best = await page.evaluate(async (fen) => {
-    const open = indexedDB.open('movetrace');
-    const idb = await new Promise<IDBDatabase>((ok) => (open.onsuccess = () => ok(open.result)));
-    const all = await new Promise<{ fenBefore: string; bestUci: string }[]>((ok) => {
-      const req = idb.transaction('mistakes').objectStore('mistakes').getAll();
-      req.onsuccess = () => ok(req.result as { fenBefore: string; bestUci: string }[]);
-    });
-    idb.close();
-    return all.find((m) => m.fenBefore === fen)?.bestUci;
-  }, fen);
-  expect(best).toBeTruthy();
-  const box = (await main.locator('cg-board').boundingBox())!;
-  const blackView = fen!.split(' ')[1] === 'b';
-  const square = (sq: string) => {
-    const file = sq.charCodeAt(0) - 97;
-    const rank = Number(sq[1]) - 1;
-    const col = blackView ? 7 - file : file;
-    const row = blackView ? rank : 7 - rank;
-    const size = box.width / 8;
-    return { x: box.x + (col + 0.5) * size, y: box.y + (row + 0.5) * size };
+  // Solve it: the puzzle element carries the current position and the engine's best move.
+  // Play it with two clicks (chessground accepts click-click). A puzzle from a winning
+  // position goes on for up to 3 moves, with the engine replying in between.
+  const puzzle = main.getByTestId('puzzle');
+  const clickMove = async (fen: string, uci: string) => {
+    const box = (await main.locator('cg-board').boundingBox())!;
+    const blackView = fen.split(' ')[1] === 'b';
+    for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) {
+      const file = sq.charCodeAt(0) - 97;
+      const rank = Number(sq[1]) - 1;
+      const col = blackView ? 7 - file : file;
+      const row = blackView ? rank : 7 - rank;
+      const size = box.width / 8;
+      await page.mouse.click(box.x + (col + 0.5) * size, box.y + (row + 0.5) * size);
+    }
   };
-  for (const sq of [best!.slice(0, 2), best!.slice(2, 4)]) {
-    const { x, y } = square(sq);
-    await page.mouse.click(x, y);
+  for (let move = 0; move < 3; move++) {
+    await expect(puzzle).toHaveAttribute('data-status', 'solving');
+    const fen = (await puzzle.getAttribute('data-fen'))!;
+    await clickMove(fen, (await puzzle.getAttribute('data-best'))!);
+    await expect(puzzle).not.toHaveAttribute('data-status', /checking|replying/, {
+      timeout: 30_000,
+    });
+    if ((await puzzle.getAttribute('data-status')) === 'solved') break;
   }
-  await expect(main.getByText('Correct.')).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText('Correct.')).toBeVisible();
 
   // Account: sign up, which also sends the games and mistakes to the API.
   await nav.getByRole('button', { name: 'Account' }).click();

@@ -6,6 +6,7 @@ import { GamesPage } from './pages/GamesPage';
 import { ImportPage } from './pages/ImportPage';
 import { MistakesPage } from './pages/MistakesPage';
 import { PuzzlesPage } from './pages/PuzzlesPage';
+import type { PuzzleFocus } from './puzzles';
 
 const PAGES = {
   import: { label: 'Import', Component: ImportPage },
@@ -20,7 +21,14 @@ type PageId = keyof typeof PAGES;
 
 export function App() {
   const [page, setPage] = useState<PageId>('import');
+  /** Set by "Practice" on the Deja vu page: the Puzzles page then shows one pattern only. */
+  const [focus, setFocus] = useState<PuzzleFocus | null>(null);
   const { Component } = PAGES[page];
+
+  function open(id: PageId) {
+    setFocus(null);
+    setPage(id);
+  }
 
   return (
     <div className="page">
@@ -32,7 +40,7 @@ export function App() {
               key={id}
               type="button"
               className={id === page ? 'nav-link active' : 'nav-link'}
-              onClick={() => setPage(id)}
+              onClick={() => open(id)}
             >
               {PAGES[id].label}
             </button>
@@ -41,7 +49,18 @@ export function App() {
       </header>
 
       <main className="main">
-        <Component />
+        {page === 'puzzles' ? (
+          <PuzzlesPage focus={focus} onClearFocus={() => setFocus(null)} />
+        ) : page === 'dejavu' ? (
+          <DejaVuPage
+            onPractice={(f) => {
+              setFocus(f);
+              setPage('puzzles');
+            }}
+          />
+        ) : (
+          <Component />
+        )}
       </main>
 
       <footer className="footer">

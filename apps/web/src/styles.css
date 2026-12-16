@@ -292,3 +292,14 @@ select {
 .selected-row {
   background: var(--border);
 }
+
+.badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #f3e6c8;
+  color: #7a4f12;
+  font-size: 0.8rem;
+  font-weight: 600;
+}

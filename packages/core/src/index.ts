@@ -14,3 +14,4 @@ export * from './random';
 export * from './puzzles';
 export * from './scheduler';
 export * from './deja-vu';
+export * from './insights';

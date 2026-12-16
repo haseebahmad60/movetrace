@@ -1,56 +1,30 @@
 import { useEffect, useState } from 'react';
-import {
-  dejaVuKey,
-  pliesFromPgn,
-  repeatedPositions,
-  repeatedStructures,
-  type DejaVuGame,
-  type RepeatedPattern,
-} from '@movetrace/core';
+import type { RepeatedPattern } from '@movetrace/core';
 import { Board } from '../components/Board';
-import { db } from '../db';
+import { loadDejaVu, type PatternKind } from '../dejavu';
+import type { PuzzleFocus } from '../puzzles';
 
-type Tab = 'positions' | 'structures';
+type Tab = PatternKind;
 
-async function loadGames(): Promise<DejaVuGame[]> {
-  const games = await db.games.toArray();
-  const out: DejaVuGame[] = [];
-  for (const g of games) {
-    try {
-      out.push({
-        id: g.id,
-        color: g.color,
-        result: g.result,
-        fens: pliesFromPgn(g.pgn).map((p) => p.fenBefore),
-      });
-    } catch {
-      // A game chess.js can't replay is skipped, not fatal.
-    }
-  }
-  return out;
+export interface DejaVuPageProps {
+  /** Opens the Puzzles page with only this pattern's puzzles. */
+  onPractice?: (focus: PuzzleFocus) => void;
 }
 
-export function DejaVuPage() {
+export function DejaVuPage({ onPractice }: DejaVuPageProps) {
   const [tab, setTab] = useState<Tab>('positions');
   const [data, setData] = useState<Record<Tab, RepeatedPattern[]> | null>(null);
   const [selected, setSelected] = useState<RepeatedPattern | null>(null);
 
   useEffect(() => {
-    void (async () => {
-      const [games, mistakes] = await Promise.all([loadGames(), db.mistakes.toArray()]);
-      const colorOf = new Map(games.map((g) => [g.id, g.color]));
-      const mine = mistakes.filter((m) => colorOf.has(m.gameId));
-      setData({
-        positions: repeatedPositions(
-          games,
-          mine.map((m) => dejaVuKey(colorOf.get(m.gameId)!, m.positionKey)),
-        ).slice(0, 50),
-        structures: repeatedStructures(
-          games,
-          mine.map((m) => dejaVuKey(colorOf.get(m.gameId)!, m.structureKey)),
-        ).slice(0, 50),
-      });
-    })();
+    let cancelled = false;
+    void loadDejaVu().then((d) => {
+      if (!cancelled)
+        setData({ positions: d.positions.slice(0, 50), structures: d.structures.slice(0, 50) });
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const list = data?.[tab] ?? [];
@@ -119,6 +93,12 @@ export function DejaVuPage() {
                   ? 'One game where this pawn structure appeared.'
                   : 'This exact position.'}
               </p>
+              {selected.mistakes > 0 && onPractice && (
+                <button type="button" onClick={() => onPractice({ kind: tab, key: selected.key })}>
+                  Practice your {selected.mistakes}{' '}
+                  {selected.mistakes === 1 ? 'mistake' : 'mistakes'} here
+                </button>
+              )}
             </div>
           )}
         </div>
