@@ -16,6 +16,15 @@ export interface UciInfo {
  * and for lower bound / upper bound scores, which are not final.
  */
 export function parseInfo(line: string): UciInfo | null {
+  const info = parseInfoAnyLine(line);
+  return info && info.multipv === 1 ? { depth: info.depth, score: info.score, pv: info.pv } : null;
+}
+
+/**
+ * Like parseInfo, but keeps lines of every MultiPV rank and says which rank it is
+ * (1 = best line, 2 = second best). Used by the game review (decision D-052).
+ */
+export function parseInfoAnyLine(line: string): (UciInfo & { multipv: number }) | null {
   if (!line.startsWith('info ')) return null;
   const t = line.split(' ');
   const depthAt = t.indexOf('depth');
@@ -23,7 +32,7 @@ export function parseInfo(line: string): UciInfo | null {
   if (depthAt < 0 || scoreAt < 0) return null;
   if (t[scoreAt + 3] === 'lowerbound' || t[scoreAt + 3] === 'upperbound') return null;
   const multipvAt = t.indexOf('multipv');
-  if (multipvAt >= 0 && t[multipvAt + 1] !== '1') return null;
+  const multipv = multipvAt >= 0 ? Number(t[multipvAt + 1]) : 1;
 
   const kind = t[scoreAt + 1];
   const value = Number(t[scoreAt + 2]);
@@ -33,7 +42,7 @@ export function parseInfo(line: string): UciInfo | null {
   // "pv" is always the last field, so the line is everything after it.
   const pv =
     pvAt >= 0 ? t.slice(pvAt + 1).filter((m) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)) : [];
-  return { depth: Number(t[depthAt + 1]), score, pv };
+  return { depth: Number(t[depthAt + 1]), score, pv, multipv };
 }
 
 /** Parses "bestmove e2e4 ponder e7e5". "(none)" means there is no legal move. */

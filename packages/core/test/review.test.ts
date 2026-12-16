@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { pliesFromPgn } from '../src/game';
-import type { PositionAnalysis } from '../src/mistakes';
-import { aboutOpponent, reviewGame } from '../src/review';
+import { aboutOpponent, isSacrifice, reviewGame, type ReviewPosition } from '../src/review';
 
 // 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6?? 4. Qxf7#
 const PLIES = pliesFromPgn('1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0');
-const POSITIONS: PositionAnalysis[] = [
+const POSITIONS: ReviewPosition[] = [
   { eval: { cp: 30 }, bestUci: 'e2e4' },
   { eval: { cp: 30 }, bestUci: 'e7e5' },
   { eval: { cp: 30 }, bestUci: 'g1f3' },
-  { eval: { cp: -120 }, bestUci: 'b8c6', pv: ['b8c6', 'g1f3'] },
+  {
+    eval: { cp: -120 },
+    bestUci: 'b8c6',
+    pv: ['b8c6', 'g1f3'],
+    second: { uci: 'g7g6', eval: { cp: 300 } },
+  },
   { eval: { cp: -120 }, bestUci: 'g1f3' },
   { eval: { cp: -120 }, bestUci: 'g7g6', pv: ['g7g6', 'h5f3'] },
   { eval: { mate: 1 }, bestUci: 'h5f7', pv: ['h5f7'] },
@@ -24,16 +28,16 @@ describe('reviewGame', () => {
       '1. e4 best',
       '1... e5 best',
       '2. Qh5 inaccuracy',
-      '2... Nc6 best',
-      '3. Bc4 good',
+      '2... Nc6 great',
+      '3. Bc4 excellent',
       '3... Nf6 blunder',
       '4. Qxf7# best',
     ]);
   });
 
   it('counts labels per player and gives both accuracies', () => {
-    expect(r.white.counts).toMatchObject({ best: 2, good: 1, inaccuracy: 1, blunder: 0 });
-    expect(r.black.counts).toMatchObject({ best: 2, blunder: 1 });
+    expect(r.white.counts).toMatchObject({ best: 2, excellent: 1, inaccuracy: 1, blunder: 0 });
+    expect(r.black.counts).toMatchObject({ best: 1, great: 1, blunder: 1 });
     expect(r.white.accuracy).toBeGreaterThan(r.black.accuracy!);
   });
 
@@ -66,5 +70,39 @@ describe('aboutOpponent', () => {
     expect(
       aboutOpponent('In the line you end up 3 points worse off than after your move.', 'x'),
     ).toBe('In the line they end up 3 points worse off than after their move.');
+  });
+});
+
+describe('isSacrifice', () => {
+  // 1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6, White to move.
+  const FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
+
+  it('is a piece left where it can be taken for less, or for free', () => {
+    expect(isSacrifice(FEN, 'c4f7')).toBe(true);
+  });
+
+  it('is not a quiet move or a pawn move', () => {
+    expect(isSacrifice(FEN, 'd1e2')).toBe(false);
+    expect(isSacrifice(FEN, 'd2d4')).toBe(false);
+    expect(isSacrifice(FEN, 'c4b5')).toBe(false);
+  });
+});
+
+describe('great moves', () => {
+  it('are not given for taking back a piece that was just taken', () => {
+    // 1. e4 d5 2. exd5 Qxd5: the queen takes back on d5.
+    const plies = pliesFromPgn('1. e4 d5 2. exd5 Qxd5 *');
+    const pos = (bestUci: string | null): ReviewPosition => ({
+      eval: { cp: 0 },
+      bestUci,
+    });
+    const r = reviewGame(plies, [
+      pos('e2e4'),
+      pos('d7d5'),
+      pos('e4d5'),
+      { eval: { cp: 0 }, bestUci: 'd8d5', second: { uci: 'g8f6', eval: { cp: 300 } } },
+      pos(null),
+    ]);
+    expect(r.moves[3]!.label).toBe('best');
   });
 });

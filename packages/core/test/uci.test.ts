@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseBestMove, parseInfo, toWhiteView } from '../src/uci';
+import { parseBestMove, parseInfo, parseInfoAnyLine, toWhiteView } from '../src/uci';
 
 describe('parseInfo', () => {
   it('reads depth, cp score and the whole pv', () => {
@@ -54,5 +54,16 @@ describe('toWhiteView', () => {
   it('flips the score when Black is to move', () => {
     expect(toWhiteView({ cp: 50 }, '8/8/8/8/8/8/8/K6k b - - 0 1')).toEqual({ cp: -50 });
     expect(toWhiteView({ mate: 3 }, '8/8/8/8/8/8/8/K6k b - - 0 1')).toEqual({ mate: -3 });
+  });
+});
+
+describe('parseInfoAnyLine', () => {
+  it('keeps the second line in MultiPV mode, with its rank', () => {
+    expect(parseInfoAnyLine('info depth 10 multipv 2 score cp 20 pv d2d4')).toEqual({
+      depth: 10,
+      score: { cp: 20 },
+      pv: ['d2d4'],
+      multipv: 2,
+    });
   });
 });

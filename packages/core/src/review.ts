@@ -11,13 +11,24 @@ import type { PositionAnalysis } from './mistakes';
  * costs nothing to open. The error labels come from classifyMove, the same rule that
  * fills the Mistakes page, so the two pages never disagree.
  */
-
 export type MoveLabel =
-  'best' | 'good' | 'forced' | 'inaccuracy' | 'mistake' | 'blunder' | 'missed_win';
+  | 'brilliant'
+  | 'great'
+  | 'best'
+  | 'excellent'
+  | 'good'
+  | 'forced'
+  | 'inaccuracy'
+  | 'mistake'
+  | 'blunder'
+  | 'missed_win';
 
 /** In review order: good news first. */
 export const MOVE_LABELS: MoveLabel[] = [
+  'brilliant',
+  'great',
   'best',
+  'excellent',
   'good',
   'forced',
   'inaccuracy',
@@ -27,7 +38,10 @@ export const MOVE_LABELS: MoveLabel[] = [
 ];
 
 export const MOVE_LABEL_TEXT: Record<MoveLabel, string> = {
+  brilliant: 'Brilliant',
+  great: 'Great',
   best: 'Best',
+  excellent: 'Excellent',
   good: 'Good',
   forced: 'Only legal move',
   inaccuracy: 'Inaccuracy',
@@ -94,8 +108,61 @@ function emptyCounts(): Record<MoveLabel, number> {
   return Object.fromEntries(MOVE_LABELS.map((l) => [l, 0])) as Record<MoveLabel, number>;
 }
 
+/**
+ * A review position: the analysis before a move, plus the engine's second-best move when
+ * the review ran with MultiPV 2 (decision D-052).
+ */
+export type ReviewPosition = PositionAnalysis & {
+  second?: { uci: string; eval: Eval } | null;
+};
+
+/** Thresholds in points of win chance, for the mover. */
+export const EXCELLENT_DROP = 2;
+/** Great: every other move is at least this much worse than the one played. */
+export const GREAT_GAP = 20;
+
+const PIECE_VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+/** The mover's view, in centipawns. "mate 0" means the side to move is mated. */
+function cpFor(e: Eval, mover: Color, sideToMoveIsMover: boolean): number {
+  if (e.mate === 0) return sideToMoveIsMover ? -10_000 : 10_000;
+  return forColor(toCentipawns(e), mover);
+}
+
+/**
+ * A sacrifice: the move leaves a knight, bishop, rook or queen where the opponent can take
+ * it and come out ahead, either with a cheaper piece or because nothing defends it. A
+ * capture of something worth as much is a trade, not a sacrifice.
+ */
+export function isSacrifice(fenBefore: string, uci: string): boolean {
+  const chess = new Chess(fenBefore);
+  const from = uci.slice(0, 2);
+  const to = uci.slice(2, 4);
+  const piece = chess.get(from as never);
+  if (!piece || piece.type === 'p' || piece.type === 'k') return false;
+  const captured = chess.get(to as never);
+  try {
+    chess.move({ from, to, promotion: uci[4] ?? 'q' });
+  } catch {
+    return false;
+  }
+  const value = PIECE_VALUE[uci[4] ?? piece.type]!;
+  if (captured && PIECE_VALUE[captured.type]! >= value) return false;
+  const them = piece.color === 'w' ? 'b' : 'w';
+  const attackers = chess.attackers(to as never, them);
+  if (!attackers.length) return false;
+  const cheapest = Math.min(...attackers.map((sq) => PIECE_VALUE[chess.get(sq)!.type]!));
+  const defended = chess.isAttacked(to as never, piece.color);
+  return cheapest < value || !defended;
+}
+
 /** Labels one move. Error labels follow classifyMove; inaccuracy adds Lichess's 10 points. */
-function labelMove(p: GamePly, before: PositionAnalysis, after: PositionAnalysis): MoveLabel {
+function labelMove(
+  p: GamePly,
+  before: ReviewPosition,
+  after: PositionAnalysis,
+  previous: GamePly | undefined,
+): MoveLabel {
   if (new Chess(p.fenBefore).moves().length === 1) return 'forced';
   if (!before.bestUci) return 'good';
   const c = classifyMove({
@@ -106,20 +173,42 @@ function labelMove(p: GamePly, before: PositionAnalysis, after: PositionAnalysis
     bestUci: before.bestUci,
   });
   if (c) return c.kind;
-  if (p.uci === before.bestUci) return 'best';
-  // Same "already decided" rule as classifyMove: no inaccuracies in a won or lost game.
   const mover = moverOf(p.ply);
-  const cpBefore = before.eval.mate === 0 ? 0 : forColor(toCentipawns(before.eval), mover);
-  const cpAfter =
-    after.eval.mate === 0 ? DECIDED_CP * 10 : forColor(toCentipawns(after.eval), mover);
+  const cpBefore = cpFor(before.eval, mover, true);
+  const cpAfter = cpFor(after.eval, mover, false);
+  const winBefore = winPercent(cpBefore);
+  const winAfter = winPercent(cpAfter);
+
+  if (p.uci === before.bestUci) {
+    // Brilliant and great need the second-best line, which only the review analysis has.
+    const second = before.second;
+    // Taking back a piece that was just taken is obvious, however much better it is.
+    const recapture =
+      !!previous &&
+      p.san.includes('x') &&
+      previous.san.includes('x') &&
+      previous.uci.slice(2, 4) === p.uci.slice(2, 4);
+    if (second && !recapture && cpBefore > -DECIDED_CP && cpBefore < DECIDED_CP) {
+      const gap = winBefore - winPercent(cpFor(second.eval, mover, true));
+      if (gap >= GREAT_GAP / 2 && winAfter >= 45 && isSacrifice(p.fenBefore, p.uci))
+        return 'brilliant';
+      if (gap >= GREAT_GAP) return 'great';
+    }
+    return 'best';
+  }
+  // Same "already decided" rule as classifyMove: no inaccuracies in a won or lost game.
   if (cpBefore <= -DECIDED_CP) return 'good';
   if (cpBefore >= DECIDED_CP && cpAfter >= DECIDED_CP / 2) return 'good';
-  const drop = winPercent(cpBefore) - winPercent(cpAfter);
-  return drop >= INACCURACY_DROP ? 'inaccuracy' : 'good';
+  const drop = winBefore - winAfter;
+  if (drop >= INACCURACY_DROP) return 'inaccuracy';
+  return drop < EXCELLENT_DROP ? 'excellent' : 'good';
 }
 
 const SEVERITY: Record<MoveLabel, number> = {
+  brilliant: 0,
+  great: 0,
   best: 0,
+  excellent: 0,
   good: 0,
   forced: 0,
   inaccuracy: 1,
@@ -132,7 +221,7 @@ const SEVERITY: Record<MoveLabel, number> = {
  * Reviews a whole game. `positions[i]` is the analysis before ply i, so there is one more
  * position than plies.
  */
-export function reviewGame(plies: GamePly[], positions: PositionAnalysis[]): GameReview {
+export function reviewGame(plies: GamePly[], positions: ReviewPosition[]): GameReview {
   if (positions.length !== plies.length + 1) {
     throw new Error(`Need ${plies.length + 1} analyzed positions, got ${positions.length}`);
   }
@@ -147,7 +236,7 @@ export function reviewGame(plies: GamePly[], positions: PositionAnalysis[]): Gam
     const wAfter = whiteWin(after.eval, color !== 'white');
     const winBefore = color === 'white' ? wBefore : 100 - wBefore;
     const winAfter = color === 'white' ? wAfter : 100 - wAfter;
-    const label = labelMove(p, before, after);
+    const label = labelMove(p, before, after, plies[p.ply - 1]);
     (color === 'white' ? white : black).counts[label]++;
     const fullMove = Math.floor(p.ply / 2) + 1;
     return {
