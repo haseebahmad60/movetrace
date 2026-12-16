@@ -1,18 +1,18 @@
-# 14. Deployment: Cloudflare Pages, Render, Neon and Docker
+# 14. Deployment: Cloudflare Pages, Vercel, Neon and Docker
 
 ## What it does
 
 Puts Movetrace on the internet for free:
 
 - **Cloudflare Pages** serves the web app (HTML, JS, the Stockfish WASM file) and runs a small proxy for `/api`.
-- **Render** runs the Fastify API.
+- **Vercel** runs the Fastify API as a function (decision D-031). Until Dec 16, 2026 this was Render; Render now asks for a card even on its free plan.
 - **Neon** hosts PostgreSQL.
 
 ## How a request travels
 
 1. The browser opens `https://movetrace.pages.dev`. Pages sends the files with the COOP/COEP headers from `apps/web/public/_headers`, which Stockfish's multi-threading needs.
 2. The app calls `/api/sync/games` on the same address.
-3. The Pages Function in `apps/web/functions/api/[[path]].ts` catches every `/api/*` path and forwards the request to `API_ORIGIN` (the Render address). It adds `x-client-ip` and `x-proxy-secret` (decision D-024).
+3. The Pages Function in `apps/web/functions/api/[[path]].ts` catches every `/api/*` path and forwards the request to `API_ORIGIN` (the Vercel address). It adds `x-client-ip` and `x-proxy-secret` (decision D-024).
 4. The API checks the Origin header, the session cookie and the rate limit, talks to Neon, and answers.
 5. The answer, including any `Set-Cookie`, goes back through the Function to the browser. To the browser, the cookie comes from pages.dev, so it is first-party.
 
@@ -23,7 +23,15 @@ Puts Movetrace on the internet for free:
 1. Create a project. Neon makes a `main` branch; add a `dev` branch for local work.
 2. On the `main` branch, click Connect and copy the connection string. That is production's `DATABASE_URL`.
 
-### 2. Render (API)
+### 2. Vercel (API)
+
+1. Add New > Project, import the repo. **Root directory: `apps/api`**. Framework preset: Other. `apps/api/vercel.json` sets the install and build commands, so leave those as they are.
+2. Environment variables: `DATABASE_URL` (the Neon string), `COOKIE_SECURE=true`, `ALLOWED_ORIGINS` (the Pages address), `PROXY_SECRET` (a long random string).
+3. Deploy. Check `https://<project>.vercel.app/health`.
+
+How it works: Vercel doesn't run `server.ts` with `app.listen()`. It calls the function in `apps/api/api/index.js`, which re-exports `dist/vercel.js` (built from `src/vercel.ts`). The first request on a new instance builds the app and runs the migrations; later requests reuse it. `vercel.json` rewrites every path to that one function, so Fastify still sees `/api/auth/login` and routes it as usual.
+
+### 2b. Render (API, the old way)
 
 1. New > Web Service (or New > Blueprint, which reads `render.yaml`). Pick the repo, the free instance.
 2. Build command: `corepack enable && pnpm install --frozen-lockfile && pnpm --filter @movetrace/api build`. Start command: `node apps/api/dist/server.js`. Health check path: `/health`.
@@ -39,7 +47,7 @@ Puts Movetrace on the internet for free:
 
 1. Workers & Pages > Create > Pages > Connect to Git, pick the repo.
 2. Framework preset: None. **Root directory: `apps/web`**. Build command: `pnpm build`. Output directory: `dist`.
-3. Variables: `NODE_VERSION=24`, `API_ORIGIN` = the Render address, `PROXY_SECRET` = the same value as on Render (mark it encrypted).
+3. Variables: `NODE_VERSION=24`, `API_ORIGIN` = the API address (Vercel), `PROXY_SECRET` = the same value as on the API (mark it encrypted).
 4. Deploy, open the pages.dev address, and check that `crossOriginIsolated` is `true` in the browser console.
 
 Why root directory `apps/web`: Pages looks for a `functions/` folder in the root directory. With the repo root as the root directory, the proxy would not be deployed and every `/api` call would return the app's HTML instead.
@@ -48,10 +56,11 @@ Why root directory `apps/web`: Pages looks for a `functions/` folder in the root
 
 1. `apps/web/public/_headers`
 2. `apps/web/functions/api/[[path]].ts`
-3. `render.yaml`
-4. `apps/api/src/config.ts`: every environment variable, checked at startup
-5. `apps/api/src/server.ts`: migrate, then listen
-6. `apps/api/Dockerfile`, `compose.yaml`, `.dockerignore`
+3. `apps/api/vercel.json`, `apps/api/api/index.js`, `apps/api/src/vercel.ts`
+4. `render.yaml`
+5. `apps/api/src/config.ts`: every environment variable, checked at startup
+6. `apps/api/src/server.ts`: migrate, then listen
+7. `apps/api/Dockerfile`, `compose.yaml`, `.dockerignore`
 
 ## Docker
 
@@ -65,7 +74,7 @@ Not needed to deploy, but the plan asks for it, and it's how many companies ship
 
 ## Behind the scenes
 
-- **Free tier sleep:** Render's free service stops after about 15 minutes without traffic. The first request after that waits 30 to 60 seconds while it starts. Analysis and puzzles don't need the API, so the app still feels fast; only login and sync wait.
+- **Cold starts:** a Vercel function that hasn't run for a while needs a second or two to start (build the app, check migrations). Much faster than Render's free tier, where the service stops after about 15 minutes without traffic. The first request after that waits 30 to 60 seconds while it starts. Analysis and puzzles don't need the API, so the app still feels fast; only login and sync wait.
 - **Secrets** live in the dashboards and in git-ignored `.env` files. `render.yaml` and `.env.example` only name them.
 - **Migrations on start:** simple and safe for one server. With many servers starting together, you would run migrations as a separate release step instead.
 

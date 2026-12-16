@@ -183,3 +183,10 @@ One entry per technical decision: what we chose, why, and what else we looked at
 **Chose:** A day is the user's local calendar day (from the browser). The streak counts days in a row with the daily goal met; today counts as "in progress" until it ends. No leaderboards, coins or lives.
 **Why:** A streak that breaks at 5 AM because of UTC feels wrong. Leaderboards need other users' data and reward grinding; the aim is a daily habit on your own mistakes.
 **Considered:** UTC days (simpler, but wrong for Pakistan at +5); counting any solved puzzle as an active day (too easy to keep without practicing).
+
+## D-031: The API runs on Vercel's free plan instead of Render
+
+**Chose:** Deploy `apps/api` as one Vercel Function. `apps/api/src/vercel.ts` builds the Fastify app once per instance (migrations included) and hands each request to it; `apps/api/api/index.js` re-exports the bundle; `apps/api/vercel.json` sends every path to that function and pins it to `pdx1`, near Neon's `us-west-2`. `server.ts` and `render.yaml` stay for local runs, Docker and a possible move back.
+**Why:** On Dec 16, 2026 Render asked for a credit card before creating even a $0 service, through both its API and its dashboard. Haseeb chose a host that needs no card. Vercel's Hobby plan is free, needs no card, and supports Fastify; he already had an account.
+**Considered:** Adding a card on Render (Haseeb said no); rewriting the API for Cloudflare Workers (Fastify and `pg` need Node, so a big rewrite); Koyeb and Fly.io (card required too).
+**Trade-off:** No background timer in a function, so expired sessions are no longer deleted daily; they are still rejected when used, because `userForToken` checks the expiry.
