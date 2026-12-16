@@ -52,6 +52,12 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
     'aria-current',
     'step',
   );
+  // The live engine: an eval bar beside the board and the best line in chess notation.
+  await expect(detail.getByTestId('engine-score')).toHaveText(/^(\+|-)?(\d+\.\d|#\d+|-#\d+)$/, {
+    timeout: 30_000,
+  });
+  await expect(detail.getByTestId('engine-pv')).toHaveText(/^\d+\.(\.\.)? [KQRBNa-h]/);
+  await expect(detail.getByRole('meter', { name: /Evaluation bar/ })).toBeVisible();
 
   // A filter on the page becomes a practice session with only those puzzles.
   await main.getByLabel('Kind').selectOption('blunder');

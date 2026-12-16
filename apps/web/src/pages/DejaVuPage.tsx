@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { filterGames, type DejaVuFilter, type RepeatedPattern } from '@movetrace/core';
 import { Board } from '../components/Board';
+import { EngineView } from '../components/EngineView';
 import { go } from '../nav';
 import { Chess } from 'chess.js';
 import {
@@ -312,7 +313,9 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
           </div>
           {selected && (
             <div className="puzzle-side">
-              <Board fen={selected.exampleFen} orientation={selected.color} />
+              <EngineView fen={selected.exampleFen} orientation={selected.color}>
+                <Board fen={selected.exampleFen} orientation={selected.color} />
+              </EngineView>
               <p className="muted">
                 {tab === 'structures'
                   ? 'One game where this pawn structure appeared.'

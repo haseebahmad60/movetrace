@@ -25,3 +25,4 @@ export * from './conversion';
 export * from './trends';
 export * from './opening-report';
 export * from './session';
+export * from './live-eval';

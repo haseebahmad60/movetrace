@@ -56,6 +56,30 @@ const fast = { initTimeoutMs: 100, moveTimeoutMs: 100 };
 const FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 describe('Engine', () => {
+  it('reports each depth while it searches, for the live view', async () => {
+    const e = new Engine({ ...fast, createWorker: () => new FakeWorker('ok') });
+    const seen: { depth: number; pv: string[] }[] = [];
+    const r = await e.analyze(FEN, 10, (p) => seen.push({ depth: p.depth, pv: p.pv }));
+    expect(seen).toEqual([{ depth: 10, pv: ['e2e4', 'e7e5', 'g1f3'] }]);
+    expect(r.bestUci).toBe('e2e4');
+    e.terminate();
+  });
+
+  it('passes stop on to the worker', async () => {
+    const w = new FakeWorker('hang-on-go');
+    const sent: string[] = [];
+    const post = w.postMessage.bind(w);
+    w.postMessage = (c: string) => {
+      sent.push(c);
+      post(c);
+    };
+    const e = new Engine({ ...fast, createWorker: () => w });
+    await e.whenReady();
+    e.stop();
+    expect(sent).toContain('stop');
+    e.terminate();
+  });
+
   it('analyzes and keeps the principal variation', async () => {
     const e = new Engine({ ...fast, createWorker: () => new FakeWorker('ok') });
     const r = await e.analyze(FEN, 10);

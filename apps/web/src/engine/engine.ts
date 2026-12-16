@@ -176,7 +176,15 @@ export class Engine {
     );
   }
 
-  analyze(fen: string, depth: number): Promise<EngineResult> {
+  /**
+   * `onInfo` is called with every new depth while the engine searches, so a live view can
+   * show the line deepening, the way Lichess does.
+   */
+  analyze(
+    fen: string,
+    depth: number,
+    onInfo?: (partial: EngineResult & { depth: number }) => void,
+  ): Promise<EngineResult> {
     return this.enqueue(() =>
       this.guarded<EngineResult>(this.moveTimeoutMs, 'analysis', (resolve) => {
         let last: Eval | null = null;
@@ -186,6 +194,13 @@ export class Engine {
           if (info) {
             last = info.score;
             if (info.pv.length) pv = info.pv;
+            if (onInfo && info.pv.length)
+              onInfo({
+                eval: toWhiteView(info.score, fen),
+                bestUci: info.pv[0]!,
+                pv: info.pv.slice(0, LINE_LENGTH),
+                depth: info.depth,
+              });
           }
           const best = parseBestMove(line);
           if (best === undefined) return;
@@ -201,6 +216,14 @@ export class Engine {
         this.worker.postMessage(`go depth ${depth}`);
       }),
     );
+  }
+
+  /**
+   * Asks the engine to stop the current search early. Stockfish then answers "bestmove"
+   * with what it has, so the waiting analyze() resolves at once.
+   */
+  stop() {
+    if (!this.deadReason) this.worker.postMessage('stop');
   }
 
   private enqueue<T>(job: () => Promise<T>): Promise<T> {

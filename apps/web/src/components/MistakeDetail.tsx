@@ -4,6 +4,7 @@ import type { StoredMistake } from '../db';
 import { ensureLines, hasLines } from '../explain';
 import { hrefFor } from '../nav';
 import { Board } from './Board';
+import { EngineView } from './EngineView';
 
 type LineId = 'played' | 'best';
 
@@ -90,17 +91,19 @@ export function MistakeDetail({
         onKeyDown={onKey}
         aria-label="Move replay. Use the arrow keys to step through the moves."
       >
-        <Board
-          fen={fen}
-          orientation={orientation}
-          arrows={arrows}
-          lastMove={at < 0 ? null : steps[at]!.uci}
-          label={
-            at < 0
-              ? `Position before your move. Red arrow: your move ${e.played?.san ?? ''}. Green arrow: the better move ${e.best?.san ?? ''}.`
-              : `After ${steps[at]!.label} ${steps[at]!.san}`
-          }
-        />
+        <EngineView fen={fen} orientation={orientation}>
+          <Board
+            fen={fen}
+            orientation={orientation}
+            arrows={arrows}
+            lastMove={at < 0 ? null : steps[at]!.uci}
+            label={
+              at < 0
+                ? `Position before your move. Red arrow: your move ${e.played?.san ?? ''}. Green arrow: the better move ${e.best?.san ?? ''}.`
+                : `After ${steps[at]!.label} ${steps[at]!.san}`
+            }
+          />
+        </EngineView>
         <div className="replay-tabs" role="group" aria-label="Which line to show">
           <button
             type="button"
