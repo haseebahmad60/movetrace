@@ -92,6 +92,9 @@ PGlite, which is real Postgres compiled to WASM. Each test file gets a fresh in-
 **Q: How did you add new tactic tags without breaking existing data?**
 Tags are rows in a lookup table, linked to mistakes through `mistake_tags`. Migration 0004 only inserts five new rows with `ON CONFLICT (name) DO NOTHING`. Old rows and old clients are untouched, and an API test checks the seeded list matches `MOTIFS` in core.
 
+**Q: How does import avoid overwriting or duplicating data?**
+`applyImport` in apps/web/src/backup.ts. Every table has a natural key (game id, mistake id, puzzle id, setting key; attempts use puzzle id plus time). 'Add' writes only rows whose key is not present; 'replace' overwrites same-key rows after a confirm; attempts are never written twice. `planImport` shows the counts first. Everything happens in one Dexie transaction, so a failure changes nothing.
+
 ## API design
 
 **Q: How do you handle configuration and secrets?**
@@ -157,6 +160,9 @@ chessground accepts click-from, click-to. The test takes the board's bounding bo
 
 **Q: How do you test that a crashed Web Worker doesn't hang the app?**
 The engine takes a worker factory, so tests pass a fake worker that answers UCI commands, stays silent, hangs on `go`, or fires `onerror`. With short timeouts the tests check that every promise settles, a new engine is started, and the game is retried or marked failed. `apps/web/test/engine.test.ts`.
+
+**Q: How do you debug a test that fails only in CI?**
+Keep a Playwright trace on failure in CI (`trace: 'retain-on-failure'`), upload test-results as an artifact, then read the actions, DOM snapshots and screencast. Here it showed the clicks were in the right place but the page had shifted, which pointed at chessground's cached bounds.
 
 ## Performance
 
@@ -233,6 +239,12 @@ A session is a `MistakeFilter` plus a length, kept in the URL (`#/puzzles?sessio
 **Q: Where do opening names come from, and why not your own table?**
 From the ECOUrl header Chess.com writes in each PGN (`openingFamily` in core). It matches what the player sees on Chess.com and nothing is guessed. Games without a name are left out, and the Openings page says how many.
 
+**Q: How did you make the app work on phones?**
+A Menu button below 76rem (aria-expanded, aria-controls), tables inside horizontal scroll boxes, a board that takes min(480px, 100%), 44px touch targets on coarse pointers, and less padding. Checked with Playwright screenshots at 390x844.
+
+**Q: How is the dark theme built?**
+Every color is a CSS variable; `:root[data-theme='dark']` overrides them. theme.ts sets data-theme before React renders, from localStorage, so there is no flash. 'Same as my device' follows prefers-color-scheme live.
+
 ## Gamification
 
 **Q: How did you design the gamification data?**
@@ -259,6 +271,9 @@ During the 100-game benchmark the live "mistakes found" counter went down (3, th
 
 **Q: Why did the end-to-end test fail after adding the session cards?**
 The cards loaded their counts after the page rendered and pushed the board down, then off screen. Playwright clicked where the board had been. The fix was product-level too: the cards render at once with 'Counting...' and sit below the board, so the puzzle stays first and nothing moves.
+
+**Q: Puzzle moves sometimes did nothing on CI but always worked locally. What was it?**
+chessground caches the board's screen position and clears it only on scroll or resize. On CI's Linux fonts the header wrapped after the puzzle-count badge loaded, which pushed the board down without a scroll or resize, so clicks mapped to the wrong squares. Found by downloading the Playwright trace: the clicks hit the right pixels but nothing was selected. Fix: Board.tsx clears the cache on every press, in the capture phase. A test that shifts the board 90px failed before and passes after.
 
 ## What would you do differently
 

@@ -8,6 +8,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Argon2id**: The recommended variant of argon2, resistant to both GPU cracking and side-channel attacks.
 
+**aria-expanded**: Tells screen readers whether a button's menu or panel is open.
+
 **Async generator**: A function written `async function*` that hands back values one at a time with `yield`, waiting between them. Our importer yields one month of games at a time.
 
 **Authentication vs authorization**: Authentication answers "who are you?" (login). Authorization answers "are you allowed to touch this?" (ownership checks on every query).
@@ -18,7 +20,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Backoff (exponential)**: After a failed request, wait before retrying, and double the wait each time (1 s, 2 s, 4 s...). Stops a client from hammering a busy server.
 
+**Backup format version**: A number in an exported file that says how it is structured, so a newer app can still read older files and refuse files it doesn't understand.
+
 **Bundler**: A tool (Vite, tsup, esbuild) that follows your imports and combines many source files into a few output files a browser or Node can run.
+
+**Capture phase**: The first half of a DOM event's trip: from the window down to the target. A listener with capture: true runs before listeners on inner elements.
 
 **Centipawn**: One hundredth of a pawn. How engines express an advantage: +150 means White is up the equivalent of 1.5 pawns.
 
@@ -45,6 +51,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **CORS (cross-origin resource sharing)**: Browser rule that a page may only read responses from another site if that site allows it with an `Access-Control-Allow-Origin` header. Chess.com's API allows everyone.
 
 **CSRF (cross-site request forgery)**: An attack where another website makes your browser send a request to our API, and the browser attaches your login cookie automatically. Defended with SameSite cookies and checks on the request origin.
+
+**CSS variable**: A value like --bg: #faf8f4 set once and used with var(--bg). Changing the variables on <html> retheme the whole page.
 
 **Cubic time (O(n³))**: Work that grows with the cube of the input. 10 times more puzzles means 1,000 times slower. The old puzzle shuffle was like this.
 
@@ -199,6 +207,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Single-flight**: Making sure only one copy of an operation runs at a time; callers that arrive meanwhile share its result. `syncNow` is single-flight so two syncs never send the same rows at once.
 
 **Skewer**: The reverse of a pin: a valuable piece is attacked, and when it moves, a piece behind it on the same line is captured.
+
+**Skip link**: A link at the very top, visible on keyboard focus, that jumps past the navigation to the main content.
 
 **SM-2**: The spaced repetition algorithm behind Anki. Each item has an interval and an "ease"; success multiplies the interval, failure resets it.
 

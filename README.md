@@ -10,11 +10,14 @@ Status: live at https://movetrace-54w.pages.dev. See [docs/progress.md](docs/pro
 
 1. **Import** games from one or more Chess.com accounts, filtered by time control and date. Requests go one at a time, so Chess.com's rate limits are respected.
 2. **Analyze** every position with Stockfish (compiled to WebAssembly) in a pool of Web Workers, on your own device. A move is a mistake when it drops your win chance by 20 points, a blunder at 30, and a missed win when you throw away a winning position. Positions that are already decided are skipped.
-3. **Tag** each mistake with the game phase, your clock time, and motifs: hanging piece, fork, missed mate, back rank.
+3. **Explain** each mistake with the engine's own line: what the reply wins, what the better move does, replayable move by move. Tactics (hanging piece, fork, missed mate, back rank, pin, skewer, discovered attack, removing the defender, deflection) are named only when the line proves them. Every mistake is also tagged with the game phase and your clock time.
 4. **Puzzles** are made from your own mistakes, weighted by how bad they were. Shuffled (never two from the same game within 10 puzzles) or grouped by game. Puzzles from winning positions continue for up to 3 moves, with the engine replying. Mistakes in positions you keep reaching come up twice as often. Spaced repetition brings each one back after 1 day, 3 days, then longer, and retires it after 4 solves in a row. Any move that keeps the result is accepted, not only the engine's first choice.
-5. **Deja vu** lists positions and pawn structures you have reached in 3 or more games, with your score in them.
-6. **Progress**: XP for every puzzle, levels, a daily goal with a streak, and 13 achievements. All of it is computed from your puzzle history.
+5. **Deja vu** lists positions and pawn structures you have reached in 3 or more games, with your score in them, how many of those games went wrong there, and the same wrong move if you keep repeating it. One click practices that position.
+   **Openings** shows your results, accuracy and missed tactics per opening (names from Chess.com).
+   **Training sessions**: daily review, your top tactical weakness, recent mistakes, time pressure, deja vu and blunder recovery, each with a summary and a suggestion at the end.
+6. **Progress**: "Are you improving?" compares your last 10 games with the 10 before, per time control and at the same engine depth, and says "no clear change" when the difference is within normal swings. Also XP for every puzzle, levels, a daily goal with a streak, and 13 achievements. All of it is computed from your puzzle history.
 7. **Accounts** are optional. With one, your mistakes and puzzle progress sync to the server by themselves, a few seconds after each change and again when you come back online, and come back on another device. A sync item leaves the browser's queue only after the server confirms it stored it. Every puzzle attempt is logged.
+8. **Your data**: export everything as a versioned JSON backup and import it on another browser. Import shows what it would add and never overwrites without asking. Light and dark themes; works on phones.
 
 ## Architecture
 

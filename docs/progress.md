@@ -122,6 +122,15 @@ Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He al
 - Not done: opening trends over time and per-pattern progress over time (the sample per opening or pattern is usually too small for an honest trend).
 - Tests: core 206 (trends, opening report, sessions, pattern mistakes, new filter fields); e2e covers the trend card, Openings and a session summary.
 
+### Phase 4: polish (done)
+
+- Menu button on narrow screens, skip link, scoped table headers, keyboard-reachable deja vu rows, scrolling tables, 44 px touch targets (D-047).
+- Dark theme through CSS variables, per-device choice in Settings (D-046).
+- Backup export/import with validation, a preview of what changes, and no silent overwrites (D-045). Settings explains what syncs and what stays local.
+- Accuracy honesty: the engine and depth are named on the Games table and the trend card.
+- Bug found by CI and fixed: board clicks missed after the layout shifted (chessground's cached bounds). Reproduced with a Playwright test first.
+- Tests: web 31 (11 backup tests), e2e 5 (backup round trip and dark theme added).
+
 ## Next
 
 1. Once Render and Pages exist: set the variables from docs/learn/14-deployment.md, open the pages.dev address, and run through the demo steps in the README. Migration 0002 runs by itself on start.
