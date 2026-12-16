@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Puzzle } from '@movetrace/core';
+import { describeFilter, isEmptyFilter, type MistakeFilter, type Puzzle } from '@movetrace/core';
 import { Board } from '../components/Board';
 import { db } from '../db';
 import { go } from '../nav';
@@ -10,7 +10,6 @@ import {
   play,
   recordAttempt,
   type LineStep,
-  type PuzzleFocus,
   type PuzzleOrder,
 } from '../puzzles';
 import { flushSync } from '../sync';
@@ -28,13 +27,17 @@ const KIND_LABEL = {
 };
 
 export interface PuzzlesPageProps {
-  focus?: PuzzleFocus | null;
-  onClearFocus?: () => void;
+  /** Practice only these mistakes (a weak spot, a tactic, a deja vu pattern, a game). */
+  filter?: MistakeFilter;
+  onClearFilter?: () => void;
 }
 
 const firstStep = (p: Puzzle): LineStep => ({ fen: p.fen, ply: p.ply, bestUci: p.solutionUci });
 
-export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
+const NO_FILTER: MistakeFilter = {};
+
+export function PuzzlesPage({ filter = NO_FILTER, onClearFilter }: PuzzlesPageProps) {
+  const focus = !isEmptyFilter(filter);
   const [order, setOrder] = useState<PuzzleOrder>('shuffled');
   const [queue, setQueue] = useState<Puzzle[] | null>(null);
   const [index, setIndex] = useState(0);
@@ -57,7 +60,7 @@ export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
 
   useEffect(() => {
     let cancelled = false;
-    void loadPuzzleQueue(order, focus).then((q) => {
+    void loadPuzzleQueue(order, filter).then((q) => {
       if (cancelled) return;
       setQueue(q);
       setIndex(0);
@@ -71,7 +74,7 @@ export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
     return () => {
       cancelled = true;
     };
-  }, [order, focus]);
+  }, [order, filter]);
 
   useEffect(() => {
     if (!puzzle) return;
@@ -163,8 +166,8 @@ export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
       <h1>Puzzles</h1>
       {focus && (
         <p className="card">
-          Practicing one deja vu pattern: {queue.length} puzzles.{' '}
-          <button type="button" className="nav-link" onClick={onClearFocus}>
+          Practicing {describeFilter(filter)}: {queue.length} puzzles.{' '}
+          <button type="button" className="nav-link" onClick={onClearFilter}>
             Back to all puzzles
           </button>
         </p>

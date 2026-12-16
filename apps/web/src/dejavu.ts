@@ -28,7 +28,7 @@ export interface DejaVuData {
 
 /** The deja vu key of a mistake, in the same "color|key" form as the patterns. */
 export function mistakeKey(
-  m: StoredMistake,
+  m: Pick<StoredMistake, 'gameId' | 'positionKey' | 'structureKey'>,
   kind: PatternKind,
   colorOf: DejaVuData['colorOf'],
 ): string | null {

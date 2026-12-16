@@ -15,7 +15,11 @@ export interface BoardProps {
   onMove?: (uci: string) => void;
   /** Arrow to draw, in UCI ("e2e4"), for showing the answer. */
   arrow?: string | null;
+  /** More arrows, each with a brush: green for good moves, red for threats. */
+  arrows?: { uci: string; brush: 'green' | 'red' | 'yellow' }[];
   lastMove?: string | null;
+  /** Read by screen readers, since the board itself is a picture. */
+  label?: string;
 }
 
 /** Legal destinations for every piece, in the Map form chessground wants. */
@@ -38,7 +42,7 @@ function legalDests(fen: string): Map<Key, Key[]> {
  * chessground is not a React library: it draws into a DOM element we give it.
  * So we create it once in an effect, and push new props into it with api.set().
  */
-export function Board({ fen, orientation, onMove, arrow, lastMove }: BoardProps) {
+export function Board({ fen, orientation, onMove, arrow, arrows, lastMove, label }: BoardProps) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
 
@@ -75,12 +79,24 @@ export function Board({ fen, orientation, onMove, arrow, lastMove }: BoardProps)
           }
         : { color: undefined, dests: new Map() },
       drawable: {
-        autoShapes: arrow
-          ? [{ orig: arrow.slice(0, 2) as Key, dest: arrow.slice(2, 4) as Key, brush: 'green' }]
-          : [],
+        autoShapes: [...(arrow ? [{ uci: arrow, brush: 'green' }] : []), ...(arrows ?? [])].map(
+          (a) => ({
+            orig: a.uci.slice(0, 2) as Key,
+            dest: a.uci.slice(2, 4) as Key,
+            brush: a.brush,
+          }),
+        ),
       },
     });
-  }, [fen, orientation, onMove, arrow, lastMove]);
+  }, [fen, orientation, onMove, arrow, arrows, lastMove]);
 
-  return <div className="board-wrap" ref={el} />;
+  return (
+    <div
+      className="board-wrap"
+      ref={el}
+      // A board you only look at is a picture; one you play on is left as a region.
+      role={onMove ? 'region' : 'img'}
+      aria-label={label ?? `Chess board, position ${fen}`}
+    />
+  );
 }

@@ -13,7 +13,7 @@ import { MistakesPage } from './pages/MistakesPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ProgressPage } from './pages/ProgressPage';
 import { PuzzlesPage } from './pages/PuzzlesPage';
-import type { PuzzleFocus } from './puzzles';
+import { filterFromParams, filterToParams } from '@movetrace/core';
 import { db } from './db';
 
 /** Navigation order follows the workflow: import, analyze (Games), review, train. */
@@ -46,11 +46,9 @@ export function App() {
   const run = useAnalysisRun();
   const due = useLiveQuery(() => puzzlesDue(), []);
 
-  const focus = useMemo<PuzzleFocus | null>(() => {
-    const kind = params.get('kind');
-    const key = params.get('key');
-    return (kind === 'positions' || kind === 'structures') && key ? { kind, key } : null;
-  }, [params]);
+  // Keyed on the query text: `params` is a new object on every render.
+  const query = params.toString();
+  const filter = useMemo(() => filterFromParams(new URLSearchParams(query)), [query]);
 
   let content;
   switch (page) {
@@ -64,10 +62,10 @@ export function App() {
       content = <MistakesPage params={params} />;
       break;
     case 'puzzles':
-      content = <PuzzlesPage focus={focus} onClearFocus={() => go('puzzles')} />;
+      content = <PuzzlesPage filter={filter} onClearFilter={() => go('puzzles')} />;
       break;
     case 'dejavu':
-      content = <DejaVuPage onPractice={(f) => go('puzzles', { kind: f.kind, key: f.key })} />;
+      content = <DejaVuPage onPractice={(pattern) => go('puzzles', filterToParams({ pattern }))} />;
       break;
     case 'progress':
       content = <ProgressPage />;

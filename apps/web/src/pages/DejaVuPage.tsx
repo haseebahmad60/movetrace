@@ -3,7 +3,6 @@ import { filterGames, type DejaVuFilter, type RepeatedPattern } from '@movetrace
 import { Board } from '../components/Board';
 import { go } from '../nav';
 import { findDejaVu, loadDejaVu, type DejaVuData, type PatternKind } from '../dejavu';
-import type { PuzzleFocus } from '../puzzles';
 
 type Tab = PatternKind;
 type Sort = 'games' | 'score' | 'mistakes';
@@ -56,7 +55,7 @@ const SORTS: Record<Sort, (a: RepeatedPattern, b: RepeatedPattern) => number> = 
 
 export interface DejaVuPageProps {
   /** Opens the Puzzles page with only this pattern's puzzles. */
-  onPractice?: (focus: PuzzleFocus) => void;
+  onPractice?: (pattern: { kind: PatternKind; key: string }) => void;
 }
 
 export function DejaVuPage({ onPractice }: DejaVuPageProps) {

@@ -38,6 +38,27 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await nav.getByRole('button', { name: 'Overview' }).click();
   await expect(main.getByTestId('next-step')).toContainText('Step 3 of 3');
 
+  // Mistakes page: pick the most costly mistake, read why, and step through the lines.
+  await nav.getByRole('button', { name: 'Mistakes' }).click();
+  await main.locator('tbody .row-button').first().click();
+  const detail = main.getByTestId('mistake-detail');
+  await expect(detail.getByText(/dropped your winning chance|let it slip/)).toBeVisible();
+  await expect(detail.getByText(/was better/)).toBeVisible();
+  await detail.getByRole('button', { name: 'Next move' }).click();
+  await expect(detail.locator('.move.current')).toHaveCount(1);
+  await detail.getByRole('button', { name: 'The better line' }).click();
+  await detail.getByRole('button', { name: 'Back to the original position' }).click();
+  await expect(detail.getByRole('button', { name: 'Start' })).toHaveAttribute(
+    'aria-current',
+    'step',
+  );
+
+  // A filter on the page becomes a practice session with only those puzzles.
+  await main.getByLabel('Kind').selectOption('blunder');
+  await expect(page).toHaveURL(/type=blunder/);
+  await main.getByRole('button', { name: /^Practice these \d+$/ }).click();
+  await expect(main.getByText(/^Practicing blunders: \d+ puzzles\./)).toBeVisible();
+
   // Mistakes were found and turned into puzzles.
   await nav.getByRole('button', { name: 'Puzzles' }).click();
   await expect(main.getByText(/^Puzzle 1 of \d+$/)).toBeVisible();

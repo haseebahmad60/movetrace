@@ -1,40 +1,41 @@
 import { Chess } from 'chess.js';
 import {
   groupedByGame,
+  isEmptyFilter,
   keepsResult,
+  matchesFilter,
+  openingFamily,
   markDejaVu,
   newReviewState,
   sampleWeighted,
   puzzleFromMistake,
   review,
   shuffledOrder,
+  type Mistake,
+  type MistakeFilter,
   type Puzzle,
 } from '@movetrace/core';
 import { db } from './db';
 import { xpFor } from './progress';
-import { loadDejaVu, mistakeKey, type PatternKind } from './dejavu';
+import { loadDejaVu, mistakeKey } from './dejavu';
 import { Engine } from './engine/engine';
 import { queueSync } from './sync';
 
 export type PuzzleOrder = 'shuffled' | 'grouped';
 
-/** Practice only the puzzles from one deja vu pattern (set from the Deja vu page). */
-export interface PuzzleFocus {
-  kind: PatternKind;
-  /** The pattern's "color|key". */
-  key: string;
-}
-
 /**
  * Puzzles to do now: never seen, or due for review and not retired.
  * Mistakes from repeated positions or structures are marked and weighted up (D-028).
- * With a focus, only that pattern's puzzles, due or not, so it can be practiced any time.
+ * With a filter (a weak spot, a tactic, a deja vu pattern, one game), only those puzzles,
+ * due or not, so they can be practiced any time. Retired ones join only if nothing else
+ * matches (decision D-041).
  */
 export async function loadPuzzleQueue(
   order: PuzzleOrder,
-  focus: PuzzleFocus | null = null,
+  filter: MistakeFilter = {},
   now = Date.now(),
 ): Promise<Puzzle[]> {
+  const focus = !isEmptyFilter(filter);
   // Deja vu needs every game replayed once, which can take a while the first time with
   // thousands of games. Puzzles don't wait for it: after half a second they load without
   // the deja vu boost, and the boost applies next time (decision D-035). A focus on one
@@ -43,8 +44,12 @@ export async function loadPuzzleQueue(
   const [mistakes, reviews, dejaVu] = await Promise.all([
     db.mistakes.toArray(),
     db.reviews.toArray(),
-    focus ? dejaVuReady : Promise.race([dejaVuReady, wait(500).then(() => null)]),
+    filter.pattern ? dejaVuReady : Promise.race([dejaVuReady, wait(500).then(() => null)]),
   ]);
+  // The opening filter needs each game's opening, read from its PGN.
+  const openingOf = new Map<string, string | null>();
+  if (filter.opening)
+    for (const g of await db.games.toArray()) openingOf.set(g.id, openingFamily(g.pgn));
   const byId = new Map(reviews.map((r) => [r.puzzleId, r]));
   const colorOf = dejaVu?.colorOf ?? new Map();
   const repeated = new Set(
@@ -57,12 +62,17 @@ export async function loadPuzzleQueue(
     ]),
   );
 
-  const chosen = focus
-    ? mistakes.filter((m) => mistakeKey(m, focus.kind, colorOf) === focus.key)
+  const ctx = {
+    openingOf: (id: string) => openingOf.get(id) ?? null,
+    patternKeyOf: (m: Mistake, kind: 'positions' | 'structures') => mistakeKey(m, kind, colorOf),
+  };
+  let chosen = focus
+    ? mistakes.filter((m) => matchesFilter(m, filter, ctx) && !byId.get(m.id)?.retired)
     : mistakes.filter((m) => {
         const r = byId.get(m.id);
         return !r || (!r.retired && r.dueAt <= now);
       });
+  if (focus && !chosen.length) chosen = mistakes.filter((m) => matchesFilter(m, filter, ctx));
   const ready = markDejaVu(chosen.map(puzzleFromMistake), (id) =>
     (keysOf.get(id) ?? []).some((k) => k !== null && repeated.has(k)),
   );

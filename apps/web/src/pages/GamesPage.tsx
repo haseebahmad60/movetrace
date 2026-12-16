@@ -2,7 +2,6 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { BATCH, estimateMinutes } from '../components/NextStep';
 import { StatTiles } from '../components/StatTiles';
-import { WeakSpots } from '../components/WeakSpots';
 import { DEFAULT_DEPTH, defaultPoolSize } from '../engine/analyze';
 import { minutesLeft, startAnalysis, stopAnalysis, useAnalysisRun } from '../engine/run';
 import { go, hrefFor } from '../nav';
@@ -53,7 +52,6 @@ export function GamesPage() {
     <section>
       <h1>Games</h1>
       <StatTiles o={o} />
-      <WeakSpots insights={o.insights} />
 
       <div className="card">
         {o.pending.length > 0 || run.running ? (

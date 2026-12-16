@@ -592,3 +592,166 @@ p.error {
   margin: 0.5rem 0;
   padding-left: 1.25rem;
 }
+
+/* Mistakes page: filters, table and the explained mistake (D-040, D-041). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: end;
+  margin: 1rem 0;
+}
+
+label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding-bottom: 0.45rem;
+}
+
+.mistakes-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.mistakes-layout > .mistake-detail,
+.mistakes-layout > .mistake-hint {
+  position: sticky;
+  top: 1rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.row-button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.row-button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent-strong);
+}
+
+.mistake-detail {
+  display: grid;
+  gap: 1rem;
+}
+
+.replay {
+  display: grid;
+  gap: 0.6rem;
+  border-radius: 6px;
+}
+
+.replay-tabs {
+  display: flex;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.tab {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+  font-size: 0.9rem;
+}
+
+.tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.move-list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0;
+  margin: 0;
+}
+
+.move {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+  padding: 0.2rem 0.5rem;
+  font-size: 0.9rem;
+}
+
+.move:hover:not(:disabled) {
+  background: var(--border);
+}
+
+.move.current {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 700;
+}
+
+.move-bad {
+  color: var(--danger);
+}
+
+.move-good {
+  color: var(--accent);
+}
+
+.replay-controls button {
+  min-width: 2.75rem;
+}
+
+.explanation .why {
+  padding-left: 1.1rem;
+  margin: 0.5rem 0;
+}
+
+.explanation .why li {
+  margin-bottom: 0.35rem;
+}
+
+.weak-spots {
+  padding-left: 1.25rem;
+}
+
+.weak-spots li {
+  margin-bottom: 0.75rem;
+}
+
+.weak-spots p {
+  margin: 0 0 0.35rem;
+}
+
+@media (max-width: 52rem) {
+  .mistakes-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mistakes-layout > .mistake-detail,
+  .mistakes-layout > .mistake-hint {
+    position: static;
+    order: -1;
+  }
+}
