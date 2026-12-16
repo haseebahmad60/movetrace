@@ -47,13 +47,25 @@ export function Board({ fen, orientation, onMove, arrow, arrows, lastMove, label
   const api = useRef<Api | null>(null);
 
   useEffect(() => {
-    if (!el.current) return;
-    api.current = Chessground(el.current, {
+    const node = el.current;
+    if (!node) return;
+    api.current = Chessground(node, {
       premovable: { enabled: false },
       drawable: { enabled: false, visible: true },
       animation: { duration: 150 },
     });
-    return () => api.current?.destroy();
+    // chessground remembers where the board is on screen and forgets it only on scroll or
+    // resize. If something above the board changes height (the header wraps, a message
+    // appears), the board moves and clicks would land on the wrong squares. So measure
+    // again on every press, before chessground handles it (capture phase).
+    const remeasure = () => api.current?.state.dom.bounds.clear();
+    node.addEventListener('mousedown', remeasure, { capture: true });
+    node.addEventListener('touchstart', remeasure, { capture: true, passive: true });
+    return () => {
+      node.removeEventListener('mousedown', remeasure, { capture: true });
+      node.removeEventListener('touchstart', remeasure, { capture: true });
+      api.current?.destroy();
+    };
   }, []);
 
   useEffect(() => {
