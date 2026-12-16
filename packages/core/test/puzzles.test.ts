@@ -191,9 +191,9 @@ describe('shuffledOrder at scale', () => {
     }));
     let seed = 1;
     const rng = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-    const start = performance.now();
+    const start = Date.now();
     const out = shuffledOrder(many, rng);
-    expect(performance.now() - start).toBeLessThan(1000);
+    expect(Date.now() - start).toBeLessThan(1000);
     expect(out).toHaveLength(300);
     for (let i = 1; i < out.length; i++) {
       const recent = out.slice(Math.max(0, i - 10), i).map((p) => p.gameId);
