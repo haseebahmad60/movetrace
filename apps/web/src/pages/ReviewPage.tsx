@@ -24,6 +24,8 @@ import { ENGINE_NAME } from '../engine/engine';
 import { useGameReview } from '../engine/review';
 import { hrefFor } from '../nav';
 
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
 /** Score-sheet marks, the way annotated games show them. */
 export const MARK: Record<MoveLabel, string> = {
   brilliant: '!!',
@@ -36,6 +38,20 @@ export const MARK: Record<MoveLabel, string> = {
   mistake: '?',
   blunder: '??',
   missed_win: '?',
+};
+
+/** The mark inside each label's round badge. */
+const ICON: Record<MoveLabel, string> = {
+  brilliant: '!!',
+  great: '!',
+  best: '★',
+  excellent: '✓',
+  good: '✓',
+  forced: '□',
+  inaccuracy: '?!',
+  mistake: '?',
+  blunder: '??',
+  missed_win: '✕',
 };
 
 /** What each label means, shown next to the counts so nobody has to guess. */
@@ -139,8 +155,10 @@ function Review({
     () => new Map((mistakes ?? []).map((m) => [m.ply, m.motifs])),
     [mistakes],
   );
-  const [view, setView] = useState<'summary' | 'moves'>(initialPly === null ? 'summary' : 'moves');
   const last = review.moves.length - 1;
+  const [view, setView] = useState<'summary' | 'moves'>(
+    initialPly === null || last < 0 ? 'summary' : 'moves',
+  );
   /** -1 is the starting position; otherwise the position after move `at`. */
   const [at, setAt] = useState(() =>
     initialPly !== null ? Math.min(last, Math.max(-1, initialPly)) : -1,
@@ -150,73 +168,41 @@ function Review({
     white: game.color === 'white' ? game.account : game.opponent,
     black: game.color === 'black' ? game.account : game.opponent,
   };
+  const ratings = {
+    white: game.color === 'white' ? game.playerRating : game.opponentRating,
+    black: game.color === 'black' ? game.playerRating : game.opponentRating,
+  };
   const you = game.color;
+  const them = you === 'white' ? 'black' : 'white';
 
   function open(ply: number) {
     setAt(ply);
     setView('moves');
   }
 
-  const header = (
-    <p className="review-header">
-      <strong>{names.white}</strong> (White) against <strong>{names.black}</strong> (Black) ·{' '}
-      <span className={`result-${game.result}`}>
-        You {game.result === 'draw' ? 'drew' : game.result === 'win' ? 'won' : 'lost'}
-      </span>{' '}
-      ·{' '}
-      <a href={game.url} target="_blank" rel="noreferrer">
-        Open on Chess.com
-      </a>
-    </p>
+  // The summary shows the starting position, like the first page of a report.
+  const shownAt = view === 'summary' ? -1 : at;
+  const move = shownAt >= 0 ? review.moves[shownAt]! : null;
+  const fen = move ? move.fenAfter : (review.moves[0]?.fenBefore ?? START_FEN);
+  const evalNow: Eval | null = analysis.positions[shownAt + 1]?.eval ?? null;
+  const strip = (c: 'white' | 'black') => (
+    <PlayerStrip
+      name={names[c]}
+      rating={ratings[c]}
+      color={c}
+      you={c === you}
+      accuracy={review[c].accuracy}
+    />
   );
 
-  if (view === 'summary' || last < 0)
-    return (
-      <section className="review" data-testid="review">
-        <h1>Game review</h1>
-        {header}
-        <div className="review-summary-grid">
-          <Summary review={review} names={names} you={you} />
-          <div>
-            <EvalGraph review={review} at={-2} onPick={open} />
-            {review.keyMoments.length > 0 && <KeyMoments review={review} at={-2} onPick={open} />}
-            <div className="row">
-              <button
-                type="button"
-                onClick={() => open(-1)}
-                disabled={last < 0}
-                data-testid="start-review"
-              >
-                Start the review
-              </button>
-              <a href={hrefFor('analysis', { game: game.id })}>Free analysis board</a>
-            </div>
-            <p className="muted small">
-              Reviewed by {ENGINE_NAME} at depth {analysis.depth} in your browser, with the best two
-              moves in every position. Chess.com uses another engine and formula, so its labels and
-              accuracy will differ.
-            </p>
-          </div>
-        </div>
-      </section>
-    );
-
-  const move = at >= 0 ? review.moves[at]! : null;
-  const fen = move ? move.fenAfter : review.moves[0]!.fenBefore;
-  const evalNow: Eval | null = analysis.positions[at + 1]?.eval ?? null;
-
   return (
-    <section className="review" data-testid="review">
-      <div className="row review-top">
-        <button type="button" className="secondary" onClick={() => setView('summary')}>
-          ← Summary
-        </button>
-        {header}
-      </div>
-      <Stepper at={at} setAt={setAt} last={last}>
-        <div className="review-layout">
-          <div className="review-board">
-            <div className="engine-board">
+    <section className="review-page" data-testid="review">
+      <Stepper at={at} setAt={setAt} last={last} enabled={view === 'moves'}>
+        <div className="review-stage">
+          <div className="review-board-col">
+            {strip(them)}
+            <div className="engine-board bar-left">
+              <EvalBar value={evalNow} fen={fen} orientation={you} />
               <Board
                 size="large"
                 fen={fen}
@@ -229,29 +215,118 @@ function Review({
                 }
                 label={move ? `After ${move.moveLabel} ${move.san}` : 'Starting position'}
               />
-              <EvalBar value={evalNow} fen={fen} orientation={you} />
             </div>
-            <Controls at={at} last={last} setAt={setAt} />
+            {strip(you)}
           </div>
-          <div className="review-side">
-            <MoveNote
-              move={move}
-              names={names}
-              you={you}
-              motifs={move ? motifsByPly.get(move.ply) : undefined}
-            />
-            <EvalGraph review={review} at={at} onPick={setAt} small />
-            <MoveList review={review} at={at} onPick={setAt} />
-            <p className="row">
-              <a href={hrefFor('analysis', { game: game.id, ply: String(at) })}>
-                Analyze this position
+
+          <aside className="review-panel" aria-label="Game review">
+            <div className="review-panel-head">
+              {view === 'moves' && (
+                <button
+                  type="button"
+                  className="secondary small-button"
+                  onClick={() => setView('summary')}
+                >
+                  ← Summary
+                </button>
+              )}
+              <h1>Game review</h1>
+            </div>
+            <p className="small review-header">
+              <span className={`result-${game.result}`}>
+                You {game.result === 'draw' ? 'drew' : game.result === 'win' ? 'won' : 'lost'}
+              </span>{' '}
+              ·{' '}
+              <a href={game.url} target="_blank" rel="noreferrer">
+                Open on Chess.com
               </a>
-              <a href={hrefFor('puzzles', { game: game.id })}>Practice your mistakes</a>
             </p>
-          </div>
+
+            {view === 'summary' ? (
+              <>
+                <Summary review={review} names={names} you={you} />
+                <EvalGraph review={review} at={-2} onPick={open} small />
+                {review.keyMoments.length > 0 && (
+                  <KeyMoments review={review} at={-2} onPick={open} />
+                )}
+                <button
+                  type="button"
+                  className="big-button"
+                  onClick={() => open(-1)}
+                  disabled={last < 0}
+                  data-testid="start-review"
+                >
+                  Start the review
+                </button>
+                <p className="row small">
+                  <a href={hrefFor('analysis', { game: game.id })}>Free analysis board</a>
+                </p>
+                <p className="muted small">
+                  Reviewed by {ENGINE_NAME} at depth {analysis.depth} in your browser, with the best
+                  two moves in every position. Chess.com uses another engine and formula, so its
+                  labels and accuracy will differ.
+                </p>
+              </>
+            ) : (
+              <>
+                <MoveNote
+                  move={move}
+                  names={names}
+                  you={you}
+                  motifs={move ? motifsByPly.get(move.ply) : undefined}
+                />
+                <button
+                  type="button"
+                  className="big-button"
+                  onClick={() => setAt((i) => Math.min(last, i + 1))}
+                  disabled={at >= last}
+                >
+                  Next →
+                </button>
+                <MoveList review={review} at={at} onPick={setAt} />
+                <EvalGraph review={review} at={at} onPick={setAt} small />
+                <Controls at={at} last={last} setAt={setAt} />
+                <p className="row small">
+                  <a href={hrefFor('analysis', { game: game.id, ply: String(at) })}>
+                    Analyze this position
+                  </a>
+                  <a href={hrefFor('puzzles', { game: game.id })}>Practice your mistakes</a>
+                </p>
+              </>
+            )}
+          </aside>
         </div>
       </Stepper>
     </section>
+  );
+}
+
+/** Name, rating and accuracy above and below the board. */
+function PlayerStrip({
+  name,
+  rating,
+  color,
+  you,
+  accuracy,
+}: {
+  name: string;
+  rating: number | null;
+  color: 'white' | 'black';
+  you: boolean;
+  accuracy: number | null;
+}) {
+  return (
+    <div className="player-strip">
+      <span className={`player-color ${color}`} aria-hidden="true" />
+      <strong>{name}</strong>
+      {rating !== null && <span className="muted">({rating})</span>}
+      {you && <span className="muted small">you</span>}
+      {accuracy !== null && (
+        <span className="player-accuracy" title="Accuracy in this game">
+          {accuracy}%
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -262,14 +337,17 @@ function Stepper({
   at,
   setAt,
   last,
+  enabled,
   children,
 }: {
   at: number;
   setAt: SetAt;
   last: number;
+  enabled: boolean;
   children: ReactNode;
 }) {
   function onKey(ev: KeyboardEvent) {
+    if (!enabled) return;
     if (ev.key === 'ArrowRight') setAt((i) => Math.min(last, i + 1));
     else if (ev.key === 'ArrowLeft') setAt((i) => Math.max(-1, i - 1));
     else if (ev.key === 'Home') setAt(() => -1);
@@ -291,7 +369,7 @@ function Stepper({
 
 export function Controls({ at, last, setAt }: { at: number; last: number; setAt: SetAt }) {
   return (
-    <div className="row replay-controls">
+    <div className="replay-controls big-controls">
       <button
         type="button"
         className="secondary"
@@ -332,7 +410,16 @@ export function Controls({ at, last, setAt }: { at: number; last: number; setAt:
   );
 }
 
-/** Accuracy and how many moves got each label, side by side. */
+/** A round badge with the label's mark, in the label's color. */
+export function LabelIcon({ label }: { label: MoveLabel }) {
+  return (
+    <span className={`label-icon icon-${label}`} aria-hidden="true">
+      {ICON[label]}
+    </span>
+  );
+}
+
+/** Counts per label for both players, with the label's badge between them. */
 function Summary({
   review,
   names,
@@ -344,40 +431,42 @@ function Summary({
 }) {
   const label = (c: 'white' | 'black') => `${names[c]}${c === you ? ' (you)' : ''}`;
   return (
-    <div className="table-scroll">
-      <table className="table review-summary" data-testid="review-summary">
-        <thead>
-          <tr>
-            <th scope="col"></th>
-            <th scope="col">{label('white')}</th>
-            <th scope="col">{label('black')}</th>
+    <table className="review-counts" data-testid="review-summary">
+      <thead>
+        <tr>
+          <th scope="col">
+            <span className="sr-only">Move type</span>
+          </th>
+          <th scope="col">{label('white')}</th>
+          <th scope="col">
+            <span className="sr-only">Mark</span>
+          </th>
+          <th scope="col">{label('black')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr className="accuracy-row">
+          <th scope="row">Accuracy</th>
+          <td>{review.white.accuracy ?? 'n/a'}%</td>
+          <td />
+          <td>{review.black.accuracy ?? 'n/a'}%</td>
+        </tr>
+        {MOVE_LABELS.map((l) => (
+          <tr key={l} title={MEANING[l]}>
+            <th scope="row">{MOVE_LABEL_TEXT[l]}</th>
+            <td className={review.white.counts[l] ? `lbl-${l}` : 'muted'}>
+              {review.white.counts[l]}
+            </td>
+            <td>
+              <LabelIcon label={l} />
+            </td>
+            <td className={review.black.counts[l] ? `lbl-${l}` : 'muted'}>
+              {review.black.counts[l]}
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          <tr className="accuracy-row">
-            <th scope="row">Accuracy</th>
-            <td>{review.white.accuracy ?? 'n/a'}%</td>
-            <td>{review.black.accuracy ?? 'n/a'}%</td>
-          </tr>
-          {MOVE_LABELS.map((l) => (
-            <tr key={l}>
-              <th scope="row">
-                <span className={`lbl-${l}`}>
-                  {MOVE_LABEL_TEXT[l]} {MARK[l]}
-                </span>
-                <span className="muted small label-meaning">{MEANING[l]}</span>
-              </th>
-              <td className={review.white.counts[l] ? `lbl-${l}` : 'muted'}>
-                {review.white.counts[l]}
-              </td>
-              <td className={review.black.counts[l] ? `lbl-${l}` : 'muted'}>
-                {review.black.counts[l]}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -535,9 +624,8 @@ function MoveNote({
   return (
     <div className={`move-note note-${move.label}`} data-testid="move-note" aria-live="polite">
       <p className="move-note-title">
-        <span className={`lbl-${move.label} move-note-label`}>
-          {MOVE_LABEL_TEXT[move.label]} {MARK[move.label]}
-        </span>{' '}
+        <LabelIcon label={move.label} />{' '}
+        <span className={`lbl-${move.label} move-note-label`}>{MOVE_LABEL_TEXT[move.label]}</span>{' '}
         <strong>
           {move.moveLabel} {move.san}
         </strong>{' '}
@@ -599,7 +687,7 @@ function MoveList({
               onClick={() => onPick(m.ply)}
             >
               {m.san}
-              {MARK[m.label]}
+              {MARKED.includes(m.label) && <LabelIcon label={m.label} />}
             </button>
           ))}
         </li>

@@ -1273,3 +1273,239 @@ label.check {
     width: min(calc(100vw - 5rem), calc(100vh - 9rem));
   }
 }
+
+/* Review layout like a game report: big centered board, panel beside it (D-053). */
+.main.wide {
+  padding-top: 1.5rem;
+}
+
+.review-stage {
+  display: flex;
+  gap: 1.5rem;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.review-board-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.engine-board.bar-left > .board-frame {
+  flex: none;
+}
+
+.engine-board.bar-left > .eval-bar {
+  flex: 0 0 1.75rem;
+}
+
+.review-board-col .board-frame.large {
+  width: max(18rem, min(calc(100vh - 12rem), calc(100vw - 38rem), 780px));
+}
+
+.player-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  padding-left: 2.25rem;
+}
+
+.player-color {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+}
+
+.player-color.white {
+  background: #f4f1ea;
+}
+
+.player-color.black {
+  background: #403d39;
+}
+
+.player-accuracy {
+  margin-left: auto;
+  padding: 0.1rem 0.6rem;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-weight: 700;
+}
+
+.review-panel {
+  flex: 0 1 26rem;
+  min-width: 20rem;
+  max-height: calc(100vh - 7rem);
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.review-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.review-panel-head h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.small-button {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.875rem;
+}
+
+.review-counts {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.5rem 0 1rem;
+}
+
+.review-counts th,
+.review-counts td {
+  padding: 0.35rem 0.25rem;
+  text-align: center;
+  font-weight: 600;
+}
+
+.review-counts thead th {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.review-counts th[scope='row'] {
+  text-align: left;
+  font-weight: 500;
+}
+
+.review-counts .accuracy-row td {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.big-button {
+  display: block;
+  width: 100%;
+  margin: 0.75rem 0;
+  padding: 0.8rem 1rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.big-controls {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.big-controls button {
+  padding: 0.6rem 0;
+  font-size: 1.2rem;
+}
+
+.label-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  vertical-align: middle;
+  flex: none;
+}
+
+.review-moves .label-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  font-size: 0.6rem;
+  margin-left: 0.3rem;
+}
+
+.icon-brilliant {
+  background: #c79a1e;
+}
+
+.icon-great {
+  background: #9a6b28;
+}
+
+.icon-best {
+  background: #2f6b4f;
+}
+
+.icon-excellent {
+  background: #5b8f6b;
+}
+
+.icon-good,
+.icon-forced {
+  background: #8f887d;
+}
+
+.icon-inaccuracy {
+  background: #d4a017;
+  color: #2a2114;
+}
+
+.icon-mistake {
+  background: #d4791f;
+}
+
+.icon-missed_win {
+  background: #c0503a;
+}
+
+.icon-blunder {
+  background: #a8322a;
+}
+
+.review-panel .review-moves {
+  max-height: 14rem;
+}
+
+.review-panel .key-moments h2 {
+  font-size: 1rem;
+}
+
+@media (max-width: 70rem) {
+  .review-stage {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .review-panel {
+    flex: none;
+    width: 100%;
+    max-width: 40rem;
+    max-height: none;
+    min-width: 0;
+  }
+
+  .review-board-col .board-frame.large {
+    width: min(calc(100vw - 6rem), calc(100vh - 10rem));
+  }
+}
+
+.review-panel .review-moves {
+  columns: 1;
+}
+
+.review-moves .move {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  white-space: nowrap;
+}

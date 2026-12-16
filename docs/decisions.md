@@ -323,3 +323,9 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 - **Analysis board, separate.** `#/analysis?game=…&ply=…`: a free board where you can play moves for either side and the live engine follows. The review is a report; the analysis board is for exploring. The live engine now redraws at most once per depth and every 250 ms, so it stays smooth.
   **Why:** A review that waits on the engine at every move feels broken. Analyzing first makes stepping instant. Keeping the free board apart keeps the review simple and fast.
   **Considered:** Running MultiPV 2 in the normal analysis of all games (doubles the time for every import, for labels only the review shows); one page with both modes (more state and more ways to get stuck); Chess.com's exact thresholds (not published, so ours are written down here and shown on the page).
+
+## D-053: Review page laid out like a game report
+
+**Chose:** Following Haseeb's Chess.com screenshots, the review is now one stage: a big board in the center with the eval bar on its left and a player strip above and below (name, rating, accuracy), and a panel on the right. On the summary the panel has a compact table (each label with a round badge between the two players' counts, accuracy on top), the graph, key moments and a large "Start the review" button. In the move view it has the coach card, a large "Next" button, the move list with badges on notable moves, the graph and four large step buttons. Below 70rem wide the panel moves under the board. Our own colors and marks (no blue); no "Game Rating" estimate, since we have no model for one.
+**Why:** The earlier page put the board to one side and the summary above it, so the board was small and the page long.
+**Considered:** Keeping the summary as a separate page above the board (more scrolling, the board out of view).

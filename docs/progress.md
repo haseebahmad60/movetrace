@@ -138,6 +138,7 @@ Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He al
 - Live engine with an eval bar and the best line on the mistake replay and Deja vu boards (D-050).
 - Game review page: every move of both players labeled, accuracy, eval graph, key moments, explanations (D-051).
 - Review rebuilt like Chess.com's flow: whole game analyzed first with a progress bar, summary then moves, large board, brilliant and great moves from MultiPV 2, separate analysis board (D-052).
+- Review laid out like a game report: big centered board with player strips, panel with counts and badges, big Next and step buttons (D-053).
 
 ## Next
 
