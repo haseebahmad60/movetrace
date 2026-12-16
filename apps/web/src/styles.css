@@ -1084,6 +1084,10 @@ label.check {
   margin-bottom: 0.5rem;
 }
 
+.key-moments {
+  margin-bottom: 1.25rem;
+}
+
 .active-moment {
   border-color: var(--accent);
   background: var(--accent-soft);
@@ -1139,4 +1143,133 @@ label.check {
 .review-moves .move {
   flex: 1;
   text-align: left;
+}
+
+/* Review and analysis board: wide page, large board, panel beside it (D-052). */
+.main.wide {
+  max-width: 90rem;
+}
+
+.review-top {
+  align-items: center;
+  gap: 1rem;
+}
+
+.review-top h1,
+.review-top .review-header {
+  margin: 0;
+}
+
+.review-summary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+.review-summary .accuracy-row td {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.label-meaning {
+  display: block;
+  font-weight: 400;
+}
+
+.review-stepper:focus-visible,
+.review-layout:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.review-layout {
+  display: grid;
+  grid-template-columns: auto minmax(20rem, 1fr);
+  gap: 1.5rem;
+  margin-top: 1rem;
+  align-items: start;
+}
+
+.review-board .engine-view {
+  width: auto;
+}
+
+.review-board .engine-board > .board-frame {
+  flex: none;
+}
+
+.review-board .eval-bar {
+  flex: 0 0 1.75rem;
+}
+
+.move-note-title {
+  font-size: 1.05rem;
+}
+
+.move-note-label {
+  font-weight: 700;
+}
+
+.note-blunder {
+  border-color: var(--danger-soft-border);
+  background: var(--danger-soft);
+}
+
+.note-mistake,
+.note-missed_win,
+.note-brilliant,
+.note-great {
+  border-color: var(--gold-border);
+  background: var(--gold-soft);
+}
+
+.note-best,
+.note-excellent {
+  border-color: var(--accent-soft-border);
+  background: var(--accent-soft);
+}
+
+.eval-graph.small svg {
+  height: 4rem;
+}
+
+.lbl-brilliant,
+.lbl-great {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+
+.lbl-excellent {
+  color: var(--accent);
+}
+
+.dot-brilliant,
+.dot-great {
+  fill: var(--accent);
+  stroke: #f4f1ea;
+  stroke-width: 1;
+}
+
+.game-links {
+  white-space: nowrap;
+}
+
+.game-links a + a {
+  margin-left: 0.75rem;
+}
+
+.move-gap {
+  flex: 1;
+}
+
+@media (max-width: 60rem) {
+  .review-summary-grid,
+  .review-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .board-frame.large {
+    width: min(calc(100vw - 5rem), calc(100vh - 9rem));
+  }
 }

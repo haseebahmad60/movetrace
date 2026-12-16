@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import {
   aboutOpponent,
   ERROR_LABELS,
@@ -10,19 +10,26 @@ import {
   MOVE_LABELS,
   pliesFromPgn,
   reviewGame,
+  type Eval,
+  type Game,
   type GameReview,
+  type Motif,
   type MoveLabel,
   type ReviewedMove,
 } from '@movetrace/core';
 import { Board } from '../components/Board';
-import { EngineView } from '../components/EngineView';
-import { db } from '../db';
+import { EvalBar } from '../components/EvalBar';
+import { db, type GameReviewAnalysis } from '../db';
 import { ENGINE_NAME } from '../engine/engine';
+import { useGameReview } from '../engine/review';
 import { hrefFor } from '../nav';
 
-/** Score-sheet marks next to a move, the way annotated games show them. */
-const MARK: Record<MoveLabel, string> = {
+/** Score-sheet marks, the way annotated games show them. */
+export const MARK: Record<MoveLabel, string> = {
+  brilliant: '!!',
+  great: '!',
   best: '',
+  excellent: '',
   good: '',
   forced: '',
   inaccuracy: '?!',
@@ -31,35 +38,49 @@ const MARK: Record<MoveLabel, string> = {
   missed_win: '?',
 };
 
-const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+/** What each label means, shown next to the counts so nobody has to guess. */
+const MEANING: Record<MoveLabel, string> = {
+  brilliant: 'Best move, a piece sacrifice, and clearly better than the next best.',
+  great: 'The only good move: the next best lost 20+ points of win chance.',
+  best: "Stockfish's first choice.",
+  excellent: 'Within 2 points of win chance of the best move.',
+  good: 'Within 10 points of the best move.',
+  forced: 'The only legal move.',
+  inaccuracy: 'Lost 10 to 20 points of win chance.',
+  mistake: 'Lost 20 to 30 points.',
+  blunder: 'Lost 30 points or more.',
+  missed_win: 'Threw away a winning position.',
+};
 
 /**
- * Whole-game review (decision D-051): both players' moves labeled, accuracy and counts,
- * an eval graph to jump around in, key moments, and a board with the live engine.
- * Everything except the live engine comes from the stored analysis, so it opens at once.
+ * Game review (decisions D-051 and D-052). Like Chess.com's Game Review: the whole game is
+ * analyzed first (with a progress bar), then a summary opens, and from there you walk
+ * through the moves with a coach panel. No engine runs while you step, so it never waits.
  */
 export function ReviewPage({ gameId, initialPly }: { gameId: string; initialPly: number | null }) {
-  const data = useLiveQuery(async () => {
-    const [game, analysis, mistakes] = await Promise.all([
-      db.games.get(gameId),
-      db.analyses.get(gameId),
-      db.mistakes.where('gameId').equals(gameId).toArray(),
-    ]);
-    return { game, analysis, mistakes };
-  }, [gameId]);
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <ReviewLoader
+      key={attempt}
+      gameId={gameId}
+      initialPly={initialPly}
+      onRetry={() => setAttempt((n) => n + 1)}
+    />
+  );
+}
 
-  const review = useMemo(() => {
-    if (!data?.game || !data.analysis) return null;
-    try {
-      return reviewGame(pliesFromPgn(data.game.pgn), data.analysis.positions);
-    } catch (err) {
-      console.error(err);
-      return null;
-    }
-  }, [data]);
-
-  if (!data) return <p className="muted">Loading...</p>;
-  if (!data.game)
+function ReviewLoader({
+  gameId,
+  initialPly,
+  onRetry,
+}: {
+  gameId: string;
+  initialPly: number | null;
+  onRetry: () => void;
+}) {
+  const state = useGameReview(gameId);
+  if (state.status === 'loading') return <p className="muted">Loading...</p>;
+  if (state.status === 'missing')
     return (
       <section>
         <h1>Game review</h1>
@@ -67,193 +88,247 @@ export function ReviewPage({ gameId, initialPly }: { gameId: string; initialPly:
         <a href={hrefFor('games')}>Back to games</a>
       </section>
     );
-  if (!review)
+  if (state.status === 'failed')
     return (
       <section>
         <h1>Game review</h1>
-        <p>This game hasn&apos;t been analyzed yet. Analyze it on the Games page first.</p>
-        <a href={hrefFor('games')}>Back to games</a>
+        <p className="error">Stockfish stopped before the review was done: {state.message}</p>
+        <button type="button" onClick={onRetry}>
+          Try again
+        </button>
       </section>
     );
-
-  const g = data.game;
-  const names = {
-    white: g.color === 'white' ? g.account : g.opponent,
-    black: g.color === 'black' ? g.account : g.opponent,
-  };
-  const motifsByPly = new Map(data.mistakes.map((m) => [m.ply, m.motifs]));
-
-  return (
-    <Review
-      review={review}
-      names={names}
-      you={g.color}
-      depth={data.analysis!.depth}
-      url={g.url}
-      result={g.result}
-      motifsByPly={motifsByPly}
-      initialPly={initialPly}
-      gameId={g.id}
-    />
-  );
+  if (state.status === 'analyzing') {
+    const { done, total } = state.progress;
+    return (
+      <section className="review-loading" data-testid="review-progress">
+        <h1>Game review</h1>
+        <div className="card">
+          <h2>Reviewing the game</h2>
+          <progress value={done} max={total} aria-label="Review progress" />
+          <p>
+            {done} of {total} positions. Stockfish looks at every move and the best two replies, so
+            it can tell great moves from good ones. This happens once; next time the review opens at
+            once.
+          </p>
+        </div>
+      </section>
+    );
+  }
+  return <Review game={state.game} analysis={state.analysis} initialPly={initialPly} />;
 }
 
 function Review({
-  review,
-  names,
-  you,
-  depth,
-  url,
-  result,
-  motifsByPly,
+  game,
+  analysis,
   initialPly,
-  gameId,
 }: {
-  review: GameReview;
-  names: { white: string; black: string };
-  you: 'white' | 'black';
-  depth: number;
-  url: string;
-  result: string;
-  motifsByPly: Map<number, string[]>;
+  game: Game;
+  analysis: GameReviewAnalysis;
   initialPly: number | null;
-  gameId: string;
 }) {
+  const review = useMemo(
+    () => reviewGame(pliesFromPgn(game.pgn), analysis.positions),
+    [game, analysis],
+  );
+  const mistakes = useLiveQuery(
+    () => db.mistakes.where('gameId').equals(game.id).toArray(),
+    [game.id],
+  );
+  const motifsByPly = useMemo(
+    () => new Map((mistakes ?? []).map((m) => [m.ply, m.motifs])),
+    [mistakes],
+  );
+  const [view, setView] = useState<'summary' | 'moves'>(initialPly === null ? 'summary' : 'moves');
   const last = review.moves.length - 1;
   /** -1 is the starting position; otherwise the position after move `at`. */
   const [at, setAt] = useState(() =>
     initialPly !== null ? Math.min(last, Math.max(-1, initialPly)) : -1,
   );
-  const move = at >= 0 ? review.moves[at]! : null;
-  const fen = move ? move.fenAfter : (review.moves[0]?.fenBefore ?? START_FEN);
-  const isError = !!move && ERROR_LABELS.includes(move.label);
 
-  function onKey(ev: KeyboardEvent) {
-    if (ev.key === 'ArrowRight') setAt((i) => Math.min(last, i + 1));
-    else if (ev.key === 'ArrowLeft') setAt((i) => Math.max(-1, i - 1));
-    else if (ev.key === 'Home') setAt(-1);
-    else if (ev.key === 'End') setAt(last);
-    else return;
-    ev.preventDefault();
+  const names = {
+    white: game.color === 'white' ? game.account : game.opponent,
+    black: game.color === 'black' ? game.account : game.opponent,
+  };
+  const you = game.color;
+
+  function open(ply: number) {
+    setAt(ply);
+    setView('moves');
   }
+
+  const header = (
+    <p className="review-header">
+      <strong>{names.white}</strong> (White) against <strong>{names.black}</strong> (Black) ·{' '}
+      <span className={`result-${game.result}`}>
+        You {game.result === 'draw' ? 'drew' : game.result === 'win' ? 'won' : 'lost'}
+      </span>{' '}
+      ·{' '}
+      <a href={game.url} target="_blank" rel="noreferrer">
+        Open on Chess.com
+      </a>
+    </p>
+  );
+
+  if (view === 'summary' || last < 0)
+    return (
+      <section className="review" data-testid="review">
+        <h1>Game review</h1>
+        {header}
+        <div className="review-summary-grid">
+          <Summary review={review} names={names} you={you} />
+          <div>
+            <EvalGraph review={review} at={-2} onPick={open} />
+            {review.keyMoments.length > 0 && <KeyMoments review={review} at={-2} onPick={open} />}
+            <div className="row">
+              <button
+                type="button"
+                onClick={() => open(-1)}
+                disabled={last < 0}
+                data-testid="start-review"
+              >
+                Start the review
+              </button>
+              <a href={hrefFor('analysis', { game: game.id })}>Free analysis board</a>
+            </div>
+            <p className="muted small">
+              Reviewed by {ENGINE_NAME} at depth {analysis.depth} in your browser, with the best two
+              moves in every position. Chess.com uses another engine and formula, so its labels and
+              accuracy will differ.
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+
+  const move = at >= 0 ? review.moves[at]! : null;
+  const fen = move ? move.fenAfter : review.moves[0]!.fenBefore;
+  const evalNow: Eval | null = analysis.positions[at + 1]?.eval ?? null;
 
   return (
     <section className="review" data-testid="review">
-      <h1>Game review</h1>
-      <p>
-        <strong>{names.white}</strong> (White) against <strong>{names.black}</strong> (Black) ·{' '}
-        <span className={`result-${result}`}>
-          You {result === 'draw' ? 'drew' : result === 'win' ? 'won' : 'lost'}
-        </span>{' '}
-        ·{' '}
-        <a href={url} target="_blank" rel="noreferrer">
-          Open on Chess.com
-        </a>
-      </p>
-
-      <Summary review={review} names={names} you={you} />
-
-      <EvalGraph review={review} at={at} onPick={setAt} />
-
-      {review.keyMoments.length > 0 && (
-        <div className="key-moments">
-          <h2>Key moments</h2>
-          <div className="row">
-            {review.keyMoments.map((ply) => {
-              const m = review.moves[ply]!;
-              return (
-                <button
-                  key={ply}
-                  type="button"
-                  className={ply === at ? 'secondary active-moment' : 'secondary'}
-                  onClick={() => setAt(ply)}
-                >
-                  {m.moveLabel} {m.san}{' '}
-                  <span className={`lbl-${m.label}`}>{MOVE_LABEL_TEXT[m.label]}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      <div
-        className="review-main"
-        tabIndex={0}
-        onKeyDown={onKey}
-        aria-label="Game replay. Use the arrow keys to step through the moves."
-      >
-        <div>
-          <EngineView fen={fen} orientation={you}>
-            <Board
-              fen={fen}
-              orientation={you}
-              lastMove={move?.uci ?? null}
-              arrows={
-                isError && move?.bestUci ? [{ uci: move.bestUci, brush: 'green' as const }] : []
-              }
-              label={move ? `After ${move.moveLabel} ${move.san}` : 'Starting position'}
-            />
-          </EngineView>
-          <div className="row replay-controls">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setAt(-1)}
-              disabled={at === -1}
-              aria-label="First position"
-            >
-              ⏮
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setAt((i) => Math.max(-1, i - 1))}
-              disabled={at === -1}
-              aria-label="Previous move"
-            >
-              ◀
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setAt((i) => Math.min(last, i + 1))}
-              disabled={at >= last}
-              aria-label="Next move"
-            >
-              ▶
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setAt(last)}
-              disabled={at >= last}
-              aria-label="Last move"
-            >
-              ⏭
-            </button>
-          </div>
-        </div>
-
-        <div className="review-side">
-          <MoveNote
-            move={move}
-            names={names}
-            you={you}
-            motifs={move ? motifsByPly.get(move.ply) : undefined}
-          />
-          <MoveList review={review} at={at} onPick={setAt} />
-          <p className="muted small">
-            Labels and accuracy come from {ENGINE_NAME} at depth {depth}, run in your browser.
-            Chess.com uses another engine and formula, so its numbers will differ.
-          </p>
-          <p className="row">
-            <a href={hrefFor('mistakes', { game: gameId })}>Your mistakes from this game</a>
-            <a href={hrefFor('puzzles', { game: gameId })}>Practice them</a>
-          </p>
-        </div>
+      <div className="row review-top">
+        <button type="button" className="secondary" onClick={() => setView('summary')}>
+          ← Summary
+        </button>
+        {header}
       </div>
+      <Stepper at={at} setAt={setAt} last={last}>
+        <div className="review-layout">
+          <div className="review-board">
+            <div className="engine-board">
+              <Board
+                size="large"
+                fen={fen}
+                orientation={you}
+                lastMove={move?.uci ?? null}
+                arrows={
+                  move && ERROR_LABELS.includes(move.label) && move.bestUci
+                    ? [{ uci: move.bestUci, brush: 'green' as const }]
+                    : []
+                }
+                label={move ? `After ${move.moveLabel} ${move.san}` : 'Starting position'}
+              />
+              <EvalBar value={evalNow} fen={fen} orientation={you} />
+            </div>
+            <Controls at={at} last={last} setAt={setAt} />
+          </div>
+          <div className="review-side">
+            <MoveNote
+              move={move}
+              names={names}
+              you={you}
+              motifs={move ? motifsByPly.get(move.ply) : undefined}
+            />
+            <EvalGraph review={review} at={at} onPick={setAt} small />
+            <MoveList review={review} at={at} onPick={setAt} />
+            <p className="row">
+              <a href={hrefFor('analysis', { game: game.id, ply: String(at) })}>
+                Analyze this position
+              </a>
+              <a href={hrefFor('puzzles', { game: game.id })}>Practice your mistakes</a>
+            </p>
+          </div>
+        </div>
+      </Stepper>
     </section>
+  );
+}
+
+type SetAt = (f: (i: number) => number) => void;
+
+/** Arrow keys step through the moves anywhere inside. */
+function Stepper({
+  at,
+  setAt,
+  last,
+  children,
+}: {
+  at: number;
+  setAt: SetAt;
+  last: number;
+  children: ReactNode;
+}) {
+  function onKey(ev: KeyboardEvent) {
+    if (ev.key === 'ArrowRight') setAt((i) => Math.min(last, i + 1));
+    else if (ev.key === 'ArrowLeft') setAt((i) => Math.max(-1, i - 1));
+    else if (ev.key === 'Home') setAt(() => -1);
+    else if (ev.key === 'End') setAt(() => last);
+    else return;
+    ev.preventDefault();
+  }
+  return (
+    <div
+      className="review-stepper"
+      tabIndex={0}
+      onKeyDown={onKey}
+      aria-label={`Game replay at move ${at + 1}. Use the arrow keys to step through the moves.`}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function Controls({ at, last, setAt }: { at: number; last: number; setAt: SetAt }) {
+  return (
+    <div className="row replay-controls">
+      <button
+        type="button"
+        className="secondary"
+        onClick={() => setAt(() => -1)}
+        disabled={at === -1}
+        aria-label="First position"
+      >
+        ⏮
+      </button>
+      <button
+        type="button"
+        className="secondary"
+        onClick={() => setAt((i) => Math.max(-1, i - 1))}
+        disabled={at === -1}
+        aria-label="Previous move"
+      >
+        ◀
+      </button>
+      <button
+        type="button"
+        className="secondary"
+        onClick={() => setAt((i) => Math.min(last, i + 1))}
+        disabled={at >= last}
+        aria-label="Next move"
+      >
+        ▶
+      </button>
+      <button
+        type="button"
+        className="secondary"
+        onClick={() => setAt(() => last)}
+        disabled={at >= last}
+        aria-label="Last move"
+      >
+        ⏭
+      </button>
+    </div>
   );
 }
 
@@ -279,22 +354,25 @@ function Summary({
           </tr>
         </thead>
         <tbody>
-          <tr>
+          <tr className="accuracy-row">
             <th scope="row">Accuracy</th>
-            <td>
-              <strong>{review.white.accuracy ?? 'n/a'}%</strong>
-            </td>
-            <td>
-              <strong>{review.black.accuracy ?? 'n/a'}%</strong>
-            </td>
+            <td>{review.white.accuracy ?? 'n/a'}%</td>
+            <td>{review.black.accuracy ?? 'n/a'}%</td>
           </tr>
           {MOVE_LABELS.map((l) => (
             <tr key={l}>
-              <th scope="row" className={`lbl-${l}`}>
-                {MOVE_LABEL_TEXT[l]}
+              <th scope="row">
+                <span className={`lbl-${l}`}>
+                  {MOVE_LABEL_TEXT[l]} {MARK[l]}
+                </span>
+                <span className="muted small label-meaning">{MEANING[l]}</span>
               </th>
-              <td>{review.white.counts[l]}</td>
-              <td>{review.black.counts[l]}</td>
+              <td className={review.white.counts[l] ? `lbl-${l}` : 'muted'}>
+                {review.white.counts[l]}
+              </td>
+              <td className={review.black.counts[l] ? `lbl-${l}` : 'muted'}>
+                {review.black.counts[l]}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -303,14 +381,7 @@ function Summary({
   );
 }
 
-const W = 600;
-const H = 120;
-
-/**
- * White's winning chance over the whole game. The light area is White's share, like the
- * eval bar. Errors are dots in their label's color. Click anywhere to jump to that move.
- */
-function EvalGraph({
+function KeyMoments({
   review,
   at,
   onPick,
@@ -318,6 +389,48 @@ function EvalGraph({
   review: GameReview;
   at: number;
   onPick: (ply: number) => void;
+}) {
+  return (
+    <div className="key-moments">
+      <h2>Key moments</h2>
+      <div className="row">
+        {review.keyMoments.map((ply) => {
+          const m = review.moves[ply]!;
+          return (
+            <button
+              key={ply}
+              type="button"
+              className={ply === at ? 'secondary active-moment' : 'secondary'}
+              onClick={() => onPick(ply)}
+            >
+              {m.moveLabel} {m.san}{' '}
+              <span className={`lbl-${m.label}`}>{MOVE_LABEL_TEXT[m.label]}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const W = 600;
+const H = 120;
+const MARKED: MoveLabel[] = [...ERROR_LABELS, 'brilliant', 'great'];
+
+/**
+ * White's winning chance over the whole game. The light area is White's share, like the
+ * eval bar. Errors and great moves are dots in their label's color. Click to jump.
+ */
+function EvalGraph({
+  review,
+  at,
+  onPick,
+  small = false,
+}: {
+  review: GameReview;
+  at: number;
+  onPick: (ply: number) => void;
+  small?: boolean;
 }) {
   const n = review.moves.length;
   const x = (i: number) => (n ? (i / n) * W : 0);
@@ -332,40 +445,43 @@ function EvalGraph({
     onPick(Math.min(n - 1, Math.max(-1, i - 1)));
   }
 
-  const errors = review.moves.filter((m) => ERROR_LABELS.includes(m.label));
+  const marked = review.moves.filter((m) => MARKED.includes(m.label));
   return (
-    <figure className="eval-graph">
+    <figure className={small ? 'eval-graph small' : 'eval-graph'}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
         onClick={click}
         role="img"
-        aria-label={`White's winning chance over ${n} moves. ${errors.length} errors marked.`}
+        aria-label={`White's winning chance over ${n} moves.`}
         data-testid="eval-graph"
       >
         <rect x={0} y={0} width={W} height={H} className="eval-graph-black" />
         <polygon points={area} className="eval-graph-white" />
         <line x1={0} x2={W} y1={H / 2} y2={H / 2} className="eval-graph-mid" />
-        {at >= 0 && <line x1={x(at + 1)} x2={x(at + 1)} y1={0} y2={H} className="eval-graph-now" />}
-        {errors.map((m) => (
+        {at >= -1 && (
+          <line x1={x(at + 1)} x2={x(at + 1)} y1={0} y2={H} className="eval-graph-now" />
+        )}
+        {marked.map((m) => (
           <circle
             key={m.ply}
             cx={x(m.ply + 1)}
             cy={y(m.whiteWinAfter)}
-            r={4}
+            r={small ? 3 : 4}
             className={`dot-${m.label}`}
-            vectorEffect="non-scaling-stroke"
           />
         ))}
       </svg>
-      <figcaption className="muted small">
-        White&apos;s winning chance, move by move. Click to jump to a move.
-      </figcaption>
+      {!small && (
+        <figcaption className="muted small">
+          White&apos;s winning chance, move by move. Click to jump to a move.
+        </figcaption>
+      )}
     </figure>
   );
 }
 
-/** What happened on the current move, with the Phase 2 explanation for errors. */
+/** The coach panel: what the current move was, and why, from the engine's lines. */
 function MoveNote({
   move,
   names,
@@ -375,16 +491,20 @@ function MoveNote({
   move: ReviewedMove | null;
   names: { white: string; black: string };
   you: 'white' | 'black';
-  motifs: string[] | undefined;
+  motifs: Motif[] | undefined;
 }) {
   if (!move)
     return (
       <div className="move-note" data-testid="move-note">
-        <p>Starting position. Use ▶ or the arrow keys, or click the graph or a key moment.</p>
+        <p>
+          <strong>Starting position.</strong> Press ▶ or the right arrow key to walk through the
+          game. Click the graph or a move to jump.
+        </p>
       </div>
     );
   const error = ERROR_LABELS.includes(move.label);
   const bestSan = move.bestUci ? lineToSan(move.fenBefore, [move.bestUci]) : null;
+  const who = move.color === you ? 'You' : names[move.color];
   let sentences: string[] = [];
   if (error && move.bestUci) {
     const e = explainMistake({
@@ -404,23 +524,31 @@ function MoveNote({
         ? e.sentences
         : e.sentences.map((s) => aboutOpponent(s, names[move.color]));
   }
+  const praise: Partial<Record<MoveLabel, string>> = {
+    brilliant: `${who} gave up material for something better, and nothing else kept the advantage.`,
+    great: 'The only good move here. Every other move lost a lot of winning chance.',
+    best: 'The engine agrees: this was the best move.',
+    excellent: `Almost as good as the best move${bestSan ? `, ${bestSan}` : ''}.`,
+    good: `A decent move.${bestSan ? ` ${bestSan} was a little better.` : ''}`,
+    forced: 'The only legal move.',
+  };
   return (
-    <div className="move-note" data-testid="move-note" aria-live="polite">
-      <p>
+    <div className={`move-note note-${move.label}`} data-testid="move-note" aria-live="polite">
+      <p className="move-note-title">
+        <span className={`lbl-${move.label} move-note-label`}>
+          {MOVE_LABEL_TEXT[move.label]} {MARK[move.label]}
+        </span>{' '}
         <strong>
           {move.moveLabel} {move.san}
         </strong>{' '}
-        by {names[move.color]}:{' '}
-        <strong className={`lbl-${move.label}`}>{MOVE_LABEL_TEXT[move.label]}</strong>
+        <span className="muted">by {names[move.color]}</span>
         {motifs?.map((x) => (
           <span key={x} className="badge">
-            {MOTIF_LABEL[x as keyof typeof MOTIF_LABEL]}
+            {MOTIF_LABEL[x]}
           </span>
         ))}
       </p>
-      {move.label === 'good' && bestSan && (
-        <p className="small">Close to the engine&apos;s choice. Best was {bestSan}.</p>
-      )}
+      {!error && <p>{praise[move.label]}</p>}
       {error && (
         <>
           <ul className="why">
@@ -459,8 +587,8 @@ function MoveList({
     <ol className="review-moves" aria-label="All moves">
       {rows.map((r) => (
         <li key={r[0]!.ply}>
-          <span className="muted">{Math.floor(r[0]!.ply / 2) + 1}.</span>
-          {r[0]!.color === 'black' && <span className="muted">...</span>}
+          <span className="muted move-no">{Math.floor(r[0]!.ply / 2) + 1}.</span>
+          {r[0]!.color === 'black' && <span className="move-gap">...</span>}
           {r.map((m) => (
             <button
               key={m.ply}

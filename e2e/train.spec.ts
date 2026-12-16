@@ -59,21 +59,28 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(detail.getByTestId('engine-pv')).toHaveText(/^\d+\.(\.\.)? [KQRBNa-h]/);
   await expect(detail.getByRole('meter', { name: /Evaluation bar/ })).toBeVisible();
 
-  // Game review: the whole game, both players, from the mistake.
+  // Game review: the whole game is analyzed first, then opens at the mistake.
   await detail.getByRole('link', { name: 'Review the whole game' }).click();
   const review = main.getByTestId('review');
-  await expect(review.getByTestId('review-summary')).toContainText('Accuracy');
-  await expect(review.getByTestId('move-note')).toContainText(
-    /Blunder|Mistake|Missed win|Inaccuracy/,
-  );
+  const note = review.getByTestId('move-note');
+  await expect(note).toContainText(/\d+\.(\.\.)? \S+ by /, { timeout: 120_000 });
   await review.getByRole('button', { name: 'Next move' }).click();
   await expect(review.locator('.review-moves .move.current')).toHaveCount(1);
+  await page.keyboard.press('ArrowLeft');
+  await expect(review.getByTestId('eval-bar')).toBeVisible();
+
+  // The summary: accuracy and counts for both players, the graph and key moments.
+  await review.getByRole('button', { name: '← Summary' }).click();
+  await expect(review.getByTestId('review-summary')).toContainText('Accuracy');
+  await expect(review.getByTestId('review-summary')).toContainText('Brilliant');
   await review.getByTestId('eval-graph').click();
-  await expect(review.getByTestId('move-note')).toContainText(/^\d+\.(\.\.)? /);
-  await review.locator('.key-moments button').first().click();
-  await expect(review.getByTestId('move-note')).toContainText(
-    /Blunder|Mistake|Missed win|Inaccuracy/,
-  );
+  await expect(note).toContainText(/\d+\.(\.\.)? \S+ by /);
+
+  // The analysis board is separate: a free board with the live engine.
+  await review.getByRole('link', { name: 'Analyze this position' }).click();
+  const analysis = main.getByTestId('analysis');
+  await expect(analysis.getByTestId('engine-score')).toBeVisible({ timeout: 30_000 });
+  await analysis.getByRole('button', { name: 'Flip board' }).click();
   await nav.getByRole('button', { name: 'Mistakes' }).click();
 
   await main.getByLabel('Kind').selectOption('blunder');

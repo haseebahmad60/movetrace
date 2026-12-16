@@ -1,4 +1,5 @@
-import { evalBarWhite, formatEval, lineToSan } from '@movetrace/core';
+import { formatEval, lineToSan } from '@movetrace/core';
+import { EvalBar } from './EvalBar';
 import { useState } from 'react';
 import { ENGINE_NAME } from '../engine/engine';
 import { LIVE_DEPTH, useLiveEval } from '../engine/live';
@@ -34,29 +35,13 @@ export function EngineView({
 }) {
   const [on, setOn] = useEngineSwitch();
   const live = useLiveEval(fen, on);
-  const white = live ? evalBarWhite(live.eval, fen) : 50;
   const score = live ? formatEval(live.eval, fen) : '…';
-  // The bar's bottom is the player's side, like the board.
-  const bottomShare = orientation === 'white' ? white : 100 - white;
 
   return (
     <div className="engine-view" data-testid="engine-view">
       <div className="engine-board">
         {children}
-        {on && (
-          <div
-            className={`eval-bar ${orientation === 'white' ? 'white-bottom' : 'black-bottom'}`}
-            role="meter"
-            aria-label="Evaluation bar, White's share"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(white)}
-            aria-valuetext={live ? `${score} for White` : 'Thinking'}
-          >
-            <div className="eval-bar-fill" style={{ height: `${bottomShare}%` }} />
-            <span className="eval-bar-score">{score}</span>
-          </div>
-        )}
+        {on && <EvalBar value={live?.eval ?? null} fen={fen} orientation={orientation} />}
       </div>
       <div className="engine-line" aria-live="polite">
         <label className="engine-switch">

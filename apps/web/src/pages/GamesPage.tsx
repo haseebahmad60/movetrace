@@ -154,7 +154,7 @@ export function GamesPage() {
               <th scope="col">Blunders</th>
               <th scope="col">Other errors</th>
               <th scope="col">
-                <span className="sr-only">Review</span>
+                <span className="sr-only">Review and analysis</span>
               </th>
             </tr>
           </thead>
@@ -170,7 +170,7 @@ export function GamesPage() {
                 </td>
                 <td className={`result-${r.game.result} cap`}>{r.game.result}</td>
                 {r.accuracy === null ? (
-                  <td className="muted" colSpan={4}>
+                  <td className="muted" colSpan={3}>
                     Not analyzed yet
                   </td>
                 ) : (
@@ -190,16 +190,22 @@ export function GamesPage() {
                         '0'
                       )}
                     </td>
-                    <td>
-                      <a
-                        href={hrefFor('review', { game: r.game.id })}
-                        aria-label={`Review the game against ${r.game.opponent}`}
-                      >
-                        Review
-                      </a>
-                    </td>
                   </>
                 )}
+                <td className="game-links">
+                  <a
+                    href={hrefFor('review', { game: r.game.id })}
+                    aria-label={`Review the game against ${r.game.opponent}`}
+                  >
+                    Review
+                  </a>
+                  <a
+                    href={hrefFor('analysis', { game: r.game.id })}
+                    aria-label={`Analysis board for the game against ${r.game.opponent}`}
+                  >
+                    Analysis
+                  </a>
+                </td>
               </tr>
             ))}
           </tbody>

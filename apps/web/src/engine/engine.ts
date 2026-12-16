@@ -1,4 +1,10 @@
-import { LINE_LENGTH, parseBestMove, parseInfo, toWhiteView, type Eval } from '@movetrace/core';
+import {
+  LINE_LENGTH,
+  parseBestMove,
+  parseInfoAnyLine,
+  toWhiteView,
+  type Eval,
+} from '@movetrace/core';
 
 export const ENGINE_URL = '/engine/stockfish-19-lite-single.js';
 /** How the engine is named to the player, next to every accuracy number. */
@@ -15,6 +21,8 @@ export interface EngineResult {
   bestUci: string | null;
   /** The engine's main line from this position, in UCI, starting with bestUci. */
   pv: string[];
+  /** The second-best move, only when the engine runs with multiPv 2 (game review, D-052). */
+  second?: { uci: string; eval: Eval } | null;
 }
 
 /** The part of a Web Worker the engine uses, so tests can pass a fake one. */
@@ -46,6 +54,8 @@ export interface EngineOptions {
   createWorker?: WorkerFactory;
   initTimeoutMs?: number;
   moveTimeoutMs?: number;
+  /** How many lines to search. 2 for the game review, which needs the second-best move. */
+  multiPv?: number;
 }
 
 /**
@@ -97,7 +107,13 @@ export class Engine {
           .then(() =>
             this.waitFor(
               'readyok',
-              ['setoption name Hash value 16', 'isready'],
+              [
+                'setoption name Hash value 16',
+                ...(opts.multiPv && opts.multiPv > 1
+                  ? [`setoption name MultiPV value ${opts.multiPv}`]
+                  : []),
+                'isready',
+              ],
               initTimeout,
               'start',
             ),
@@ -189,8 +205,12 @@ export class Engine {
       this.guarded<EngineResult>(this.moveTimeoutMs, 'analysis', (resolve) => {
         let last: Eval | null = null;
         let pv: string[] = [];
+        let second: { uci: string; eval: Eval } | null = null;
         this.lineHandler = (line) => {
-          const info = parseInfo(line);
+          const any = parseInfoAnyLine(line);
+          if (any?.multipv === 2 && any.pv.length)
+            second = { uci: any.pv[0]!, eval: toWhiteView(any.score, fen) };
+          const info = any?.multipv === 1 ? any : null;
           if (info) {
             last = info.score;
             if (info.pv.length) pv = info.pv;
@@ -210,6 +230,7 @@ export class Engine {
             eval: toWhiteView(last ?? { cp: 0 }, fen),
             bestUci: best,
             pv: !best ? [] : pv[0] === best ? pv.slice(0, LINE_LENGTH) : [best],
+            ...(second ? { second } : {}),
           });
         };
         this.worker.postMessage(`position fen ${fen}`);

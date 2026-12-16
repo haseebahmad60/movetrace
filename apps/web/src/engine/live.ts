@@ -35,8 +35,16 @@ async function pump() {
       const job = wanted;
       const e = getEngine();
       try {
+        // Stockfish sends many lines per depth. Redraw at most once per new depth and
+        // every 250 ms, so the page stays smooth while it thinks.
+        let shownDepth = 0;
+        let shownAt = 0;
         const result = await e.analyze(job.fen, LIVE_DEPTH, (p) => {
-          if (wanted === job) job.onUpdate({ fen: job.fen, ...p, done: false });
+          const now = performance.now();
+          if (wanted !== job || p.depth <= shownDepth || now - shownAt < 250) return;
+          shownDepth = p.depth;
+          shownAt = now;
+          job.onUpdate({ fen: job.fen, ...p, done: false });
         });
         if (wanted === job) {
           wanted = null;

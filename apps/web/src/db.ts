@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Game, Mistake, PositionAnalysis, ReviewState } from '@movetrace/core';
+import type { Game, Mistake, PositionAnalysis, ReviewPosition, ReviewState } from '@movetrace/core';
 
 /** A Chess.com account the user imports from. */
 export interface Account {
@@ -38,6 +38,18 @@ export interface PuzzleAttempt {
  * Replaying a PGN with chess.js is the slow part of deja vu (about 5 ms a game, so
  * 10 seconds for 2,000 games), so each game is replayed once and the keys kept here.
  */
+/**
+ * A game analyzed for the review page: every position with the best and the second-best
+ * move (MultiPV 2), so brilliant and great moves can be told apart (decision D-052).
+ * A cache: it can always be made again, so it is not synced or backed up.
+ */
+export interface GameReviewAnalysis {
+  gameId: string;
+  depth: number;
+  positions: ReviewPosition[];
+  createdAt: number;
+}
+
 export interface GameKeys {
   gameId: string;
   keys: string[];
@@ -72,6 +84,7 @@ export const db = new Dexie('movetrace') as Dexie & {
   attempts: EntityTable<PuzzleAttempt, 'id'>;
   settings: EntityTable<Setting, 'key'>;
   gameKeys: EntityTable<GameKeys, 'gameId'>;
+  gameReviews: EntityTable<GameReviewAnalysis, 'gameId'>;
 };
 
 db.version(1).stores({
@@ -93,3 +106,6 @@ db.version(3).stores({ settings: 'key' });
 
 // Version 4 caches each game's position keys, so deja vu and puzzles load fast.
 db.version(4).stores({ gameKeys: 'gameId' });
+
+// Version 5 keeps the game review's analysis, so a reviewed game opens at once.
+db.version(5).stores({ gameReviews: 'gameId' });

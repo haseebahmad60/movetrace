@@ -129,13 +129,35 @@ cg-board square.current-premove {
   position: absolute;
   left: 0;
   right: 0;
-  top: 50%;
-  transform: translateY(-50%) rotate(-90deg);
   font-size: 0.65rem;
   font-weight: 700;
   text-align: center;
-  color: #7a756c;
   white-space: nowrap;
+  overflow: hidden;
+}
+
+/* The score sits at the end of whoever is better, on that side's color. */
+.eval-bar-score.bottom {
+  bottom: 0.25rem;
+}
+
+.eval-bar-score.top {
+  top: 0.25rem;
+}
+
+.eval-bar.white-bottom .eval-bar-score.bottom,
+.eval-bar.black-bottom .eval-bar-score.top {
+  color: #403d39;
+}
+
+.eval-bar.white-bottom .eval-bar-score.top,
+.eval-bar.black-bottom .eval-bar-score.bottom {
+  color: #f4f1ea;
+}
+
+.board-frame.large {
+  /* A fixed size, not a percentage: it sits in a grid column sized by its content. */
+  width: max(18rem, min(calc(100vh - 11rem), calc(100vw - 32rem), 760px));
 }
 
 .engine-line {

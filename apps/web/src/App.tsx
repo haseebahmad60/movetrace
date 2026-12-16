@@ -15,11 +15,12 @@ import { OverviewPage } from './pages/OverviewPage';
 import { ProgressPage } from './pages/ProgressPage';
 import { PuzzlesPage } from './pages/PuzzlesPage';
 import { ReviewPage } from './pages/ReviewPage';
+import { AnalysisPage } from './pages/AnalysisPage';
 import { filterFromParams, filterToParams, isSessionId } from '@movetrace/core';
 import { db } from './db';
 
 /** Navigation order follows the workflow: import, analyze (Games), review, train. */
-const LABELS: Record<Exclude<PageId, 'review'>, string> = {
+const LABELS: Record<Exclude<PageId, 'review' | 'analysis'>, string> = {
   overview: 'Overview',
   import: 'Import',
   games: 'Games',
@@ -110,13 +111,25 @@ export function App() {
       );
       break;
     }
+    case 'analysis': {
+      const gameId = params.get('game');
+      const ply = Number(params.get('ply') ?? -1);
+      content = (
+        <AnalysisPage
+          key={`${gameId}:${ply}`}
+          gameId={gameId}
+          initialPly={Number.isInteger(ply) ? ply : -1}
+        />
+      );
+      break;
+    }
     default:
       content = <OverviewPage />;
   }
 
   const left = run.progress ? minutesLeft(run.progress) : null;
   /** A game review belongs under Games in the menu. */
-  const navPage = page === 'review' ? 'games' : page;
+  const navPage = page === 'review' || page === 'analysis' ? 'games' : page;
 
   return (
     <div className="page">
@@ -175,7 +188,11 @@ export function App() {
         </nav>
       </header>
 
-      <main id="main" className="main" tabIndex={-1}>
+      <main
+        id="main"
+        className={page === 'review' || page === 'analysis' ? 'main wide' : 'main'}
+        tabIndex={-1}
+      >
         {content}
       </main>
 

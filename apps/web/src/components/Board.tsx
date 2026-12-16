@@ -21,6 +21,8 @@ export interface BoardProps {
   lastMove?: string | null;
   /** Read by screen readers, since the board itself is a picture. */
   label?: string;
+  /** "large" fills the space it is given, up to the window height (review and analysis). */
+  size?: 'normal' | 'large';
 }
 
 /** Legal destinations for every piece, in the Map form chessground wants. */
@@ -43,7 +45,16 @@ function legalDests(fen: string): Map<Key, Key[]> {
  * chessground is not a React library: it draws into a DOM element we give it.
  * So we create it once in an effect, and push new props into it with api.set().
  */
-export function Board({ fen, orientation, onMove, arrow, arrows, lastMove, label }: BoardProps) {
+export function Board({
+  fen,
+  orientation,
+  onMove,
+  arrow,
+  arrows,
+  lastMove,
+  label,
+  size = 'normal',
+}: BoardProps) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   /** A pawn move to the last rank, waiting for the player to pick a piece (D-048). */
@@ -120,7 +131,7 @@ export function Board({ fen, orientation, onMove, arrow, arrows, lastMove, label
   }
 
   return (
-    <div className="board-frame">
+    <div className={size === 'large' ? 'board-frame large' : 'board-frame'}>
       <div
         className="board-wrap"
         ref={el}
