@@ -190,3 +190,21 @@ One entry per technical decision: what we chose, why, and what else we looked at
 **Why:** On Dec 16, 2026 Render asked for a credit card before creating even a $0 service, through both its API and its dashboard. Haseeb chose a host that needs no card. Vercel's Hobby plan is free, needs no card, and supports Fastify; he already had an account.
 **Considered:** Adding a card on Render (Haseeb said no); rewriting the API for Cloudflare Workers (Fastify and `pg` need Node, so a big rewrite); Koyeb and Fly.io (card required too).
 **Trade-off:** No background timer in a function, so expired sessions are no longer deleted daily; they are still rejected when used, because `userForToken` checks the expiry.
+
+## D-032: Game accuracy uses Lichess's published method
+
+**Chose:** `gameAccuracy` in `packages/core/src/accuracy.ts` follows lila's `AccuracyPercent.scala`: per-move accuracy from the drop in win chance (`103.1668 × e^(−0.04354 × drop) − 3.1669`, plus 1, clamped to 0..100), then the average of a volatility-weighted mean and a harmonic mean. Win chance uses the same logistic curve we already use for mistakes.
+**Why:** Haseeb asked for accuracy instead of "analyzed". Players know the number from Lichess, so using the same method makes ours comparable. It reuses the evals we already store, so no new analysis is needed.
+**Considered:** Chess.com's accuracy (CAPS) is not published; average centipawn loss (an older measure that punishes blunders in lost positions too much); a simple mean of move accuracies (one blunder barely shows).
+
+## D-033: Hash routing instead of page state
+
+**Chose:** The page lives in the address (`#/games`, `#/mistakes?game=…`). `apps/web/src/nav.ts` is about 50 lines with `useSyncExternalStore` on `hashchange`.
+**Why:** The usability review (heuristic 3): Back didn't work and refresh always went to Import. Hash routes need no server setup on Cloudflare Pages (the server always serves `index.html`), and links like "this game's mistakes" become real links.
+**Considered:** React Router (a dependency for 8 pages and 2 parameters); path routing with the History API (needs a Pages rewrite rule for every path).
+
+## D-034: An Overview home page with one "next step", and analysis that outlives the page
+
+**Chose:** The app opens on Overview, which shows a single next-step card (import, analyze or train) with a button that does it, then the stat tiles and weak spots. The analysis run moved from the Games page into a small store (`apps/web/src/engine/run.ts`), shown in the header on every page.
+**Why:** Haseeb's report that "after importing nothing happens". One clear next action beats a manual. Before, leaving the Games page hid the progress and the Stop button while the engines kept working.
+**Considered:** Starting analysis automatically after every import (surprising, and it uses the CPU without asking); a multi-step onboarding wizard (more UI than three steps need).

@@ -159,6 +159,17 @@ Drizzle generates a numbered SQL file in `apps/api/drizzle`. The server applies 
 **Q: What are the weak points of free hosting here?**
 Render's free service sleeps, so the first login after a quiet period waits 30 to 60 seconds. Neon's free plan has storage and compute limits. The app is designed around that: analysis and puzzles run in the browser and don't need the server, so only login and sync feel the cold start.
 
+## Product and usability
+
+**Q: A user said "I imported my games and nothing happened." How did you fix it?**
+The app did what was asked but didn't say what came next. I added a card right after the import with a time estimate and an "Analyze now" button, and made an Overview the home page. It always shows one next step (import, analyze or train) with a button that does it. Then I reviewed every page against Nielsen's 10 heuristics: the analysis status now shows in the header on every page, Back works, errors are in plain words. `apps/web/src/components/NextStep.tsx`, docs/usability-review.md, decision D-034.
+
+**Q: How do you compute a game's accuracy?**
+Lichess's published method. Each move's accuracy comes from the drop in the mover's win chance, through an exponential curve Lichess fitted. The game score averages a volatility-weighted mean (moves in sharp positions count more) and a harmonic mean (so one blunder shows). It's computed from the evals already stored, every time the page loads, so old games get it too and nothing goes stale. `packages/core/src/accuracy.ts`, decision D-032.
+
+**Q: Why did you write your own router?**
+Eight pages and two URL parameters. A hash router is about 50 lines: parse `location.hash`, listen for `hashchange`, expose it with `useSyncExternalStore`. Hash URLs need no server rewrites on Cloudflare Pages. If the app grew nested layouts or data loading per route, I'd switch to React Router. Decision D-033.
+
 ## Gamification
 
 **Q: How did you design the gamification data?**

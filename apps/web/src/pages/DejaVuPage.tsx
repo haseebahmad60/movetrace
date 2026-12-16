@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { RepeatedPattern } from '@movetrace/core';
 import { Board } from '../components/Board';
+import { go } from '../nav';
 import { loadDejaVu, type PatternKind } from '../dejavu';
 import type { PuzzleFocus } from '../puzzles';
 
@@ -54,7 +55,15 @@ export function DejaVuPage({ onPractice }: DejaVuPageProps) {
       {!data ? (
         <p className="muted">Looking through your games...</p>
       ) : !list.length ? (
-        <p className="muted">Nothing repeats in 3 or more games yet. Import more games.</p>
+        <div className="card">
+          <p>Nothing repeats in 3 or more of your games yet.</p>
+          <p className="muted">
+            Deja vu needs a few dozen games. Import a few more months, then analyze them.
+          </p>
+          <button type="button" onClick={() => go('import')}>
+            Import more games
+          </button>
+        </div>
       ) : (
         <div className="puzzle">
           <table className="table">

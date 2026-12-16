@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Puzzle } from '@movetrace/core';
 import { Board } from '../components/Board';
 import { db } from '../db';
+import { go } from '../nav';
 import {
   isCorrect,
   loadPuzzleQueue,
@@ -172,6 +173,9 @@ export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
             Puzzles come from mistakes in your analyzed games. Solved puzzles come back after 1 day,
             3 days, then longer, and retire after 4 solves in a row.
           </p>
+          <button type="button" className="secondary" onClick={() => go('overview')}>
+            What should I do next?
+          </button>
         </div>
       ) : (
         <div

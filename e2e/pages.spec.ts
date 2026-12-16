@@ -5,7 +5,16 @@ test('every page opens with an empty database', async ({ page }) => {
   await page.goto('/');
   const nav = page.getByRole('navigation');
   const main = page.getByRole('main');
-  for (const name of ['Overview', 'Import', 'Games', 'Mistakes', 'Puzzles', 'Deja vu', 'Progress', 'Account']) {
+  for (const name of [
+    'Overview',
+    'Import',
+    'Games',
+    'Mistakes',
+    'Puzzles',
+    'Deja vu',
+    'Progress',
+    'Account',
+  ]) {
     await nav.getByRole('button', { name }).click();
     await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
   }

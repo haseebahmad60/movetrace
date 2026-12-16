@@ -2,6 +2,8 @@
 
 Terms you might meet in this project, one or two lines each. Alphabetical. New terms are added as features land.
 
+**Accuracy (chess)**: A 0 to 100 score for how close a player's moves were to the engine's. Ours uses Lichess's formula over the drop in win chance per move.
+
 **argon2**: A password hashing algorithm built to be slow and memory-hungry on purpose, so guessing passwords by brute force is expensive. We store the argon2 hash, never the password.
 
 **Argon2id**: The recommended variant of argon2, resistant to both GPU cracking and side-channel attacks.
@@ -50,6 +52,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **ECO code**: A letter and two digits (A00 to E99) naming a chess opening, from the Encyclopaedia of Chess Openings.
 
+**Empty state**: What a page shows when it has no data yet. A good one says why it's empty and has a button to fix that.
+
 **End-to-end (e2e) test**: A test that drives the whole app like a user, through a real browser, the real API and a real database. Slow, but catches bugs between the parts.
 
 **Environment variable**: A setting given to a program from outside, like `DATABASE_URL`. Keeps secrets and per-environment values out of the code.
@@ -72,6 +76,10 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **GPL-3**: A "copyleft" open-source license. Anyone may use and change the code, but if they distribute it, they must share their source under GPL-3 too. We must use it because Stockfish and chessground are GPL-3.
 
+**Harmonic mean**: n divided by the sum of 1/x. Much more sensitive to small values than the normal mean, so one very bad move pulls a game's accuracy down.
+
+**Hash routing**: Keeping the current page in the part of the URL after `#`. The browser never sends it to the server, so a static host works, and Back and refresh behave.
+
 **Hash table (engine)**: Memory where Stockfish remembers positions it already searched. Cleared with `ucinewgame` between games.
 
 **Headless browser**: A real browser running without a window, controlled by a script. Playwright uses one for tests and our benchmark.
@@ -79,6 +87,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Health check**: A cheap endpoint (`/health`) a host calls to see if the server is alive. Render only sends traffic once it answers.
 
 **Heuristic**: A simple rule of thumb that is right most of the time but not always. Our motif detectors are heuristics.
+
+**Heuristic evaluation**: Checking a design against a list of usability rules (such as Nielsen's 10) instead of testing with users. Cheap, catches obvious problems.
 
 **httpOnly cookie**: A cookie the browser sends with requests but JavaScript on the page can't read. If an attacker injects a script into the page, it still can't steal the session.
 
@@ -103,6 +113,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Motif**: A recurring tactical idea, like a fork, a pin or a back-rank mate.
 
 **Multi-stage build**: A Dockerfile with several `FROM` steps. Early stages build; the last one copies only what's needed to run, so the final image is small.
+
+**Nielsen's 10 heuristics**: Jakob Nielsen's rules of thumb for usable interfaces, such as "visibility of system status" and "recognition rather than recall". See docs/usability-review.md.
 
 **Normalization / third normal form**: Designing tables so every fact is stored once, in the table it belongs to. Avoids copies that can disagree.
 
@@ -175,6 +187,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **UCI (Universal Chess Interface)**: The text protocol for talking to chess engines. You send `position fen ...` and `go depth 18`, the engine replies with `info ...` lines and finally `bestmove e2e4`.
 
 **Upsert**: Insert a row, or update it if one with the same unique key exists (`INSERT ... ON CONFLICT DO UPDATE`).
+
+**useSyncExternalStore**: The React hook for reading a store that lives outside React (like our analysis run or the URL hash) and re-rendering when it changes.
 
 **Vite**: The dev server and bundler for the web app. Fast because in development it serves files as native ES modules instead of bundling everything.
 

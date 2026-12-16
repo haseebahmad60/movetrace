@@ -4,7 +4,7 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 
 ## Where we are
 
-**Plan v2 (docs/plan-v2.md) is done (Dec 16, 2026): phases E, F and G.** The MVP's Phase D gate (a public demo) still waits on the live deploy, which needs two dashboard steps from Haseeb (see Open asks).
+**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Plan v2 is done. On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
 
 ## Phase gates
 
@@ -62,6 +62,18 @@ Haseeb asked on Dec 16 for a stronger core feature and gamification, with "go wi
 - F: XP, levels, daily goal, local-time streak, 13 achievements, Progress page, header chip, +XP after each puzzle. All derived from the attempts log.
 - G: `/api/sync/state` returns attempts and settings; `PUT /api/settings` (migration 0002 adds `users.daily_goal`).
 - Tests: 135 core, 28 API, 4 end-to-end.
+
+## Usability pass (Dec 16)
+
+Haseeb's report: nothing happened after import; Games showed "analyzed" instead of accuracy; stats and weak spots belonged at the top. All fixed, plus a review against Nielsen's 10 heuristics:
+
+- Overview home page with one next step, stat tiles, weak spots, latest games.
+- After import: a next-step card with "Analyze now".
+- Game accuracy (Lichess's method, D-032) with blunders and errors per game, linked to that game's mistakes.
+- Hash routing (D-033): Back, refresh and bookmarks work.
+- Analysis runs across pages and shows in the header (D-034).
+- Plain import errors, form validation, Show the answer and Skip on puzzles, N for next, SAN moves, mm:ss clocks, a board preview on the Mistakes page.
+- Learn note 17, decisions D-032 to D-034, docs/usability-review.md.
 
 ## Next
 

@@ -14,6 +14,28 @@ export function OverviewPage() {
     <section>
       <h1>Overview</h1>
       <NextStep o={o} />
+      {o.games === 0 && (
+        <div className="card">
+          <h2>How Movetrace works</h2>
+          <ol>
+            <li>
+              <strong>Import</strong> your games from Chess.com. They stay in this browser.
+            </li>
+            <li>
+              <strong>Analyze</strong> them with Stockfish, on your own computer. Every move gets
+              checked, and each game gets an accuracy score.
+            </li>
+            <li>
+              <strong>Train</strong> on puzzles made from your own blunders, mistakes and missed
+              wins. They come back on a schedule until you stop getting them wrong.
+            </li>
+          </ol>
+          <p className="muted">
+            Deja vu shows the positions and pawn structures you keep reaching, and how you score in
+            them.
+          </p>
+        </div>
+      )}
       {o.games > 0 && <StatTiles o={o} />}
       <WeakSpots insights={o.insights} />
       {o.analyzed > 0 && (

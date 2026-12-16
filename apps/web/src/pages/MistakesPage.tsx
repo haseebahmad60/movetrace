@@ -19,6 +19,12 @@ function toSan(fen: string, uci: string): string {
   }
 }
 
+/** Seconds as a chess clock shows them: 556 becomes "9:16". */
+function clock(seconds: number): string {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 function moveLabel(m: StoredMistake): string {
   return `${Math.floor(m.ply / 2) + 1}${m.ply % 2 ? '...' : '.'}`;
 }
@@ -86,7 +92,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
                   <th>Better was</th>
                   <th title="Your chance of winning before and after the move">Win chance</th>
                   <th>Phase</th>
-                  <th>Clock</th>
+                  <th title="Time left on your clock">Clock</th>
                   <th>Motifs</th>
                 </tr>
               </thead>
@@ -108,7 +114,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
                       {Math.round(m.winBefore)}% → {Math.round(m.winAfter)}%
                     </td>
                     <td className="cap">{m.phase}</td>
-                    <td>{m.clockSeconds === null ? '' : `${Math.round(m.clockSeconds)}s`}</td>
+                    <td>{m.clockSeconds === null ? '' : clock(m.clockSeconds)}</td>
                     <td>{m.motifs.join(', ').replaceAll('_', ' ')}</td>
                   </tr>
                 ))}

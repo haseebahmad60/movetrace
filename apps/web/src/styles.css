@@ -500,3 +500,7 @@ button.secondary:hover:not(:disabled) {
   color: var(--danger);
   font-weight: 600;
 }
+
+.card > h2:first-child {
+  margin-top: 0;
+}
