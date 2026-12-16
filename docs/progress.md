@@ -133,9 +133,14 @@ Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He al
 
 ## Next
 
-1. Once Render and Pages exist: set the variables from docs/learn/14-deployment.md, open the pages.dev address, and run through the demo steps in the README. Migration 0002 runs by itself on start.
-2. Put the live address in the README.
-3. When Haseeb has a Buy me a coffee page, put its URL in `apps/web/src/links.ts`.
+Prioritized ideas after the Dec 16 brief. None are started.
+
+1. **Server-side engine lines.** The best line and refutation are stored only in the browser. Sending them with the mistakes (a small migration) would let explanations work on a new device without running Stockfish again.
+2. **Opening and pattern trends over time.** Per opening, most players have too few games for an honest 10-vs-10 comparison. A Bayesian estimate or a longer window would make this possible.
+3. **Color in the mistake filter**, so the Openings links can keep "as White" or "as Black".
+4. **Code splitting.** The web bundle is over 500 kB; the Openings, Progress and Settings pages could load on demand.
+5. **Quiet-move tactics.** A pin or fork that the engine's line plays on the second move is not named yet (D-040 trade-off).
+6. **Buy me a coffee URL** in `apps/web/src/links.ts`, when Haseeb makes the page.
 
 ## Answered
 
@@ -147,9 +152,9 @@ Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He al
 
 ## Open asks for Haseeb
 
-1. **Create the Render web service** in the dashboard (Render's connector refuses without a card on file; the dashboard allows free services without one). Settings are in docs/learn/14-deployment.md. The deploy thread then adds the secrets.
-2. **Create the Cloudflare Pages project** with Connect to Git. Use root directory `apps/web`, build command `pnpm build`, output `dist`. With the repo root as root directory, the `/api` proxy would not deploy.
-3. **Buy me a coffee URL**, whenever you make the page.
+1. **Buy me a coffee URL**, whenever you make the page.
+
+(The hosting asks are done: the web app is on Cloudflare Pages and the API on Vercel, D-031.)
 
 ## Questions about the plan
 
@@ -159,7 +164,7 @@ Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He al
 
 ## Known limitations so far
 
-- Motif detection looks one move deep, so it misses some tactics.
+- Tactic detection proves tactics from the engine line, but only tactics that start with the line's first move.
 - Puzzles are at most 3 moves long. Promotions in puzzles always become a queen.
 - Analysis uses the lite Stockfish network at depth 14.
-- On a new browser, games have to be re-imported for deja vu and the Games page. Puzzles and reviews come back from sync right away.
+- On a new browser, games have to be re-imported (or restored from a backup) for deja vu and the Games page. Puzzles and reviews come back from sync right away. Engine analysis is never synced; a backup carries it.

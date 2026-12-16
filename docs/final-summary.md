@@ -32,6 +32,15 @@ Haseeb then asked for a stronger core feature and gamification. docs/plan-v2.md 
 - **F, gamification:** XP, levels, a daily goal, a local-time streak, 13 achievements and a Progress page, all computed from the attempts log. Learn note 16.
 - **G:** attempts and the daily goal sync back to a new device.
 
+## The December improvement brief
+
+Four phases after plan v2 (D-038 to D-047, learn notes 20 to 23):
+
+1. **Reliability.** Sync deletes a queued row only after the server names it as saved, retries skipped rows after sending their game, runs by itself, and never runs twice at once. Every Stockfish wait has a timeout; a broken worker is replaced and the game retried once.
+2. **Learning.** Mistakes are explained from the engine's own line and the board, with a move-by-move replay. Five more tactics, each named only when the line proves it. Filters and "Practice these" everywhere; weak spots show their sample size.
+3. **Long-term improvement.** "Are you improving?" (last 10 vs 10 before, same time control and depth, verdict only beyond noise), the Openings page, deja vu details ("reached in 14 games, mistakes in 6"), and six training sessions with summaries.
+4. **Polish.** Menu on phones, accessibility fixes, dark theme, backup export/import, clear notes on what is local and what syncs. A board-click bug found through a CI trace.
+
 ## Hardest problems
 
 1. **Making analysis fast enough.** One engine at depth 14 would take about 27 minutes for 100 games. Games are independent, so a pool of workers (cores minus one) splits the work. Measuring first (about 200 ms per position) made the choice of depth a calculation instead of a guess. docs/learn/06.
