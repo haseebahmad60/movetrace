@@ -9,18 +9,19 @@ type Tab = PatternKind;
 type Sort = 'games' | 'score' | 'mistakes';
 
 const DAY = 86_400_000;
-const PERIODS = {
-  all: 'All time',
-  '30': 'Last 30 days',
-  '90': 'Last 3 months',
-  '365': 'Last 12 months',
-};
+// An array, because objects list number-like keys ("30") before "all".
+const PERIODS = [
+  ['all', 'All time'],
+  ['30', 'Last 30 days'],
+  ['90', 'Last 3 months'],
+  ['365', 'Last 12 months'],
+] as const;
 
 /** The filters, as plain strings ('' means any), so they map straight onto selects. */
 interface Filters {
   color: string;
   timeClass: string;
-  period: keyof typeof PERIODS;
+  period: (typeof PERIODS)[number][0];
   opening: string;
   result: string;
   minGames: number;
@@ -152,7 +153,7 @@ export function DejaVuPage({ onPractice }: DejaVuPageProps) {
               value={filters.period}
               onChange={(e) => set({ period: e.target.value as Filters['period'] })}
             >
-              {Object.entries(PERIODS).map(([k, label]) => (
+              {PERIODS.map(([k, label]) => (
                 <option key={k} value={k}>
                   {label}
                 </option>

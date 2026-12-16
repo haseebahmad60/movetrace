@@ -11,6 +11,8 @@ describe('openingFamily', () => {
     ['Italian-Game-Two-Knights-Defense', 'Italian Game'],
     ['Queens-Pawn-Opening-Zukertort-Variation', "Queen's Pawn Opening"],
     ['Caro-Kann-Defense-Advance-Variation', 'Caro Kann Defense'],
+    ['Alekhines-Defense-Modern-Variation', "Alekhine's Defense"],
+    ['Bishops-Opening-Berlin-Defense', "Bishop's Opening"],
   ])('%s is %s', (path, family) => {
     expect(openingFamily(url(path))).toBe(family);
   });

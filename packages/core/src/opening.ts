@@ -9,6 +9,9 @@
  */
 const FAMILY_END = new Set(['Defense', 'Opening', 'Game', 'Gambit', 'Attack', 'System']);
 
+/** Chess.com's links drop apostrophes: "Kings Pawn", "Alekhines Defense". */
+const POSSESSIVE = /\b(Kings|Queens|Bishops|Alekhines|Petrovs|Owens|Birds|Larsens)\b/g;
+
 const ECO_GROUPS: Record<string, string> = {
   A: 'Flank openings (ECO A)',
   B: 'Semi-open games (ECO B)',
@@ -23,7 +26,7 @@ export function openingFamily(pgn: string): string | null {
     const words = url.split('-').filter((w) => /^[A-Za-z']+$/.test(w));
     const end = words.findIndex((w) => FAMILY_END.has(w));
     const family = (end === -1 ? words.slice(0, 3) : words.slice(0, end + 1)).join(' ');
-    if (family) return family.replace(/\bKings\b/, "King's").replace(/\bQueens\b/, "Queen's");
+    if (family) return family.replace(POSSESSIVE, (w) => `${w.slice(0, -1)}'s`);
   }
   const eco = /\[ECO "([A-E])\d\d"\]/.exec(pgn)?.[1];
   return eco ? ECO_GROUPS[eco]! : null;
