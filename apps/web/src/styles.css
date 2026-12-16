@@ -407,3 +407,96 @@ select {
   background: #fbf3df;
   color: var(--text);
 }
+
+button.secondary {
+  background: transparent;
+  color: var(--accent-strong);
+}
+
+button.secondary:hover:not(:disabled) {
+  background: #eef3ec;
+}
+
+.logo.nav-link {
+  font-size: 1rem;
+  padding-left: 0;
+}
+
+.chip-busy {
+  margin-left: 0.5rem;
+  margin-right: 0;
+  background: #fbf3df;
+  color: #7a4f12;
+  border-color: #e8d3a2;
+}
+
+.chip-busy + .nav {
+  margin-left: auto;
+}
+
+.count {
+  display: inline-block;
+  margin-left: 0.35rem;
+  min-width: 1.2rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--warning);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.next-step {
+  border-left: 4px solid var(--accent);
+}
+
+.next-step strong {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.tile-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.small {
+  font-size: 0.8rem;
+}
+
+.cap {
+  text-transform: capitalize;
+}
+
+.acc-good {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.acc-ok {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.acc-poor {
+  color: var(--danger);
+  font-weight: 600;
+}

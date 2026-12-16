@@ -107,6 +107,16 @@ export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
     [puzzle, step, status, moveNo, finish],
   );
 
+  // Keyboard: N or Enter for the next puzzle once this one is over (Nielsen heuristic 7).
+  useEffect(() => {
+    if (status !== 'solved' && status !== 'failed') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'n' || e.key === 'N' || e.key === 'Enter') nextPuzzle();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   function nextPuzzle() {
     const p = queue?.[index + 1];
     setIndex(index + 1);
@@ -209,9 +219,32 @@ export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
               <p className="result-loss">Not quite. The arrow shows the best move.</p>
             )}
             {(status === 'solved' || status === 'failed') && (
-              <button type="button" onClick={nextPuzzle}>
-                Next puzzle
-              </button>
+              <p>
+                <button type="button" onClick={nextPuzzle}>
+                  Next puzzle
+                </button>{' '}
+                <span className="muted small">or press N</span>
+              </p>
+            )}
+            {status === 'solving' && (
+              <div className="row">
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => void finish(puzzle, false)}
+                  title="Counts as a miss, so the puzzle comes back sooner"
+                >
+                  Show the answer
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={nextPuzzle}
+                  title="Not counted; it stays in the queue"
+                >
+                  Skip
+                </button>
+              </div>
             )}
             {gameUrl && (
               <p>

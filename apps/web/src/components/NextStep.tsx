@@ -1,0 +1,105 @@
+import { defaultPoolSize } from '../engine/analyze';
+import { minutesLeft, startAnalysis, useAnalysisRun } from '../engine/run';
+import { go } from '../nav';
+import type { Overview } from '../stats';
+
+/** About how long one game takes on one engine worker, from the Phase B benchmark. */
+const SECONDS_PER_GAME = 23;
+/** Analyze at most this many games per click, newest first, so the first results come fast. */
+export const BATCH = 50;
+
+export function estimateMinutes(games: number): number {
+  return Math.max(1, Math.round((games * SECONDS_PER_GAME) / defaultPoolSize() / 60));
+}
+
+/**
+ * Tells the player the one thing to do next, with a button that does it.
+ * This is the answer to "I imported my games and nothing happened": the app always
+ * says where you are in import, analyze, train (Nielsen heuristics 1 and 6).
+ */
+export function NextStep({ o }: { o: Overview }) {
+  const run = useAnalysisRun();
+
+  if (run.running && run.progress) {
+    const left = minutesLeft(run.progress);
+    return (
+      <div className="card next-step" data-testid="next-step">
+        <strong>
+          Analyzing your games: {run.progress.done} of {run.progress.total} done
+          {left !== null && `, about ${left} min left`}.
+        </strong>
+        <p className="muted">
+          Stockfish runs on your computer, so keep this tab open. You can look around meanwhile.
+        </p>
+        <button type="button" onClick={() => go('games')}>
+          See progress
+        </button>
+      </div>
+    );
+  }
+
+  if (!o.games)
+    return (
+      <div className="card next-step" data-testid="next-step">
+        <strong>Step 1 of 3: import your games from Chess.com.</strong>
+        <p className="muted">
+          Then Movetrace analyzes them and turns your mistakes into puzzles. Nothing to install, no
+          account needed.
+        </p>
+        <button type="button" onClick={() => go('import')}>
+          Import games
+        </button>
+      </div>
+    );
+
+  if (o.pending.length) {
+    const batch = o.pending.slice(0, BATCH);
+    return (
+      <div className="card next-step" data-testid="next-step">
+        <strong>
+          Step 2 of 3: analyze your games. {o.pending.length}{' '}
+          {o.pending.length === 1 ? 'game is' : 'games are'} waiting.
+        </strong>
+        <p className="muted">
+          Stockfish checks every move to find your blunders, mistakes and missed wins. About{' '}
+          {estimateMinutes(batch.length)} min for {batch.length} games on this computer.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            startAnalysis(batch);
+            go('games');
+          }}
+        >
+          Analyze {batch.length === o.pending.length ? 'them' : `the newest ${batch.length}`}
+        </button>
+      </div>
+    );
+  }
+
+  if (o.puzzlesDue)
+    return (
+      <div className="card next-step" data-testid="next-step">
+        <strong>
+          Step 3 of 3: train. {o.puzzlesDue} {o.puzzlesDue === 1 ? 'puzzle' : 'puzzles'} from your
+          own mistakes {o.puzzlesDue === 1 ? 'is' : 'are'} ready.
+        </strong>
+        <p className="muted">Each one is a position where you went wrong. Find the better move.</p>
+        <button type="button" onClick={() => go('puzzles')}>
+          Start training
+        </button>
+      </div>
+    );
+
+  return (
+    <div className="card next-step" data-testid="next-step">
+      <strong>All caught up.</strong>
+      <p className="muted">
+        Play some games, then import them here. Puzzles you solved come back on a schedule.
+      </p>
+      <button type="button" onClick={() => go('import')}>
+        Import new games
+      </button>
+    </div>
+  );
+}

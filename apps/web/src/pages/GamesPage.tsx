@@ -1,84 +1,114 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useRef, useState } from 'react';
-import { db } from '../db';
-import {
-  analyzeGames,
-  DEFAULT_DEPTH,
-  defaultPoolSize,
-  type AnalysisProgress,
-} from '../engine/analyze';
+import { useState } from 'react';
+import { BATCH, estimateMinutes } from '../components/NextStep';
+import { StatTiles } from '../components/StatTiles';
+import { WeakSpots } from '../components/WeakSpots';
+import { DEFAULT_DEPTH, defaultPoolSize } from '../engine/analyze';
+import { minutesLeft, startAnalysis, stopAnalysis, useAnalysisRun } from '../engine/run';
+import { go, hrefFor } from '../nav';
+import { loadOverview } from '../stats';
 
 function formatMs(ms: number): string {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}m ${s % 60}s`;
 }
 
+/** Accuracy bands for color: the same cut-offs many players know from Lichess reviews. */
+function accuracyClass(a: number): string {
+  if (a >= 85) return 'acc-good';
+  if (a >= 70) return 'acc-ok';
+  return 'acc-poor';
+}
+
 export function GamesPage() {
-  const games = useLiveQuery(() => db.games.orderBy('playedAt').reverse().toArray(), []);
-  const analyzed = useLiveQuery(
-    async () => new Set(await db.analyses.toCollection().primaryKeys()),
-    [],
-  );
-  const [limit, setLimit] = useState(100);
-  const [progress, setProgress] = useState<AnalysisProgress | null>(null);
-  const [running, setRunning] = useState(false);
-  const abort = useRef<AbortController | null>(null);
+  const o = useLiveQuery(() => loadOverview(), []);
+  const run = useAnalysisRun();
+  const [limit, setLimit] = useState(BATCH);
 
-  const pending = (games ?? []).filter((g) => !analyzed?.has(g.id));
+  if (!o) return <p className="muted">Loading...</p>;
 
-  async function start() {
-    const batch = pending.slice(0, limit);
-    if (!batch.length) return;
-    abort.current = new AbortController();
-    setRunning(true);
-    setProgress({ done: 0, total: batch.length, mistakes: 0, elapsedMs: 0, failed: 0 });
-    try {
-      await analyzeGames(batch, { onProgress: setProgress, signal: abort.current.signal });
-    } finally {
-      setRunning(false);
-    }
-  }
+  if (!o.games)
+    return (
+      <section>
+        <h1>Games</h1>
+        <div className="card">
+          <p>No games yet.</p>
+          <button type="button" onClick={() => go('import')}>
+            Import games from Chess.com
+          </button>
+        </div>
+      </section>
+    );
+
+  const p = run.progress;
+  const left = p ? minutesLeft(p) : null;
+  const batch = Math.min(limit, o.pending.length);
 
   return (
     <section>
       <h1>Games</h1>
+      <StatTiles o={o} />
+      <WeakSpots insights={o.insights} />
+
       <div className="card">
-        <p>
-          {games?.length ?? 0} games imported, {analyzed?.size ?? 0} analyzed, {pending.length}{' '}
-          waiting.
-        </p>
-        <p className="muted">
-          Stockfish runs in {defaultPoolSize()} background workers on your device, depth{' '}
-          {DEFAULT_DEPTH}. The page stays usable while it works.
-        </p>
-        <div className="row">
-          <label>
-            Games to analyze
-            <input
-              type="number"
-              min={1}
-              value={limit}
-              onChange={(e) => setLimit(Math.max(1, Number(e.target.value)))}
-            />
-          </label>
-          {running ? (
-            <button type="button" onClick={() => abort.current?.abort()}>
-              Stop
-            </button>
-          ) : (
-            <button type="button" onClick={() => void start()} disabled={!pending.length}>
-              Analyze
-            </button>
-          )}
-        </div>
-        {progress && (
-          <div role="status" data-testid="analysis-progress">
-            <progress value={progress.done} max={progress.total} />
+        {o.pending.length > 0 || run.running ? (
+          <>
             <p>
-              {progress.done} / {progress.total} games · {progress.mistakes} mistakes found ·{' '}
-              {formatMs(progress.elapsedMs)}
-              {progress.failed > 0 && ` · ${progress.failed} failed`}
-              {!running && progress.done === progress.total && ' · done'}
+              <strong>
+                {o.pending.length} {o.pending.length === 1 ? 'game is' : 'games are'} waiting for
+                analysis.
+              </strong>{' '}
+              <span className="muted">
+                Stockfish runs in {defaultPoolSize()} background workers on your computer (depth{' '}
+                {DEFAULT_DEPTH}). Keep this tab open; you can use other pages meanwhile.
+              </span>
+            </p>
+            <div className="row">
+              <label>
+                Games to analyze (newest first)
+                <input
+                  type="number"
+                  min={1}
+                  max={o.pending.length || 1}
+                  value={limit}
+                  disabled={run.running}
+                  onChange={(e) => setLimit(Math.max(1, Number(e.target.value)))}
+                />
+              </label>
+              {run.running ? (
+                <button type="button" className="secondary" onClick={stopAnalysis}>
+                  Stop
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => startAnalysis(o.pending.slice(0, limit))}
+                  disabled={!o.pending.length}
+                >
+                  Analyze {batch} {batch === 1 ? 'game' : 'games'}
+                </button>
+              )}
+              {!run.running && batch > 0 && (
+                <span className="muted">about {estimateMinutes(batch)} min</span>
+              )}
+            </div>
+          </>
+        ) : (
+          <p>
+            All {o.games} games are analyzed.{' '}
+            <a href={hrefFor('puzzles')}>Train on your mistakes</a> or{' '}
+            <a href={hrefFor('import')}>import newer games</a>.
+          </p>
+        )}
+        {p && (
+          <div role="status" data-testid="analysis-progress">
+            <progress value={p.done} max={p.total} />
+            <p>
+              {p.done} / {p.total} games · {p.mistakes} mistakes found · {formatMs(p.elapsedMs)}
+              {run.running && left !== null && ` · about ${left} min left`}
+              {p.failed > 0 && ` · ${p.failed} could not be analyzed`}
+              {!run.running && p.done === p.total && ' · done'}
+              {!run.running && p.done < p.total && ' · stopped'}
             </p>
           </div>
         )}
@@ -91,25 +121,52 @@ export function GamesPage() {
             <th>Type</th>
             <th>Opponent</th>
             <th>Result</th>
-            <th>Analyzed</th>
+            <th title="How close your moves were to Stockfish's, 0 to 100">Your accuracy</th>
+            <th>Blunders</th>
+            <th>Other errors</th>
           </tr>
         </thead>
         <tbody>
-          {(games ?? []).slice(0, 200).map((g) => (
-            <tr key={g.id}>
-              <td>{new Date(g.playedAt).toLocaleDateString()}</td>
-              <td>{g.timeClass}</td>
+          {o.rows.slice(0, 300).map((r) => (
+            <tr key={r.game.id}>
+              <td>{new Date(r.game.playedAt).toLocaleDateString()}</td>
+              <td className="cap">{r.game.timeClass}</td>
               <td>
-                <a href={g.url} target="_blank" rel="noreferrer">
-                  {g.opponent}
+                <a href={r.game.url} target="_blank" rel="noreferrer">
+                  {r.game.opponent}
                 </a>
               </td>
-              <td className={`result-${g.result}`}>{g.result}</td>
-              <td>{analyzed?.has(g.id) ? 'yes' : ''}</td>
+              <td className={`result-${r.game.result} cap`}>{r.game.result}</td>
+              {r.accuracy === null ? (
+                <td className="muted" colSpan={3}>
+                  Not analyzed yet
+                </td>
+              ) : (
+                <>
+                  <td className={accuracyClass(r.accuracy)}>{r.accuracy}%</td>
+                  <td>
+                    {r.blunders ? (
+                      <a href={hrefFor('mistakes', { game: r.game.id })}>{r.blunders}</a>
+                    ) : (
+                      '0'
+                    )}
+                  </td>
+                  <td>
+                    {r.mistakes ? (
+                      <a href={hrefFor('mistakes', { game: r.game.id })}>{r.mistakes}</a>
+                    ) : (
+                      '0'
+                    )}
+                  </td>
+                </>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
+      {o.rows.length > 300 && (
+        <p className="muted">Showing the newest 300 of {o.rows.length} games.</p>
+      )}
     </section>
   );
 }

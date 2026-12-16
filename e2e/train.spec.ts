@@ -8,21 +8,35 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await page.goto('/');
   expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(true);
 
-  // Import: the fixture has 1 rapid, 2 blitz and 1 bullet game.
+  // A first visit lands on the Overview, which says what to do first.
   const main = page.getByRole('main');
+  const nav = page.getByRole('navigation');
+  await expect(main.getByTestId('next-step')).toContainText('Step 1 of 3');
+  await main.getByRole('button', { name: 'Import games' }).click();
+
+  // Import: the fixture has 1 rapid, 2 blitz and 1 bullet game.
   await main.getByPlaceholder('username').fill('haseebatchess');
   await main.getByLabel('blitz').check();
   await main.getByLabel('bullet').check();
   await main.getByRole('button', { name: 'Import' }).click();
   await expect(main.getByRole('status')).toHaveText('Done. 4 new games from haseebatchess.');
 
-  // Analyze all four.
-  const nav = page.getByRole('navigation');
-  await nav.getByRole('button', { name: 'Games' }).click();
-  await main.getByRole('button', { name: 'Analyze' }).click();
+  // After the import the page says what to do next, and one click starts the analysis
+  // and moves to the Games page, where the progress shows.
+  await main.getByTestId('import-next').getByRole('button', { name: 'Analyze now' }).click();
   const progress = main.getByTestId('analysis-progress');
   await expect(progress).toContainText('4 / 4 games', { timeout: 240_000 });
-  await expect(main.getByText('4 games imported, 4 analyzed, 0 waiting.')).toBeVisible();
+  await expect(main.getByText('All 4 games are analyzed.')).toBeVisible();
+
+  // Stats at the top, and an accuracy for every game instead of "analyzed".
+  await expect(main.getByTestId('stat-tiles')).toContainText('4 / 4');
+  const accuracyCells = main.locator('tbody td.acc-good, tbody td.acc-ok, tbody td.acc-poor');
+  await expect(accuracyCells).toHaveCount(4);
+  await expect(accuracyCells.first()).toHaveText(/^\d+(\.\d)?%$/);
+
+  // The Overview now points to training.
+  await nav.getByRole('button', { name: 'Overview' }).click();
+  await expect(main.getByTestId('next-step')).toContainText('Step 3 of 3');
 
   // Mistakes were found and turned into puzzles.
   await nav.getByRole('button', { name: 'Puzzles' }).click();

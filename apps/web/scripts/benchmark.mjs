@@ -30,7 +30,7 @@ if (process.env.CHESSCOM_DIR) {
   });
 }
 page.on('console', (m) => m.type() === 'error' && console.log('[page error]', m.text()));
-await page.goto(url);
+await page.goto(new URL('#/import', url).href);
 console.log('crossOriginIsolated:', await page.evaluate(() => globalThis.crossOriginIsolated));
 console.log('cores:', await page.evaluate(() => navigator.hardwareConcurrency));
 

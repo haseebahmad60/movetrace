@@ -1,0 +1,53 @@
+import { useSyncExternalStore } from 'react';
+
+/**
+ * Tiny hash router. The page lives in the address, like "#/games" or
+ * "#/mistakes?game=chesscom:123", so the browser's Back button, refresh and bookmarks
+ * all work (Nielsen heuristic 3, user control and freedom; decision D-033).
+ * A real router library would be more than this app needs.
+ */
+export const PAGE_IDS = [
+  'overview',
+  'import',
+  'games',
+  'mistakes',
+  'puzzles',
+  'dejavu',
+  'progress',
+  'account',
+] as const;
+export type PageId = (typeof PAGE_IDS)[number];
+
+export interface Route {
+  page: PageId;
+  params: URLSearchParams;
+}
+
+/** Reads a route from a hash like "#/mistakes?game=x". Unknown pages go to the overview. */
+export function parseHash(hash: string): Route {
+  const [path = '', query = ''] = hash.replace(/^#\/?/, '').split('?');
+  const page = (PAGE_IDS as readonly string[]).includes(path) ? (path as PageId) : 'overview';
+  return { page, params: new URLSearchParams(query) };
+}
+
+export function hrefFor(page: PageId, params: Record<string, string> = {}): string {
+  const query = new URLSearchParams(params).toString();
+  return `#/${page}${query ? `?${query}` : ''}`;
+}
+
+/** Goes to a page. Each call adds a history entry, so Back returns to where you were. */
+export function go(page: PageId, params: Record<string, string> = {}) {
+  window.location.hash = hrefFor(page, params);
+  window.scrollTo(0, 0);
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
+}
+
+/** The current route. Components re-render when the address changes. */
+export function useRoute(): Route {
+  const hash = useSyncExternalStore(subscribe, () => window.location.hash);
+  return parseHash(hash);
+}

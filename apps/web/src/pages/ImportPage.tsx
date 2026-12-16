@@ -1,8 +1,22 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type FormEvent } from 'react';
-import type { TimeClass } from '@movetrace/core';
+import { HttpError, type TimeClass } from '@movetrace/core';
+import { estimateMinutes } from '../components/NextStep';
 import { db } from '../db';
+import { startAnalysis } from '../engine/run';
 import { importAccount } from '../importer';
+import { go, hrefFor } from '../nav';
+
+/** Plain-language import errors (Nielsen heuristic 9): what went wrong and what to do. */
+function importError(err: unknown, name: string): string {
+  if (err instanceof HttpError && err.status === 404)
+    return `Chess.com has no player called "${name}". Check the spelling.`;
+  if (err instanceof HttpError && err.status === 429)
+    return 'Chess.com asked us to slow down. Wait a minute, then try again.';
+  if (err instanceof TypeError)
+    return 'Could not reach Chess.com. Check your internet connection and try again.';
+  return `Import failed: ${err instanceof Error ? err.message : String(err)}`;
+}
 
 const TIME_CLASSES: TimeClass[] = ['bullet', 'blitz', 'rapid', 'daily'];
 
@@ -14,9 +28,23 @@ export function ImportPage() {
   const [to, setTo] = useState('');
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Set after a successful import: how many games came in, for the next-step card. */
+  const [done, setDone] = useState<{ name: string; added: number } | null>(null);
+  const pending = useLiveQuery(async () => {
+    const analyzed = new Set(await db.analyses.toCollection().primaryKeys());
+    const games = await db.games.orderBy('playedAt').reverse().toArray();
+    return games.filter((g) => !analyzed.has(g.id));
+  }, []);
+
+  const problem = !classes.length
+    ? 'Pick at least one time control.'
+    : from && to && from > to
+      ? 'The "From" date is after the "To" date.'
+      : null;
 
   async function run(name: string) {
     setBusy(true);
+    setDone(null);
     setStatus(`Importing ${name}...`);
     try {
       const added = await importAccount(
@@ -29,8 +57,9 @@ export function ImportPage() {
         (d, t, n) => setStatus(`Importing ${name}: month ${d} of ${t}, ${n} new games`),
       );
       setStatus(`Done. ${added} new games from ${name}.`);
+      setDone({ name, added });
     } catch (err) {
-      setStatus(`Import failed: ${err instanceof Error ? err.message : String(err)}`);
+      setStatus(importError(err, name));
     } finally {
       setBusy(false);
     }
@@ -38,7 +67,7 @@ export function ImportPage() {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (username.trim()) void run(username.trim());
+    if (username.trim() && !problem) void run(username.trim());
   }
 
   function toggle(c: TimeClass) {
@@ -81,15 +110,55 @@ export function ImportPage() {
             <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </label>
         </div>
-        <button type="submit" disabled={busy || !username.trim()}>
-          Import
+        {problem && <p className="result-loss">{problem}</p>}
+        <button type="submit" disabled={busy || !username.trim() || problem !== null}>
+          {busy ? 'Importing...' : 'Import'}
         </button>
         {status && <p role="status">{status}</p>}
       </form>
 
+      {done && pending && (
+        <div className="card next-step" data-testid="import-next">
+          {pending.length ? (
+            <>
+              <strong>
+                Next: analyze {pending.length > 50 ? 'your newest 50' : 'your'}{' '}
+                {Math.min(50, pending.length) === 1 ? 'game' : 'games'}.
+              </strong>
+              <p className="muted">
+                {done.added
+                  ? `Your games are saved in this browser and listed on the Games page.`
+                  : 'No new games this time, but some earlier ones are not analyzed yet.'}{' '}
+                Analysis finds your blunders and mistakes and turns them into puzzles. About{' '}
+                {estimateMinutes(Math.min(50, pending.length))} min.
+              </p>
+              <div className="row">
+                <button
+                  type="button"
+                  onClick={() => {
+                    startAnalysis(pending.slice(0, 50));
+                    go('games');
+                  }}
+                >
+                  Analyze now
+                </button>
+                <a href={hrefFor('games')}>See the games first</a>
+              </div>
+            </>
+          ) : (
+            <p>
+              {done.added ? 'All your games are analyzed.' : 'No new games since your last import.'}{' '}
+              <a href={hrefFor('puzzles')}>Train on your mistakes</a>.
+            </p>
+          )}
+        </div>
+      )}
+
       <h2>Accounts</h2>
       {!accounts?.length ? (
-        <p className="muted">No accounts yet.</p>
+        <p className="muted">
+          No accounts yet. Type your Chess.com username above. You can add more than one account.
+        </p>
       ) : (
         <ul className="list">
           {accounts.map((a) => (

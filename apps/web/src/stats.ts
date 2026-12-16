@@ -1,0 +1,82 @@
+import { gameAccuracy, mistakeInsights, type Game, type Insight } from '@movetrace/core';
+import { db } from './db';
+
+export interface GameRow {
+  game: Game;
+  /** Null when the game isn't analyzed yet. */
+  accuracy: number | null;
+  blunders: number;
+  mistakes: number;
+}
+
+export interface Overview {
+  games: number;
+  analyzed: number;
+  pending: Game[];
+  /** Average of the analyzed games' accuracies. */
+  accuracy: number | null;
+  /** Points per game: a win is 1, a draw 0.5. Over all imported games. */
+  scorePct: number | null;
+  blundersPerGame: number | null;
+  mistakesTotal: number;
+  puzzlesDue: number;
+  insights: Insight[];
+  rows: GameRow[];
+}
+
+const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
+
+/**
+ * Everything the Overview and Games pages show at the top, computed from the browser
+ * database. Accuracy is computed from the stored engine evals each time (it takes a few
+ * milliseconds for hundreds of games), so it never goes stale.
+ */
+export async function loadOverview(now = Date.now()): Promise<Overview> {
+  const [games, analyses, mistakes, reviews] = await Promise.all([
+    db.games.orderBy('playedAt').reverse().toArray(),
+    db.analyses.toArray(),
+    db.mistakes.toArray(),
+    db.reviews.toArray(),
+  ]);
+  const analysisOf = new Map(analyses.map((a) => [a.gameId, a]));
+  const counts = new Map<string, { blunders: number; mistakes: number }>();
+  for (const m of mistakes) {
+    const c = counts.get(m.gameId) ?? { blunders: 0, mistakes: 0 };
+    if (m.kind === 'blunder') c.blunders++;
+    else c.mistakes++;
+    counts.set(m.gameId, c);
+  }
+
+  const rows: GameRow[] = games.map((game) => {
+    const a = analysisOf.get(game.id);
+    return {
+      game,
+      accuracy: a ? gameAccuracy(a.positions, game.color) : null,
+      ...(counts.get(game.id) ?? { blunders: 0, mistakes: 0 }),
+    };
+  });
+  const done = rows.filter((r) => r.accuracy !== null);
+  const points = games.map((g) => (g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0));
+  const reviewed = new Map(reviews.map((r) => [r.puzzleId, r]));
+  const puzzlesDue = mistakes.filter((m) => {
+    const r = reviewed.get(m.id);
+    return !r || (!r.retired && r.dueAt <= now);
+  }).length;
+
+  const scoreAvg = avg(points);
+  const accAvg = avg(done.map((r) => r.accuracy!));
+  return {
+    games: games.length,
+    analyzed: done.length,
+    pending: games.filter((g) => !analysisOf.has(g.id)),
+    accuracy: accAvg === null ? null : Math.round(accAvg * 10) / 10,
+    scorePct: scoreAvg === null ? null : Math.round(scoreAvg * 100),
+    blundersPerGame: done.length
+      ? Math.round((done.reduce((s, r) => s + r.blunders, 0) / done.length) * 10) / 10
+      : null,
+    mistakesTotal: mistakes.length,
+    puzzlesDue,
+    insights: mistakeInsights(mistakes),
+    rows,
+  };
+}
