@@ -7,7 +7,7 @@ import {
 } from '@movetrace/core';
 import { db, type StoredMistake } from '../db';
 import { queueSync } from '../sync';
-import { Engine } from './engine';
+import { Engine, EngineError } from './engine';
 
 /** Search depth per position. Chosen by the Phase B benchmark (docs/decisions.md D-013). */
 export const DEFAULT_DEPTH = 14;
@@ -52,17 +52,39 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
   return mistakes.length;
 }
 
+/** A game the run could not analyze, and why. Shown on the Games page. */
+export interface AnalysisFailure {
+  gameId: string;
+  message: string;
+}
+
 export interface AnalysisProgress {
   done: number;
   total: number;
   mistakes: number;
   elapsedMs: number;
   failed: number;
+  /** The newest failures, at most MAX_FAILURES_SHOWN. */
+  failures: AnalysisFailure[];
 }
+
+/** A game is tried this many times, each time on a fresh engine if the last one broke. */
+export const MAX_TRIES = 2;
+/** A worker slot gives up after this many engines in a row fail to start. */
+export const MAX_START_FAILURES = 2;
+const MAX_FAILURES_SHOWN = 20;
 
 /**
  * Analyzes many games with a pool of engines. Each engine takes the next game from a
  * shared list until the list is empty. Games are independent, so this scales with cores.
+ *
+ * Failures (decision D-039):
+ * - An engine that crashes or hangs is terminated and replaced, and the game is tried
+ *   once more. A game that fails twice is marked failed with the reason, and the run
+ *   goes on. Finished games are already saved, so nothing done is lost.
+ * - An engine that can't start is retried once; if that fails too, the slot stops. When
+ *   every slot has stopped, the games left are marked failed instead of waiting forever.
+ * - Stop (the abort signal) terminates the engines at once, so the run ends right away.
  */
 export async function analyzeGames(
   games: Game[],
@@ -71,10 +93,13 @@ export async function analyzeGames(
     poolSize?: number;
     onProgress?: (p: AnalysisProgress) => void;
     signal?: AbortSignal;
+    /** For tests: make engines with a fake worker or short timeouts. */
+    createEngine?: () => Engine;
   } = {},
 ): Promise<AnalysisProgress> {
   const depth = opts.depth ?? DEFAULT_DEPTH;
-  const size = Math.min(opts.poolSize ?? defaultPoolSize(), games.length);
+  const size = Math.max(1, Math.min(opts.poolSize ?? defaultPoolSize(), games.length));
+  const createEngine = opts.createEngine ?? (() => new Engine());
   const start = performance.now();
   const progress: AnalysisProgress = {
     done: 0,
@@ -82,32 +107,114 @@ export async function analyzeGames(
     mistakes: 0,
     elapsedMs: 0,
     failed: 0,
+    failures: [],
   };
+  if (!games.length) return progress;
   const todo = [...games];
-  const engines = Array.from({ length: size }, () => new Engine());
+  const live = new Set<Engine>();
+  const stopAll = () => live.forEach((e) => e.terminate());
+  opts.signal?.addEventListener('abort', stopAll);
 
-  async function workLoop(engine: Engine) {
-    for (let game = todo.shift(); game; game = todo.shift()) {
-      if (opts.signal?.aborted) return;
+  function report() {
+    progress.elapsedMs = Math.round(performance.now() - start);
+    opts.onProgress?.({ ...progress, failures: [...progress.failures] });
+  }
+
+  function fail(game: Game, message: string) {
+    console.error(`Analysis failed for ${game.id}: ${message}`);
+    progress.failed++;
+    progress.done++;
+    progress.failures = [...progress.failures, { gameId: game.id, message }].slice(
+      -MAX_FAILURES_SHOWN,
+    );
+    report();
+  }
+
+  /** Why the last engine failed to start, for the games that end up with no engine. */
+  let startError: string | null = null;
+
+  /** A started engine, or null if MAX_START_FAILURES engines in a row failed to start. */
+  async function startEngine(): Promise<Engine | null> {
+    for (let i = 0; i < MAX_START_FAILURES; i++) {
+      if (opts.signal?.aborted) return null;
+      const engine = createEngine();
+      live.add(engine);
       try {
-        // Await first, then add. "progress.mistakes += await x" would read the old
-        // total before waiting, and parallel workers would overwrite each other's counts.
-        const found = await analyzeGame(engine, game, depth);
-        progress.mistakes += found;
+        await engine.whenReady();
+        return engine;
       } catch (err) {
-        console.error(`Analysis failed for ${game.id}`, err);
-        progress.failed++;
+        live.delete(engine);
+        engine.terminate();
+        startError = `The engine could not start. ${err instanceof Error ? err.message : String(err)}`;
+        console.error(startError);
       }
-      progress.done++;
-      progress.elapsedMs = Math.round(performance.now() - start);
-      opts.onProgress?.({ ...progress });
+    }
+    return null;
+  }
+
+  async function workLoop() {
+    let engine = await startEngine();
+    if (!engine) {
+      return;
+    }
+    for (let game = todo.shift(); game; game = todo.shift()) {
+      if (opts.signal?.aborted) {
+        todo.unshift(game);
+        break;
+      }
+      let lastError = '';
+      let ok = false;
+      for (let attempt = 1; attempt <= MAX_TRIES && !ok; attempt++) {
+        if (!engine || engine.dead) {
+          if (engine) live.delete(engine);
+          engine = await startEngine();
+          if (!engine) break;
+        }
+        try {
+          // Await first, then add. "progress.mistakes += await x" would read the old
+          // total before waiting, and parallel workers would overwrite each other's counts.
+          const found = await analyzeGame(engine, game, depth);
+          progress.mistakes += found;
+          ok = true;
+        } catch (err) {
+          if (opts.signal?.aborted) {
+            todo.unshift(game);
+            return;
+          }
+          lastError = err instanceof Error ? err.message : String(err);
+          // Not an engine problem (a broken PGN, say): trying again won't help.
+          if (!(err instanceof EngineError) || !err.recoverable) break;
+        }
+      }
+      if (ok) {
+        progress.done++;
+        report();
+      } else if (!engine) {
+        // This slot can't get an engine any more. Hand the game back to the others.
+        todo.unshift(game);
+        startError ??= lastError || 'The engine stopped and could not be restarted.';
+        return;
+      } else {
+        fail(game, lastError);
+      }
+    }
+    if (engine) {
+      live.delete(engine);
+      engine.terminate();
     }
   }
 
   try {
-    await Promise.all(engines.map(workLoop));
+    await Promise.all(Array.from({ length: size }, workLoop));
+    // Every slot gave up on its engine: say so for each game that was left.
+    if (!opts.signal?.aborted) {
+      for (let game = todo.shift(); game; game = todo.shift())
+        fail(game, startError ?? 'The engine could not start.');
+    }
   } finally {
-    engines.forEach((e) => e.terminate());
+    opts.signal?.removeEventListener('abort', stopAll);
+    stopAll();
   }
+  report();
   return progress;
 }

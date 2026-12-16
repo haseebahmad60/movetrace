@@ -37,7 +37,14 @@ export function startAnalysis(games: Game[]) {
   abort = new AbortController();
   set({
     running: true,
-    progress: { done: 0, total: games.length, mistakes: 0, elapsedMs: 0, failed: 0 },
+    progress: {
+      done: 0,
+      total: games.length,
+      mistakes: 0,
+      elapsedMs: 0,
+      failed: 0,
+      failures: [],
+    },
   });
   const signal = abort.signal;
   void engineCores()
@@ -48,6 +55,10 @@ export function startAnalysis(games: Game[]) {
         onProgress: (p) => set({ running: true, progress: p }),
       }),
     )
+    .catch((err: unknown) => {
+      // analyzeGames reports per-game failures itself; this is for anything unexpected.
+      console.error('Analysis run failed', err);
+    })
     .finally(() => set({ running: false, progress: state.progress }));
 }
 

@@ -27,6 +27,11 @@ export function GamesPage() {
 
   if (!o) return <p className="muted">Loading...</p>;
 
+  const gameLabel = (id: string) => {
+    const g = o.rows.find((r) => r.game.id === id)?.game;
+    return g ? `vs ${g.opponent}, ${new Date(g.playedAt).toLocaleDateString()}` : id;
+  };
+
   if (!o.games)
     return (
       <section>
@@ -110,6 +115,24 @@ export function GamesPage() {
               {!run.running && p.done === p.total && ' · done'}
               {!run.running && p.done < p.total && ' · stopped'}
             </p>
+            {p.failures.length > 0 && (
+              <details className="failures">
+                <summary>
+                  {p.failed} {p.failed === 1 ? 'game' : 'games'} could not be analyzed. Why?
+                </summary>
+                <ul>
+                  {p.failures.map((f) => (
+                    <li key={f.gameId}>
+                      {gameLabel(f.gameId)}: {f.message}
+                    </li>
+                  ))}
+                </ul>
+                <p className="muted small">
+                  Finished games are saved. Failed games stay unanalyzed, so the next Analyze tries
+                  them again.
+                </p>
+              </details>
+            )}
           </div>
         )}
       </div>

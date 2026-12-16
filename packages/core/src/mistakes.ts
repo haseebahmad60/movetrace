@@ -11,7 +11,15 @@ export interface PositionAnalysis {
   eval: Eval;
   /** Best move in UCI. Null when the game is over in this position. */
   bestUci: string | null;
+  /**
+   * The engine's main line from this position, in UCI, starting with bestUci. Analyses
+   * made before Dec 2026 don't have it.
+   */
+  pv?: string[];
 }
+
+/** How many moves of an engine line to keep. Enough to show an idea, small to store. */
+export const LINE_LENGTH = 8;
 
 export interface Mistake {
   gameId: string;
@@ -29,6 +37,10 @@ export interface Mistake {
   positionKey: string;
   structureKey: string;
   motifs: Motif[];
+  /** The engine's line after the best move (starting with it), when the analysis kept one. */
+  bestLine?: string[];
+  /** The opponent's strongest reply to the played move and what follows, when known. */
+  refutationLine?: string[];
 }
 
 /**
@@ -75,6 +87,8 @@ export function findMistakes(
       clockSeconds: p.clockSeconds,
       positionKey: positionKey(p.fenBefore),
       structureKey: structureKey(p.fenBefore),
+      ...(before.pv?.length ? { bestLine: before.pv.slice(0, LINE_LENGTH) } : {}),
+      ...(after.pv?.length ? { refutationLine: after.pv.slice(0, LINE_LENGTH) } : {}),
       motifs: detectMotifs({
         fenBefore: p.fenBefore,
         playedUci: p.uci,

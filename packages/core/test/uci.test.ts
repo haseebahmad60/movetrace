@@ -2,10 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { parseBestMove, parseInfo, toWhiteView } from '../src/uci';
 
 describe('parseInfo', () => {
-  it('reads depth, cp score and first pv move', () => {
+  it('reads depth, cp score and the whole pv', () => {
     expect(
       parseInfo('info depth 14 seldepth 20 multipv 1 score cp -35 nodes 9 nps 9 pv e7e5 g1f3'),
-    ).toEqual({ depth: 14, score: { cp: -35 }, pv: 'e7e5' });
+    ).toEqual({ depth: 14, score: { cp: -35 }, pv: ['e7e5', 'g1f3'] });
+  });
+
+  it('reads promotions in the pv and ignores junk after it', () => {
+    expect(parseInfo('info depth 9 score cp 900 pv a7a8q b8a8 junk')?.pv).toEqual([
+      'a7a8q',
+      'b8a8',
+    ]);
+  });
+
+  it('gives an empty pv when the line has none', () => {
+    expect(parseInfo('info depth 1 score cp 10')?.pv).toEqual([]);
   });
 
   it('reads mate scores', () => {

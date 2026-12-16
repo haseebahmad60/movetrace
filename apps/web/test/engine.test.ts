@@ -1,0 +1,208 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Game } from '@movetrace/core';
+import { db } from '../src/db';
+import { analyzeGames } from '../src/engine/analyze';
+import { Engine, EngineError, type WorkerLike } from '../src/engine/engine';
+
+type Mode = 'ok' | 'silent' | 'hang-on-go' | 'crash-on-go' | 'junk';
+
+/** A pretend Stockfish worker that answers UCI commands, or misbehaves on purpose. */
+class FakeWorker implements WorkerLike {
+  onmessage: ((e: MessageEvent) => void) | null = null;
+  onerror: ((e: ErrorEvent) => void) | null = null;
+  onmessageerror: ((e: MessageEvent) => void) | null = null;
+  terminated = false;
+  gos = 0;
+
+  constructor(
+    private readonly mode: Mode,
+    /** For crash-on-go / hang-on-go: how many searches work before it breaks. */
+    private readonly okSearches = 0,
+  ) {}
+
+  private send(data: unknown) {
+    setTimeout(() => {
+      if (!this.terminated) this.onmessage?.({ data } as MessageEvent);
+    }, 1);
+  }
+
+  postMessage(cmd: string) {
+    if (this.terminated || this.mode === 'silent') return;
+    if (cmd === 'uci') this.send('uciok');
+    else if (cmd === 'isready') this.send('readyok');
+    else if (cmd.startsWith('go')) {
+      this.gos++;
+      const broken = this.gos > this.okSearches;
+      if (this.mode === 'hang-on-go' && broken) return;
+      if (this.mode === 'crash-on-go' && broken) {
+        setTimeout(() => this.onerror?.({ message: 'RuntimeError: unreachable' } as ErrorEvent), 1);
+        return;
+      }
+      if (this.mode === 'junk') {
+        this.send({ not: 'a string' });
+        this.send('info string garbage');
+      }
+      this.send('info depth 10 score cp 20 pv e2e4 e7e5 g1f3');
+      this.send('bestmove e2e4 ponder e7e5');
+    }
+  }
+
+  terminate() {
+    this.terminated = true;
+  }
+}
+
+const fast = { initTimeoutMs: 100, moveTimeoutMs: 100 };
+const FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+describe('Engine', () => {
+  it('analyzes and keeps the principal variation', async () => {
+    const e = new Engine({ ...fast, createWorker: () => new FakeWorker('ok') });
+    const r = await e.analyze(FEN, 10);
+    expect(r).toEqual({ eval: { cp: 20 }, bestUci: 'e2e4', pv: ['e2e4', 'e7e5', 'g1f3'] });
+  });
+
+  it('ignores messages that are not UCI text', async () => {
+    const e = new Engine({ ...fast, createWorker: () => new FakeWorker('junk') });
+    expect((await e.analyze(FEN, 10)).bestUci).toBe('e2e4');
+  });
+
+  it('times out when the worker never starts', async () => {
+    const w = new FakeWorker('silent');
+    const e = new Engine({ ...fast, createWorker: () => w });
+    await expect(e.whenReady()).rejects.toBeInstanceOf(EngineError);
+    await expect(e.analyze(FEN, 10)).rejects.toThrow(/did not answer/);
+    expect(w.terminated).toBe(true);
+    expect(e.dead).toBe(true);
+  });
+
+  it('times out a search that hangs, and rejects later calls', async () => {
+    const e = new Engine({ ...fast, createWorker: () => new FakeWorker('hang-on-go') });
+    const err = await e.analyze(FEN, 10).catch((x: unknown) => x);
+    expect(err).toBeInstanceOf(EngineError);
+    expect((err as EngineError).recoverable).toBe(true);
+    await expect(e.analyze(FEN, 10)).rejects.toBeInstanceOf(EngineError);
+  });
+
+  it('rejects the waiting search when the worker crashes', async () => {
+    const e = new Engine({ ...fast, createWorker: () => new FakeWorker('crash-on-go') });
+    await expect(e.analyze(FEN, 10)).rejects.toThrow(/crashed: RuntimeError/);
+  });
+
+  it('rejects at once when the worker cannot be created', async () => {
+    const e = new Engine({
+      ...fast,
+      createWorker: () => {
+        throw new Error('no WebAssembly');
+      },
+    });
+    await expect(e.analyze(FEN, 10)).rejects.toThrow(/could not start/);
+  });
+});
+
+function game(id: string): Game {
+  return {
+    id: `chesscom:${id}`,
+    platform: 'chesscom',
+    platformGameId: id,
+    account: 'tester',
+    url: `https://www.chess.com/game/live/${id}`,
+    pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *',
+    playedAt: Date.UTC(2026, 10, 1),
+    timeClass: 'rapid',
+    timeControl: '600',
+    color: 'white',
+    result: 'win',
+    opponent: 'someone',
+    playerRating: null,
+    opponentRating: null,
+    openingEco: null,
+  };
+}
+
+describe('analyzeGames', () => {
+  beforeEach(async () => {
+    await db.delete();
+    await db.open();
+  });
+
+  it('replaces a crashed engine and finishes every game', async () => {
+    const games = ['1', '2', '3', '4'].map(game);
+    let made = 0;
+    // The first engine crashes on its 10th search; later engines work.
+    const createEngine = () =>
+      new Engine({
+        ...fast,
+        createWorker: () =>
+          made++ === 0 ? new FakeWorker('crash-on-go', 9) : new FakeWorker('ok'),
+      });
+    const p = await analyzeGames(games, { poolSize: 1, depth: 10, createEngine });
+    expect(p).toMatchObject({ done: 4, total: 4, failed: 0 });
+    expect(made).toBe(2);
+    expect(await db.analyses.count()).toBe(4);
+    // The principal variation is stored with each position.
+    expect((await db.analyses.get('chesscom:1'))!.positions[0]!.pv).toEqual([
+      'e2e4',
+      'e7e5',
+      'g1f3',
+    ]);
+  });
+
+  it('marks a game failed after two broken engines, and keeps going', async () => {
+    const games = ['1', '2'].map(game);
+    let made = 0;
+    // Engines 1 and 2 hang on their first search (game 1 fails twice), engine 3 works.
+    const createEngine = () =>
+      new Engine({
+        ...fast,
+        createWorker: () => (made++ < 2 ? new FakeWorker('hang-on-go') : new FakeWorker('ok')),
+      });
+    const p = await analyzeGames(games, { poolSize: 1, depth: 10, createEngine });
+    expect(p.done).toBe(2);
+    expect(p.failed).toBe(1);
+    expect(p.failures[0]).toMatchObject({ gameId: 'chesscom:1' });
+    expect(p.failures[0]!.message).toMatch(/did not answer/);
+    expect(await db.analyses.get('chesscom:2')).toBeDefined();
+  });
+
+  it('does not hang when no engine can start', async () => {
+    const games = ['1', '2', '3'].map(game);
+    const createEngine = () =>
+      new Engine({ ...fast, createWorker: () => new FakeWorker('silent') });
+    const p = await analyzeGames(games, { poolSize: 2, depth: 10, createEngine });
+    expect(p).toMatchObject({ done: 3, failed: 3 });
+    expect(p.failures[0]!.message).toMatch(/did not answer/);
+  });
+
+  it('stops at once when aborted, keeping finished games', async () => {
+    const games = ['1', '2', '3'].map(game);
+    const abort = new AbortController();
+    const createEngine = () => new Engine({ ...fast, createWorker: () => new FakeWorker('ok') });
+    const p = await analyzeGames(games, {
+      poolSize: 1,
+      depth: 10,
+      createEngine,
+      signal: abort.signal,
+      onProgress: (x) => {
+        if (x.done === 1) abort.abort();
+      },
+    });
+    expect(p.done).toBe(1);
+    expect(p.failed).toBe(0);
+    expect(await db.analyses.count()).toBe(1);
+  });
+
+  it('respects the engine count', async () => {
+    let made = 0;
+    const createEngine = () => {
+      made++;
+      return new Engine({ ...fast, createWorker: () => new FakeWorker('ok') });
+    };
+    await analyzeGames(['1', '2', '3', '4', '5'].map(game), {
+      poolSize: 2,
+      depth: 10,
+      createEngine,
+    });
+    expect(made).toBe(2);
+  });
+});

@@ -571,3 +571,24 @@ p.error {
   flex-basis: 100%;
   margin: 0;
 }
+
+/* Sync status chip in the header (D-038). */
+.chip-sync {
+  margin-left: 0.5rem;
+  margin-right: 0.5rem;
+}
+
+.chip-warn {
+  background: #fbeae6;
+  color: var(--danger);
+  border-color: #efc4ba;
+}
+
+.failures {
+  margin-top: 0.5rem;
+}
+
+.failures ul {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}

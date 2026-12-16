@@ -82,7 +82,8 @@ let engine: Engine | null = null;
 const CHECK_DEPTH = 12;
 
 function puzzleEngine(): Engine {
-  engine ??= new Engine();
+  // A crashed or hung engine is replaced on the next move instead of failing every puzzle.
+  if (!engine || engine.dead) engine = new Engine();
   return engine;
 }
 

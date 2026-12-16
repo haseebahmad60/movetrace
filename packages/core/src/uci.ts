@@ -5,8 +5,8 @@ export interface UciInfo {
   depth: number;
   /** Score from the point of view of the side to move (that's how UCI reports it). */
   score: Eval;
-  /** First move of the principal variation (the engine's main line), if any. */
-  pv: string | null;
+  /** The principal variation (the engine's main line) in UCI. Empty if the line has none. */
+  pv: string[];
 }
 
 /**
@@ -30,7 +30,10 @@ export function parseInfo(line: string): UciInfo | null {
   if (Number.isNaN(value)) return null;
   const score: Eval = kind === 'mate' ? { mate: value } : { cp: value };
   const pvAt = t.indexOf('pv');
-  return { depth: Number(t[depthAt + 1]), score, pv: pvAt >= 0 ? (t[pvAt + 1] ?? null) : null };
+  // "pv" is always the last field, so the line is everything after it.
+  const pv =
+    pvAt >= 0 ? t.slice(pvAt + 1).filter((m) => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m)) : [];
+  return { depth: Number(t[depthAt + 1]), score, pv };
 }
 
 /** Parses "bestmove e2e4 ponder e7e5". "(none)" means there is no legal move. */

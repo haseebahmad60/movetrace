@@ -1,11 +1,49 @@
-import { parseBestMove, parseInfo, toWhiteView, type Eval } from '@movetrace/core';
+import { LINE_LENGTH, parseBestMove, parseInfo, toWhiteView, type Eval } from '@movetrace/core';
 
 export const ENGINE_URL = '/engine/stockfish-19-lite-single.js';
+
+/** Loading the WASM file and answering "uci" normally takes under 2 seconds. */
+export const INIT_TIMEOUT_MS = 30_000;
+/** One position at depth 14 takes well under a second on a laptop; this is a hang guard. */
+export const MOVE_TIMEOUT_MS = 60_000;
 
 export interface EngineResult {
   /** White's point of view. */
   eval: Eval;
   bestUci: string | null;
+  /** The engine's main line from this position, in UCI, starting with bestUci. */
+  pv: string[];
+}
+
+/** The part of a Web Worker the engine uses, so tests can pass a fake one. */
+export interface WorkerLike {
+  postMessage(message: string): void;
+  terminate(): void;
+  onmessage: ((e: MessageEvent) => void) | null;
+  onerror: ((e: ErrorEvent) => void) | null;
+  onmessageerror?: ((e: MessageEvent) => void) | null;
+}
+
+export type WorkerFactory = () => WorkerLike;
+
+/**
+ * Why an engine stopped. `recoverable` means a fresh engine may well succeed (a crash or
+ * a hang); the pool then starts a new worker and tries the game again.
+ */
+export class EngineError extends Error {
+  constructor(
+    message: string,
+    readonly recoverable: boolean,
+  ) {
+    super(message);
+    this.name = 'EngineError';
+  }
+}
+
+export interface EngineOptions {
+  createWorker?: WorkerFactory;
+  initTimeoutMs?: number;
+  moveTimeoutMs?: number;
 }
 
 /**
@@ -14,24 +52,80 @@ export interface EngineResult {
  * The worker speaks UCI: we post text commands, it posts back text lines.
  * analyze() sends "position" + "go", collects "info" lines, and resolves on "bestmove".
  * Calls are queued, so a second analyze() waits for the first to finish.
+ *
+ * Every wait has a timeout, and a worker error rejects the waiting call. After any of
+ * these the engine is "dead": it terminates its worker and rejects every later call,
+ * so nothing waits forever (decision D-039).
  */
 export class Engine {
-  private readonly worker: Worker;
+  private readonly worker: WorkerLike;
   private lineHandler: ((line: string) => void) | null = null;
+  /** Rejects the call that is waiting right now, if any. */
+  private failCurrent: ((err: EngineError) => void) | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private readonly ready: Promise<void>;
+  private deadReason: EngineError | null = null;
+  private readonly moveTimeoutMs: number;
 
-  constructor(url = ENGINE_URL) {
-    this.worker = new Worker(url);
-    this.worker.onmessage = (e: MessageEvent<string>) => this.lineHandler?.(String(e.data));
-    this.ready = this.waitFor('uciok', ['uci']).then(() =>
-      this.waitFor('readyok', ['setoption name Hash value 16', 'isready']).then(() => undefined),
-    );
+  constructor(opts: EngineOptions = {}) {
+    this.moveTimeoutMs = opts.moveTimeoutMs ?? MOVE_TIMEOUT_MS;
+    const initTimeout = opts.initTimeoutMs ?? INIT_TIMEOUT_MS;
+    try {
+      this.worker = (opts.createWorker ?? (() => new Worker(ENGINE_URL)))();
+    } catch (err) {
+      // Some browsers throw right away (no WebAssembly, blocked worker). Act like a dead engine.
+      this.worker = { postMessage() {}, terminate() {}, onmessage: null, onerror: null };
+      this.kill(new EngineError(`The engine could not start: ${String(err)}`, false));
+    }
+    this.worker.onmessage = (e: MessageEvent) => {
+      // Stockfish only posts strings. Anything else is ignored rather than crashing.
+      if (typeof e.data === 'string') this.lineHandler?.(e.data);
+    };
+    this.worker.onerror = (e) => {
+      const message = 'message' in e ? String(e.message ?? '') : '';
+      const detail = message ? `: ${message}` : '';
+      this.kill(new EngineError(`The engine crashed${detail}`, true));
+    };
+    this.worker.onmessageerror = () =>
+      this.kill(new EngineError('The engine sent a message that could not be read', true));
+
+    this.ready = this.deadReason
+      ? Promise.reject(this.deadReason)
+      : this.waitFor('uciok', ['uci'], initTimeout, 'start')
+          .then(() =>
+            this.waitFor(
+              'readyok',
+              ['setoption name Hash value 16', 'isready'],
+              initTimeout,
+              'start',
+            ),
+          )
+          .then(() => undefined);
+    // Avoid an "unhandled rejection" warning when nobody calls the engine after a failure.
+    this.ready.catch(() => undefined);
   }
 
-  /** Sends commands and resolves when a line starting with `token` arrives. */
-  private waitFor(token: string, commands: string[]): Promise<string> {
-    return new Promise((resolve) => {
+  /** True once the engine has failed or been terminated. */
+  get dead(): boolean {
+    return this.deadReason !== null;
+  }
+
+  /** Resolves when the engine answered "readyok", rejects if it can't start. */
+  whenReady(): Promise<void> {
+    return this.ready;
+  }
+
+  /**
+   * Sends commands and resolves when a line starting with `token` arrives.
+   * Rejects if the engine dies or `timeoutMs` passes first.
+   */
+  private waitFor(
+    token: string,
+    commands: string[],
+    timeoutMs: number,
+    what: string,
+  ): Promise<string> {
+    return this.guarded(timeoutMs, what, (resolve) => {
       this.lineHandler = (line) => {
         if (line.startsWith(token)) resolve(line);
       };
@@ -39,28 +133,71 @@ export class Engine {
     });
   }
 
+  /**
+   * Runs one request/response exchange with a timeout. `body` gets a resolve function;
+   * the exchange also ends if kill() is called while it waits.
+   */
+  private guarded<T>(
+    timeoutMs: number,
+    what: string,
+    body: (resolve: (v: T) => void) => void,
+  ): Promise<T> {
+    if (this.deadReason) return Promise.reject(this.deadReason);
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.kill(
+          new EngineError(`The engine did not answer within ${timeoutMs / 1000} s (${what})`, true),
+        );
+      }, timeoutMs);
+      const finish = () => {
+        clearTimeout(timer);
+        this.lineHandler = null;
+        this.failCurrent = null;
+      };
+      this.failCurrent = (err) => {
+        finish();
+        reject(err);
+      };
+      body((v) => {
+        finish();
+        resolve(v);
+      });
+    });
+  }
+
   /** Tells the engine a new game starts, so it clears its hash table. */
   newGame(): Promise<void> {
-    return this.enqueue(() => this.waitFor('readyok', ['ucinewgame', 'isready']).then(() => {}));
+    return this.enqueue(() =>
+      this.waitFor('readyok', ['ucinewgame', 'isready'], this.moveTimeoutMs, 'new game').then(
+        () => undefined,
+      ),
+    );
   }
 
   analyze(fen: string, depth: number): Promise<EngineResult> {
-    return this.enqueue(
-      () =>
-        new Promise<EngineResult>((resolve) => {
-          let last: Eval | null = null;
-          this.lineHandler = (line) => {
-            const info = parseInfo(line);
-            if (info) last = info.score;
-            const best = parseBestMove(line);
-            if (best === undefined) return;
-            // With no legal move Stockfish still sends "score mate 0" (checkmate)
-            // or "score cp 0" (stalemate) first, so `last` is normally set.
-            resolve({ eval: toWhiteView(last ?? { cp: 0 }, fen), bestUci: best });
-          };
-          this.worker.postMessage(`position fen ${fen}`);
-          this.worker.postMessage(`go depth ${depth}`);
-        }),
+    return this.enqueue(() =>
+      this.guarded<EngineResult>(this.moveTimeoutMs, 'analysis', (resolve) => {
+        let last: Eval | null = null;
+        let pv: string[] = [];
+        this.lineHandler = (line) => {
+          const info = parseInfo(line);
+          if (info) {
+            last = info.score;
+            if (info.pv.length) pv = info.pv;
+          }
+          const best = parseBestMove(line);
+          if (best === undefined) return;
+          // With no legal move Stockfish still sends "score mate 0" (checkmate)
+          // or "score cp 0" (stalemate) first, so `last` is normally set.
+          resolve({
+            eval: toWhiteView(last ?? { cp: 0 }, fen),
+            bestUci: best,
+            pv: !best ? [] : pv[0] === best ? pv.slice(0, LINE_LENGTH) : [best],
+          });
+        };
+        this.worker.postMessage(`position fen ${fen}`);
+        this.worker.postMessage(`go depth ${depth}`);
+      }),
     );
   }
 
@@ -70,7 +207,19 @@ export class Engine {
     return run;
   }
 
+  /** Stops the worker for good and rejects whatever is waiting. */
+  private kill(reason: EngineError) {
+    if (this.deadReason) return;
+    this.deadReason = reason;
+    try {
+      this.worker.terminate();
+    } catch {
+      // Already gone.
+    }
+    this.failCurrent?.(reason);
+  }
+
   terminate() {
-    this.worker.terminate();
+    this.kill(new EngineError('The engine was stopped', false));
   }
 }

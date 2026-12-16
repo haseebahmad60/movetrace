@@ -13,6 +13,7 @@ import {
   type PuzzleFocus,
   type PuzzleOrder,
 } from '../puzzles';
+import { flushSync } from '../sync';
 
 /**
  * solving: waiting for the player's move. checking: the engine is judging it.
@@ -46,7 +47,11 @@ export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
   const [lastMove, setLastMove] = useState<string | null>(null);
   const [gameUrl, setGameUrl] = useState<string | null>(null);
   const [xp, setXp] = useState<number | null>(null);
+  const [engineError, setEngineError] = useState<string | null>(null);
   const started = useRef(0);
+
+  // Leaving the page ends the session: send the results now instead of after the delay.
+  useEffect(() => () => flushSync(), []);
 
   const puzzle = queue?.[index];
 
@@ -92,11 +97,22 @@ export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
       setPlayed(uci);
       setLastMove(uci);
       setStatus('checking');
-      if (!(await isCorrect(puzzle, step, uci))) return finish(puzzle, false);
-      if (moveNo >= puzzle.moves) return finish(puzzle, true);
-
-      setStatus('replying');
-      const next = await nextStep(step, uci);
+      setEngineError(null);
+      let next: Awaited<ReturnType<typeof nextStep>>;
+      try {
+        if (!(await isCorrect(puzzle, step, uci))) return finish(puzzle, false);
+        if (moveNo >= puzzle.moves) return finish(puzzle, true);
+        setStatus('replying');
+        next = await nextStep(step, uci);
+      } catch (err) {
+        // The engine broke (it is replaced on the next try). Let the player move again.
+        console.error(err);
+        setEngineError("The engine couldn't check that move. Try it again.");
+        setPlayed(null);
+        setLastMove(null);
+        setStatus('solving');
+        return;
+      }
       // No reply possible (the game ended): the line is complete.
       if (!next) return finish(puzzle, true);
       setStep(next.next);
@@ -211,6 +227,7 @@ export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
                 </span>
               )}
             </p>
+            {engineError && <p className="error">{engineError}</p>}
             {status === 'checking' && <p className="muted">Checking your move...</p>}
             {status === 'replying' && <p className="muted">Good. Your opponent replies...</p>}
             {status === 'solved' && <p className="result-win">Correct.</p>}
