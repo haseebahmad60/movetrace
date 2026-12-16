@@ -44,6 +44,7 @@ export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
   /** The last move on the board, to highlight: the player's or the engine's reply. */
   const [lastMove, setLastMove] = useState<string | null>(null);
   const [gameUrl, setGameUrl] = useState<string | null>(null);
+  const [xp, setXp] = useState<number | null>(null);
   const started = useRef(0);
 
   const puzzle = queue?.[index];
@@ -73,7 +74,12 @@ export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
 
   const finish = useCallback(
     async (p: Puzzle, solved: boolean) => {
-      await recordAttempt(p, solved, Math.round((Date.now() - started.current) / 1000));
+      const result = await recordAttempt(
+        p,
+        solved,
+        Math.round((Date.now() - started.current) / 1000),
+      );
+      setXp(result.xp);
       setStatus(solved ? 'solved' : 'failed');
     },
     [started],
@@ -194,6 +200,11 @@ export function PuzzlesPage({ focus = null, onClearFocus }: PuzzlesPageProps) {
             {status === 'checking' && <p className="muted">Checking your move...</p>}
             {status === 'replying' && <p className="muted">Good. Your opponent replies...</p>}
             {status === 'solved' && <p className="result-win">Correct.</p>}
+            {(status === 'solved' || status === 'failed') && xp !== null && (
+              <p className="xp-gain" data-testid="xp-gain">
+                +{xp} XP
+              </p>
+            )}
             {status === 'failed' && (
               <p className="result-loss">Not quite. The arrow shows the best move.</p>
             )}

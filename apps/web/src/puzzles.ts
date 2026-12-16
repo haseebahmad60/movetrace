@@ -10,6 +10,7 @@ import {
   type Puzzle,
 } from '@movetrace/core';
 import { db } from './db';
+import { xpFor } from './progress';
 import { loadDejaVu, mistakeKey, type PatternKind } from './dejavu';
 import { Engine } from './engine/engine';
 import { queueSync } from './sync';
@@ -121,9 +122,13 @@ export async function nextStep(
   return { reply, next: { fen: afterReply.fen(), ply: step.ply + 2, bestUci } };
 }
 
-/** Saves the attempt, updates the review schedule, and queues both for sync. */
+/**
+ * Saves the attempt, updates the review schedule, and queues both for sync.
+ * Returns the new review state and the XP the attempt earned.
+ */
 export async function recordAttempt(puzzle: Puzzle, solved: boolean, secondsTaken: number) {
   const now = Date.now();
+  const xp = await xpFor(puzzle.id, solved);
   const attempt = { puzzleId: puzzle.id, solved, secondsTaken, attemptedAt: now };
   const current = (await db.reviews.get(puzzle.id)) ?? newReviewState(puzzle.id, now);
   const next = review(current, solved, now);
@@ -134,5 +139,5 @@ export async function recordAttempt(puzzle: Puzzle, solved: boolean, secondsTake
     await queueSync('attempt', attempt);
     await queueSync('review', next);
   });
-  return next;
+  return { review: next, xp };
 }

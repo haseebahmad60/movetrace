@@ -303,3 +303,107 @@ select {
   font-size: 0.8rem;
   font-weight: 600;
 }
+
+.chip {
+  margin-right: auto;
+  margin-left: 1rem;
+  background: #eef3ec;
+  color: var(--accent-strong);
+  border: 1px solid #cfdcc9;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.75rem;
+}
+
+.xp-gain {
+  color: var(--warning);
+  font-weight: 700;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stat-value {
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+
+.bar {
+  height: 0.5rem;
+  background: var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.calendar {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 0.9rem);
+  grid-auto-columns: 0.9rem;
+  gap: 3px;
+}
+
+.day {
+  border-radius: 2px;
+}
+
+.day-0 {
+  background: var(--border);
+}
+
+.day-1 {
+  background: #b9d3b0;
+}
+
+.day-2 {
+  background: #6fa077;
+}
+
+.day-3 {
+  background: var(--accent-strong);
+}
+
+.achievements {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.75rem;
+}
+
+.achievement {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+}
+
+.achievement.earned {
+  border: 1px solid #d9b96a;
+  background: #fbf3df;
+  color: var(--text);
+}

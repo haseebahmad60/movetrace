@@ -1,6 +1,9 @@
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState, type FormEvent } from 'react';
+import { DAILY_GOALS } from '@movetrace/core';
 import { api, currentUser, type User } from '../api';
 import { BUY_ME_A_COFFEE_URL } from '../links';
+import { dailyGoal, setDailyGoal } from '../progress';
 import { pullState, syncNow } from '../sync';
 
 export function AccountPage() {
@@ -10,6 +13,7 @@ export function AccountPage() {
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const goal = useLiveQuery(() => dailyGoal(), []);
 
   useEffect(() => {
     currentUser()
@@ -122,6 +126,23 @@ export function AccountPage() {
         </form>
       )}
       {message && <p role="status">{message}</p>}
+
+      <h2>Daily goal</h2>
+      <label className="card form">
+        Puzzles to solve each day
+        <select
+          value={goal ?? ''}
+          onChange={(e) => void setDailyGoal(Number(e.target.value))}
+          data-testid="daily-goal"
+        >
+          {DAILY_GOALS.map((g) => (
+            <option key={g} value={g}>
+              {g}
+            </option>
+          ))}
+        </select>
+        <span className="muted">Your streak counts the days in a row you meet this goal.</span>
+      </label>
 
       <h2>Support</h2>
       <p>

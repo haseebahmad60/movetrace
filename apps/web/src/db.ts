@@ -33,6 +33,12 @@ export interface PuzzleAttempt {
   attemptedAt: number;
 }
 
+/** A small key-value store for user settings, such as the daily goal. */
+export interface Setting {
+  key: string;
+  value: unknown;
+}
+
 /** Things to send to the server when online (filled in Phase C). */
 export interface SyncItem {
   id?: number;
@@ -54,6 +60,7 @@ export const db = new Dexie('movetrace') as Dexie & {
   syncQueue: EntityTable<SyncItem, 'id'>;
   reviews: EntityTable<ReviewState, 'puzzleId'>;
   attempts: EntityTable<PuzzleAttempt, 'id'>;
+  settings: EntityTable<Setting, 'key'>;
 };
 
 db.version(1).stores({
@@ -69,3 +76,6 @@ db.version(2).stores({
   reviews: 'puzzleId, dueAt',
   attempts: '++id, puzzleId, attemptedAt',
 });
+
+// Version 3 adds settings (the daily goal for gamification).
+db.version(3).stores({ settings: 'key' });

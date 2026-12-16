@@ -56,6 +56,13 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   }
   await expect(main.getByText('Correct.')).toBeVisible();
 
+  // Gamification: the solve earned XP (doubled on a first try), and today's goal moved.
+  await expect(main.getByTestId('xp-gain')).toHaveText(/^\+\d+ XP$/);
+  await expect(page.getByTestId('progress-chip')).toContainText('1/5 today');
+  await nav.getByRole('button', { name: 'Progress' }).click();
+  await expect(main.getByTestId('today')).toHaveText('1 / 5');
+  await expect(main.getByText('First step')).toBeVisible();
+
   // Account: sign up, which also sends the games and mistakes to the API.
   await nav.getByRole('button', { name: 'Account' }).click();
   await main.getByRole('button', { name: 'New here? Create an account' }).click();

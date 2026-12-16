@@ -5,6 +5,8 @@ import { DejaVuPage } from './pages/DejaVuPage';
 import { GamesPage } from './pages/GamesPage';
 import { ImportPage } from './pages/ImportPage';
 import { MistakesPage } from './pages/MistakesPage';
+import { ProgressChip } from './components/ProgressChip';
+import { ProgressPage } from './pages/ProgressPage';
 import { PuzzlesPage } from './pages/PuzzlesPage';
 import type { PuzzleFocus } from './puzzles';
 
@@ -14,6 +16,7 @@ const PAGES = {
   mistakes: { label: 'Mistakes', Component: MistakesPage },
   puzzles: { label: 'Puzzles', Component: PuzzlesPage },
   dejavu: { label: 'Deja vu', Component: DejaVuPage },
+  progress: { label: 'Progress', Component: ProgressPage },
   account: { label: 'Account', Component: AccountPage },
 } as const;
 
@@ -34,6 +37,7 @@ export function App() {
     <div className="page">
       <header className="header">
         <span className="logo">Movetrace</span>
+        <ProgressChip onOpen={() => open('progress')} />
         <nav className="nav">
           {(Object.keys(PAGES) as PageId[]).map((id) => (
             <button

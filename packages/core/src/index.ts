@@ -15,3 +15,4 @@ export * from './puzzles';
 export * from './scheduler';
 export * from './deja-vu';
 export * from './insights';
+export * from './gamification';
