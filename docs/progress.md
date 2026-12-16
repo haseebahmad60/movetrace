@@ -104,6 +104,15 @@ Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He al
 - Web unit tests (new): 20 tests with fake-indexeddb and a fake worker. API: 4 new sync tests.
 - Docs: README and others said Render; they now say Vercel. Learn note 20.
 
+### Phase 2: learning experience (done)
+
+- Mistake explanations from the engine line and the board (D-040): what the reply takes, whether it was defended, material over the line, mate, what the better move does. Positional losses are called positional, not guessed.
+- Replay on the Mistakes page: your move plus the punishment, or the better line; step with buttons, arrow keys or the move list.
+- Five new tactics (pin, skewer, discovered attack, removing the defender, deflection), named only when the line proves them. Checked by hand on the e2e games: the skewers and the fork found were real. Migration 0004 seeds the tags.
+- Old mistakes get their lines on demand (one Stockfish run when opened).
+- Filters on the Mistakes page and "Practice these"; weak spots with sample sizes, cost, reliability and a practice button each (D-041).
+- Tests: core 192 (tactics, explain, filters, insights), API 51, web 20, e2e extended to the Mistakes page.
+
 ## Next
 
 1. Once Render and Pages exist: set the variables from docs/learn/14-deployment.md, open the pages.dev address, and run through the demo steps in the README. Migration 0002 runs by itself on start.

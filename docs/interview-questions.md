@@ -25,6 +25,9 @@ It's pure logic with no browser or Node dependencies, so the same code can run i
 **Q: How does automatic sync avoid sending the same thing twice at once?**
 Single flight: `syncNow()` keeps the running promise; a caller that arrives meanwhile waits and then shares one follow-up run. Across tabs, the Web Locks API (`navigator.locks.request('movetrace-sync', ...)`) makes them take turns. And the server is idempotent anyway: attempts have a unique index, reviews upsert.
 
+**Q: How does a weak spot turn into a practice session?**
+Each insight carries a `MistakeFilter`. `filterToParams` turns it into a link like `#/puzzles?motif=fork`, the Puzzles page reads it back with `filterFromParams`, and `loadPuzzleQueue` keeps only matching puzzles. The same filter type drives the Mistakes page filters, so it is tested once in core. D-041.
+
 ## Algorithms and chess logic
 
 **Q: How do you decide a move was a blunder?**
@@ -54,6 +57,15 @@ The length comes from the win chance with the best move: 3 moves at 85% or more,
 **Q: How do the deja vu positions feed into training?**
 Each mistake has a position key and a pawn-structure key. If either, prefixed with the player's color, is a pattern seen in 3 or more games, `markDejaVu` doubles the puzzle's weight. The weighted shuffle then shows it more often. The Deja vu page can also open a practice set for one pattern. Decision D-028.
 
+**Q: How do you explain a chess mistake without making things up?**
+Everything comes from the engine's line and the board. The analysis keeps Stockfish's principal variation; `explainMistake` plays it with chess.js and measures facts: what the reply captures and whether it was defended, the material swing over the line, whether it ends in mate. If the line wins no material, it says the loss is positional instead of inventing a reason. `packages/core/src/explain.ts`, D-040.
+
+**Q: How do you detect a pin or a skewer reliably?**
+Two conditions. Geometry: after the attacker's first move, a bishop, rook or queen sees two victim pieces on one line, smaller in front (pin) or bigger in front (skewer). Proof: later in the engine's line the attacker actually captures the front (pin) or back (skewer) piece, and the line wins 2+ points or mates. Geometry without proof gets no label. `packages/core/src/tactics.ts`.
+
+**Q: Why can a weakness that shows up 75% of the time rank below one at 40%?**
+Ranking multiplies the share by the average cost (win chance lost) and by min(1, examples / 15). Three of four is 75% but rests on four mistakes; thirty of seventy-five is 40% and much better evidence. Each line also shows its sample size and a reliability label. `rankScore` in `packages/core/src/insights.ts`.
+
 ## Database design and SQL
 
 **Q: Walk me through your schema.**
@@ -70,6 +82,9 @@ Reviews answer "when is this due"; one row per puzzle, overwritten. Attempts ans
 
 **Q: How do you test SQL without a database server?**
 PGlite, which is real Postgres compiled to WASM. Each test file gets a fresh in-memory database with all migrations applied (`apps/api/test/helpers.ts`). Same SQL features as Neon, no Docker, works in CI. Decision D-020.
+
+**Q: How did you add new tactic tags without breaking existing data?**
+Tags are rows in a lookup table, linked to mistakes through `mistake_tags`. Migration 0004 only inserts five new rows with `ON CONFLICT (name) DO NOTHING`. Old rows and old clients are untouched, and an API test checks the seeded list matches `MOTIFS` in core.
 
 ## API design
 

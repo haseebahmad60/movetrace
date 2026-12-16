@@ -50,11 +50,15 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Debounce**: Waiting until changes stop for a moment before acting. Auto-sync waits 8 seconds after the last change, so a run of puzzles becomes one request instead of twenty.
 
+**Deflection**: Forcing a defender to leave the square it guards, usually with a check or a capture.
+
 **Dependency injection**: Passing a function's helpers (like `fetch` or a clock) in as parameters instead of hard-coding them, so tests can pass fakes. See `PoliteFetcher`.
 
 **Derived state**: A value computed from other data instead of stored, like XP from the attempts log. It can never disagree with its source.
 
 **Dexie**: A small library that makes IndexedDB pleasant to use (promises, simple queries, schema versions).
+
+**Discovered attack**: Moving one piece out of the way so the piece behind it attacks something. With check it's a discovered check.
 
 **Docker Compose**: A tool that starts several containers together from one file (`compose.yaml`), here PostgreSQL and the API.
 
@@ -120,6 +124,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Logistic curve**: An S-shaped curve, steep in the middle and flat at both ends. We use one to turn centipawns into win percent.
 
+**Material swing**: How much the material balance changes over a line, in pawns (knight and bishop 3, rook 5, queen 9).
+
 **Migration**: A versioned script that changes the database schema (add a table, add a column). Migrations run in order, so every database ends up with the same schema.
 
 **Monorepo**: One Git repository holding several related packages or apps. Ours holds core, web and api.
@@ -154,6 +160,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **PGN (Portable Game Notation)**: The standard text format for a whole chess game: headers (players, date, result) and the moves.
 
+**Pin**: A tactic where a piece can't move without exposing a more valuable piece (or the king) behind it on the same line.
+
 **Playwright**: A library that controls real browsers (Chromium, Firefox, WebKit) from code. Used for the e2e tests and the benchmark.
 
 **Ply**: One move by one side. A "move" in chess notation is two plies (White's and Black's).
@@ -174,6 +182,12 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Refutation**: The opponent's best reply that shows why your move was bad.
 
+**Reliability (weak spots)**: Our plain label for sample size: under 6 examples is a hint, 6 to 14 is some evidence, 15 or more is strong.
+
+**Removing the defender**: Capturing the piece that defends something, so that the thing it defended can be taken.
+
+**Sample size**: How many examples a number is based on. 3 of 4 is 75%, and so is 30 of 40, but only the second is good evidence.
+
 **Search depth**: How many plies ahead the engine looks. Deeper is stronger but slower. We use 14.
 
 **Seeded random generator**: A random number generator that gives the same sequence for the same starting number (seed). Makes random code testable.
@@ -183,6 +197,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **SHA-256**: A fast hash function. Fine for long random tokens, wrong for passwords (too fast to slow down guessing).
 
 **Single-flight**: Making sure only one copy of an operation runs at a time; callers that arrive meanwhile share its result. `syncNow` is single-flight so two syncs never send the same rows at once.
+
+**Skewer**: The reverse of a pin: a valuable piece is attacked, and when it moves, a piece behind it on the same line is captured.
 
 **SM-2**: The spaced repetition algorithm behind Anki. Each item has an interval and an "ease"; success multiplies the interval, failure resets it.
 
