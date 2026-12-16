@@ -179,6 +179,12 @@ Authorization code flow on the server (`apps/api/src/routes/google.ts`). Start s
 **Q: A user signs up with email, then later uses Google with the same email. What happens?**
 The accounts are linked: we store the Google id on the existing user. That's safe only because Google marks the email as verified; without that check, someone could make a Google account with your email and take over yours. A Google-only user has no password hash, and login with a password checks against a dummy hash, so it fails in the same time as a wrong password.
 
+**Q: How do the deja vu filters stay fast with thousands of games?**
+The expensive part, replaying PGNs into positions, happens once and is cached in IndexedDB. Filtering is a plain array filter, and finding repeats is one pass over the positions with a Map from key to games. The page wraps it in `useMemo` so it only reruns when a filter changes. The mistakes are filtered too, so the counts match the games shown. `findDejaVu` in apps/web/src/dejavu.ts.
+
+**Q: How did you decide which competitor features to copy?**
+I listed each feature we have, found which app does it best, and took what was cheap and clearly useful: Lichess Insights-style filters and Chessigma/Aimchess's conversion rate, both computable from data we already store. I left out what needs data we don't have (rating comparisons), or is out of scope (AI explanations). docs/competitor-review.md.
+
 ## Gamification
 
 **Q: How did you design the gamification data?**

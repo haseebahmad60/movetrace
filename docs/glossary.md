@@ -34,6 +34,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Container / image (Docker)**: An image is a frozen file system with everything an app needs to run (Node, code, dependencies). A container is a running copy of an image, isolated from the rest of the machine.
 
+**Conversion (chess)**: Turning a winning position into a win. Our conversion rate is the share of games you won after reaching 80% win chance.
+
 **Cookie flags (httpOnly, Secure, SameSite)**: httpOnly hides the cookie from JavaScript; Secure sends it only over HTTPS; SameSite=Lax stops the browser from sending it with POSTs that come from other sites.
 
 **COOP / COEP**: Two HTTP headers (Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy). Together they make a page "cross-origin isolated", which the browser requires before it allows `SharedArrayBuffer`. Multi-threaded Stockfish needs `SharedArrayBuffer`.
@@ -126,9 +128,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **OAuth 2.0 / OpenID Connect (OIDC)**: OAuth lets an app act with your permission at another service. OIDC adds sign-in on top: the ID token. "Sign in with Google" is OIDC.
 
+**OAuth client (Google)**: The record in Google Cloud that identifies our app to Google: a client id (public), a client secret (private) and the allowed redirect addresses.
+
 **OAuth state parameter**: A random value sent to the provider and kept in a cookie. If the value that comes back doesn't match, someone else started the sign-in, so it's refused (a CSRF defense).
 
 **Offline-first**: The app saves to the device first and syncs to the server later, so it works without a connection.
+
+**Opening family**: The main name of an opening without its variation, like "Sicilian Defense" instead of "Sicilian Defense Najdorf Variation".
 
 **ORM (object-relational mapper)**: A library that lets you work with database tables through code instead of writing SQL strings by hand. Ours is Drizzle, which stays close to SQL.
 
