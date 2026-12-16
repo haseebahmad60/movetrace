@@ -1,5 +1,10 @@
 import {
   dejaVuKey,
+  filterGames,
+  openingFamily,
+  POSITION_DEFAULTS,
+  STRUCTURE_DEFAULTS,
+  type DejaVuFilter,
   repeatedPositions,
   repeatedStructures,
   type DejaVuGame,
@@ -10,8 +15,13 @@ import { db, type GameKeys, type StoredMistake } from './db';
 export type PatternKind = 'positions' | 'structures';
 
 export interface DejaVuData {
+  /** Patterns over all games, with the default settings (what puzzles use). */
   positions: RepeatedPattern[];
   structures: RepeatedPattern[];
+  /** Every game, with what the filters need. */
+  games: DejaVuGame[];
+  /** Each mistake's game and pattern keys, so filtered views count only their own. */
+  mistakeKeys: { gameId: string; positions: string | null; structures: string | null }[];
   /** The player's color in each game, for building mistake keys. */
   colorOf: Map<string, DejaVuGame['color']>;
 }
@@ -97,13 +107,41 @@ async function compute(onProgress?: (done: number, total: number) => void): Prom
     color: g.color,
     result: g.result,
     fens: (keysOf.get(g.id) ?? []).map((k) => `${k} 0 1`),
+    timeClass: g.timeClass,
+    playedAt: g.playedAt,
+    opening: openingFamily(g.pgn),
   }));
   const colorOf = new Map(list.map((g) => [g.id, g.color]));
+  const mistakeKeys = mistakes.map((m) => ({
+    gameId: m.gameId,
+    positions: mistakeKey(m, 'positions', colorOf),
+    structures: mistakeKey(m, 'structures', colorOf),
+  }));
+  const data = { games: list, mistakeKeys, colorOf };
+  return { ...data, ...findDejaVu(data, {}, 3) };
+}
+
+/**
+ * Deja vu for a subset of games (the page's filters). Only the filtered games' mistakes
+ * count, so "your mistakes here" matches the games shown. Fast: one pass over the positions.
+ */
+export function findDejaVu(
+  data: Pick<DejaVuData, 'games' | 'mistakeKeys'>,
+  filter: DejaVuFilter,
+  minGames: number,
+): Pick<DejaVuData, 'positions' | 'structures'> {
+  const games = filterGames(data.games, filter);
+  const ids = new Set(games.map((g) => g.id));
   const keysFor = (kind: PatternKind) =>
-    mistakes.map((m) => mistakeKey(m, kind, colorOf)).filter((k): k is string => k !== null);
+    data.mistakeKeys
+      .filter((m) => ids.has(m.gameId))
+      .map((m) => m[kind])
+      .filter((k): k is string => k !== null);
   return {
-    positions: repeatedPositions(list, keysFor('positions')),
-    structures: repeatedStructures(list, keysFor('structures')),
-    colorOf,
+    positions: repeatedPositions(games, keysFor('positions'), { ...POSITION_DEFAULTS, minGames }),
+    structures: repeatedStructures(games, keysFor('structures'), {
+      ...STRUCTURE_DEFAULTS,
+      minGames,
+    }),
   };
 }

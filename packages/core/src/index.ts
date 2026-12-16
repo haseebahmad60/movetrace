@@ -17,3 +17,5 @@ export * from './deja-vu';
 export * from './insights';
 export * from './gamification';
 export * from './accuracy';
+export * from './opening';
+export * from './conversion';

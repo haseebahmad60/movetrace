@@ -1,11 +1,57 @@
-import { useEffect, useState } from 'react';
-import type { RepeatedPattern } from '@movetrace/core';
+import { useEffect, useMemo, useState } from 'react';
+import { filterGames, type DejaVuFilter, type RepeatedPattern } from '@movetrace/core';
 import { Board } from '../components/Board';
 import { go } from '../nav';
-import { loadDejaVu, type PatternKind } from '../dejavu';
+import { findDejaVu, loadDejaVu, type DejaVuData, type PatternKind } from '../dejavu';
 import type { PuzzleFocus } from '../puzzles';
 
 type Tab = PatternKind;
+type Sort = 'games' | 'score' | 'mistakes';
+
+const DAY = 86_400_000;
+const PERIODS = {
+  all: 'All time',
+  '30': 'Last 30 days',
+  '90': 'Last 3 months',
+  '365': 'Last 12 months',
+};
+
+/** The filters, as plain strings ('' means any), so they map straight onto selects. */
+interface Filters {
+  color: string;
+  timeClass: string;
+  period: keyof typeof PERIODS;
+  opening: string;
+  result: string;
+  minGames: number;
+  sort: Sort;
+}
+
+const DEFAULT_FILTERS: Filters = {
+  color: '',
+  timeClass: '',
+  period: 'all',
+  opening: '',
+  result: '',
+  minGames: 3,
+  sort: 'games',
+};
+
+function toFilter(f: Filters, now: number): DejaVuFilter {
+  return {
+    color: (f.color || undefined) as DejaVuFilter['color'],
+    timeClass: (f.timeClass || undefined) as DejaVuFilter['timeClass'],
+    since: f.period === 'all' ? undefined : now - Number(f.period) * DAY,
+    opening: f.opening || undefined,
+    result: (f.result || undefined) as DejaVuFilter['result'],
+  };
+}
+
+const SORTS: Record<Sort, (a: RepeatedPattern, b: RepeatedPattern) => number> = {
+  games: (a, b) => b.games - a.games || b.mistakes - a.mistakes,
+  score: (a, b) => a.scorePct - b.scorePct || b.games - a.games,
+  mistakes: (a, b) => b.mistakes - a.mistakes || b.games - a.games,
+};
 
 export interface DejaVuPageProps {
   /** Opens the Puzzles page with only this pattern's puzzles. */
@@ -14,7 +60,9 @@ export interface DejaVuPageProps {
 
 export function DejaVuPage({ onPractice }: DejaVuPageProps) {
   const [tab, setTab] = useState<Tab>('positions');
-  const [data, setData] = useState<Record<Tab, RepeatedPattern[]> | null>(null);
+  const [data, setData] = useState<DejaVuData | null>(null);
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [now] = useState(() => Date.now());
   /** First visit with many games: how far the one-time replay has got. */
   const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
   const [selected, setSelected] = useState<RepeatedPattern | null>(null);
@@ -22,15 +70,39 @@ export function DejaVuPage({ onPractice }: DejaVuPageProps) {
   useEffect(() => {
     let cancelled = false;
     void loadDejaVu((done, total) => !cancelled && setReading({ done, total })).then((d) => {
-      if (!cancelled)
-        setData({ positions: d.positions.slice(0, 50), structures: d.structures.slice(0, 50) });
+      if (!cancelled) setData(d);
     });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const list = data?.[tab] ?? [];
+  // Recomputed when a filter changes. One pass over the positions, so it's quick.
+  const view = useMemo(() => {
+    if (!data) return null;
+    const filter = toFilter(filters, now);
+    const found = findDejaVu(data, filter, filters.minGames);
+    return {
+      matching: filterGames(data.games, filter).length,
+      positions: [...found.positions].sort(SORTS[filters.sort]).slice(0, 50),
+      structures: [...found.structures].sort(SORTS[filters.sort]).slice(0, 50),
+    };
+  }, [data, filters, now]);
+
+  // Openings with at least 3 games, most played first.
+  const openings = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const g of data?.games ?? [])
+      if (g.opening) count.set(g.opening, (count.get(g.opening) ?? 0) + 1);
+    return [...count].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]);
+  }, [data]);
+
+  const list = view?.[tab] ?? [];
+  const set = (change: Partial<Filters>) => {
+    setFilters({ ...filters, ...change });
+    setSelected(null);
+  };
+  const filtered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
 
   return (
     <section>
@@ -54,6 +126,91 @@ export function DejaVuPage({ onPractice }: DejaVuPageProps) {
         ))}
       </div>
 
+      {data && (
+        <div className="filters" data-testid="dejavu-filters">
+          <label>
+            Playing as
+            <select value={filters.color} onChange={(e) => set({ color: e.target.value })}>
+              <option value="">White and Black</option>
+              <option value="white">White</option>
+              <option value="black">Black</option>
+            </select>
+          </label>
+          <label>
+            Time control
+            <select value={filters.timeClass} onChange={(e) => set({ timeClass: e.target.value })}>
+              <option value="">All</option>
+              <option value="bullet">Bullet</option>
+              <option value="blitz">Blitz</option>
+              <option value="rapid">Rapid</option>
+              <option value="daily">Daily</option>
+            </select>
+          </label>
+          <label>
+            Played
+            <select
+              value={filters.period}
+              onChange={(e) => set({ period: e.target.value as Filters['period'] })}
+            >
+              {Object.entries(PERIODS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Opening
+            <select value={filters.opening} onChange={(e) => set({ opening: e.target.value })}>
+              <option value="">All openings</option>
+              {openings.map(([name, n]) => (
+                <option key={name} value={name}>
+                  {name} ({n})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Result
+            <select value={filters.result} onChange={(e) => set({ result: e.target.value })}>
+              <option value="">Any</option>
+              <option value="win">Wins</option>
+              <option value="draw">Draws</option>
+              <option value="loss">Losses</option>
+            </select>
+          </label>
+          <label>
+            Seen in at least
+            <select
+              value={filters.minGames}
+              onChange={(e) => set({ minGames: Number(e.target.value) })}
+            >
+              {[2, 3, 5, 10].map((n) => (
+                <option key={n} value={n}>
+                  {n} games
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Sort by
+            <select value={filters.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
+              <option value="games">Most games</option>
+              <option value="score">Lowest score first</option>
+              <option value="mistakes">Most mistakes</option>
+            </select>
+          </label>
+          <p className="muted small">
+            {view?.matching ?? 0} of {data.games.length} games match.{' '}
+            {filtered && (
+              <button type="button" className="nav-link small" onClick={() => set(DEFAULT_FILTERS)}>
+                Reset filters
+              </button>
+            )}
+          </p>
+        </div>
+      )}
+
       {!data ? (
         <div className="muted" role="status">
           <p>
@@ -65,7 +222,11 @@ export function DejaVuPage({ onPractice }: DejaVuPageProps) {
         </div>
       ) : !list.length ? (
         <div className="card">
-          <p>Nothing repeats in 3 or more of your games yet.</p>
+          <p>
+            {filtered
+              ? 'Nothing repeats in the games these filters match.'
+              : 'Nothing repeats in 3 or more of your games yet.'}
+          </p>
           <p className="muted">
             Deja vu needs a few dozen games. Import a few more months, then analyze them.
           </p>

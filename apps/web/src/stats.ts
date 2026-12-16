@@ -1,4 +1,11 @@
-import { gameAccuracy, mistakeInsights, type Game, type Insight } from '@movetrace/core';
+import {
+  conversion,
+  gameAccuracy,
+  mistakeInsights,
+  type Conversion,
+  type Game,
+  type Insight,
+} from '@movetrace/core';
 import { db } from './db';
 
 export interface GameRow {
@@ -20,6 +27,8 @@ export interface Overview {
   blundersPerGame: number | null;
   mistakesTotal: number;
   puzzlesDue: number;
+  /** Analyzed games where you were winning at some point, and how many you won. */
+  conversion: Conversion;
   insights: Insight[];
   rows: GameRow[];
 }
@@ -76,6 +85,12 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
       : null,
     mistakesTotal: mistakes.length,
     puzzlesDue,
+    conversion: conversion(
+      games.flatMap((g) => {
+        const a = analysisOf.get(g.id);
+        return a ? [{ positions: a.positions, color: g.color, result: g.result }] : [];
+      }),
+    ),
     insights: mistakeInsights(mistakes),
     rows,
   };

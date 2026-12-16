@@ -554,3 +554,20 @@ button.danger:hover:not(:disabled) {
 p.error {
   color: var(--danger);
 }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: end;
+  margin: 1rem 0;
+}
+
+.filters label {
+  font-size: 0.85rem;
+}
+
+.filters p {
+  flex-basis: 100%;
+  margin: 0;
+}

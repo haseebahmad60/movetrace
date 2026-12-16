@@ -1,5 +1,5 @@
 import type { Color } from './eval';
-import type { GameResult } from './game';
+import type { GameResult, TimeClass } from './game';
 import { positionKey } from './position-key';
 import { structureKey } from './structure-key';
 
@@ -10,6 +10,32 @@ export interface DejaVuGame {
   color: Color;
   result: GameResult;
   fens: string[];
+  /** For the filters. Optional so older callers and tests still work. */
+  timeClass?: TimeClass;
+  playedAt?: number;
+  opening?: string | null;
+}
+
+/** What the Deja vu page can narrow down to. Missing fields mean "any". */
+export interface DejaVuFilter {
+  color?: Color;
+  timeClass?: TimeClass;
+  /** Only games played at or after this time (ms). */
+  since?: number;
+  opening?: string;
+  result?: GameResult;
+}
+
+/** The games that match a filter. */
+export function filterGames(games: DejaVuGame[], f: DejaVuFilter): DejaVuGame[] {
+  return games.filter(
+    (g) =>
+      (!f.color || g.color === f.color) &&
+      (!f.timeClass || g.timeClass === f.timeClass) &&
+      (f.since === undefined || (g.playedAt ?? 0) >= f.since) &&
+      (!f.opening || g.opening === f.opening) &&
+      (!f.result || g.result === f.result),
+  );
 }
 
 export interface Record3 {

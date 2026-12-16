@@ -7,6 +7,15 @@ export function StatTiles({ o }: { o: Overview }) {
     ['Accuracy', o.accuracy === null ? '–' : `${o.accuracy}%`, 'average, same method as Lichess'],
     ['Score', o.scorePct === null ? '–' : `${o.scorePct}%`, 'win = 1, draw = ½'],
     ['Blunders', o.blundersPerGame === null ? '–' : `${o.blundersPerGame}`, 'per analyzed game'],
+    [
+      'Converted',
+      o.conversion.winning
+        ? `${Math.round((o.conversion.won / o.conversion.winning) * 100)}%`
+        : '–',
+      o.conversion.winning
+        ? `won ${o.conversion.won} of ${o.conversion.winning} winning positions`
+        : 'winning positions you went on to win',
+    ],
     ['Puzzles due', `${o.puzzlesDue}`, 'from your own mistakes'],
   ];
   return (

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { pliesFromPgn } from '../src/game';
 import { positionKey } from '../src/position-key';
-import { repeatedPositions, repeatedStructures, type DejaVuGame } from '../src/deja-vu';
+import {
+  filterGames,
+  repeatedPositions,
+  repeatedStructures,
+  type DejaVuGame,
+} from '../src/deja-vu';
 
 function game(
   id: string,
@@ -62,5 +67,36 @@ describe('repeatedStructures', () => {
   it('matches the same pawns even with different pieces', () => {
     const found = repeatedStructures(games, [], { minPly: 10, minGames: 3 });
     expect(found[0]?.games).toBe(3);
+  });
+});
+
+describe('filterGames', () => {
+  const g = (id: string, extra: Partial<DejaVuGame>): DejaVuGame => ({
+    id,
+    color: 'white',
+    result: 'win',
+    fens: [],
+    timeClass: 'blitz',
+    playedAt: 1000,
+    opening: 'Italian Game',
+    ...extra,
+  });
+  const games = [
+    g('a', {}),
+    g('b', { color: 'black', result: 'loss' }),
+    g('c', { timeClass: 'rapid', playedAt: 5000, opening: 'Sicilian Defense' }),
+  ];
+  const ids = (f: Parameters<typeof filterGames>[1]) => filterGames(games, f).map((x) => x.id);
+
+  it('keeps everything with no filter', () => {
+    expect(ids({})).toEqual(['a', 'b', 'c']);
+  });
+
+  it('filters by each field, and by several at once', () => {
+    expect(ids({ color: 'black' })).toEqual(['b']);
+    expect(ids({ timeClass: 'rapid' })).toEqual(['c']);
+    expect(ids({ since: 2000 })).toEqual(['c']);
+    expect(ids({ opening: 'Italian Game' })).toEqual(['a', 'b']);
+    expect(ids({ result: 'win', color: 'white' })).toEqual(['a', 'c']);
   });
 });
