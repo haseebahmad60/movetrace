@@ -45,6 +45,12 @@ One pass over all positions with a hash map from key to games (`findRepeated` in
 **Q: How do you accept alternative puzzle answers?**
 `keepsResult` in `packages/core/src/puzzles.ts`: the engine evaluates the player's move. It's accepted if the expected result (win, draw or loss, from win percentage) is the same or better than with the best move, and the move doesn't itself lose 20+ points. The second rule stops the original mistake from slipping through.
 
+**Q: How do multi-move puzzles decide when a move is right?**
+The length comes from the win chance with the best move: 3 moves at 85% or more, 2 at 70%, otherwise 1 (`puzzleLength`). At each step the engine's best move is accepted at once. Any other move is analyzed at depth 12 and accepted if `keepsResult` says it keeps the same expected result as the puzzle's starting position and loses less than a mistake's worth. Judging every step against the start stops a player from letting a win slip one small step at a time. `apps/web/src/puzzles.ts`, decision D-027.
+
+**Q: How do the deja vu positions feed into training?**
+Each mistake has a position key and a pawn-structure key. If either, prefixed with the player's color, is a pattern seen in 3 or more games, `markDejaVu` doubles the puzzle's weight. The weighted shuffle then shows it more often. The Deja vu page can also open a practice set for one pattern. Decision D-028.
+
 ## Database design and SQL
 
 **Q: Walk me through your schema.**
@@ -153,6 +159,14 @@ Drizzle generates a numbered SQL file in `apps/api/drizzle`. The server applies 
 **Q: What are the weak points of free hosting here?**
 Render's free service sleeps, so the first login after a quiet period waits 30 to 60 seconds. Neon's free plan has storage and compute limits. The app is designed around that: analysis and puzzles run in the browser and don't need the server, so only login and sync feel the cold start.
 
+## Gamification
+
+**Q: How did you design the gamification data?**
+XP, levels, streaks and achievements are not stored. They're computed by pure functions in `packages/core/src/gamification.ts` from the puzzle attempts log, which already existed and already synced. That gives one source of truth: a rule change re-scores old data correctly, and a new device gets the same XP by pulling the attempts. The only new stored value is the daily goal, a column on `users`. Computing from a few thousand attempts takes under a millisecond. Decision D-029.
+
+**Q: How do you count a daily streak correctly across time zones?**
+A day is the user's local calendar day. `dayKey` shifts the timestamp by the browser's offset and reads the UTC date, so tests can pass a fixed offset (Pakistan is -300) and pass on a CI server in UTC. The streak walks back from today, but if today's goal isn't met yet it starts from yesterday, so the streak isn't shown as broken until the day is actually over. Tested in `packages/core/test/gamification.test.ts`.
+
 ## Trade-offs
 
 **Q: Why TypeScript 6 when 7 is out?**
@@ -173,7 +187,7 @@ During the 100-game benchmark the live "mistakes found" counter went down (3, th
 
 **Q: If you started again, what would you change?**
 
-- **Multi-move puzzles.** Puzzles are one move deep. Following the engine's line for two or three moves would train real calculation, at the cost of checking every move of the line.
+- **Multi-move puzzles from the start.** The MVP's puzzles were one move deep. Plan v2 added lines of up to 3 moves (D-027); designing the puzzle page as a state machine from day one would have made that change smaller.
 - **Stronger motif detection.** The detectors look one move ahead. Running a short engine line and checking what is actually won would label tactics more accurately.
 - **Sync full games, compressed.** Only mistakes and progress sync now, so on a new device deja vu needs a re-import. Storing PGNs compressed on the server would fix that at small cost.
 - **Engine settings per device.** Depth and worker count are fixed. Measuring the device for a few seconds first and picking depth from that would keep slow laptops under the time limit.

@@ -4,7 +4,7 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 
 ## Where we are
 
-**Phase D: all code and docs done (Dec 16, 2026). The gate (a public demo) waits on the live deploy**, which needs two dashboard steps from Haseeb (see Open asks).
+**Plan v2 (docs/plan-v2.md) is done (Dec 16, 2026): phases E, F and G.** The MVP's Phase D gate (a public demo) still waits on the live deploy, which needs two dashboard steps from Haseeb (see Open asks).
 
 ## Phase gates
 
@@ -13,6 +13,10 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 | A     | Monorepo, CI green, empty web app deployable | Passed Dec 15. CI green; build output has COOP/COEP `_headers`. Live deploy waits for Phase D.      |
 | B     | 100 rapid games analyzed in under 15 minutes | Passed Dec 16: 12.6 minutes, 4-core laptop, 3 workers, depth 14 (`apps/web/scripts/benchmark.mjs`). |
 | C     | MVP feature complete                         | Passed Dec 16. Checklist below.                                                                     |
+| D     | Public demo                                  | Code, tests, deploy config and docs done. Waiting on the Render and Cloudflare Pages services.      |
+| E     | Sharper training works, with tests           | Passed Dec 16: multi-move puzzles, deja vu puzzles and practice, weak-spot insights.                |
+| F     | Gamification correct and visible             | Passed Dec 16: XP, levels, goal, streak, 13 achievements, Progress page.                            |
+| G     | Synced, tested, documented                   | Passed Dec 16: attempts and goal sync; learn notes 15 and 16; D-026 to D-030.                       |
 
 ## Phase C gate check
 
@@ -50,9 +54,18 @@ Checked by hand in headless Chromium against a local API on PGlite: import, anal
 - README with an architecture diagram, demo steps and deploy settings.
 - docs/final-summary.md, learn notes 13 (testing) and 14 (deployment), decisions D-023 to D-025, glossary (88 terms), interview questions (51).
 
+## Plan v2: done
+
+Haseeb asked on Dec 16 for a stronger core feature and gamification, with "go with the recommended option" and no questions. The plan is docs/plan-v2.md, the choices are D-026 to D-030.
+
+- E: multi-move puzzles (up to 3 moves, engine replies), deja vu puzzles with double weight and a Practice button, weak-spot insights on the Mistakes page.
+- F: XP, levels, daily goal, local-time streak, 13 achievements, Progress page, header chip, +XP after each puzzle. All derived from the attempts log.
+- G: `/api/sync/state` returns attempts and settings; `PUT /api/settings` (migration 0002 adds `users.daily_goal`).
+- Tests: 135 core, 28 API, 4 end-to-end.
+
 ## Next
 
-1. Once Render and Pages exist: set the variables from docs/learn/14-deployment.md, open the pages.dev address, and run through the demo steps in the README.
+1. Once Render and Pages exist: set the variables from docs/learn/14-deployment.md, open the pages.dev address, and run through the demo steps in the README. Migration 0002 runs by itself on start.
 2. Put the live address in the README.
 3. When Haseeb has a Buy me a coffee page, put its URL in `apps/web/src/links.ts`.
 
@@ -79,6 +92,6 @@ Checked by hand in headless Chromium against a local API on PGlite: import, anal
 ## Known limitations so far
 
 - Motif detection looks one move deep, so it misses some tactics.
-- Puzzles are one move long. Promotions in puzzles always become a queen.
+- Puzzles are at most 3 moves long. Promotions in puzzles always become a queen.
 - Analysis uses the lite Stockfish network at depth 14.
 - On a new browser, games have to be re-imported for deja vu and the Games page. Puzzles and reviews come back from sync right away.

@@ -40,6 +40,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Dependency injection**: Passing a function's helpers (like `fetch` or a clock) in as parameters instead of hard-coding them, so tests can pass fakes. See `PoliteFetcher`.
 
+**Derived state**: A value computed from other data instead of stored, like XP from the attempts log. It can never disagree with its source.
+
 **Dexie**: A small library that makes IndexedDB pleasant to use (promises, simple queries, schema versions).
 
 **Docker Compose**: A tool that starts several containers together from one file (`compose.yaml`), here PostgreSQL and the API.
@@ -64,6 +66,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Fork**: One piece attacking two or more enemy pieces at once, so the opponent can only save one.
 
+**Gamification**: Game elements (points, levels, streaks, badges) added to something that isn't a game, to build a habit.
+
 **Gate**: A check at the end of a roadmap phase that must pass before the next phase starts.
 
 **GPL-3**: A "copyleft" open-source license. Anyone may use and change the code, but if they distribute it, they must share their source under GPL-3 too. We must use it because Stockfish and chessground are GPL-3.
@@ -85,6 +89,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Index (database)**: A sorted lookup structure on one or more columns that makes searches fast, like the index at the back of a book.
 
 **IndexedDB**: A database built into every browser. It stores much more than localStorage and doesn't block the page.
+
+**Live query**: A Dexie query that re-runs by itself when a table it read changes. `useLiveQuery` connects it to React.
 
 **Lockfile (`pnpm-lock.yaml`)**: Records the exact version of every installed package, so every machine installs the same thing.
 
@@ -146,13 +152,19 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **SQL injection**: An attack where user input is pasted into SQL text and changes what the query does.
 
+**State machine**: A fixed set of states and the allowed moves between them, like solving → checking → solved. Makes UI logic easy to check.
+
 **Stockfish**: The strongest open-source chess engine. We run a WASM build of it in the browser.
+
+**Streak**: Days in a row with the daily goal met. Counted in the user's local time zone.
 
 **Structure key**: Our name for the board with only the pawns kept, so the same pawn structure matches whatever the pieces are doing. See `packages/core/src/structure-key.ts`.
 
 **Symlink**: A file system entry that points to another folder. pnpm uses them (junctions on Windows) to link workspace packages.
 
 **Test pyramid**: Many fast unit tests at the bottom, fewer integration tests in the middle, a few slow end-to-end tests at the top.
+
+**Time zone offset**: Minutes between UTC and local time. JavaScript's `getTimezoneOffset()` returns UTC minus local, so -300 for Pakistan (UTC+5).
 
 **Timing attack**: Guessing a secret by measuring how long a comparison takes (a normal string compare stops at the first wrong character). `timingSafeEqual` always takes the same time.
 
@@ -173,6 +185,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Web Worker**: A background thread in the browser. Code in a worker can't touch the page, but it can run heavy work (like Stockfish) without freezing the UI. It talks to the page by sending messages.
 
 **Win probability**: An engine evaluation turned into "chance to win" (0 to 100%). A drop from 60% to 30% matters a lot; a drop from +9 to +7 pawns doesn't. That's why we score mistakes this way and not in centipawns.
+
+**XP (experience points)**: Points for practice. Here, earned per puzzle attempt and used for levels.
 
 **XSS (cross-site scripting)**: An attacker getting their JavaScript to run on your page. httpOnly cookies limit the damage.
 

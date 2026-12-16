@@ -8,9 +8,9 @@ Movetrace is a chess trainer built around your own games. It imports Chess.com g
 
 All seven MVP items from CLAUDE.md are done. The numbers at the end:
 
-- 111 unit tests in core, 26 API tests, 4 end-to-end tests. All run in CI on every push.
+- 135 unit tests in core, 28 API tests, 4 end-to-end tests (numbers after plan v2). All run in CI on every push.
 - 100 rapid games analyzed in 12.6 minutes on a 4-core laptop (the limit was 15).
-- 25 recorded decisions, 14 learn notes, 88 glossary terms, 51 interview questions.
+- 30 recorded decisions, 16 learn notes, 95 glossary terms, 55 interview questions.
 
 ## How it fits together
 
@@ -24,6 +24,14 @@ In production the browser only ever talks to one address. Cloudflare Pages serve
 
 The full picture, with a diagram, is in the README.
 
+## After the MVP: plan v2
+
+Haseeb then asked for a stronger core feature and gamification. docs/plan-v2.md has the plan; all three phases are done:
+
+- **E, sharper training:** puzzles from winning positions continue for 2 or 3 moves with the engine replying; mistakes in your repeated positions and structures get double weight and a Deja vu label, with a "Practice" button per pattern; the Mistakes page lists your weak spots. Learn note 15.
+- **F, gamification:** XP, levels, a daily goal, a local-time streak, 13 achievements and a Progress page, all computed from the attempts log. Learn note 16.
+- **G:** attempts and the daily goal sync back to a new device.
+
 ## Hardest problems
 
 1. **Making analysis fast enough.** One engine at depth 14 would take about 27 minutes for 100 games. Games are independent, so a pool of workers (cores minus one) splits the work. Measuring first (about 200 ms per position) made the choice of depth a calculation instead of a guess. docs/learn/06.
@@ -36,7 +44,7 @@ The full picture, with a diagram, is in the README.
 
 ## Known limitations
 
-- Puzzles are one move long, and promotions in puzzles always become a queen.
+- Puzzles are at most 3 moves long, and promotions in puzzles always become a queen.
 - Motif detection looks one move ahead, so it misses deeper tactics and sometimes mislabels.
 - Analysis uses the lite Stockfish network at depth 14. It is strong, but not as strong as a full server engine.
 - Only mistakes and progress sync. On a new device, deja vu and the Games page need a re-import.
@@ -54,5 +62,6 @@ Each step builds on the one before. Read the learn note, then the files it lists
 4. **The engine**: 06 (Stockfish worker). Open dev tools and watch the workers while analysis runs.
 5. **Training**: 08 (puzzles and spaced repetition), then 12 (deja vu).
 6. **The server**: 09 (database and migrations), 10 (sessions and auth), 11 (sync).
-7. **Quality and shipping**: 13 (testing), 14 (deployment).
-8. **Review**: read docs/decisions.md top to bottom, then answer docs/interview-questions.md out loud without looking, and check against the code.
+7. **Plan v2**: 15 (sharper training), then 16 (gamification).
+8. **Quality and shipping**: 13 (testing), 14 (deployment).
+9. **Review**: read docs/decisions.md top to bottom, then answer docs/interview-questions.md out loud without looking, and check against the code.
