@@ -112,7 +112,7 @@ describe('sync routes', () => {
       attempts: [attempt],
     };
     const res = await send('POST', '/api/sync/progress', alice, payload);
-    expect(res.json()).toEqual({ saved: 2, skipped: 0 });
+    expect(res.json()).toEqual({ saved: 2, skipped: 0, savedIds: [], skippedIds: [] });
     await send('POST', '/api/sync/progress', alice, { reviews: [], attempts: [attempt] });
     expect(await t.db.select().from(puzzleAttempts)).toHaveLength(1);
 
@@ -150,7 +150,7 @@ describe('sync routes', () => {
       ],
       attempts: [],
     });
-    expect(res.json()).toEqual({ saved: 0, skipped: 1 });
+    expect(res.json()).toMatchObject({ saved: 0, skipped: 1 });
     const reviews = await t.db.select().from(puzzleReviews);
     expect(reviews).toHaveLength(1);
     expect(reviews[0]!.successStreak).toBe(1);
@@ -168,5 +168,89 @@ describe('sync routes', () => {
     ]);
     const bobRes = (await send('GET', '/api/stats/repeated-mistakes', bob)).json();
     expect(bobRes.positions).toEqual([]);
+  });
+
+  describe('partial sync (client ids)', () => {
+    const review = (
+      puzzleId: string,
+      clientId: number,
+      successStreak: number,
+      updatedAt: number,
+    ) => ({
+      clientId,
+      puzzleId,
+      dueAt: Date.UTC(2026, 10, 10),
+      intervalDays: 3,
+      ease: 2.5,
+      successStreak,
+      retired: false,
+      updatedAt,
+    });
+    const attempt = (puzzleId: string, clientId: number, attemptedAt: number) => ({
+      clientId,
+      puzzleId,
+      solved: false,
+      secondsTaken: 30,
+      attemptedAt,
+    });
+
+    it('lists which items were saved and which were skipped', async () => {
+      const carol = (await signUp(t.app, 'carol@example.com')).cookie;
+      await send('POST', '/api/sync/games', carol, gamesPayload('carolchess', '900'));
+      const res = await send('POST', '/api/sync/progress', carol, {
+        reviews: [review('chesscom:900:5', 1, 1, 1000), review('chesscom:901:5', 2, 1, 1000)],
+        attempts: [attempt('chesscom:900:5', 3, 5000), attempt('chesscom:901:5', 4, 5000)],
+      });
+      expect(res.json()).toEqual({ saved: 2, skipped: 2, savedIds: [1, 3], skippedIds: [2, 4] });
+
+      // Later the missing game arrives and the same skipped items go through.
+      await send('POST', '/api/sync/games', carol, gamesPayload('carolchess', '901'));
+      const retry = await send('POST', '/api/sync/progress', carol, {
+        reviews: [review('chesscom:901:5', 2, 1, 1000)],
+        attempts: [attempt('chesscom:901:5', 4, 5000)],
+      });
+      expect(retry.json()).toEqual({ saved: 2, skipped: 0, savedIds: [2, 4], skippedIds: [] });
+      const state = (await send('GET', '/api/sync/state', carol)).json();
+      expect(state.attempts).toHaveLength(2);
+      expect(state.reviews).toHaveLength(2);
+    });
+
+    it('a duplicate attempt counts as saved but is stored once', async () => {
+      const dave = (await signUp(t.app, 'dave@example.com')).cookie;
+      await send('POST', '/api/sync/games', dave, gamesPayload('davechess', '700'));
+      const body = { reviews: [], attempts: [attempt('chesscom:700:5', 9, 7000)] };
+      await send('POST', '/api/sync/progress', dave, body);
+      const again = await send('POST', '/api/sync/progress', dave, body);
+      expect(again.json().savedIds).toEqual([9]);
+      const state = (await send('GET', '/api/sync/state', dave)).json();
+      expect(state.attempts).toHaveLength(1);
+    });
+
+    it('an older review never overwrites a newer one', async () => {
+      const erin = (await signUp(t.app, 'erin@example.com')).cookie;
+      await send('POST', '/api/sync/games', erin, gamesPayload('erinchess', '800'));
+      const newer = Date.UTC(2026, 10, 5);
+      const older = Date.UTC(2026, 10, 4);
+      await send('POST', '/api/sync/progress', erin, {
+        reviews: [review('chesscom:800:5', 1, 3, newer)],
+        attempts: [],
+      });
+      const res = await send('POST', '/api/sync/progress', erin, {
+        reviews: [review('chesscom:800:5', 2, 1, older)],
+        attempts: [],
+      });
+      // Accepted (the client may drop it), but the stored state is still the newer one.
+      expect(res.json().savedIds).toEqual([2]);
+      const state = (await send('GET', '/api/sync/state', erin)).json();
+      expect(state.reviews[0].successStreak).toBe(3);
+    });
+
+    it('rejects a negative client id', async () => {
+      const res = await send('POST', '/api/sync/progress', alice, {
+        reviews: [],
+        attempts: [attempt('chesscom:111:5', -1, 5000)],
+      });
+      expect(res.statusCode).toBe(400);
+    });
   });
 });

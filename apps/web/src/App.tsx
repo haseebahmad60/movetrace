@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import { ProgressChip } from './components/ProgressChip';
+import { SyncChip } from './components/SyncStatus';
 import { minutesLeft, useAnalysisRun } from './engine/run';
 import { BUY_ME_A_COFFEE_URL } from './links';
 import { go, useRoute, type PageId } from './nav';
@@ -87,6 +88,7 @@ export function App() {
           Movetrace
         </button>
         <ProgressChip onOpen={() => go('progress')} />
+        <SyncChip />
         {run.running && run.progress && (
           <button
             type="button"

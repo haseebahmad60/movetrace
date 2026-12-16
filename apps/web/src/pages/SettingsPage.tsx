@@ -8,7 +8,8 @@ import { engineCores, setEngineCores } from '../engine/run';
 import { BUY_ME_A_COFFEE_URL } from '../links';
 import { go } from '../nav';
 import { dailyGoal, setDailyGoal } from '../progress';
-import { pullState, syncNow } from '../sync';
+import { SyncDetails } from '../components/SyncStatus';
+import { pullState, setSignedIn, syncNow } from '../sync';
 
 const GOOGLE_ERRORS: Record<string, string> = {
   google: "Google sign-in didn't work. Try again, or use your email and password.",
@@ -37,7 +38,11 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
 
   useEffect(() => {
     currentUser()
-      .then(setUser)
+      .then((u) => {
+        setUser(u);
+        // Keep auto-sync in step with the server: a session can expire or be logged out elsewhere.
+        void setSignedIn(u !== null);
+      })
       .catch(() => setUser(null));
     api<{ google: boolean }>('GET', '/auth/options')
       .then((o) => setGoogleOn(o.google))
@@ -48,6 +53,7 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
   useEffect(() => {
     if (signedInWith !== 'google') return;
     void run(async () => {
+      await setSignedIn(true);
       const pulled = await pullState();
       const pushed = await syncNow();
       go('settings');
@@ -73,6 +79,7 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
       await api('POST', `/auth/${mode}`, { email, password });
       setUser(await currentUser());
       setPassword('');
+      await setSignedIn(true);
       const pulled = await pullState();
       const pushed = await syncNow();
       return `Logged in. Restored ${pulled.mistakes} mistakes and ${pulled.reviews} reviews, sent ${pushed.games} games.`;
@@ -105,8 +112,10 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
           </p>
           <p className="muted">
             Your mistakes and puzzle progress are saved to your account, so they follow you to other
-            devices. Games and engine analysis stay in this browser.
+            devices. Games and engine analysis stay in this browser (see Your data below). Changes
+            sync by themselves a few seconds after you make them.
           </p>
+          <SyncDetails />
           <div className="row">
             <button
               type="button"
@@ -127,6 +136,7 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
               onClick={() =>
                 void run(async () => {
                   await api('POST', '/auth/logout');
+                  await setSignedIn(false);
                   setUser(null);
                   return 'Logged out.';
                 })
@@ -309,6 +319,7 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
                   return;
                 void run(async () => {
                   await api('DELETE', '/account');
+                  await setSignedIn(false);
                   setUser(null);
                   return 'Your account is deleted.';
                 });

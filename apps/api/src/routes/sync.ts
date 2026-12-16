@@ -68,22 +68,33 @@ const gamesBody = z.object({
 /** Puzzle ids on the client look like "chesscom:<platform game id>:<ply>". */
 const puzzleId = z.string().regex(/^chesscom:[^:]+:\d+$/, 'Unknown puzzle id format');
 
+/**
+ * The client's own id for a queued item (its IndexedDB key). Optional, so older clients
+ * still work. When sent, the response lists which ids were saved and which were skipped,
+ * so the client deletes exactly the saved ones and keeps the rest for a retry.
+ */
+const clientId = z.number().int().nonnegative().optional();
+
 const progressBody = z.object({
   reviews: z
     .array(
       z.object({
+        clientId,
         puzzleId,
         dueAt: z.number().int().positive(),
         intervalDays: z.number().int().min(0),
         ease: z.number().min(1).max(5),
         successStreak: z.number().int().min(0),
         retired: z.boolean(),
+        /** When the client changed this review. An older state never overwrites a newer one. */
+        updatedAt: z.number().int().positive().optional(),
       }),
     )
     .max(1000),
   attempts: z
     .array(
       z.object({
+        clientId,
         puzzleId,
         solved: z.boolean(),
         secondsTaken: z.number().int().min(0).max(86_400),
@@ -171,7 +182,11 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
 
   /**
    * Uploads puzzle review states and attempts. A puzzle the server doesn't know yet
-   * (its game wasn't synced) is skipped and counted, so the client can retry later.
+   * (its game wasn't synced) is skipped, and its client id is listed in `skippedIds`, so
+   * the client keeps it and retries after sending the game. Everything else is in one
+   * transaction: either all the saved items are stored, or the request fails and the
+   * client keeps everything. Repeats are harmless: attempts are unique per user, puzzle
+   * and time, and a review only replaces an older one.
    */
   app.post('/api/sync/progress', { preHandler: requireUser }, async (req, reply) => {
     const body = parseBody(progressBody, req.body, reply);
@@ -180,13 +195,19 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
 
     const ids = [...new Set([...body.reviews, ...body.attempts].map((x) => x.puzzleId))];
     const mistakeIds = await resolvePuzzleIds(db, userId, ids);
+    const savedIds: number[] = [];
+    const skippedIds: number[] = [];
     let skipped = 0;
+    const note = (item: { clientId?: number | undefined }, ok: boolean) => {
+      if (!ok) skipped++;
+      if (item.clientId !== undefined) (ok ? savedIds : skippedIds).push(item.clientId);
+    };
 
     await db.transaction(async (tx) => {
       for (const r of body.reviews) {
         const mistakeId = mistakeIds.get(r.puzzleId);
         if (!mistakeId) {
-          skipped++;
+          note(r, false);
           continue;
         }
         const values = {
@@ -195,7 +216,7 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
           ease: r.ease,
           successStreak: r.successStreak,
           retired: r.retired,
-          updatedAt: new Date(),
+          updatedAt: r.updatedAt ? new Date(r.updatedAt) : new Date(),
         };
         await tx
           .insert(puzzleReviews)
@@ -203,12 +224,15 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
           .onConflictDoUpdate({
             target: [puzzleReviews.userId, puzzleReviews.mistakeId],
             set: values,
+            // A late sync from another device must not undo newer progress.
+            setWhere: sql`${puzzleReviews.updatedAt} <= ${values.updatedAt.toISOString()}`,
           });
+        note(r, true);
       }
       for (const a of body.attempts) {
         const mistakeId = mistakeIds.get(a.puzzleId);
         if (!mistakeId) {
-          skipped++;
+          note(a, false);
           continue;
         }
         await tx
@@ -221,10 +245,17 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
             attemptedAt: new Date(a.attemptedAt),
           })
           .onConflictDoNothing();
+        // Already stored counts as saved: the client can drop it from its queue.
+        note(a, true);
       }
     });
 
-    return { saved: body.reviews.length + body.attempts.length - skipped, skipped };
+    return {
+      saved: body.reviews.length + body.attempts.length - skipped,
+      skipped,
+      savedIds,
+      skippedIds,
+    };
   });
 
   /** Everything a fresh browser needs to restore the user's progress. */

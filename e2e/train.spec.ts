@@ -96,4 +96,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
     'Logged in. Restored 0 mistakes and 0 reviews, sent 4 games.',
   );
   await expect(main.getByText(/Logged in as/)).toContainText('e2e@example.com');
+  // The queue is empty and the header says so.
+  await expect(main.getByTestId('sync-details')).toContainText('Everything is synced.');
+  await expect(page.getByTestId('sync-chip')).toHaveText('Synced');
 });

@@ -1,46 +1,186 @@
+import { useSyncExternalStore } from 'react';
 import type { ReviewState } from '@movetrace/core';
-import { api } from './api';
-import { db, type PuzzleAttempt, type StoredMistake } from './db';
+import { api, ApiError } from './api';
+import { db, type PuzzleAttempt, type StoredMistake, type SyncItem } from './db';
 
-/**
- * Adds an item to the sync queue. Everything is saved locally first; syncNow() sends
- * the queue to the API when the user is logged in and online. This is what lets the
- * app work offline.
+/*
+ * The sync queue (learn note 11, decision D-038).
+ *
+ * Everything is saved in IndexedDB first. queueSync() adds a row to `syncQueue`, and
+ * syncNow() sends the queue to the API when the user is signed in. A row is deleted only
+ * after the server said it stored it. Rows the server skipped (their game isn't on the
+ * server yet) stay, the game is queued, and they go through on the next pass.
+ *
+ * Sync starts by itself a few seconds after a change, when the browser comes back online,
+ * and when the tab is hidden. Only one sync runs at a time, also across tabs.
  */
-export async function queueSync(
-  kind: 'game' | 'attempt' | 'review' | 'settings',
-  payload: unknown,
-) {
+
+export type SyncKind = 'game' | 'attempt' | 'review' | 'settings';
+
+/** Wait this long after the last change before syncing, so a run of puzzles is one request. */
+export const AUTO_SYNC_DELAY_MS = 8_000;
+const PROGRESS_BATCH = 500;
+const GAME_BATCH = 100;
+
+export async function queueSync(kind: SyncKind, payload: unknown) {
   await db.syncQueue.add({ kind, payload, createdAt: Date.now() });
+  scheduleSync();
 }
 
 export interface SyncResult {
   games: number;
   progress: number;
+  /** Items the server could not take yet. They stay queued. */
   skipped: number;
 }
 
-/**
- * Sends everything in the queue. Games first, because the server needs a puzzle's game
- * before it can store reviews and attempts for it. Items are removed from the queue
- * only after the server accepted them, so a failed sync is simply retried later.
- */
-export async function syncNow(): Promise<SyncResult> {
-  const items = await db.syncQueue.toArray();
-  const gameItems = items.filter((i) => i.kind === 'game');
-  const progressItems = items.filter((i) => i.kind === 'review' || i.kind === 'attempt');
-  const settingsItems = items.filter((i) => i.kind === 'settings');
-  const result: SyncResult = { games: 0, progress: 0, skipped: 0 };
+// ---------------------------------------------------------------------------
+// Status, shown in the header and on Settings.
 
-  // Group games by account, 100 per request.
-  const gameIds = [...new Set(gameItems.map((i) => (i.payload as { gameId: string }).gameId))];
-  const games = (await db.games.bulkGet(gameIds)).filter((g) => g !== undefined);
+export interface SyncStatus {
+  /** True once the user signed in on this browser. Without it nothing is sent. */
+  signedIn: boolean;
+  syncing: boolean;
+  lastSyncedAt: number | null;
+  error: string | null;
+  /** Items the last sync had to leave in the queue. */
+  waiting: number;
+}
+
+let status: SyncStatus = {
+  signedIn: false,
+  syncing: false,
+  lastSyncedAt: null,
+  error: null,
+  waiting: 0,
+};
+const listeners = new Set<() => void>();
+
+function setStatus(patch: Partial<SyncStatus>) {
+  status = { ...status, ...patch };
+  listeners.forEach((l) => l());
+}
+
+export function getSyncStatus(): SyncStatus {
+  return status;
+}
+
+export function useSyncStatus(): SyncStatus {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => {
+        listeners.delete(l);
+      };
+    },
+    () => status,
+  );
+}
+
+/** Called after login (true) and logout (false). Remembered in this browser. */
+export async function setSignedIn(signedIn: boolean) {
+  await db.settings.put({ key: 'syncSignedIn', value: signedIn });
+  setStatus({ signedIn, error: null });
+  if (signedIn) scheduleSync(1_000);
+}
+
+// ---------------------------------------------------------------------------
+// One sync at a time.
+
+let inflight: Promise<SyncResult> | null = null;
+let followUp: Promise<SyncResult> | null = null;
+
+/**
+ * Sends everything in the queue. If a sync is already running, this waits for it and
+ * then runs once more, so items queued in the meantime are not left behind. Calls made
+ * while waiting share that one extra run.
+ */
+export function syncNow(): Promise<SyncResult> {
+  if (!inflight) return start();
+  followUp ??= inflight
+    .catch(() => undefined)
+    .then(() => {
+      followUp = null;
+      return start();
+    });
+  return followUp;
+}
+
+function start(): Promise<SyncResult> {
+  inflight = withLock(runSync).finally(() => {
+    inflight = null;
+  });
+  return inflight;
+}
+
+/** The Web Locks API makes two open tabs take turns instead of sending the same rows. */
+function withLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  return locks ? locks.request('movetrace-sync', fn) : fn();
+}
+
+async function runSync(): Promise<SyncResult> {
+  setStatus({ syncing: true });
+  try {
+    const result: SyncResult = { games: 0, progress: 0, skipped: 0 };
+    // Two passes: if the first skipped puzzles whose game wasn't sent, those games are
+    // queued, and the second pass sends them and retries the puzzles.
+    for (let pass = 0; pass < 2; pass++) {
+      result.games += await sendGames();
+      const p = await sendProgress();
+      result.progress += p.saved;
+      result.skipped = p.skipped;
+      if (!p.queuedGames) break;
+    }
+    await sendSettings();
+    const now = Date.now();
+    await db.settings.put({ key: 'lastSyncedAt', value: now });
+    setStatus({ syncing: false, lastSyncedAt: now, error: null, waiting: result.skipped });
+    return result;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      await db.settings.put({ key: 'syncSignedIn', value: false });
+      setStatus({ syncing: false, signedIn: false, error: 'Signed out. Log in again to sync.' });
+    } else {
+      setStatus({ syncing: false, error: describeError(err) });
+    }
+    throw err;
+  }
+}
+
+function describeError(err: unknown): string {
+  if (err instanceof ApiError) return `Sync failed: ${err.message}`;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false)
+    return 'You are offline. Changes are saved here and will sync when you are back online.';
+  return "Sync failed: couldn't reach the server. It will try again.";
+}
+
+// ---------------------------------------------------------------------------
+// The three kinds of upload.
+
+/** Games first, because the server needs a puzzle's game before it can store its progress. */
+async function sendGames(): Promise<number> {
+  const items = (await db.syncQueue.toArray()).filter((i) => i.kind === 'game');
+  if (!items.length) return 0;
+  const queueIds = new Map<string, number[]>();
+  for (const i of items) {
+    const gameId = (i.payload as { gameId: string }).gameId;
+    queueIds.set(gameId, [...(queueIds.get(gameId) ?? []), i.id!]);
+  }
+  const gameIds = [...queueIds.keys()];
+  const found = await db.games.bulkGet(gameIds);
+  // A game removed from this browser has nothing left to send.
+  const gone = gameIds.filter((_, k) => !found[k]);
+  if (gone.length) await db.syncQueue.bulkDelete(gone.flatMap((id) => queueIds.get(id)!));
+
+  const games = found.filter((g) => g !== undefined);
   const byAccount = new Map<string, typeof games>();
   for (const g of games) byAccount.set(g.account, [...(byAccount.get(g.account) ?? []), g]);
 
+  let sent = 0;
   for (const [username, list] of byAccount) {
-    for (let i = 0; i < list.length; i += 100) {
-      const chunk = list.slice(i, i + 100);
+    for (let i = 0; i < list.length; i += GAME_BATCH) {
+      const chunk = list.slice(i, i + GAME_BATCH);
       const payloadGames = await Promise.all(
         chunk.map(async (g) => {
           const [mistakes, analysis] = await Promise.all([
@@ -66,31 +206,137 @@ export async function syncNow(): Promise<SyncResult> {
         account: { platform: 'chesscom', username },
         games: payloadGames,
       });
-      result.games += chunk.length;
+      // Delete only the rows read above: a game analyzed again meanwhile queues a new row.
+      await db.syncQueue.bulkDelete(chunk.flatMap((g) => queueIds.get(g.id)!));
+      sent += chunk.length;
     }
   }
-  await db.syncQueue.bulkDelete(gameItems.map((i) => i.id!));
+  return sent;
+}
 
-  for (let i = 0; i < progressItems.length; i += 500) {
-    const chunk = progressItems.slice(i, i + 500);
-    const res = await api<{ saved: number; skipped: number }>('POST', '/sync/progress', {
-      reviews: chunk
-        .filter((x) => x.kind === 'review')
-        .map((x) => toServerReview(x.payload as ReviewState)),
-      attempts: chunk.filter((x) => x.kind === 'attempt').map((x) => x.payload as PuzzleAttempt),
+interface Outgoing {
+  /** The queue row sent to the server, as its client id. */
+  clientId: number;
+  /** Every queue row this one stands for (older reviews of the same puzzle, repeats). */
+  rows: number[];
+  puzzleId: string;
+  body: Record<string, unknown>;
+}
+
+/**
+ * Reviews and attempts. Only the newest review of each puzzle is sent; once the server
+ * has it, the older rows go too. The same attempt queued twice is sent once.
+ */
+export function planProgress(items: SyncItem[]): { reviews: Outgoing[]; attempts: Outgoing[] } {
+  const reviews = new Map<string, Outgoing>();
+  const attempts = new Map<string, Outgoing>();
+  for (const item of [...items].sort((a, b) => a.id! - b.id!)) {
+    if (item.kind === 'review') {
+      const r = item.payload as ReviewState;
+      const prev = reviews.get(r.puzzleId);
+      reviews.set(r.puzzleId, {
+        clientId: item.id!,
+        rows: [...(prev?.rows ?? []), item.id!],
+        puzzleId: r.puzzleId,
+        body: { ...toServerReview(r), clientId: item.id!, updatedAt: item.createdAt },
+      });
+    } else if (item.kind === 'attempt') {
+      const a = item.payload as PuzzleAttempt;
+      const key = `${a.puzzleId}@${a.attemptedAt}`;
+      const prev = attempts.get(key);
+      if (prev) {
+        prev.rows.push(item.id!);
+        continue;
+      }
+      attempts.set(key, {
+        clientId: item.id!,
+        rows: [item.id!],
+        puzzleId: a.puzzleId,
+        body: {
+          clientId: item.id!,
+          puzzleId: a.puzzleId,
+          solved: a.solved,
+          secondsTaken: a.secondsTaken,
+          attemptedAt: a.attemptedAt,
+        },
+      });
+    }
+  }
+  return { reviews: [...reviews.values()], attempts: [...attempts.values()] };
+}
+
+interface ProgressResponse {
+  saved: number;
+  skipped: number;
+  savedIds?: number[];
+  skippedIds?: number[];
+}
+
+async function sendProgress(): Promise<{ saved: number; skipped: number; queuedGames: boolean }> {
+  const items = (await db.syncQueue.toArray()).filter(
+    (i) => i.kind === 'review' || i.kind === 'attempt',
+  );
+  const plan = planProgress(items);
+  const all = [...plan.reviews, ...plan.attempts];
+  let saved = 0;
+  const skippedPuzzles = new Set<string>();
+
+  for (let i = 0; i < all.length; i += PROGRESS_BATCH) {
+    const chunk = all.slice(i, i + PROGRESS_BATCH);
+    const reviewSet = new Set(plan.reviews);
+    const res = await api<ProgressResponse>('POST', '/sync/progress', {
+      reviews: chunk.filter((x) => reviewSet.has(x)).map((x) => x.body),
+      attempts: chunk.filter((x) => !reviewSet.has(x)).map((x) => x.body),
     });
-    result.progress += res.saved;
-    result.skipped += res.skipped;
-    await db.syncQueue.bulkDelete(chunk.map((x) => x.id!));
+
+    let done: Outgoing[];
+    if (res.savedIds) {
+      const ok = new Set(res.savedIds);
+      done = chunk.filter((x) => ok.has(x.clientId));
+      for (const x of chunk) if (!ok.has(x.clientId)) skippedPuzzles.add(x.puzzleId);
+    } else {
+      // An older server only sends counts. Drop rows only when nothing was skipped;
+      // otherwise keep the whole chunk. Repeats are harmless (see the server route).
+      done = res.skipped === 0 ? chunk : [];
+      if (res.skipped) for (const x of chunk) skippedPuzzles.add(x.puzzleId);
+    }
+    await db.syncQueue.bulkDelete(done.flatMap((x) => x.rows));
+    saved += done.length;
   }
 
-  // Settings: only the newest value matters.
-  const latest = settingsItems.at(-1);
-  if (latest) {
-    await api('PUT', '/settings', latest.payload);
-    await db.syncQueue.bulkDelete(settingsItems.map((x) => x.id!));
-  }
-  return result;
+  const queuedGames = await queueMissingGames(skippedPuzzles);
+  const skipped = all.filter((x) => skippedPuzzles.has(x.puzzleId)).length;
+  return { saved, skipped, queuedGames };
+}
+
+/**
+ * For puzzles the server skipped, queue their game (if this browser has it and it isn't
+ * queued already). Returns true if anything was queued, so the caller runs another pass.
+ */
+async function queueMissingGames(puzzleIds: Set<string>): Promise<boolean> {
+  if (!puzzleIds.size) return false;
+  const gameIds = [...new Set([...puzzleIds].map((id) => id.slice(0, id.lastIndexOf(':'))))];
+  const queued = new Set(
+    (await db.syncQueue.toArray())
+      .filter((i) => i.kind === 'game')
+      .map((i) => (i.payload as { gameId: string }).gameId),
+  );
+  const local = await db.games.bulkGet(gameIds);
+  const toQueue = gameIds.filter((id, k) => local[k] && !queued.has(id));
+  if (!toQueue.length) return false;
+  await db.syncQueue.bulkAdd(
+    toQueue.map((gameId) => ({ kind: 'game', payload: { gameId }, createdAt: Date.now() })),
+  );
+  return true;
+}
+
+/** Settings: only the newest value matters. */
+async function sendSettings() {
+  const items = (await db.syncQueue.toArray()).filter((i) => i.kind === 'settings');
+  const latest = items.at(-1);
+  if (!latest) return;
+  await api('PUT', '/settings', latest.payload);
+  await db.syncQueue.bulkDelete(items.map((x) => x.id!));
 }
 
 function toServerMistake(m: StoredMistake) {
@@ -121,6 +367,88 @@ function toServerReview(r: ReviewState) {
     retired: r.retired,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Automatic sync.
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+let failures = 0;
+
+/** Syncs after `delayMs`, restarting the wait if called again (a debounce). */
+export function scheduleSync(delayMs = AUTO_SYNC_DELAY_MS) {
+  if (!status.signedIn) return;
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(() => {
+    timer = null;
+    void autoSync();
+  }, delayMs);
+}
+
+/** Syncs now if a sync was waiting to start. Used when the tab is hidden or closed. */
+export function flushSync() {
+  if (!timer) return;
+  clearTimeout(timer);
+  timer = null;
+  void autoSync();
+}
+
+async function autoSync() {
+  if (!status.signedIn) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    // The "online" event starts it again.
+    setStatus({ error: describeError(null) });
+    return;
+  }
+  if ((await db.syncQueue.count()) <= status.waiting && !status.error) return;
+  try {
+    await syncNow();
+    failures = 0;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return;
+    // Back off: 30 s, 1 min, 2 min ... up to 10 min.
+    failures++;
+    scheduleSync(Math.min(30_000 * 2 ** (failures - 1), 600_000));
+  }
+}
+
+let started = false;
+
+/** Reads the saved sync state and starts listening. Called once when the app starts. */
+export async function initAutoSync() {
+  if (started) return;
+  started = true;
+  const [signedIn, last] = await Promise.all([
+    db.settings.get('syncSignedIn'),
+    db.settings.get('lastSyncedAt'),
+  ]);
+  setStatus({
+    signedIn: signedIn?.value === true,
+    lastSyncedAt: typeof last?.value === 'number' ? last.value : null,
+  });
+  window.addEventListener('online', () => {
+    failures = 0;
+    setStatus({ error: null });
+    scheduleSync(1_000);
+  });
+  window.addEventListener('offline', () => setStatus({ error: describeError(null) }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushSync();
+  });
+  if (status.signedIn) scheduleSync(2_000);
+}
+
+/** For tests: forget the in-memory state between cases. */
+export function resetSyncForTests() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  failures = 0;
+  inflight = null;
+  followUp = null;
+  status = { signedIn: false, syncing: false, lastSyncedAt: null, error: null, waiting: 0 };
+}
+
+// ---------------------------------------------------------------------------
+// Restore from the server.
 
 interface ServerState {
   accounts: { platform: 'chesscom'; username: string }[];

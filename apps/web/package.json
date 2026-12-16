@@ -8,7 +8,7 @@
     "dev": "node scripts/copy-engine.mjs && vite",
     "build": "node scripts/copy-engine.mjs && vite build",
     "preview": "vite preview",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p functions/tsconfig.json"
   },
   "dependencies": {
@@ -25,6 +25,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.9",
     "vite": "^8.4.4"
   }
 }
