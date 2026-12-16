@@ -2,7 +2,8 @@ import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import { Chess, SQUARES } from 'chess.js';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { isPromotion, PROMOTION_PIECES, promotionUci } from '../promotion';
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
@@ -45,6 +46,10 @@ function legalDests(fen: string): Map<Key, Key[]> {
 export function Board({ fen, orientation, onMove, arrow, arrows, lastMove, label }: BoardProps) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
+  /** A pawn move to the last rank, waiting for the player to pick a piece (D-048). */
+  const [promotion, setPromotion] = useState<{ fen: string; from: string; to: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     const node = el.current;
@@ -70,10 +75,6 @@ export function Board({ fen, orientation, onMove, arrow, arrows, lastMove, label
 
   useEffect(() => {
     const turn = fen.split(' ')[1] === 'b' ? 'black' : 'white';
-    const promo = (from: string, to: string) => {
-      const piece = new Chess(fen).get(from as never);
-      return piece?.type === 'p' && (to[1] === '8' || to[1] === '1') ? 'q' : '';
-    };
     api.current?.set({
       fen,
       orientation,
@@ -85,8 +86,9 @@ export function Board({ fen, orientation, onMove, arrow, arrows, lastMove, label
             color: turn,
             dests: legalDests(fen),
             events: {
-              // Promotions always become a queen. Good enough for puzzles (decision D-017).
-              after: (from, to) => onMove(from + to + promo(from, to)),
+              // A promotion asks which piece first; every other move goes straight out.
+              after: (from, to) =>
+                isPromotion(fen, from, to) ? setPromotion({ fen, from, to }) : onMove(from + to),
             },
           }
         : { color: undefined, dests: new Map() },
@@ -102,13 +104,61 @@ export function Board({ fen, orientation, onMove, arrow, arrows, lastMove, label
     });
   }, [fen, orientation, onMove, arrow, arrows, lastMove]);
 
+  // Only for the position it was made in: a new position drops a stale picker.
+  const picking = promotion && promotion.fen === fen && onMove ? promotion : null;
+  const color = fen.split(' ')[1] === 'b' ? 'black' : 'white';
+
+  function cancelPromotion() {
+    setPromotion(null);
+    // Put the pawn back: chessground already moved it on the board.
+    // chessground also passed the turn to the other side, so hand it back.
+    api.current?.set({
+      fen,
+      turnColor: color,
+      movable: { color, dests: legalDests(fen) },
+    });
+  }
+
   return (
-    <div
-      className="board-wrap"
-      ref={el}
-      // A board you only look at is a picture; one you play on is left as a region.
-      role={onMove ? 'region' : 'img'}
-      aria-label={label ?? `Chess board, position ${fen}`}
-    />
+    <div className="board-frame">
+      <div
+        className="board-wrap"
+        ref={el}
+        // A board you only look at is a picture; one you play on is left as a region.
+        role={onMove ? 'region' : 'img'}
+        aria-label={label ?? `Chess board, position ${fen}`}
+      />
+      {picking && (
+        <div
+          className="promotion"
+          role="dialog"
+          aria-label="Promote the pawn to"
+          onKeyDown={(e) => e.key === 'Escape' && cancelPromotion()}
+        >
+          <p>Promote to</p>
+          <div className="promotion-pieces cg-wrap">
+            {PROMOTION_PIECES.map((p, i) => (
+              <button
+                key={p.letter}
+                type="button"
+                className="promotion-piece"
+                aria-label={p.name}
+                title={p.name}
+                autoFocus={i === 0}
+                onClick={() => {
+                  setPromotion(null);
+                  onMove!(promotionUci(picking.from, picking.to, p.letter));
+                }}
+              >
+                <piece className={`${p.role} ${color}`} />
+              </button>
+            ))}
+          </div>
+          <button type="button" className="secondary" onClick={cancelPromotion}>
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

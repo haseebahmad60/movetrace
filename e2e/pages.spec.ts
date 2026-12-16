@@ -68,3 +68,79 @@ test('dark theme, and a backup round trip with no data lost or overwritten', asy
   await main.getByRole('button', { name: "Add what's new" }).click();
   await expect(main.getByTestId('backup')).toContainText('Imported.');
 });
+
+test('promotion asks for a piece, and an underpromotion is checked as chosen', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+  // One puzzle whose answer is e8=N+, forking the king on g7 and the queen on d6.
+  const fen = '8/4P1k1/3q4/8/8/8/8/4K3 w - - 0 1';
+  await page.evaluate(async (fen) => {
+    const req = indexedDB.open('movetrace');
+    const db: IDBDatabase = await new Promise((r) => (req.onsuccess = () => r(req.result)));
+    const tx = db.transaction(['games', 'mistakes'], 'readwrite');
+    tx.objectStore('games').put({
+      id: 'chesscom:promo',
+      platform: 'chesscom',
+      platformGameId: 'promo',
+      account: 'tester',
+      url: 'https://www.chess.com/game/live/1',
+      pgn: '1. e4 *',
+      playedAt: Date.now(),
+      timeClass: 'rapid',
+      timeControl: '600',
+      color: 'white',
+      result: 'win',
+      opponent: 'x',
+      playerRating: null,
+      opponentRating: null,
+      openingEco: null,
+    });
+    tx.objectStore('mistakes').put({
+      id: 'chesscom:promo:40',
+      gameId: 'chesscom:promo',
+      ply: 40,
+      fenBefore: fen,
+      playedSan: 'Kd2',
+      playedUci: 'e1d2',
+      bestUci: 'e7e8n',
+      kind: 'missed_win',
+      winBefore: 60,
+      winAfter: 20,
+      drop: 40,
+      phase: 'endgame',
+      clockSeconds: null,
+      positionKey: fen.split(' ').slice(0, 4).join(' '),
+      structureKey: 'x',
+      motifs: [],
+    });
+    await new Promise((r) => (tx.oncomplete = r));
+  }, fen);
+  await page.reload();
+  await page.getByRole('navigation').getByRole('button', { name: 'Puzzles' }).click();
+  const main = page.getByRole('main');
+  const puzzle = main.getByTestId('puzzle');
+  await expect(puzzle).toHaveAttribute('data-best', 'e7e8n');
+
+  const click = async (sq: string) => {
+    const box = (await main.locator('cg-board').boundingBox())!;
+    const size = box.width / 8;
+    const col = sq.charCodeAt(0) - 97;
+    const row = 8 - Number(sq[1]);
+    await page.mouse.click(box.x + (col + 0.5) * size, box.y + (row + 0.5) * size);
+  };
+
+  // Cancel puts the pawn back and nothing is judged.
+  await click('e7');
+  await click('e8');
+  const picker = main.getByRole('dialog', { name: 'Promote the pawn to' });
+  await expect(picker).toBeVisible();
+  await picker.getByRole('button', { name: 'Cancel' }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(puzzle).toHaveAttribute('data-status', 'solving');
+
+  // Picking the knight plays e7e8n, which is the answer.
+  await click('e7');
+  await click('e8');
+  await picker.getByRole('button', { name: 'Knight' }).click();
+  await expect(main.getByText('Correct.')).toBeVisible();
+});
