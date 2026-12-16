@@ -9,7 +9,8 @@ export default defineConfig({
   timeout: 300_000,
   workers: 1,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: 'http://localhost:4173', trace: 'off' },
+  // On CI, keep a trace of any failed test (uploaded as an artifact) to debug flaky runs.
+  use: { baseURL: 'http://localhost:4173', trace: process.env.CI ? 'retain-on-failure' : 'off' },
   webServer: [
     {
       command: 'pnpm --filter @movetrace/api exec tsx src/server.ts',
