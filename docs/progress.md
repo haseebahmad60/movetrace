@@ -75,6 +75,15 @@ Haseeb's report: nothing happened after import; Games showed "analyzed" instead 
 - Plain import errors, form validation, Show the answer and Skip on puzzles, N for next, SAN moves, mm:ss clocks, a board preview on the Mistakes page.
 - Learn note 17, decisions D-032 to D-034, docs/usability-review.md.
 
+## Fast puzzles, Settings, Google (Dec 16)
+
+Haseeb's second round of feedback:
+
+- Puzzles took forever with 2,154 games. Fixed (D-035): the shuffle was cubic, a session now loads at most 300 puzzles, and game positions are cached. Under 1 second with 2,000 games.
+- The Account page is now Settings, with password change, engine count, clear this browser and delete account.
+- Sign in with Google (D-036). Built and tested. **Open ask for Haseeb:** create a Google OAuth client and put three values in Vercel (steps in the thread and in apps/api/.env.example). The button stays hidden until then.
+- Learn note 18.
+
 ## Next
 
 1. Once Render and Pages exist: set the variables from docs/learn/14-deployment.md, open the pages.dev address, and run through the demo steps in the README. Migration 0002 runs by itself on start.

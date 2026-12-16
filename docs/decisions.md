@@ -208,3 +208,15 @@ One entry per technical decision: what we chose, why, and what else we looked at
 **Chose:** The app opens on Overview, which shows a single next-step card (import, analyze or train) with a button that does it, then the stat tiles and weak spots. The analysis run moved from the Games page into a small store (`apps/web/src/engine/run.ts`), shown in the header on every page.
 **Why:** Haseeb's report that "after importing nothing happens". One clear next action beats a manual. Before, leaving the Games page hid the progress and the Stop button while the engines kept working.
 **Considered:** Starting analysis automatically after every import (surprising, and it uses the CPU without asking); a multi-step onboarding wizard (more UI than three steps need).
+
+## D-035: Puzzles load from a capped, cached queue
+
+**Chose:** Three fixes after Haseeb said puzzles "take forever to load" (with 2,154 games). `shuffledOrder` keeps its counts as it goes instead of recounting inside the loop (it was cubic: with 3,500 due puzzles it never finished). A session loads at most 300 due puzzles, picked by weight with `sampleWeighted`. Each game's position keys are cached in IndexedDB (`gameKeys`, Dexie version 4), worked out in a Web Worker or saved during analysis, so deja vu replays a game once, ever.
+**Why:** Measured with 2,000 games and 3,500 mistakes: before, over 2 minutes with no puzzle; after, under 1 second. Nobody solves 300 puzzles in a sitting, and the rest stay due.
+**Considered:** Computing the whole queue in a worker (still slow, just not frozen); paging through puzzles one at a time from the database (the "no two from one game within 10" rule needs to see many at once).
+
+## D-036: Sign in with Google uses the server-side authorization code flow
+
+**Chose:** `/api/auth/google/start` redirects to Google with a random `state` (also in a 10-minute httpOnly cookie). `/api/auth/google/callback` checks the state, swaps the code for an ID token with Google directly, checks issuer, audience, expiry and `email_verified`, then finds the user by Google id, or links an account with the same email, or creates a passwordless one. Then a normal session cookie. The button only shows when `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` are set.
+**Why:** The page is cross-origin isolated (COOP/COEP, needed for Stockfish), which blocks Google's sign-in script. A server flow needs no script in the page. It's free, and reuses our sessions. Linking by email is safe because Google says the email is verified.
+**Considered:** Google Identity Services button (blocked by COEP); a library like Passport or Auth.js (more code than the two routes); Firebase Auth or Clerk (another service and account, and their own user tables).

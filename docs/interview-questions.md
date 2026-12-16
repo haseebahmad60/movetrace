@@ -170,6 +170,15 @@ Lichess's published method. Each move's accuracy comes from the drop in the move
 **Q: Why did you write your own router?**
 Eight pages and two URL parameters. A hash router is about 50 lines: parse `location.hash`, listen for `hashchange`, expose it with `useSyncExternalStore`. Hash URLs need no server rewrites on Cloudflare Pages. If the app grew nested layouts or data loading per route, I'd switch to React Router. Decision D-033.
 
+**Q: A user said puzzles "take forever to load". How did you find and fix it?**
+I reproduced it with 2,000 games and 3,500 mistakes in a Playwright test and timed each step. The shuffle (`shuffledOrder` in `packages/core/src/puzzles.ts`) recounted puzzles per game inside its loop, so it was cubic and never finished. I made the counts incremental, capped a session at 300 puzzles picked by weight, and cached each game's position keys so deja vu doesn't replay every PGN on each visit; the replay that's left runs in a Web Worker. Load time went from over 2 minutes to under 1 second. A test now guards the shuffle's speed. Decision D-035.
+
+**Q: How does Sign in with Google work, and why not Google's ready-made button?**
+Authorization code flow on the server (`apps/api/src/routes/google.ts`). Start sets a random state in a cookie and redirects to Google. The callback checks the state, swaps the code for an ID token directly with Google, checks issuer, audience, expiry and verified email, then logs the user in with our normal session. Google's button loads a script into the page, and our page is cross-origin isolated for Stockfish, which blocks it. Decision D-036.
+
+**Q: A user signs up with email, then later uses Google with the same email. What happens?**
+The accounts are linked: we store the Google id on the existing user. That's safe only because Google marks the email as verified; without that check, someone could make a Google account with your email and take over yours. A Google-only user has no password hash, and login with a password checks against a dummy hash, so it fails in the same time as a wrong password.
+
 ## Gamification
 
 **Q: How did you design the gamification data?**

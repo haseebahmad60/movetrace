@@ -12,6 +12,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Authentication vs authorization**: Authentication answers "who are you?" (login). Authorization answers "are you allowed to touch this?" (ownership checks on every query).
 
+**Authorization code flow**: The usual OAuth sign-in. The browser goes to the provider (Google), comes back with a one-time code, and the server swaps that code for tokens using a secret only the server knows.
+
 **Back-rank mate**: Checkmate by a rook or queen on the king's first rank, when the king's own pawns block its escape.
 
 **Backoff (exponential)**: After a failed request, wait before retrying, and double the wait each time (1 s, 2 s, 4 s...). Stops a client from hammering a busy server.
@@ -39,6 +41,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **CORS (cross-origin resource sharing)**: Browser rule that a page may only read responses from another site if that site allows it with an `Access-Control-Allow-Origin` header. Chess.com's API allows everyone.
 
 **CSRF (cross-site request forgery)**: An attack where another website makes your browser send a request to our API, and the browser attaches your login cookie automatically. Defended with SameSite cookies and checks on the request origin.
+
+**Cubic time (O(n³))**: Work that grows with the cube of the input. 10 times more puzzles means 1,000 times slower. The old puzzle shuffle was like this.
 
 **Dependency injection**: Passing a function's helpers (like `fetch` or a clock) in as parameters instead of hard-coding them, so tests can pass fakes. See `PoliteFetcher`.
 
@@ -92,6 +96,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **httpOnly cookie**: A cookie the browser sends with requests but JavaScript on the page can't read. If an attacker injects a script into the page, it still can't steal the session.
 
+**ID token**: A JWT from an OpenID Connect provider saying who the user is (an id, an email). We read `sub` and `email` from Google's.
+
 **Idempotent**: Doing an operation twice has the same effect as doing it once. Makes retries safe.
 
 **IDOR (insecure direct object reference)**: The bug where a logged-in user can read or change someone else's data just by sending another id. Prevented by checking ownership in every query.
@@ -117,6 +123,10 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Nielsen's 10 heuristics**: Jakob Nielsen's rules of thumb for usable interfaces, such as "visibility of system status" and "recognition rather than recall". See docs/usability-review.md.
 
 **Normalization / third normal form**: Designing tables so every fact is stored once, in the table it belongs to. Avoids copies that can disagree.
+
+**OAuth 2.0 / OpenID Connect (OIDC)**: OAuth lets an app act with your permission at another service. OIDC adds sign-in on top: the ID token. "Sign in with Google" is OIDC.
+
+**OAuth state parameter**: A random value sent to the provider and kept in a cookie. If the value that comes back doesn't match, someone else started the sign-in, so it's refused (a CSRF defense).
 
 **Offline-first**: The app saves to the device first and syncs to the server later, so it works without a connection.
 
@@ -197,6 +207,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **WASM (WebAssembly)**: A compact binary format browsers can run at close to native speed. Stockfish's C++ code is compiled to WASM so it runs in the browser.
 
 **Web Worker**: A background thread in the browser. Code in a worker can't touch the page, but it can run heavy work (like Stockfish) without freezing the UI. It talks to the page by sending messages.
+
+**Weighted random sample**: Picking n items at random where heavier items are more likely. We use Efraimidis and Spirakis: give each item the key random^(1/weight) and keep the n largest.
 
 **Win probability**: An engine evaluation turned into "chance to win" (0 to 100%). A drop from 60% to 30% matters a lot; a drop from +9 to +7 pawns doesn't. That's why we score mistakes this way and not in centipawns.
 
