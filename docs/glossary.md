@@ -84,6 +84,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Eval bar**: A vertical bar beside the board that shows who is better and by how much. Here it uses the win-chance curve, so +8 and +15 look almost the same.
 
+**Eval graph**: A chart of who was winning over the whole game. Big jumps mark the moments where the game changed.
+
 **Exponential backoff**: Waiting longer after each failure before retrying: 30 seconds, 1 minute, 2 minutes, up to 10. It keeps a broken server or network from being hammered.
 
 **FEN (Forsyth-Edwards Notation)**: One line of text that describes a chess position: piece placement, side to move, castling rights, en passant square, halfmove clock, fullmove number.
@@ -124,9 +126,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **IDOR (insecure direct object reference)**: The bug where a logged-in user can read or change someone else's data just by sending another id. Prevented by checking ownership in every query.
 
+**Inaccuracy**: A move that loses 10 to 20 points of winning chance. Smaller than a mistake; not turned into puzzles.
+
 **Index (database)**: A sorted lookup structure on one or more columns that makes searches fast, like the index at the back of a book.
 
 **IndexedDB**: A database built into every browser. It stores much more than localStorage and doesn't block the page.
+
+**Key moment**: One of the few moves that decided a game, here the worst errors by either player.
 
 **Live query**: A Dexie query that re-runs by itself when a table it read changes. `useLiveQuery` connects it to React.
 

@@ -28,6 +28,9 @@ Single flight: `syncNow()` keeps the running promise; a caller that arrives mean
 **Q: How does a weak spot turn into a practice session?**
 Each insight carries a `MistakeFilter`. `filterToParams` turns it into a link like `#/puzzles?motif=fork`, the Puzzles page reads it back with `filterFromParams`, and `loadPuzzleQueue` keeps only matching puzzles. The same filter type drives the Mistakes page filters, so it is tested once in core. D-041.
 
+**Q: How is the game review built without analyzing the game again?**
+reviewGame in packages/core/src/review.ts reads the stored positions (eval, best move, engine line before each ply). It labels each move with classifyMove, the same rule as the Mistakes page, so the pages agree, and adds inaccuracy (10-point drop), best and only-legal-move. It is a pure function, so it is unit tested without a browser.
+
 ## Algorithms and chess logic
 
 **Q: How do you decide a move was a blunder?**
@@ -272,6 +275,9 @@ Engine time is the expensive part. On a server, every user's analysis would cost
 
 **Q: Why server sessions instead of JWT?**
 A session row can be deleted, which logs the user out everywhere at once. A JWT stays valid until it expires. For a small app with one API, a database lookup per request is cheap. Decision D-019.
+
+**Q: Why no 'brilliant' or 'only good move' labels like Chess.com?**
+Both need to know how good the second-best move was. The analysis stores only the best line. Guessing would be dishonest; MultiPV 2 would double the analysis time. It is listed as a next step (D-051).
 
 ## Bugs worth telling
 
