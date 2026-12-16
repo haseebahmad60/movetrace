@@ -103,7 +103,7 @@ One entry per technical decision: what we chose, why, and what else we looked at
 ## D-017: Accepting other moves, and promotions
 
 **Chose:** A move other than the solution is accepted if the engine (depth 12) says it leads to the same expected result (win 70%+, loss 30% or less, else draw) or better, and does not itself lose 20+ points. Promotions always become a queen.
-**Why:** The MVP says "accept every move that keeps the result". The second rule stops the original mistake from being accepted when it lands just inside the same bucket. The check uses the mistake's stored `winBefore`, not the stored engine evals, so it still works after restoring from the server, where evals aren't kept. Underpromotion puzzles are very rare; a promotion picker can come later.
+**Why:** The MVP says "accept every move that keeps the result". The second rule stops the original mistake from being accepted when it lands just inside the same bucket. The check uses the mistake's stored `winBefore`, not the stored engine evals, so it still works after restoring from the server, where evals aren't kept. Underpromotion puzzles are very rare; a promotion picker can come later. (Replaced by D-048: the player now picks the piece.)
 **Considered:** Only accepting the engine's move (frustrating when two moves both win).
 
 ## D-018: The API is reached through the web app's own address
@@ -287,3 +287,21 @@ One entry per technical decision: what we chose, why, and what else we looked at
 **Chose:** Under 76rem wide the page list folds behind a Menu button (`aria-expanded`, `aria-controls`), which closes after a choice. A "Skip to content" link, `scope` on table headers, keyboard-reachable rows on Deja vu, tables in horizontal scroll boxes, 44 px touch targets on touch screens, smaller page padding on phones. The Games table says which engine and depth made its numbers and that Chess.com's will differ.
 Also a real bug found by CI: chessground remembers where the board is and forgets only on scroll or resize. If anything above the board changed height after it appeared (the header wrapping when the puzzle count badge loaded), clicks landed on the wrong squares and moves did nothing. `Board.tsx` now clears chessground's cached position on every mouse or touch press. A Playwright test that pushes the board down 90 px failed before the fix and passes after it.
 **Considered:** A bottom tab bar on phones (five tabs would still hide four pages; one menu is simpler); fixing only the header height (any other change above the board would bring the bug back).
+
+## D-048: The player picks the promotion piece
+
+**Chose:** When a pawn reaches the last rank, `Board.tsx` shows a picker over the board with queen, knight, rook and bishop (chessground's own piece images, keyboard focus on the queen, Escape or Cancel puts the pawn back). The chosen piece goes into the UCI move ("e7e8n"), so an underpromotion puzzle is only solved by the right piece. Replaces the "always a queen" rule in D-017.
+**Why:** Haseeb asked for it. Auto-queen made underpromotion puzzles impossible and taught the wrong habit.
+**Considered:** Auto-queen with a modifier key for other pieces (hidden, and no help on phones); a picker in a column on the promotion square like Lichess (harder to make work at every board size and orientation; a centered picker is clear and simple).
+
+## D-049: Trends always show the change, then how sure we can be
+
+**Chose:** "Are you improving?" now writes every comparison as the numbers and the direction first ("Down 8 points (89% to 81%)"), colored good or bad for the player, and then a plain note on certainty: "Could still be normal variation: results swing a lot over 10 games", or "Bigger than the usual swing between games, so this looks real". Code: `describeChange` in `packages/core/src/trends.ts`.
+**Why:** Haseeb's accuracy went from 89% to 81% and the card only said "no clear change". The statistics were right (10 games swing a lot), but hiding a visible drop read as wrong. Show the fact, then the caution.
+**Considered:** Dropping the significance test (then every random swing reads like a trend); a confidence interval in numbers (precise but hard to read).
+
+## D-050: A live engine next to the replay boards
+
+**Chose:** The mistake replay and the Deja vu board now have an eval bar on the right and, below, the score, the depth and Stockfish's best line in chess notation, updating as it searches deeper (to depth 18), like the analysis boards on Lichess and Chess.com. One extra Stockfish worker is shared by every live view; when the player steps to another move, the running search gets a UCI "stop" and the new position is searched. A "Live engine" checkbox turns it off (kept per browser). Not on the puzzle board, where it would give the answer away. Code: `engine/live.ts`, `components/EngineView.tsx`, `evalBarWhite`/`formatEval`/`lineToSan` in `packages/core/src/live-eval.ts`.
+**Why:** Haseeb asked for it. Stepping through a line is much clearer when you can see how the evaluation moves.
+**Considered:** Reusing the analysis pool (it may be busy analyzing games, and live views need answers now); MultiPV with three lines (three times the work for a bar most people read at a glance; can come later).

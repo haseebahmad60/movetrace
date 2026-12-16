@@ -131,6 +131,12 @@ Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He al
 - Bug found by CI and fixed: board clicks missed after the layout shifted (chessground's cached bounds). Reproduced with a Playwright test first.
 - Tests: web 31 (11 backup tests), e2e 5 (backup round trip and dark theme added).
 
+### After the brief (Dec 16)
+
+- Promotion picker: the player chooses the piece; underpromotion puzzles are checked (D-048).
+- "Are you improving?" always shows the change and its direction, then how sure it is (D-049).
+- Live engine with an eval bar and the best line on the mistake replay and Deja vu boards (D-050).
+
 ## Next
 
 Prioritized ideas after the Dec 16 brief. None are started.
@@ -165,6 +171,6 @@ Prioritized ideas after the Dec 16 brief. None are started.
 ## Known limitations so far
 
 - Tactic detection proves tactics from the engine line, but only tactics that start with the line's first move.
-- Puzzles are at most 3 moves long. Promotions in puzzles always become a queen.
+- Puzzles are at most 3 moves long.
 - Analysis uses the lite Stockfish network at depth 14.
 - On a new browser, games have to be re-imported (or restored from a backup) for deja vu and the Games page. Puzzles and reviews come back from sync right away. Engine analysis is never synced; a backup carries it.

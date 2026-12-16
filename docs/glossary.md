@@ -82,6 +82,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **ESLint**: A tool that reads code and reports likely bugs and bad patterns without running it.
 
+**Eval bar**: A vertical bar beside the board that shows who is better and by how much. Here it uses the win-chance curve, so +8 and +15 look almost the same.
+
 **Exponential backoff**: Waiting longer after each failure before retrying: 30 seconds, 1 minute, 2 minutes, up to 10. It keeps a broken server or network from being hammered.
 
 **FEN (Forsyth-Edwards Notation)**: One line of text that describes a chess position: piece placement, side to move, castling rights, en passant square, halfmove clock, fullmove number.
@@ -243,6 +245,10 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **TypeScript**: JavaScript with types. The types are checked at build time and removed before the code runs.
 
 **UCI (Universal Chess Interface)**: The text protocol for talking to chess engines. You send `position fen ...` and `go depth 18`, the engine replies with `info ...` lines and finally `bestmove e2e4`.
+
+**UCI stop**: The command that tells a UCI engine to end its search now and answer with the best move found so far.
+
+**Underpromotion**: Promoting a pawn to a knight, rook or bishop instead of a queen, usually to give a check or avoid stalemate.
 
 **Upsert**: Insert a row, or update it if one with the same unique key exists (`INSERT ... ON CONFLICT DO UPDATE`).
 

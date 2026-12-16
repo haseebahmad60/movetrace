@@ -164,6 +164,9 @@ The engine takes a worker factory, so tests pass a fake worker that answers UCI 
 **Q: How do you debug a test that fails only in CI?**
 Keep a Playwright trace on failure in CI (`trace: 'retain-on-failure'`), upload test-results as an artifact, then read the actions, DOM snapshots and screencast. Here it showed the clicks were in the right place but the page had shifted, which pointed at chessground's cached bounds.
 
+**Q: How do you test the promotion picker end to end?**
+e2e/pages.spec.ts writes one mistake straight into IndexedDB whose answer is e7e8n, opens Puzzles, moves the pawn, checks Cancel puts it back, then picks Knight and expects 'Correct.'.
+
 ## Performance
 
 **Q: How do you keep the UI responsive during analysis?**
@@ -180,6 +183,9 @@ Every wait has a timeout (30 s to start, 60 s per position) and the worker's `on
 
 **Q: Why did you draw the charts by hand instead of using a chart library?**
 Two line charts with up to a few dozen points each. A library like Recharts adds over 100 kB to the bundle. The SVG is about 60 lines in components/Improvement.tsx and includes a hidden table for screen readers.
+
+**Q: How does the live engine keep up when the player steps quickly through moves?**
+apps/web/src/engine/live.ts keeps only the newest position wanted. A new request sends UCI `stop` to Stockfish, which answers at once; the loop then searches the newest position. Answers carry their FEN, and the view ignores ones that don't match the board.
 
 ## Deployment and DevOps
 
@@ -244,6 +250,9 @@ A Menu button below 76rem (aria-expanded, aria-controls), tables inside horizont
 
 **Q: How is the dark theme built?**
 Every color is a CSS variable; `:root[data-theme='dark']` overrides them. theme.ts sets data-theme before React renders, from localStorage, so there is no flash. 'Same as my device' follows prefers-color-scheme live.
+
+**Q: Accuracy fell from 89% to 81% and the app said 'no clear change'. Was it wrong?**
+Statistically no: ten games swing a lot, and the 2·SE test didn't call it. But it read as wrong. Now `describeChange` (packages/core/src/trends.ts) always shows the numbers and direction first, then the certainty in words (D-049).
 
 ## Gamification
 
