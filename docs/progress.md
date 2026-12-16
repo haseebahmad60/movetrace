@@ -137,6 +137,7 @@ Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He al
 - "Are you improving?" always shows the change and its direction, then how sure it is (D-049).
 - Live engine with an eval bar and the best line on the mistake replay and Deja vu boards (D-050).
 - Game review page: every move of both players labeled, accuracy, eval graph, key moments, explanations (D-051).
+- Review rebuilt like Chess.com's flow: whole game analyzed first with a progress bar, summary then moves, large board, brilliant and great moves from MultiPV 2, separate analysis board (D-052).
 
 ## Next
 
@@ -147,8 +148,7 @@ Prioritized ideas after the Dec 16 brief. None are started.
 3. **Color in the mistake filter**, so the Openings links can keep "as White" or "as Black".
 4. **Code splitting.** The web bundle is over 500 kB; the Openings, Progress and Settings pages could load on demand.
 5. **Quiet-move tactics.** A pin or fork that the engine's line plays on the second move is not named yet (D-040 trade-off).
-6. **"Only good move" in reviews**: store the second-best line (MultiPV 2) during analysis so a review can mark moves that were the only way to hold.
-7. **Buy me a coffee URL** in `apps/web/src/links.ts`, when Haseeb makes the page.
+6. **Buy me a coffee URL** in `apps/web/src/links.ts`, when Haseeb makes the page.
 
 ## Answered
 

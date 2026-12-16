@@ -22,6 +22,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Backup format version**: A number in an exported file that says how it is structured, so a newer app can still read older files and refuse files it doesn't understand.
 
+**Brilliant move (!!)**: Here: a great-like best move that also sacrifices a piece, without leaving the player worse.
+
 **Bundler**: A tool (Vite, tsup, esbuild) that follows your imports and combines many source files into a few output files a browser or Node can run.
 
 **Capture phase**: The first half of a DOM event's trip: from the window down to the target. A listener with capture: true runs before listeners on inner elements.
@@ -104,6 +106,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **GPL-3**: A "copyleft" open-source license. Anyone may use and change the code, but if they distribute it, they must share their source under GPL-3 too. We must use it because Stockfish and chessground are GPL-3.
 
+**Great move (!)**: Here: the best move when the second-best move is at least 20 points of win chance worse, so it was the only good one.
+
 **Harmonic mean**: n divided by the sum of 1/x. Much more sensitive to small values than the normal mean, so one very bad move pulls a game's accuracy down.
 
 **Hash routing**: Keeping the current page in the part of the URL after `#`. The browser never sends it to the server, so a static host works, and Back and refresh behave.
@@ -149,6 +153,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Motif**: A recurring tactical idea, like a fork, a pin or a back-rank mate.
 
 **Multi-stage build**: A Dockerfile with several `FROM` steps. Early stages build; the last one copies only what's needed to run, so the final image is small.
+
+**MultiPV**: A UCI option that makes the engine search several best moves at once, each with its own score. MultiPV 2 gives the best and the second-best move.
 
 **Nielsen's 10 heuristics**: Jakob Nielsen's rules of thumb for usable interfaces, such as "visibility of system status" and "recognition rather than recall". See docs/usability-review.md.
 
@@ -201,6 +207,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Reliability (weak spots)**: Our plain label for sample size: under 6 examples is a hint, 6 to 14 is some evidence, 15 or more is strong.
 
 **Removing the defender**: Capturing the piece that defends something, so that the thing it defended can be taken.
+
+**Sacrifice**: Giving up material on purpose, for an attack or a better position.
 
 **Sample size**: How many examples a number is based on. 3 of 4 is 75%, and so is 30 of 40, but only the second is good evidence.
 

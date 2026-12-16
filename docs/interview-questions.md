@@ -75,6 +75,9 @@ Ranking multiplies the share by the average cost (win chance lost) and by min(1,
 **Q: Why do you only compare games analyzed at the same depth?**
 Accuracy comes from engine evaluations, and a deeper search finds more errors. Mixing depths would change the number without the player changing. `mainDepth` picks the most common depth and the report says how many games it left out.
 
+**Q: How do you decide a move is 'great' or 'brilliant'?**
+Both need the second-best move, so the review runs Stockfish with MultiPV 2. Great: played the best move and the second best is 20+ points of win chance worse. Brilliant: also a piece sacrifice (isSacrifice in packages/core/src/review.ts), 10+ points better than the second best, and not worse afterwards. Recaptures and decided positions never count.
+
 ## Database design and SQL
 
 **Q: Walk me through your schema.**
@@ -97,6 +100,9 @@ Tags are rows in a lookup table, linked to mistakes through `mistake_tags`. Migr
 
 **Q: How does import avoid overwriting or duplicating data?**
 `applyImport` in apps/web/src/backup.ts. Every table has a natural key (game id, mistake id, puzzle id, setting key; attempts use puzzle id plus time). 'Add' writes only rows whose key is not present; 'replace' overwrites same-key rows after a confirm; attempts are never written twice. `planImport` shows the counts first. Everything happens in one Dexie transaction, so a failure changes nothing.
+
+**Q: Why save the review analysis in its own table?**
+It has data the normal analysis doesn't (the second-best move) and it can always be made again, so it is a cache: a separate Dexie table, gameReviews, added in version 5, not synced and not in backups.
 
 ## API design
 
@@ -189,6 +195,9 @@ Two line charts with up to a few dozen points each. A library like Recharts adds
 
 **Q: How does the live engine keep up when the player steps quickly through moves?**
 apps/web/src/engine/live.ts keeps only the newest position wanted. A new request sends UCI `stop` to Stockfish, which answers at once; the loop then searches the newest position. Answers carry their FEN, and the view ignores ones that don't match the board.
+
+**Q: The first game review hung after every move. How did you fix it?**
+It asked the live engine for every position as the player stepped. Now, like Chess.com, the whole game is analyzed first (apps/web/src/engine/review.ts) on several workers with a progress bar, saved in IndexedDB, and stepping only reads saved data. The live engine moved to a separate analysis board and redraws at most once per depth and every 250 ms.
 
 ## Deployment and DevOps
 
