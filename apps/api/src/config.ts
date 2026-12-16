@@ -31,6 +31,14 @@ const envSchema = z.object({
    * every user would share the proxy's IP address, and so one rate limit.
    */
   PROXY_SECRET: z.string().min(16, 'PROXY_SECRET must be at least 16 characters').optional(),
+  /**
+   * Sign in with Google (decision D-036). All three must be set, or the Google button is
+   * hidden. The redirect URI is the web app's address + /api/auth/google/callback, and must
+   * be listed exactly like that in the Google Cloud console.
+   */
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  GOOGLE_REDIRECT_URI: z.url().optional(),
 });
 
 export type Config = z.infer<typeof envSchema>;

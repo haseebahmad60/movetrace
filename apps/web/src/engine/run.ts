@@ -1,6 +1,17 @@
 import { useSyncExternalStore } from 'react';
 import type { Game } from '@movetrace/core';
-import { analyzeGames, type AnalysisProgress } from './analyze';
+import { db } from '../db';
+import { analyzeGames, defaultPoolSize, type AnalysisProgress } from './analyze';
+
+/** How many engines to run at once: the user's choice in Settings, else one per spare core. */
+export async function engineCores(): Promise<number> {
+  const row = await db.settings.get('engineCores');
+  return typeof row?.value === 'number' ? row.value : defaultPoolSize();
+}
+
+export async function setEngineCores(n: number) {
+  await db.settings.put({ key: 'engineCores', value: n });
+}
 
 /**
  * The analysis run, kept outside any page. Before, it lived in the Games page, so leaving
@@ -28,10 +39,16 @@ export function startAnalysis(games: Game[]) {
     running: true,
     progress: { done: 0, total: games.length, mistakes: 0, elapsedMs: 0, failed: 0 },
   });
-  void analyzeGames(games, {
-    signal: abort.signal,
-    onProgress: (p) => set({ running: true, progress: p }),
-  }).finally(() => set({ running: false, progress: state.progress }));
+  const signal = abort.signal;
+  void engineCores()
+    .then((poolSize) =>
+      analyzeGames(games, {
+        poolSize,
+        signal,
+        onProgress: (p) => set({ running: true, progress: p }),
+      }),
+    )
+    .finally(() => set({ running: false, progress: state.progress }));
 }
 
 export function stopAnalysis() {

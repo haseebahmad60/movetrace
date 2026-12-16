@@ -86,8 +86,8 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(main.getByTestId('today')).toHaveText('1 / 5');
   await expect(main.getByText('First step')).toBeVisible();
 
-  // Account: sign up, which also sends the games and mistakes to the API.
-  await nav.getByRole('button', { name: 'Account' }).click();
+  // Settings: sign up, which also sends the games and mistakes to the API.
+  await nav.getByRole('button', { name: 'Settings' }).click();
   await main.getByRole('button', { name: 'New here? Create an account' }).click();
   await main.getByLabel('Email').fill('e2e@example.com');
   await main.getByLabel(/^Password/).fill('correct horse battery');
@@ -95,5 +95,5 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(main.getByRole('status')).toHaveText(
     'Logged in. Restored 0 mistakes and 0 reviews, sent 4 games.',
   );
-  await expect(main.getByText('Logged in as e2e@example.com.')).toBeVisible();
+  await expect(main.getByText(/Logged in as/)).toContainText('e2e@example.com');
 });

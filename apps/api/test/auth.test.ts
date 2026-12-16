@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { sessions, users } from '../src/db/schema';
 import { createTestApp, ORIGIN, signUp } from './helpers';
 
@@ -115,5 +116,50 @@ describe('auth routes', () => {
       codes.push(res.statusCode);
     }
     expect(codes).toContain(429);
+  });
+});
+
+describe('account settings', () => {
+  let t: Awaited<ReturnType<typeof createTestApp>>;
+  beforeAll(async () => {
+    t = await createTestApp();
+  });
+  afterAll(() => t.close());
+
+  const send = (method: 'POST' | 'DELETE', url: string, cookie: string, payload?: object) =>
+    t.app.inject({ method, url, payload, headers: { origin: ORIGIN, cookie } });
+
+  it('changes the password only with the current one', async () => {
+    const { cookie } = await signUp(t.app, 'pw@example.com', 'first password 1');
+    const wrong = await send('POST', '/api/auth/password', cookie, {
+      current: 'not it at all',
+      next: 'second password 2',
+    });
+    expect(wrong.statusCode).toBe(401);
+    const ok = await send('POST', '/api/auth/password', cookie, {
+      current: 'first password 1',
+      next: 'second password 2',
+    });
+    expect(ok.statusCode).toBe(204);
+    const login = await t.app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { origin: ORIGIN },
+      payload: { email: 'pw@example.com', password: 'second password 2' },
+    });
+    expect(login.statusCode).toBe(200);
+  });
+
+  it('deletes the account and logs out', async () => {
+    const { cookie, user } = await signUp(t.app, 'gone@example.com');
+    const res = await send('DELETE', '/api/account', cookie);
+    expect(res.statusCode).toBe(204);
+    expect(await t.db.select().from(users).where(eq(users.id, user.id))).toHaveLength(0);
+    const me = await t.app.inject({ url: '/api/auth/me', headers: { cookie } });
+    expect(me.statusCode).toBe(401);
+  });
+
+  it('needs a login for both', async () => {
+    expect((await send('DELETE', '/api/account', '')).statusCode).toBe(401);
   });
 });

@@ -14,7 +14,7 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<T> {
@@ -33,6 +33,9 @@ export async function api<T>(
 export interface User {
   id: string;
   email: string;
+  /** False for accounts that only sign in with Google. */
+  hasPassword?: boolean;
+  google?: boolean;
 }
 
 export async function currentUser(): Promise<User | null> {

@@ -21,7 +21,10 @@ import {
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull().unique(),
-  passwordHash: text('password_hash').notNull(),
+  /** Null for accounts that only sign in with Google. */
+  passwordHash: text('password_hash'),
+  /** Google's stable user id ("sub"), set once the account has signed in with Google. */
+  googleSub: text('google_sub').unique(),
   /** Puzzles per day for the streak (gamification, decision D-029). */
   dailyGoal: integer('daily_goal').notNull().default(5),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

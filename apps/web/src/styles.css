@@ -187,7 +187,9 @@ legend {
 input[type='text'],
 input:not([type]),
 input[type='date'],
-input[type='number'] {
+input[type='number'],
+input[type='email'],
+input[type='password'] {
   font: inherit;
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--border);
@@ -518,4 +520,37 @@ button.secondary:hover:not(:disabled) {
 
 .nav {
   flex-wrap: wrap;
+}
+
+/* A link that looks like a button (Continue with Google goes to another page). */
+a.button {
+  display: inline-block;
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+a.button:hover {
+  background: #eef3ec;
+}
+
+.divider {
+  margin: 0.75rem 0 0.25rem;
+}
+
+button.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+button.danger:hover:not(:disabled) {
+  background: #f7e6e2;
+}
+
+p.error {
+  color: var(--danger);
 }

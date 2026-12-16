@@ -14,6 +14,7 @@ import type { Config } from '../config';
 import type { Db } from '../db/client';
 import { users } from '../db/schema';
 import { parseBody } from '../validate';
+import { googleRoutes } from './google';
 
 const credentials = z.object({
   email: z
@@ -64,6 +65,7 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
     const body = parseBody(credentials, req.body, reply);
     if (!body) return;
     const [user] = await db.select().from(users).where(eq(users.email, body.email));
+    // Google-only accounts have no password: check against the dummy hash, which fails.
     const ok = await verifyPassword(
       user?.passwordHash ?? (await dummyPasswordHash()),
       body.password,
@@ -81,5 +83,54 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
     return reply.code(204).send();
   });
 
-  app.get('/api/auth/me', { preHandler: requireUser }, async (req) => ({ user: req.user }));
+  app.get('/api/auth/me', { preHandler: requireUser }, async (req) => {
+    const [row] = await db
+      .select({ passwordHash: users.passwordHash, googleSub: users.googleSub })
+      .from(users)
+      .where(eq(users.id, req.user!.id));
+    return {
+      user: {
+        ...req.user,
+        hasPassword: Boolean(row?.passwordHash),
+        google: Boolean(row?.googleSub),
+      },
+    };
+  });
+
+  /**
+   * Change the password, or set one on a Google-only account. The current password is
+   * required when there is one, so someone at an unlocked computer can't take the account.
+   */
+  const passwordChange = z.object({
+    current: z.string().max(200).optional(),
+    next: credentials.shape.password,
+  });
+  app.post(
+    '/api/auth/password',
+    { ...authRateLimit, preHandler: requireUser },
+    async (req, reply) => {
+      const body = parseBody(passwordChange, req.body, reply);
+      if (!body) return;
+      const [row] = await db.select().from(users).where(eq(users.id, req.user!.id));
+      if (row?.passwordHash && !(await verifyPassword(row.passwordHash, body.current ?? '')))
+        return reply.code(401).send({ error: 'Your current password is wrong' });
+      await db
+        .update(users)
+        .set({ passwordHash: await hashPassword(body.next) })
+        .where(eq(users.id, req.user!.id));
+      return reply.code(204).send();
+    },
+  );
+
+  /**
+   * Delete the account and everything saved with it (sessions, games, mistakes, reviews,
+   * attempts all go through ON DELETE CASCADE). The browser's own copy is not touched.
+   */
+  app.delete('/api/account', { preHandler: requireUser }, async (req, reply) => {
+    await db.delete(users).where(eq(users.id, req.user!.id));
+    reply.clearCookie(SESSION_COOKIE, { path: '/' });
+    return reply.code(204).send();
+  });
+
+  googleRoutes(app, db, config, startSession);
 }

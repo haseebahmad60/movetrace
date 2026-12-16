@@ -59,9 +59,7 @@ export function ProgressPage() {
           <span className="stat-value">
             {streak.current} {streak.current === 1 ? 'day' : 'days'}
           </span>
-          <span className="muted">
-            Best: {streak.best} days. Change the goal on the Account page.
-          </span>
+          <span className="muted">Best: {streak.best} days. Change the goal in Settings.</span>
         </div>
       </div>
 

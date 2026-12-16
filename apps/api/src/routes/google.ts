@@ -1,0 +1,145 @@
+import { randomBytes } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { Config } from '../config';
+import type { Db } from '../db/client';
+import { users } from '../db/schema';
+
+/**
+ * Sign in with Google, using the OAuth 2.0 "authorization code" flow (decision D-036).
+ *
+ * 1. /start sends the browser to Google with our client id and a random `state`,
+ *    which is also kept in a short-lived cookie.
+ * 2. Google sends the browser back to /callback with a one-time `code` and the state.
+ * 3. We check the state matches the cookie (so another site can't start this for you),
+ *    swap the code for an ID token directly with Google, and read the user's Google id
+ *    and email from it.
+ * 4. We find or create the user and start a normal session, as with a password.
+ *
+ * Everything runs on our server, so the web page loads no Google script. That matters:
+ * the page is cross-origin isolated for Stockfish, which blocks most third-party scripts.
+ */
+const STATE_COOKIE = 'mt_google_state';
+const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
+const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+
+export interface GoogleProfile {
+  sub: string;
+  email: string;
+}
+
+/**
+ * Reads the ID token Google's token endpoint returned. The token came straight from Google
+ * over HTTPS, so OpenID Connect lets us skip checking its signature (spec section 3.1.3.7),
+ * but we still check who issued it, who it is for, that it hasn't expired, and that Google
+ * verified the email.
+ */
+export function profileFromIdToken(idToken: string, clientId: string, now = Date.now()) {
+  const part = idToken.split('.')[1];
+  if (!part) return null;
+  let claims: Record<string, unknown>;
+  try {
+    claims = JSON.parse(Buffer.from(part, 'base64url').toString('utf8')) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  const issuerOk =
+    claims.iss === 'https://accounts.google.com' || claims.iss === 'accounts.google.com';
+  const fresh = typeof claims.exp === 'number' && claims.exp * 1000 > now;
+  if (!issuerOk || claims.aud !== clientId || !fresh || claims.email_verified !== true) return null;
+  if (typeof claims.sub !== 'string' || typeof claims.email !== 'string') return null;
+  return { sub: claims.sub, email: claims.email.toLowerCase() } satisfies GoogleProfile;
+}
+
+export function googleRoutes(
+  app: FastifyInstance,
+  db: Db,
+  config: Config,
+  startSession: (reply: FastifyReply, userId: string) => Promise<void>,
+) {
+  const {
+    GOOGLE_CLIENT_ID: clientId,
+    GOOGLE_CLIENT_SECRET: secret,
+    GOOGLE_REDIRECT_URI: redirectUri,
+  } = config;
+  const enabled = Boolean(clientId && secret && redirectUri);
+
+  /** The web app asks this to decide whether to show the Google button. */
+  app.get('/api/auth/options', async () => ({ google: enabled }));
+
+  if (!enabled) return;
+
+  const limit = { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } };
+
+  app.get('/api/auth/google/start', limit, async (_req, reply) => {
+    const state = randomBytes(24).toString('base64url');
+    reply.setCookie(STATE_COOKIE, state, {
+      httpOnly: true,
+      secure: config.COOKIE_SECURE,
+      sameSite: 'lax', // sent on Google's top-level redirect back to us
+      path: '/api/auth/google',
+      maxAge: 600,
+    });
+    const url = new URL(AUTH_URL);
+    url.search = new URLSearchParams({
+      client_id: clientId!,
+      redirect_uri: redirectUri!,
+      response_type: 'code',
+      scope: 'openid email',
+      state,
+      prompt: 'select_account',
+    }).toString();
+    return reply.redirect(url.toString());
+  });
+
+  app.get('/api/auth/google/callback', limit, async (req, reply) => {
+    const { code, state } = req.query as { code?: string; state?: string };
+    const expected = req.cookies[STATE_COOKIE];
+    reply.clearCookie(STATE_COOKIE, { path: '/api/auth/google' });
+    // Relative redirects, so the browser stays on the web app's address behind the proxy.
+    const fail = (why: string) => reply.redirect(`/#/settings?error=${why}`);
+    if (!code || !state || !expected || state !== expected) return fail('google-state');
+
+    let profile: GoogleProfile | null = null;
+    try {
+      const res = await fetch(TOKEN_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code,
+          client_id: clientId!,
+          client_secret: secret!,
+          redirect_uri: redirectUri!,
+          grant_type: 'authorization_code',
+        }),
+      });
+      const body = (await res.json()) as { id_token?: string };
+      if (res.ok && body.id_token) profile = profileFromIdToken(body.id_token, clientId!);
+    } catch (err) {
+      req.log.warn({ err }, 'Google token exchange failed');
+    }
+    if (!profile) return fail('google');
+
+    // Same Google account as before, or an existing account with the same (verified) email,
+    // or a new account without a password.
+    let [user] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.googleSub, profile.sub));
+    if (!user) {
+      [user] = await db
+        .update(users)
+        .set({ googleSub: profile.sub })
+        .where(eq(users.email, profile.email))
+        .returning({ id: users.id });
+    }
+    if (!user) {
+      [user] = await db
+        .insert(users)
+        .values({ email: profile.email, googleSub: profile.sub })
+        .returning({ id: users.id });
+    }
+    await startSession(reply, user!.id);
+    return reply.redirect('/#/settings?signed_in=google');
+  });
+}

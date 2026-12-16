@@ -14,7 +14,7 @@ export const PAGE_IDS = [
   'puzzles',
   'dejavu',
   'progress',
-  'account',
+  'settings',
 ] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 
@@ -26,7 +26,9 @@ export interface Route {
 /** Reads a route from a hash like "#/mistakes?game=x". Unknown pages go to the overview. */
 export function parseHash(hash: string): Route {
   const [path = '', query = ''] = hash.replace(/^#\/?/, '').split('?');
-  const page = (PAGE_IDS as readonly string[]).includes(path) ? (path as PageId) : 'overview';
+  // "#/account" is the old name of the settings page; old bookmarks still work.
+  const name = path === 'account' ? 'settings' : path;
+  const page = (PAGE_IDS as readonly string[]).includes(name) ? (name as PageId) : 'overview';
   return { page, params: new URLSearchParams(query) };
 }
 

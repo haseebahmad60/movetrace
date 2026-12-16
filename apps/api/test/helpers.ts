@@ -9,8 +9,8 @@ export const ORIGIN = 'http://localhost:5173';
  * A fresh app with its own in-memory Postgres (PGlite), with all migrations applied.
  * Each test file gets a clean database, and no Postgres server is needed.
  */
-export async function createTestApp() {
-  const config = loadConfig({ DATABASE_URL: 'pglite://memory', ALLOWED_ORIGINS: ORIGIN });
+export async function createTestApp(env: Record<string, string> = {}) {
+  const config = loadConfig({ DATABASE_URL: 'pglite://memory', ALLOWED_ORIGINS: ORIGIN, ...env });
   const database = await createDb(config.DATABASE_URL);
   await database.migrate(fileURLToPath(new URL('../drizzle', import.meta.url)));
   const app = await buildApp({ db: database.db, config });

@@ -4,7 +4,7 @@ import { ProgressChip } from './components/ProgressChip';
 import { minutesLeft, useAnalysisRun } from './engine/run';
 import { BUY_ME_A_COFFEE_URL } from './links';
 import { go, useRoute, type PageId } from './nav';
-import { AccountPage } from './pages/AccountPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { DejaVuPage } from './pages/DejaVuPage';
 import { GamesPage } from './pages/GamesPage';
 import { ImportPage } from './pages/ImportPage';
@@ -24,7 +24,7 @@ const LABELS: Record<PageId, string> = {
   puzzles: 'Puzzles',
   dejavu: 'Deja vu',
   progress: 'Progress',
-  account: 'Account',
+  settings: 'Settings',
 };
 
 /** Puzzles waiting today, for the badge on the Puzzles tab. */
@@ -71,8 +71,8 @@ export function App() {
     case 'progress':
       content = <ProgressPage />;
       break;
-    case 'account':
-      content = <AccountPage />;
+    case 'settings':
+      content = <SettingsPage params={params} />;
       break;
     default:
       content = <OverviewPage />;
