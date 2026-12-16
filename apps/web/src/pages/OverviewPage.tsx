@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { TrendTeaser } from '../components/Improvement';
 import { NextStep } from '../components/NextStep';
 import { StatTiles } from '../components/StatTiles';
 import { WeakSpots } from '../components/WeakSpots';
@@ -38,6 +39,7 @@ export function OverviewPage() {
       )}
       {o.games > 0 && <StatTiles o={o} />}
       <WeakSpots insights={o.insights} limit={3} />
+      {o.analyzed > 0 && <TrendTeaser />}
       {o.analyzed > 0 && (
         <div className="card">
           <h2>Latest games</h2>

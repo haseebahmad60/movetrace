@@ -13,6 +13,7 @@ export const PAGE_IDS = [
   'mistakes',
   'puzzles',
   'dejavu',
+  'openings',
   'progress',
   'settings',
 ] as const;

@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { previousDay } from '@movetrace/core';
+import { Improvement } from '../components/Improvement';
 import { loadProgress } from '../progress';
 
 const WEEKS = 12;
@@ -21,6 +22,10 @@ export function ProgressPage() {
   return (
     <section>
       <h1>Progress</h1>
+
+      <Improvement />
+
+      <h2>Practice</h2>
 
       <div className="stats">
         <div className="card stat">

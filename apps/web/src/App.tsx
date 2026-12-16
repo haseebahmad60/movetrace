@@ -10,10 +10,11 @@ import { DejaVuPage } from './pages/DejaVuPage';
 import { GamesPage } from './pages/GamesPage';
 import { ImportPage } from './pages/ImportPage';
 import { MistakesPage } from './pages/MistakesPage';
+import { OpeningsPage } from './pages/OpeningsPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ProgressPage } from './pages/ProgressPage';
 import { PuzzlesPage } from './pages/PuzzlesPage';
-import { filterFromParams, filterToParams } from '@movetrace/core';
+import { filterFromParams, filterToParams, isSessionId } from '@movetrace/core';
 import { db } from './db';
 
 /** Navigation order follows the workflow: import, analyze (Games), review, train. */
@@ -24,6 +25,7 @@ const LABELS: Record<PageId, string> = {
   mistakes: 'Mistakes',
   puzzles: 'Puzzles',
   dejavu: 'Deja vu',
+  openings: 'Openings',
   progress: 'Progress',
   settings: 'Settings',
 };
@@ -49,6 +51,8 @@ export function App() {
   // Keyed on the query text: `params` is a new object on every render.
   const query = params.toString();
   const filter = useMemo(() => filterFromParams(new URLSearchParams(query)), [query]);
+  const sessionParam = params.get('session');
+  const session = isSessionId(sessionParam) ? sessionParam : null;
 
   let content;
   switch (page) {
@@ -62,10 +66,28 @@ export function App() {
       content = <MistakesPage params={params} />;
       break;
     case 'puzzles':
-      content = <PuzzlesPage filter={filter} onClearFilter={() => go('puzzles')} />;
+      content = (
+        // A new filter or session is a fresh page: no puzzle from the old queue shows while
+        // the new one loads.
+        <PuzzlesPage
+          key={query}
+          filter={filter}
+          session={session}
+          onClearFilter={() => go('puzzles')}
+        />
+      );
       break;
     case 'dejavu':
-      content = <DejaVuPage onPractice={(pattern) => go('puzzles', filterToParams({ pattern }))} />;
+      content = (
+        <DejaVuPage
+          key={params.get('opening') ?? ''}
+          opening={params.get('opening') ?? undefined}
+          onPractice={(pattern) => go('puzzles', filterToParams({ pattern }))}
+        />
+      );
+      break;
+    case 'openings':
+      content = <OpeningsPage />;
       break;
     case 'progress':
       content = <ProgressPage />;

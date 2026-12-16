@@ -69,7 +69,9 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   // position goes on for up to 3 moves, with the engine replying in between.
   const puzzle = main.getByTestId('puzzle');
   const clickMove = async (fen: string, uci: string) => {
-    const box = (await main.locator('cg-board').boundingBox())!;
+    const board = main.locator('cg-board');
+    await board.scrollIntoViewIfNeeded();
+    const box = (await board.boundingBox())!;
     const blackView = fen.split(' ')[1] === 'b';
     for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) {
       const file = sq.charCodeAt(0) - 97;
@@ -106,6 +108,21 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await nav.getByRole('button', { name: 'Progress' }).click();
   await expect(main.getByTestId('today')).toHaveText('1 / 5');
   await expect(main.getByText('First step')).toBeVisible();
+
+  // Trends are honest about sample size: 4 games are not enough for a comparison.
+  await expect(main.getByTestId('improvement')).toContainText('A fair comparison needs 20');
+
+  // The opening report lists the openings; one click shows its details and links.
+  await nav.getByRole('button', { name: 'Openings' }).click();
+  await main.getByTestId('openings').getByRole('button').first().click();
+  await expect(main.getByTestId('opening-detail')).toContainText(/games?: \d+ won/);
+
+  // A training session: start one, end it, and get a summary with a suggestion.
+  await nav.getByRole('button', { name: 'Puzzles' }).click();
+  await main.getByRole('button', { name: /^Blunder recovery/ }).click();
+  await expect(main.getByTestId('session-banner')).toContainText('Blunder recovery.');
+  await main.getByRole('button', { name: 'End session' }).click();
+  await expect(main.getByTestId('session-summary')).toContainText('Blunder recovery: done');
 
   // Settings: sign up, which also sends the games and mistakes to the API.
   await nav.getByRole('button', { name: 'Settings' }).click();

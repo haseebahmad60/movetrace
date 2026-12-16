@@ -1,0 +1,137 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect, useState } from 'react';
+import {
+  filterToParams,
+  MOTIF_LABEL,
+  recommendNext,
+  sessionFilter,
+  SESSIONS,
+  type Motif,
+  type SessionId,
+  type SessionSummary,
+} from '@movetrace/core';
+import { go } from '../nav';
+import { sessionChoices } from '../puzzles';
+
+/** Opens a training session: its id and its filter go in the address. */
+export function startSession(id: SessionId, topMotif: Motif | null) {
+  go('puzzles', { session: id, ...filterToParams(sessionFilter(id, topMotif) ?? {}) });
+}
+
+/**
+ * The six training sessions, each with how many puzzles it has right now. A session is a
+ * short set with one purpose and a summary at the end (decision D-044).
+ */
+export function SessionPicker() {
+  const choices = useLiveQuery(() => sessionChoices(), []);
+  return (
+    <div className="card" data-testid="sessions">
+      <h2>Training sessions</h2>
+      {/* The cards show straight away and only their counts fill in, so nothing below
+          moves while the counts load. */}
+      <ul className="sessions">
+        {SESSIONS.map((s) => {
+          const n = choices?.counts[s.id];
+          const top = s.id === 'tactics' && choices?.topMotif ? choices.topMotif : null;
+          const count =
+            n === undefined
+              ? 'Counting...'
+              : n === 0
+                ? 'Nothing to train yet'
+                : `${top ? `${MOTIF_LABEL[top]}: ` : ''}${n} ${n === 1 ? 'puzzle' : 'puzzles'}`;
+          return (
+            <li key={s.id}>
+              <button
+                type="button"
+                className="session"
+                disabled={!n}
+                onClick={() => startSession(s.id, choices?.topMotif ?? null)}
+              >
+                <strong>{s.title}</strong>
+                <span className="small muted">{s.description}</span>
+                <span className="small">{count}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const minutes = (s: number) =>
+  s < 60 ? `${s} seconds` : `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}`;
+
+/** The end of a session: how it went, what went wrong, and what to train next. */
+export function SessionEnd({ session, summary }: { session: SessionId; summary: SessionSummary }) {
+  const title = SESSIONS.find((s) => s.id === session)?.title ?? 'Session';
+  const [next, setNext] = useState<ReturnType<typeof recommendNext> | undefined>(undefined);
+  const [topMotif, setTopMotif] = useState<Motif | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void sessionChoices().then((c) => {
+      if (cancelled) return;
+      setTopMotif(c.topMotif);
+      setNext(recommendNext(summary, session, c.counts));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [summary, session]);
+
+  return (
+    <div className="card" data-testid="session-summary">
+      <h2>{title}: done</h2>
+      {summary.attempted === 0 ? (
+        <p>You didn't finish any puzzles in this session.</p>
+      ) : (
+        <>
+          <p>
+            You solved <strong>{summary.correct}</strong> of {summary.attempted}{' '}
+            {summary.attempted === 1 ? 'puzzle' : 'puzzles'} ({summary.accuracy}%) in{' '}
+            {minutes(summary.seconds)}.
+          </p>
+          {summary.missedMotifs.length > 0 && (
+            <p>
+              The tactics in the ones you missed:{' '}
+              {summary.missedMotifs
+                .map((m) => `${MOTIF_LABEL[m.motif].toLowerCase()} (${m.count})`)
+                .join(', ')}
+              .
+            </p>
+          )}
+          {summary.missedPhases.length > 0 && (
+            <p>
+              Where they happened:{' '}
+              {summary.missedPhases.map((p) => `${p.phase} (${p.count})`).join(', ')}.
+            </p>
+          )}
+          <p className="muted small">
+            Every puzzle's review date was updated, so the ones you missed come back sooner.
+          </p>
+        </>
+      )}
+      {next === undefined ? null : next ? (
+        <p>
+          <strong>Next:</strong> {next.reason}{' '}
+          <button
+            type="button"
+            onClick={() =>
+              next.filter
+                ? go('puzzles', { session: next.session, ...filterToParams(next.filter) })
+                : startSession(next.session, topMotif)
+            }
+          >
+            Start {SESSIONS.find((s) => s.id === next.session)?.title.toLowerCase()}
+          </button>
+        </p>
+      ) : (
+        <p className="muted">Nothing else waiting. Import or analyze more games for new puzzles.</p>
+      )}
+      <button type="button" className="secondary" onClick={() => go('puzzles')}>
+        Back to puzzles
+      </button>
+    </div>
+  );
+}

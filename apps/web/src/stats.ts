@@ -2,7 +2,9 @@ import {
   conversion,
   gameAccuracy,
   mistakeInsights,
+  openingFamily,
   type Conversion,
+  type GameStat,
   type Game,
   type Insight,
 } from '@movetrace/core';
@@ -94,4 +96,36 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
     insights: mistakeInsights(mistakes),
     rows,
   };
+}
+
+/**
+ * Every game reduced to what the trend and opening reports need (decisions D-042, D-043).
+ * Accuracy and depth are null for games that aren't analyzed yet.
+ */
+export async function loadGameStats(): Promise<GameStat[]> {
+  const [games, analyses, mistakes] = await Promise.all([
+    db.games.toArray(),
+    db.analyses.toArray(),
+    db.mistakes.toArray(),
+  ]);
+  const analysisOf = new Map(analyses.map((a) => [a.gameId, a]));
+  const mistakesOf = new Map<string, typeof mistakes>();
+  for (const m of mistakes) mistakesOf.set(m.gameId, [...(mistakesOf.get(m.gameId) ?? []), m]);
+  return games.map((g) => {
+    const a = analysisOf.get(g.id);
+    const ms = mistakesOf.get(g.id) ?? [];
+    return {
+      id: g.id,
+      playedAt: g.playedAt,
+      timeClass: g.timeClass,
+      color: g.color,
+      result: g.result,
+      accuracy: a ? gameAccuracy(a.positions, g.color) : null,
+      depth: a ? a.depth : null,
+      blunders: ms.filter((m) => m.kind === 'blunder').length,
+      errors: ms.length,
+      motifs: ms.flatMap((m) => m.motifs),
+      opening: openingFamily(g.pgn),
+    };
+  });
 }

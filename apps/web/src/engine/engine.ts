@@ -1,6 +1,8 @@
 import { LINE_LENGTH, parseBestMove, parseInfo, toWhiteView, type Eval } from '@movetrace/core';
 
 export const ENGINE_URL = '/engine/stockfish-19-lite-single.js';
+/** How the engine is named to the player, next to every accuracy number. */
+export const ENGINE_NAME = 'Stockfish 19 lite';
 
 /** Loading the WASM file and answering "uci" normally takes under 2 seconds. */
 export const INIT_TIMEOUT_MS = 30_000;

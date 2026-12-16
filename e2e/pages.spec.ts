@@ -12,6 +12,7 @@ test('every page opens with an empty database', async ({ page }) => {
     'Mistakes',
     'Puzzles',
     'Deja vu',
+    'Openings',
     'Progress',
     'Settings',
   ]) {

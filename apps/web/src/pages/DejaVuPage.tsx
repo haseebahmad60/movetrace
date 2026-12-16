@@ -2,7 +2,26 @@ import { useEffect, useMemo, useState } from 'react';
 import { filterGames, type DejaVuFilter, type RepeatedPattern } from '@movetrace/core';
 import { Board } from '../components/Board';
 import { go } from '../nav';
-import { findDejaVu, loadDejaVu, type DejaVuData, type PatternKind } from '../dejavu';
+import { Chess } from 'chess.js';
+import {
+  findDejaVu,
+  loadDejaVu,
+  patternDetails,
+  type DejaVuData,
+  type PatternKind,
+} from '../dejavu';
+
+/** "e2e4" as SAN in this position, or the raw move if it doesn't fit. */
+function san(fen: string, uci: string): string {
+  try {
+    return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+      .san;
+  } catch {
+    return uci;
+  }
+}
+
+const games = (n: number) => `${n} ${n === 1 ? 'game' : 'games'}`;
 
 type Tab = PatternKind;
 type Sort = 'games' | 'score' | 'mistakes';
@@ -54,14 +73,19 @@ const SORTS: Record<Sort, (a: RepeatedPattern, b: RepeatedPattern) => number> = 
 };
 
 export interface DejaVuPageProps {
+  /** Start with this opening selected (from the opening report). */
+  opening?: string;
   /** Opens the Puzzles page with only this pattern's puzzles. */
   onPractice?: (pattern: { kind: PatternKind; key: string }) => void;
 }
 
-export function DejaVuPage({ onPractice }: DejaVuPageProps) {
+export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
   const [tab, setTab] = useState<Tab>('positions');
   const [data, setData] = useState<DejaVuData | null>(null);
-  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState<Filters>(() => ({
+    ...DEFAULT_FILTERS,
+    opening: opening ?? '',
+  }));
   const [now] = useState(() => Date.now());
   /** First visit with many games: how far the one-time replay has got. */
   const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
@@ -94,10 +118,16 @@ export function DejaVuPage({ onPractice }: DejaVuPageProps) {
     const count = new Map<string, number>();
     for (const g of data?.games ?? [])
       if (g.opening) count.set(g.opening, (count.get(g.opening) ?? 0) + 1);
-    return [...count].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]);
-  }, [data]);
+    return [...count].filter(([name, n]) => n >= 3 || name === opening).sort((a, b) => b[1] - a[1]);
+  }, [data, opening]);
 
   const list = view?.[tab] ?? [];
+  const details = useMemo(
+    () =>
+      data && selected ? patternDetails(data, toFilter(filters, now), tab, selected.key) : null,
+    [data, selected, filters, now, tab],
+  );
+  const where = tab === 'structures' ? 'pawn structure' : 'position';
   const set = (change: Partial<Filters>) => {
     setFilters({ ...filters, ...change });
     setSelected(null);
@@ -272,10 +302,25 @@ export function DejaVuPage({ onPractice }: DejaVuPageProps) {
                   ? 'One game where this pawn structure appeared.'
                   : 'This exact position.'}
               </p>
+              <p data-testid="pattern-summary">
+                You have reached this {where} in {games(selected.games)}
+                {details && details.mistakeGames > 0
+                  ? ` and made mistakes in ${details.mistakeGames} of them.`
+                  : ' without a recorded mistake.'}{' '}
+                You scored {selected.scorePct}% ({selected.record.wins} won, {selected.record.draws}{' '}
+                drawn, {selected.record.losses} lost).
+              </p>
+              {tab === 'positions' && details?.repeatedMove && (
+                <p className="result-loss">
+                  The same mistake again: you played{' '}
+                  {san(selected.exampleFen, details.repeatedMove.uci)} here in{' '}
+                  {games(details.repeatedMove.games)}.
+                </p>
+              )}
               {selected.mistakes > 0 && onPractice && (
                 <button type="button" onClick={() => onPractice({ kind: tab, key: selected.key })}>
-                  Practice your {selected.mistakes}{' '}
-                  {selected.mistakes === 1 ? 'mistake' : 'mistakes'} here
+                  Practice this {where} ({selected.mistakes}{' '}
+                  {selected.mistakes === 1 ? 'puzzle' : 'puzzles'})
                 </button>
               )}
             </div>

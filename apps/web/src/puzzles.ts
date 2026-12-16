@@ -11,17 +11,88 @@ import {
   puzzleFromMistake,
   review,
   shuffledOrder,
-  type Mistake,
+  mistakeInsights,
+  sessionFilter,
+  SESSION_LENGTH,
+  SESSIONS,
+  type FilterContext,
   type MistakeFilter,
+  type SessionId,
   type Puzzle,
 } from '@movetrace/core';
-import { db } from './db';
+import { db, type StoredMistake } from './db';
 import { xpFor } from './progress';
 import { loadDejaVu, mistakeKey } from './dejavu';
 import { Engine } from './engine/engine';
 import { queueSync } from './sync';
 
 export type PuzzleOrder = 'shuffled' | 'grouped';
+
+/** Facts the puzzle filters need, loaded once per queue. */
+async function puzzleContext(waitForDejaVu: boolean) {
+  // Deja vu needs every game replayed once, which can take a while the first time with
+  // thousands of games. Puzzles don't wait for it: after half a second they load without
+  // the deja vu boost, and the boost applies next time (decision D-035). A focus on deja
+  // vu does need it, so that waits.
+  const dejaVuReady = loadDejaVu();
+  const [mistakes, reviews, games, dejaVu] = await Promise.all([
+    db.mistakes.toArray(),
+    db.reviews.toArray(),
+    db.games.toArray(),
+    waitForDejaVu ? dejaVuReady : Promise.race([dejaVuReady, wait(500).then(() => null)]),
+  ]);
+  const analyzed = new Set(await db.analyses.toCollection().primaryKeys());
+  const colorOf = dejaVu?.colorOf ?? new Map();
+  const repeated = new Set(
+    dejaVu ? [...dejaVu.positions, ...dejaVu.structures].map((p) => p.key) : [],
+  );
+  const keysOf = new Map(
+    mistakes.map((m) => [
+      m.id,
+      [mistakeKey(m, 'positions', colorOf), mistakeKey(m, 'structures', colorOf)],
+    ]),
+  );
+  const isDejaVu = (id: string) =>
+    (keysOf.get(id) ?? []).some((k) => k !== null && repeated.has(k));
+  // The opening filter needs each game's opening, read from its PGN; done only when asked.
+  let openingOf: Map<string, string | null> | null = null;
+  // "Your last N games" means your last N analyzed games: the others have no mistakes yet.
+  const byDate = games.filter((g) => analyzed.has(g.id)).sort((a, b) => b.playedAt - a.playedAt);
+  const ctx = (filter: MistakeFilter): FilterContext => {
+    if (filter.opening && !openingOf)
+      openingOf = new Map(games.map((g) => [g.id, openingFamily(g.pgn)]));
+    return {
+      openingOf: (id) => openingOf?.get(id) ?? null,
+      patternKeyOf: (m, kind) => mistakeKey(m, kind, colorOf),
+      recentGameIds: new Set(byDate.slice(0, filter.recent ?? 0).map((g) => g.id)),
+      isDejaVu: (m) => isDejaVu(`${m.gameId}:${m.ply}`),
+    };
+  };
+  return { mistakes, reviews: new Map(reviews.map((r) => [r.puzzleId, r])), isDejaVu, ctx };
+}
+
+type PuzzleContext = Awaited<ReturnType<typeof puzzleContext>>;
+
+/** The mistakes a filter picks. An empty filter means the due queue. */
+function choose(c: PuzzleContext, filter: MistakeFilter, now: number): StoredMistake[] {
+  if (isEmptyFilter(filter))
+    return c.mistakes.filter((m) => {
+      const r = c.reviews.get(m.id);
+      return !r || (!r.retired && r.dueAt <= now);
+    });
+  const ctx = c.ctx(filter);
+  const matching = c.mistakes.filter((m) => matchesFilter(m, filter, ctx));
+  const open = matching.filter((m) => !c.reviews.get(m.id)?.retired);
+  return open.length ? open : matching;
+}
+
+export interface QueueOptions {
+  /** At most this many puzzles (a training session). */
+  limit?: number;
+  /** Most damaging first instead of the usual order (the blunder recovery session). */
+  worstFirst?: boolean;
+  now?: number;
+}
 
 /**
  * Puzzles to do now: never seen, or due for review and not retired.
@@ -33,53 +104,36 @@ export type PuzzleOrder = 'shuffled' | 'grouped';
 export async function loadPuzzleQueue(
   order: PuzzleOrder,
   filter: MistakeFilter = {},
-  now = Date.now(),
+  opts: QueueOptions = {},
 ): Promise<Puzzle[]> {
-  const focus = !isEmptyFilter(filter);
-  // Deja vu needs every game replayed once, which can take a while the first time with
-  // thousands of games. Puzzles don't wait for it: after half a second they load without
-  // the deja vu boost, and the boost applies next time (decision D-035). A focus on one
-  // pattern does need it, so that waits.
-  const dejaVuReady = loadDejaVu();
-  const [mistakes, reviews, dejaVu] = await Promise.all([
-    db.mistakes.toArray(),
-    db.reviews.toArray(),
-    filter.pattern ? dejaVuReady : Promise.race([dejaVuReady, wait(500).then(() => null)]),
-  ]);
-  // The opening filter needs each game's opening, read from its PGN.
-  const openingOf = new Map<string, string | null>();
-  if (filter.opening)
-    for (const g of await db.games.toArray()) openingOf.set(g.id, openingFamily(g.pgn));
-  const byId = new Map(reviews.map((r) => [r.puzzleId, r]));
-  const colorOf = dejaVu?.colorOf ?? new Map();
-  const repeated = new Set(
-    dejaVu ? [...dejaVu.positions, ...dejaVu.structures].map((p) => p.key) : [],
-  );
-  const keysOf = new Map(
-    mistakes.map((m) => [
-      m.id,
-      [mistakeKey(m, 'positions', colorOf), mistakeKey(m, 'structures', colorOf)],
-    ]),
-  );
-
-  const ctx = {
-    openingOf: (id: string) => openingOf.get(id) ?? null,
-    patternKeyOf: (m: Mistake, kind: 'positions' | 'structures') => mistakeKey(m, kind, colorOf),
-  };
-  let chosen = focus
-    ? mistakes.filter((m) => matchesFilter(m, filter, ctx) && !byId.get(m.id)?.retired)
-    : mistakes.filter((m) => {
-        const r = byId.get(m.id);
-        return !r || (!r.retired && r.dueAt <= now);
-      });
-  if (focus && !chosen.length) chosen = mistakes.filter((m) => matchesFilter(m, filter, ctx));
-  const ready = markDejaVu(chosen.map(puzzleFromMistake), (id) =>
-    (keysOf.get(id) ?? []).some((k) => k !== null && repeated.has(k)),
-  );
+  const c = await puzzleContext(!!filter.pattern || !!filter.dejaVu);
+  const chosen = choose(c, filter, opts.now ?? Date.now());
+  const ready = markDejaVu(chosen.map(puzzleFromMistake), c.isDejaVu);
+  if (opts.worstFirst) return ready.sort((a, b) => b.weight - a.weight).slice(0, opts.limit);
   // A big backlog (thousands of due puzzles) is cut to one session's worth, picked by
   // weight, so serious mistakes still come first. The rest stay due for next time.
-  const session = sampleWeighted(ready, SESSION_SIZE, Math.random);
+  const session = sampleWeighted(ready, opts.limit ?? SESSION_SIZE, Math.random);
   return order === 'shuffled' ? shuffledOrder(session, Math.random) : groupedByGame(session);
+}
+
+/**
+ * How many puzzles each training session has right now, and the tactic the "Tactical
+ * weakness" session would drill (the top tactic in your weak spots).
+ */
+export async function sessionChoices(now = Date.now()) {
+  const c = await puzzleContext(true);
+  const top = mistakeInsights(c.mistakes).find((i) => i.filter.motif)?.filter.motif ?? null;
+  const counts: Partial<Record<SessionId, number>> = {};
+  for (const s of SESSIONS) {
+    const filter = sessionFilter(s.id, top);
+    if (s.id !== 'daily' && !filter) {
+      counts[s.id] = 0;
+      continue;
+    }
+    const n = choose(c, filter ?? {}, now).length;
+    counts[s.id] = s.id === 'daily' ? n : Math.min(n, SESSION_LENGTH);
+  }
+  return { counts, topMotif: top };
 }
 
 /** The most puzzles loaded at once. Nobody solves 300 in a sitting. */

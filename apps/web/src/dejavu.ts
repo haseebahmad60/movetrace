@@ -2,6 +2,7 @@ import {
   dejaVuKey,
   filterGames,
   openingFamily,
+  patternMistakes,
   POSITION_DEFAULTS,
   STRUCTURE_DEFAULTS,
   type DejaVuFilter,
@@ -21,7 +22,12 @@ export interface DejaVuData {
   /** Every game, with what the filters need. */
   games: DejaVuGame[];
   /** Each mistake's game and pattern keys, so filtered views count only their own. */
-  mistakeKeys: { gameId: string; positions: string | null; structures: string | null }[];
+  mistakeKeys: {
+    gameId: string;
+    playedUci: string;
+    positions: string | null;
+    structures: string | null;
+  }[];
   /** The player's color in each game, for building mistake keys. */
   colorOf: Map<string, DejaVuGame['color']>;
 }
@@ -114,11 +120,31 @@ async function compute(onProgress?: (done: number, total: number) => void): Prom
   const colorOf = new Map(list.map((g) => [g.id, g.color]));
   const mistakeKeys = mistakes.map((m) => ({
     gameId: m.gameId,
+    playedUci: m.playedUci,
     positions: mistakeKey(m, 'positions', colorOf),
     structures: mistakeKey(m, 'structures', colorOf),
   }));
   const data = { games: list, mistakeKeys, colorOf };
   return { ...data, ...findDejaVu(data, {}, 3) };
+}
+
+/**
+ * How the player does at one pattern, over the filtered games: games with a mistake there,
+ * and the same wrong move again and again.
+ */
+export function patternDetails(
+  data: Pick<DejaVuData, 'games' | 'mistakeKeys'>,
+  filter: DejaVuFilter,
+  kind: PatternKind,
+  key: string,
+) {
+  const ids = new Set(filterGames(data.games, filter).map((g) => g.id));
+  const refs = data.mistakeKeys.flatMap((m) =>
+    ids.has(m.gameId) && m[kind]
+      ? [{ key: m[kind], gameId: m.gameId, playedUci: m.playedUci }]
+      : [],
+  );
+  return patternMistakes(key, refs);
 }
 
 /**

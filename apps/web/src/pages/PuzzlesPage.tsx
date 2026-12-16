@@ -1,6 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { describeFilter, isEmptyFilter, type MistakeFilter, type Puzzle } from '@movetrace/core';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  describeFilter,
+  isEmptyFilter,
+  SESSION_LENGTH,
+  SESSIONS,
+  summarizeSession,
+  type MistakeFilter,
+  type Puzzle,
+  type SessionId,
+  type SessionResult,
+} from '@movetrace/core';
 import { Board } from '../components/Board';
+import { SessionEnd, SessionPicker } from '../components/TrainingSessions';
 import { db } from '../db';
 import { go } from '../nav';
 import {
@@ -30,14 +41,25 @@ export interface PuzzlesPageProps {
   /** Practice only these mistakes (a weak spot, a tactic, a deja vu pattern, a game). */
   filter?: MistakeFilter;
   onClearFilter?: () => void;
+  /** A structured training session: a short set with a summary at the end. */
+  session?: SessionId | null;
 }
 
 const firstStep = (p: Puzzle): LineStep => ({ fen: p.fen, ply: p.ply, bestUci: p.solutionUci });
 
 const NO_FILTER: MistakeFilter = {};
 
-export function PuzzlesPage({ filter = NO_FILTER, onClearFilter }: PuzzlesPageProps) {
+export function PuzzlesPage({
+  filter = NO_FILTER,
+  onClearFilter,
+  session = null,
+}: PuzzlesPageProps) {
   const focus = !isEmptyFilter(filter);
+  const sessionDef = SESSIONS.find((s) => s.id === session);
+  /** What happened in this session so far, for the summary. */
+  const [results, setResults] = useState<SessionResult[]>([]);
+  const [ended, setEnded] = useState(false);
+  const summary = useMemo(() => summarizeSession(results), [results]);
   const [order, setOrder] = useState<PuzzleOrder>('shuffled');
   const [queue, setQueue] = useState<Puzzle[] | null>(null);
   const [index, setIndex] = useState(0);
@@ -60,8 +82,16 @@ export function PuzzlesPage({ filter = NO_FILTER, onClearFilter }: PuzzlesPagePr
 
   useEffect(() => {
     let cancelled = false;
-    void loadPuzzleQueue(order, filter).then((q) => {
+    const opts = session
+      ? {
+          limit: session === 'daily' ? undefined : SESSION_LENGTH,
+          worstFirst: session === 'blunders',
+        }
+      : {};
+    void loadPuzzleQueue(order, filter, opts).then((q) => {
       if (cancelled) return;
+      setResults([]);
+      setEnded(false);
       setQueue(q);
       setIndex(0);
       setStatus('solving');
@@ -74,7 +104,7 @@ export function PuzzlesPage({ filter = NO_FILTER, onClearFilter }: PuzzlesPagePr
     return () => {
       cancelled = true;
     };
-  }, [order, filter]);
+  }, [order, filter, session]);
 
   useEffect(() => {
     if (!puzzle) return;
@@ -90,8 +120,22 @@ export function PuzzlesPage({ filter = NO_FILTER, onClearFilter }: PuzzlesPagePr
       );
       setXp(result.xp);
       setStatus(solved ? 'solved' : 'failed');
+      if (session) {
+        const m = await db.mistakes.get(p.id);
+        setResults((r) => [
+          ...r,
+          {
+            puzzleId: p.id,
+            solved,
+            seconds: Math.round((Date.now() - started.current) / 1000),
+            kind: p.kind,
+            motifs: m?.motifs ?? [],
+            phase: m?.phase ?? 'middlegame',
+          },
+        ]);
+      }
     },
-    [started],
+    [started, session],
   );
 
   const onMove = useCallback(
@@ -139,6 +183,7 @@ export function PuzzlesPage({ filter = NO_FILTER, onClearFilter }: PuzzlesPagePr
 
   function nextPuzzle() {
     const p = queue?.[index + 1];
+    if (session && !p) setEnded(true);
     setIndex(index + 1);
     setStatus('solving');
     setStep(p ? firstStep(p) : null);
@@ -164,122 +209,140 @@ export function PuzzlesPage({ filter = NO_FILTER, onClearFilter }: PuzzlesPagePr
   return (
     <section>
       <h1>Puzzles</h1>
-      {focus && (
+      {sessionDef ? (
+        <p className="card" data-testid="session-banner">
+          <strong>{sessionDef.title}.</strong> {sessionDef.description}
+          {focus && session === 'tactics' && ` Practicing ${describeFilter(filter)}.`}{' '}
+          {!ended && (
+            <button type="button" className="nav-link" onClick={() => setEnded(true)}>
+              End session
+            </button>
+          )}
+        </p>
+      ) : focus ? (
         <p className="card">
           Practicing {describeFilter(filter)}: {queue.length} puzzles.{' '}
           <button type="button" className="nav-link" onClick={onClearFilter}>
             Back to all puzzles
           </button>
         </p>
-      )}
-      <div className="row">
-        <label>
-          Order
-          <select value={order} onChange={(e) => setOrder(e.target.value as PuzzleOrder)}>
-            <option value="shuffled">Shuffled</option>
-            <option value="grouped">Grouped by game</option>
-          </select>
-        </label>
-        <span className="muted">
-          {queue.length ? `Puzzle ${Math.min(index + 1, queue.length)} of ${queue.length}` : ''}
-        </span>
-      </div>
-
-      {!puzzle || !step ? (
-        <div className="card">
-          <p>{focus ? 'That was the last one.' : 'No puzzles due right now.'}</p>
-          <p className="muted">
-            Puzzles come from mistakes in your analyzed games. Solved puzzles come back after 1 day,
-            3 days, then longer, and retire after 4 solves in a row.
-          </p>
-          <button type="button" className="secondary" onClick={() => go('overview')}>
-            What should I do next?
-          </button>
-        </div>
+      ) : null}
+      {session && (ended || !queue.length) ? (
+        <SessionEnd session={session} summary={summary} />
       ) : (
-        <div
-          className="puzzle"
-          data-testid="puzzle"
-          data-fen={step.fen}
-          data-best={step.bestUci}
-          data-status={status}
-        >
-          <Board
-            key={puzzle.id}
-            fen={boardFen(step)}
-            orientation={side!}
-            onMove={status === 'solving' ? onMove : undefined}
-            arrow={status === 'failed' ? step.bestUci : null}
-            lastMove={status === 'failed' ? null : lastMove}
-          />
-          <div className="puzzle-side">
-            <p>
-              <span className={`kind-${puzzle.kind}`}>{KIND_LABEL[puzzle.kind]}.</span>
-              {puzzle.dejaVu && (
-                <span className="badge" title="You keep reaching this position or structure">
-                  Deja vu
-                </span>
-              )}
-            </p>
-            <p>
-              Find the best move for {side === 'black' ? 'Black' : 'White'}.
-              {puzzle.moves > 1 && (
-                <span className="muted">
-                  {' '}
-                  Move {moveNo} of {puzzle.moves}.
-                </span>
-              )}
-            </p>
-            {engineError && <p className="error">{engineError}</p>}
-            {status === 'checking' && <p className="muted">Checking your move...</p>}
-            {status === 'replying' && <p className="muted">Good. Your opponent replies...</p>}
-            {status === 'solved' && <p className="result-win">Correct.</p>}
-            {(status === 'solved' || status === 'failed') && xp !== null && (
-              <p className="xp-gain" data-testid="xp-gain">
-                +{xp} XP
-              </p>
-            )}
-            {status === 'failed' && (
-              <p className="result-loss">Not quite. The arrow shows the best move.</p>
-            )}
-            {(status === 'solved' || status === 'failed') && (
-              <p>
-                <button type="button" onClick={nextPuzzle}>
-                  Next puzzle
-                </button>{' '}
-                <span className="muted small">or press N</span>
-              </p>
-            )}
-            {status === 'solving' && (
-              <div className="row">
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => void finish(puzzle, false)}
-                  title="Counts as a miss, so the puzzle comes back sooner"
-                >
-                  Show the answer
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={nextPuzzle}
-                  title="Not counted; it stays in the queue"
-                >
-                  Skip
-                </button>
-              </div>
-            )}
-            {gameUrl && (
-              <p>
-                <a href={gameUrl} target="_blank" rel="noreferrer">
-                  Open the game on Chess.com
-                </a>
-              </p>
-            )}
+        <>
+          <div className="row">
+            <label>
+              Order
+              <select value={order} onChange={(e) => setOrder(e.target.value as PuzzleOrder)}>
+                <option value="shuffled">Shuffled</option>
+                <option value="grouped">Grouped by game</option>
+              </select>
+            </label>
+            <span className="muted">
+              {queue.length ? `Puzzle ${Math.min(index + 1, queue.length)} of ${queue.length}` : ''}
+            </span>
           </div>
-        </div>
+
+          {!puzzle || !step ? (
+            <div className="card">
+              <p>{focus ? 'That was the last one.' : 'No puzzles due right now.'}</p>
+              <p className="muted">
+                Puzzles come from mistakes in your analyzed games. Solved puzzles come back after 1
+                day, 3 days, then longer, and retire after 4 solves in a row.
+              </p>
+              <button type="button" className="secondary" onClick={() => go('overview')}>
+                What should I do next?
+              </button>
+            </div>
+          ) : (
+            <div
+              className="puzzle"
+              data-testid="puzzle"
+              data-fen={step.fen}
+              data-best={step.bestUci}
+              data-status={status}
+            >
+              <Board
+                key={puzzle.id}
+                fen={boardFen(step)}
+                orientation={side!}
+                onMove={status === 'solving' ? onMove : undefined}
+                arrow={status === 'failed' ? step.bestUci : null}
+                lastMove={status === 'failed' ? null : lastMove}
+              />
+              <div className="puzzle-side">
+                <p>
+                  <span className={`kind-${puzzle.kind}`}>{KIND_LABEL[puzzle.kind]}.</span>
+                  {puzzle.dejaVu && (
+                    <span className="badge" title="You keep reaching this position or structure">
+                      Deja vu
+                    </span>
+                  )}
+                </p>
+                <p>
+                  Find the best move for {side === 'black' ? 'Black' : 'White'}.
+                  {puzzle.moves > 1 && (
+                    <span className="muted">
+                      {' '}
+                      Move {moveNo} of {puzzle.moves}.
+                    </span>
+                  )}
+                </p>
+                {engineError && <p className="error">{engineError}</p>}
+                {status === 'checking' && <p className="muted">Checking your move...</p>}
+                {status === 'replying' && <p className="muted">Good. Your opponent replies...</p>}
+                {status === 'solved' && <p className="result-win">Correct.</p>}
+                {(status === 'solved' || status === 'failed') && xp !== null && (
+                  <p className="xp-gain" data-testid="xp-gain">
+                    +{xp} XP
+                  </p>
+                )}
+                {status === 'failed' && (
+                  <p className="result-loss">Not quite. The arrow shows the best move.</p>
+                )}
+                {(status === 'solved' || status === 'failed') && (
+                  <p>
+                    <button type="button" onClick={nextPuzzle}>
+                      Next puzzle
+                    </button>{' '}
+                    <span className="muted small">or press N</span>
+                  </p>
+                )}
+                {status === 'solving' && (
+                  <div className="row">
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => void finish(puzzle, false)}
+                      title="Counts as a miss, so the puzzle comes back sooner"
+                    >
+                      Show the answer
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={nextPuzzle}
+                      title="Not counted; it stays in the queue"
+                    >
+                      Skip
+                    </button>
+                  </div>
+                )}
+                {gameUrl && (
+                  <p>
+                    <a href={gameUrl} target="_blank" rel="noreferrer">
+                      Open the game on Chess.com
+                    </a>
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </>
       )}
+      {/* Below the board, so the puzzle stays the first thing on the page. */}
+      {!sessionDef && !focus && <SessionPicker />}
     </section>
   );
 }

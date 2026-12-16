@@ -755,3 +755,71 @@ label.check {
     order: -1;
   }
 }
+
+/* Phase 3: trends, openings, training sessions. */
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.chart {
+  margin: 0;
+}
+
+.chart figcaption {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.chart svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart-axis {
+  stroke: var(--border);
+}
+
+.chart-value,
+.chart-label {
+  font-size: 10px;
+  fill: var(--muted);
+}
+
+.sessions {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.6rem;
+}
+
+.session {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  text-align: left;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.session:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--bg);
+}
+
+.session:disabled {
+  opacity: 0.6;
+}
+
+.links {
+  padding-left: 1.2rem;
+}
