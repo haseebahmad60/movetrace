@@ -153,3 +153,33 @@ One entry per technical decision: what we chose, why, and what else we looked at
 **Chose:** `apps/api/Dockerfile` (production deps, build, and a slim runtime stage) and `compose.yaml` (API plus PostgreSQL 17). CI builds the image and checks `/health`. Render still builds with Node directly from `render.yaml`.
 **Why:** The plan asks for Docker basics: an image for the API and Postgres in compose. Haseeb's laptop has no Docker, so local work uses PGlite (D-020), and building the image in CI proves the Dockerfile works. Render's native Node build is faster on the free plan than building an image.
 **Considered:** Deploying the image on Render (slower builds, same result); no Docker at all (misses a learning goal of the plan).
+
+## D-026: Gamification is added after the MVP, at Haseeb's request
+
+**Chose:** Build the plan in docs/plan-v2.md: phase E (sharper training), F (gamification), G (sync, tests, notes). CLAUDE.md listed gamification and a streak tracker as "not in the MVP"; the MVP is done and Haseeb asked for them on Dec 16, so they are now in scope. Lessons, Lichess, Maia and mobile are still out.
+**Why:** His request, with "go with the recommended option" for every choice. The MVP gate passed first, as the rules require.
+**Considered:** Gamification first (more visible, but the plan's core value is training, so that goes first).
+
+## D-027: Multi-move puzzles, length from the win chance
+
+**Chose:** A puzzle is 3 moves when the best move gives 85% or more, 2 at 70% or more, otherwise 1. After each correct move the engine (depth 12) plays the opponent's best reply. Every move is checked with `keepsResult` against the original win chance.
+**Why:** Winning positions need converting, and that is where club players throw games away. Level positions are about one idea, so one move is enough. Using the stored win chance means it works on a new device too, where the full engine analysis isn't available.
+**Considered:** Storing the engine's whole principal variation during analysis (it changes the analysis format and the worker, and fixed lines reject good alternatives); a fixed length for all puzzles (too long for quiet positions).
+
+## D-028: Deja vu mistakes get double weight
+
+**Chose:** A mistake whose position or pawn structure (same color) appears in 3 or more of your games counts double in the shuffled order, and is labeled "Deja vu". The Deja vu page links to puzzles from one pattern.
+**Why:** It connects the headline feature to training: the positions you keep reaching are the ones worth drilling most. Doubling is simple to explain and test.
+**Considered:** A separate deja vu training mode only (people mostly use the default queue, so it would be missed); scaling weight with the number of games (harder to reason about, little gain).
+
+## D-029: XP, levels, streaks and achievements are derived, not stored
+
+**Chose:** Pure functions in `packages/core/src/gamification.ts` compute everything from puzzle attempts, reviews and analyzed games. Nothing new is stored except the daily goal setting.
+**Why:** One source of truth. The attempts log already exists and syncs, so a new device gets the same XP for free, and a bug fix in a rule fixes old data too. Computing from a few thousand attempts takes well under a millisecond.
+**Considered:** Storing XP and streak counters (fast, but they drift from the log and need their own sync and conflict rules).
+
+## D-030: Streak days use the browser's local time zone; no leaderboards
+
+**Chose:** A day is the user's local calendar day (from the browser). The streak counts days in a row with the daily goal met; today counts as "in progress" until it ends. No leaderboards, coins or lives.
+**Why:** A streak that breaks at 5 AM because of UTC feels wrong. Leaderboards need other users' data and reward grinding; the aim is a daily habit on your own mistakes.
+**Considered:** UTC days (simpler, but wrong for Pakistan at +5); counting any solved puzzle as an active day (too easy to keep without practicing).

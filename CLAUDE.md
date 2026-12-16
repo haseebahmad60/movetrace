@@ -35,6 +35,8 @@ Do not change any of this without an entry in docs/decisions.md.
 
 Not in the MVP: Lichess, lessons, gamification, streak tracker, Maia, mobile. Design so they can be added, but don't build them.
 
+After the MVP (Dec 16, 2026), Haseeb asked for a stronger core feature and gamification. That work follows docs/plan-v2.md (phases E, F, G; decision D-026). Lichess, lessons, Maia and mobile are still out.
+
 ## Order of work
 
 Roadmap phases A to D from docs/plan.md. Each ends with a gate. Don't start a phase until the previous gate passes, or until docs/progress.md says why it can't.
