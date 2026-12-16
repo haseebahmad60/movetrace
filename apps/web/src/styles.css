@@ -1000,3 +1000,143 @@ label.check {
     min-width: 40px;
   }
 }
+
+/* Game review (D-051) */
+.lbl-best {
+  color: var(--accent);
+}
+
+.lbl-good,
+.lbl-forced {
+  color: var(--muted);
+}
+
+.lbl-inaccuracy {
+  color: var(--warning);
+}
+
+.lbl-mistake,
+.lbl-missed_win {
+  color: var(--gold-text);
+}
+
+.lbl-blunder {
+  color: var(--danger);
+}
+
+.review-summary td,
+.review-summary th {
+  text-align: center;
+}
+
+.review-summary th[scope='row'] {
+  text-align: left;
+}
+
+.eval-graph {
+  margin: 1rem 0;
+}
+
+.eval-graph svg {
+  display: block;
+  width: 100%;
+  height: 8rem;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.eval-graph-black {
+  fill: #403d39;
+}
+
+.eval-graph-white {
+  fill: #f4f1ea;
+}
+
+.eval-graph-mid {
+  stroke: #8f887d;
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.eval-graph-now {
+  stroke: var(--accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.dot-inaccuracy {
+  fill: var(--warning);
+}
+
+.dot-mistake,
+.dot-missed_win {
+  fill: #c98a2b;
+}
+
+.dot-blunder {
+  fill: var(--danger);
+}
+
+.key-moments h2 {
+  margin-bottom: 0.5rem;
+}
+
+.active-moment {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.review-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.review-main:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.review-side {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.move-note {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  margin-bottom: 1rem;
+}
+
+.review-moves {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  max-height: 22rem;
+  overflow-y: auto;
+  columns: 2;
+  column-gap: 1rem;
+}
+
+.review-moves li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  break-inside: avoid;
+}
+
+.review-moves .muted {
+  min-width: 1.75rem;
+  font-size: 0.85rem;
+}
+
+.review-moves .move {
+  flex: 1;
+  text-align: left;
+}

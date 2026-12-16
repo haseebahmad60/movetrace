@@ -59,7 +59,23 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(detail.getByTestId('engine-pv')).toHaveText(/^\d+\.(\.\.)? [KQRBNa-h]/);
   await expect(detail.getByRole('meter', { name: /Evaluation bar/ })).toBeVisible();
 
-  // A filter on the page becomes a practice session with only those puzzles.
+  // Game review: the whole game, both players, from the mistake.
+  await detail.getByRole('link', { name: 'Review the whole game' }).click();
+  const review = main.getByTestId('review');
+  await expect(review.getByTestId('review-summary')).toContainText('Accuracy');
+  await expect(review.getByTestId('move-note')).toContainText(
+    /Blunder|Mistake|Missed win|Inaccuracy/,
+  );
+  await review.getByRole('button', { name: 'Next move' }).click();
+  await expect(review.locator('.review-moves .move.current')).toHaveCount(1);
+  await review.getByTestId('eval-graph').click();
+  await expect(review.getByTestId('move-note')).toContainText(/^\d+\.(\.\.)? /);
+  await review.locator('.key-moments button').first().click();
+  await expect(review.getByTestId('move-note')).toContainText(
+    /Blunder|Mistake|Missed win|Inaccuracy/,
+  );
+  await nav.getByRole('button', { name: 'Mistakes' }).click();
+
   await main.getByLabel('Kind').selectOption('blunder');
   await expect(page).toHaveURL(/type=blunder/);
   await main.getByRole('button', { name: /^Practice these \d+$/ }).click();

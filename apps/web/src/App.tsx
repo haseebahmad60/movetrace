@@ -14,11 +14,12 @@ import { OpeningsPage } from './pages/OpeningsPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { ProgressPage } from './pages/ProgressPage';
 import { PuzzlesPage } from './pages/PuzzlesPage';
+import { ReviewPage } from './pages/ReviewPage';
 import { filterFromParams, filterToParams, isSessionId } from '@movetrace/core';
 import { db } from './db';
 
 /** Navigation order follows the workflow: import, analyze (Games), review, train. */
-const LABELS: Record<PageId, string> = {
+const LABELS: Record<Exclude<PageId, 'review'>, string> = {
   overview: 'Overview',
   import: 'Import',
   games: 'Games',
@@ -97,11 +98,25 @@ export function App() {
     case 'settings':
       content = <SettingsPage params={params} />;
       break;
+    case 'review': {
+      const gameId = params.get('game') ?? '';
+      const ply = Number(params.get('ply'));
+      content = (
+        <ReviewPage
+          key={gameId}
+          gameId={gameId}
+          initialPly={params.has('ply') && Number.isInteger(ply) ? ply : null}
+        />
+      );
+      break;
+    }
     default:
       content = <OverviewPage />;
   }
 
   const left = run.progress ? minutesLeft(run.progress) : null;
+  /** A game review belongs under Games in the menu. */
+  const navPage = page === 'review' ? 'games' : page;
 
   return (
     <div className="page">
@@ -142,12 +157,12 @@ export function App() {
           {menuOpen ? 'Close menu' : 'Menu'}
         </button>
         <nav id="site-nav" className={menuOpen ? 'nav open' : 'nav'} aria-label="Pages">
-          {(Object.keys(LABELS) as PageId[]).map((id) => (
+          {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((id) => (
             <button
               key={id}
               type="button"
-              className={id === page ? 'nav-link active' : 'nav-link'}
-              aria-current={id === page ? 'page' : undefined}
+              className={id === navPage ? 'nav-link active' : 'nav-link'}
+              aria-current={id === navPage ? 'page' : undefined}
               onClick={() => {
                 setMenuOpen(false);
                 go(id);

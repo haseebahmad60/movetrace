@@ -212,6 +212,9 @@ export function MistakeDetail({
         </p>
         <p className="row">
           <a href={hrefFor('puzzles', { game: m.gameId })}>Practice this game&apos;s mistakes</a>
+          <a href={hrefFor('review', { game: m.gameId, ply: String(m.ply) })}>
+            Review the whole game
+          </a>
           {showGameLink && (
             <a href={hrefFor('mistakes', { game: m.gameId })}>All mistakes from this game</a>
           )}
