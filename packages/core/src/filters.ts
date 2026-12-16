@@ -26,12 +26,19 @@ export interface MistakeFilter {
   opening?: string;
   /** A deja vu pattern: the kind and its "color|key". */
   pattern?: { kind: PatternKind; key: string };
+  /** Only mistakes from the player's last N games. */
+  recent?: number;
+  /** Only mistakes in positions or pawn structures the player keeps reaching. */
+  dejaVu?: boolean;
 }
 
 /** Facts about a mistake that live outside it (its game's opening, its deja vu keys). */
 export interface FilterContext {
   openingOf?: (gameId: string) => string | null;
   patternKeyOf?: (m: Mistake, kind: PatternKind) => string | null;
+  /** The ids of the player's last `recent` games. */
+  recentGameIds?: ReadonlySet<string>;
+  isDejaVu?: (m: Mistake) => boolean;
 }
 
 export function matchesFilter(m: Mistake, f: MistakeFilter, ctx: FilterContext = {}): boolean {
@@ -44,6 +51,8 @@ export function matchesFilter(m: Mistake, f: MistakeFilter, ctx: FilterContext =
   if (f.gameId && m.gameId !== f.gameId) return false;
   if (f.opening && ctx.openingOf?.(m.gameId) !== f.opening) return false;
   if (f.pattern && ctx.patternKeyOf?.(m, f.pattern.kind) !== f.pattern.key) return false;
+  if (f.recent && !ctx.recentGameIds?.has(m.gameId)) return false;
+  if (f.dejaVu && !ctx.isDejaVu?.(m)) return false;
   return true;
 }
 
@@ -68,6 +77,8 @@ export function filterToParams(f: MistakeFilter): Record<string, string> {
     out.pattern = f.pattern.kind;
     out.key = f.pattern.key;
   }
+  if (f.recent) out.recent = String(f.recent);
+  if (f.dejaVu) out.dejavu = '1';
   return out;
 }
 
@@ -91,6 +102,9 @@ export function filterFromParams(p: { get(name: string): string | null }): Mista
   const key = p.get('key');
   if ((pattern === 'positions' || pattern === 'structures') && key)
     f.pattern = { kind: pattern, key };
+  const recent = Number(p.get('recent'));
+  if (Number.isInteger(recent) && recent > 0 && recent <= 1000) f.recent = recent;
+  if (p.get('dejavu') === '1') f.dejaVu = true;
   return f;
 }
 
@@ -105,6 +119,7 @@ export function describeFilter(f: MistakeFilter): string {
   const parts: string[] = [];
   if (f.motif) parts.push(MOTIF_LABEL[f.motif].toLowerCase());
   if (f.timePressure) parts.push('time-pressure');
+  if (f.dejaVu) parts.push('deja vu');
   let noun = f.kind ? KIND_WORDS[f.kind] : f.serious ? 'blunders and missed wins' : 'mistakes';
   if (f.pattern)
     noun = `${noun} from one deja vu ${f.pattern.kind === 'positions' ? 'position' : 'pawn structure'}`;
@@ -112,5 +127,6 @@ export function describeFilter(f: MistakeFilter): string {
   if (f.phase) where.push(`in the ${f.phase}`);
   if (f.opening) where.push(`in the ${f.opening}`);
   if (f.gameId) where.push('from one game');
+  if (f.recent) where.push(`from your last ${f.recent} games`);
   return [...parts, noun, ...where].join(' ');
 }

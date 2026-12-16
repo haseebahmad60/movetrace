@@ -22,3 +22,6 @@ export * from './gamification';
 export * from './accuracy';
 export * from './opening';
 export * from './conversion';
+export * from './trends';
+export * from './opening-report';
+export * from './session';

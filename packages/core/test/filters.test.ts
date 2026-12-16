@@ -55,6 +55,12 @@ describe('matchesFilter', () => {
     expect(matchesFilter(base, { pattern: { kind: 'structures', key: 'black|sk' } }, ctx)).toBe(
       true,
     );
+    expect(matchesFilter(base, { recent: 20 }, { recentGameIds: new Set(['chesscom:1']) })).toBe(
+      true,
+    );
+    expect(matchesFilter(base, { recent: 20 }, { recentGameIds: new Set() })).toBe(false);
+    expect(matchesFilter(base, { dejaVu: true }, { isDejaVu: () => true })).toBe(true);
+    expect(matchesFilter(base, { dejaVu: true })).toBe(false);
     // Without the context the opening can't be known, so it doesn't match.
     expect(matchesFilter(base, { opening: 'Sicilian Defense' })).toBe(false);
   });
@@ -81,6 +87,8 @@ describe('filter in the address bar', () => {
       timePressure: true,
       opening: "King's Gambit",
       pattern: { kind: 'positions', key: 'white|x' },
+      recent: 20,
+      dejaVu: true,
     };
     expect(filterFromParams({ get: (k) => filterToParams(f)[k] ?? null })).toEqual(f);
   });
@@ -101,5 +109,8 @@ describe('describeFilter', () => {
     );
     expect(describeFilter({ timePressure: true, kind: 'blunder' })).toBe('time-pressure blunders');
     expect(describeFilter({ opening: 'Italian Game' })).toBe('mistakes in the Italian Game');
+    expect(describeFilter({ dejaVu: true, recent: 20 })).toBe(
+      'deja vu mistakes from your last 20 games',
+    );
   });
 });
