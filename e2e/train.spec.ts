@@ -46,13 +46,22 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
     }
   };
   for (let move = 0; move < 3; move++) {
-    await expect(puzzle).toHaveAttribute('data-status', 'solving');
     const fen = (await puzzle.getAttribute('data-fen'))!;
     await clickMove(fen, (await puzzle.getAttribute('data-best'))!);
-    await expect(puzzle).not.toHaveAttribute('data-status', /checking|replying/, {
-      timeout: 30_000,
-    });
-    if ((await puzzle.getAttribute('data-status')) === 'solved') break;
+    // Wait until the puzzle is over, or the engine has replied and it's our move again
+    // in a new position. Checking only "not checking" would race with React's re-render.
+    await expect
+      .poll(
+        async () => {
+          const status = await puzzle.getAttribute('data-status');
+          if (status === 'solved' || status === 'failed') return status;
+          const moved = (await puzzle.getAttribute('data-fen')) !== fen;
+          return status === 'solving' && moved ? 'next' : 'waiting';
+        },
+        { timeout: 30_000 },
+      )
+      .not.toBe('waiting');
+    if ((await puzzle.getAttribute('data-status')) !== 'solving') break;
   }
   await expect(main.getByText('Correct.')).toBeVisible();
 
