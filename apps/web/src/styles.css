@@ -1509,3 +1509,24 @@ label.check {
   justify-content: space-between;
   white-space: nowrap;
 }
+
+/* Logo in the header (D-054). */
+.logo.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.logo-mark {
+  display: block;
+  border-radius: 7px;
+}
+
+/* A problem with the whole app, above the page (D-054). */
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--gold-border);
+  background: var(--gold-soft);
+  border-radius: 8px;
+}

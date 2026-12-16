@@ -85,6 +85,8 @@ export function useGameReview(gameId: string): ReviewState {
     (async () => {
       const game = await db.games.get(gameId);
       if (!game) return setState({ status: 'missing' });
+      if (!pliesFromPgn(game.pgn).length)
+        return setState({ status: 'failed', message: 'This game has no moves to review.' });
       const saved = await db.gameReviews.get(gameId);
       if (saved && saved.depth === REVIEW_DEPTH)
         return setState({ status: 'ready', game, analysis: saved });

@@ -18,6 +18,8 @@ import { ReviewPage } from './pages/ReviewPage';
 import { AnalysisPage } from './pages/AnalysisPage';
 import { filterFromParams, filterToParams, isSessionId } from '@movetrace/core';
 import { db } from './db';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { useDbProblem } from './dbstatus';
 
 /** Navigation order follows the workflow: import, analyze (Games), review, train. */
 const LABELS: Record<Exclude<PageId, 'review' | 'analysis'>, string> = {
@@ -48,6 +50,7 @@ async function puzzlesDue(now = Date.now()) {
 export function App() {
   const { page, params } = useRoute();
   const run = useAnalysisRun();
+  const dbProblem = useDbProblem();
   const due = useLiveQuery(() => puzzlesDue(), []);
   /** On narrow screens the page list folds behind a Menu button. */
   const [menuOpen, setMenuOpen] = useState(false);
@@ -145,6 +148,7 @@ export function App() {
       </a>
       <header className="header">
         <button type="button" className="logo nav-link" onClick={() => go('overview')}>
+          <img src="/logo.svg" alt="" width={28} height={28} className="logo-mark" />
           Movetrace
         </button>
         <ProgressChip onOpen={() => go('progress')} />
@@ -193,7 +197,20 @@ export function App() {
         className={page === 'review' || page === 'analysis' ? 'main wide' : 'main'}
         tabIndex={-1}
       >
-        {content}
+        {dbProblem === 'blocked' && (
+          <p className="notice" role="alert">
+            Movetrace was updated. Close any other Movetrace tabs, then this one will load.
+          </p>
+        )}
+        {dbProblem && dbProblem !== 'blocked' && (
+          <div className="notice" role="alert">
+            <p>This browser&apos;s storage could not be opened: {dbProblem.failed}</p>
+            <button type="button" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          </div>
+        )}
+        <ErrorBoundary key={page}>{content}</ErrorBoundary>
       </main>
 
       <footer className="footer">
