@@ -299,6 +299,9 @@ The cards loaded their counts after the page rendered and pushed the board down,
 **Q: Puzzle moves sometimes did nothing on CI but always worked locally. What was it?**
 chessground caches the board's screen position and clears it only on scroll or resize. On CI's Linux fonts the header wrapped after the puzzle-count badge loaded, which pushed the board down without a scroll or resize, so clicks mapped to the wrong squares. Found by downloading the Playwright trace: the clicks hit the right pixels but nothing was selected. Fix: Board.tsx clears the cache on every press, in the capture phase. A test that shifts the board 90px failed before and passes after.
 
+**Q: After a release the site 'wasn't loading' for the owner, but worked in a fresh browser. What can cause that?**
+A new IndexedDB version (Dexie version 5 added a table). An older tab still open gets a versionchange event and its database closes, so every query in that tab fails; a new tab can also be blocked until the old one lets go. apps/web/src/dbstatus.ts now reloads old tabs on versionchange, tells the user when the upgrade is blocked, and shows open errors. An ErrorBoundary per page stops one page's error from blanking the whole app.
+
 ## What would you do differently
 
 **Q: If you started again, what would you change?**

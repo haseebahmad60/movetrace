@@ -329,3 +329,14 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 **Chose:** Following Haseeb's Chess.com screenshots, the review is now one stage: a big board in the center with the eval bar on its left and a player strip above and below (name, rating, accuracy), and a panel on the right. On the summary the panel has a compact table (each label with a round badge between the two players' counts, accuracy on top), the graph, key moments and a large "Start the review" button. In the move view it has the coach card, a large "Next" button, the move list with badges on notable moves, the graph and four large step buttons. Below 70rem wide the panel moves under the board. Our own colors and marks (no blue); no "Game Rating" estimate, since we have no model for one.
 **Why:** The earlier page put the board to one side and the summary above it, so the board was small and the page long.
 **Considered:** Keeping the summary as a separate page above the board (more scrolling, the board out of view).
+
+## D-054: The app never sits on a blank or endless loading screen; a logo
+
+**Chose:**
+
+- `dbstatus.ts` opens the local database at start. When a newer version of the app opens in another tab (new tables, like `gameReviews` in version 5), the old tab reloads itself instead of failing on a closed database. If the upgrade is blocked by an old tab, the page says to close other Movetrace tabs. If the database can't open at all, the page shows the reason and a Reload button.
+- Every page is wrapped in `ErrorBoundary`: an error while drawing one page shows "This page ran into a problem" with a Reload button, instead of a blank site.
+- A review of a game with no moves says so instead of crashing.
+- Logo: a cream knight on a green board square with a gold dotted trail of an L move (`apps/web/public/logo.svg`). Used in the header and as the favicon. No blue.
+  **Why:** Haseeb reported the site "isn't loading" right after the review update added database version 5. In a fresh browser every page loaded, so the likely causes were an old open tab or a page error, which used to leave every page waiting or blank.
+  **Considered:** A service worker that updates all tabs (more moving parts than this needs).
