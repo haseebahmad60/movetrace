@@ -206,6 +206,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **SQL injection**: An attack where user input is pasted into SQL text and changes what the query does.
 
+**Standard error**: How much an average would move if you measured a different sample of the same size. Used to tell a real change from chance.
+
 **State machine**: A fixed set of states and the allowed moves between them, like solving → checking → solved. Makes UI logic easy to check.
 
 **Stockfish**: The strongest open-source chess engine. We run a WASM build of it in the browser.
@@ -223,6 +225,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Timeout**: A limit on how long to wait for an answer. Every wait on a Stockfish worker has one, so a hung worker can't freeze the analysis.
 
 **Timing attack**: Guessing a secret by measuring how long a comparison takes (a normal string compare stops at the first wrong character). `timingSafeEqual` always takes the same time.
+
+**Training session**: A short set of puzzles with one purpose (for example, time pressure), ending with a summary and a suggestion.
 
 **Transaction (database)**: A group of writes that either all happen or none do. We save a game's evals and mistakes in one Dexie transaction.
 
@@ -245,6 +249,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Web Worker**: A background thread in the browser. Code in a worker can't touch the page, but it can run heavy work (like Stockfish) without freezing the UI. It talks to the page by sending messages.
 
 **Weighted random sample**: Picking n items at random where heavier items are more likely. We use Efraimidis and Spirakis: give each item the key random^(1/weight) and keep the n largest.
+
+**Welch's t-test**: A way to compare two averages when the groups can have different spreads. Movetrace uses its simple form: a difference beyond twice the standard error counts as real.
 
 **Win probability**: An engine evaluation turned into "chance to win" (0 to 100%). A drop from 60% to 30% matters a lot; a drop from +9 to +7 pawns doesn't. That's why we score mistakes this way and not in centipawns.
 

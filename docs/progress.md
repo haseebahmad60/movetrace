@@ -113,6 +113,15 @@ Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He al
 - Filters on the Mistakes page and "Practice these"; weak spots with sample sizes, cost, reliability and a practice button each (D-041).
 - Tests: core 192 (tactics, explain, filters, insights), API 51, web 20, e2e extended to the Mistakes page.
 
+### Phase 3: long-term improvement (done)
+
+- "Are you improving?" on Progress and one line on the Overview (D-042): last 10 vs previous 10 per time control, same engine depth only, verdict only beyond twice the standard error, sample sizes shown, two SVG charts, tactic trends.
+- Openings page (D-043): games, W/D/L, score, accuracy, errors, top missed tactics per opening and color; links to its mistakes, puzzles and deja vu.
+- Deja vu: "reached in N games, mistakes in M", the same wrong move found again, "Practice this position/structure"; opens filtered by opening from the Openings page.
+- Training sessions (D-044): six sessions with counts, at most 15 puzzles, summary and next suggestion. Spaced repetition unchanged.
+- Not done: opening trends over time and per-pattern progress over time (the sample per opening or pattern is usually too small for an honest trend).
+- Tests: core 206 (trends, opening report, sessions, pattern mistakes, new filter fields); e2e covers the trend card, Openings and a session summary.
+
 ## Next
 
 1. Once Render and Pages exist: set the variables from docs/learn/14-deployment.md, open the pages.dev address, and run through the demo steps in the README. Migration 0002 runs by itself on start.

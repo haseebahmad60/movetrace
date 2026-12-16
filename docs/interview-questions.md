@@ -66,6 +66,12 @@ Two conditions. Geometry: after the attacker's first move, a bishop, rook or que
 **Q: Why can a weakness that shows up 75% of the time rank below one at 40%?**
 Ranking multiplies the share by the average cost (win chance lost) and by min(1, examples / 15). Three of four is 75% but rests on four mistakes; thirty of seventy-five is 40% and much better evidence. Each line also shows its sample size and a reliability label. `rankScore` in `packages/core/src/insights.ts`.
 
+**Q: How do you decide whether a player is improving?**
+`compare` in packages/core/src/trends.ts. Last 10 games against the 10 before, one time control, one engine depth. 'Better' only if the difference is more than twice the standard error of the difference; below 10 games on either side it says 'not enough games'. This stops random swings from being reported as progress.
+
+**Q: Why do you only compare games analyzed at the same depth?**
+Accuracy comes from engine evaluations, and a deeper search finds more errors. Mixing depths would change the number without the player changing. `mainDepth` picks the most common depth and the report says how many games it left out.
+
 ## Database design and SQL
 
 **Q: Walk me through your schema.**
@@ -166,6 +172,9 @@ All requests go through one `PoliteFetcher`: a promise-chain queue so only one r
 **Q: How do you stop a crashed or hung Stockfish worker from freezing the analysis?**
 Every wait has a timeout (30 s to start, 60 s per position) and the worker's `onerror` rejects the waiting call. The engine then terminates its worker and rejects all later calls. The pool replaces it and retries the game once; a game that fails twice is marked failed with the reason. Finished games are already saved, so nothing is lost. `apps/web/src/engine/engine.ts`, `analyze.ts`, D-039.
 
+**Q: Why did you draw the charts by hand instead of using a chart library?**
+Two line charts with up to a few dozen points each. A library like Recharts adds over 100 kB to the bundle. The SVG is about 60 lines in components/Improvement.tsx and includes a hidden table for screen readers.
+
 ## Deployment and DevOps
 
 **Q: What does your CI pipeline do?**
@@ -218,6 +227,12 @@ The expensive part, replaying PGNs into positions, happens once and is cached in
 **Q: How did you decide which competitor features to copy?**
 I listed each feature we have, found which app does it best, and took what was cheap and clearly useful: Lichess Insights-style filters and Chessigma/Aimchess's conversion rate, both computable from data we already store. I left out what needs data we don't have (rating comparisons), or is out of scope (AI explanations). docs/competitor-review.md.
 
+**Q: How do training sessions work without new tables?**
+A session is a `MistakeFilter` plus a length, kept in the URL (`#/puzzles?session=time&time=pressure`). Attempts go through the existing `recordAttempt`, so spaced repetition, XP and sync are unchanged. The summary is computed in memory by `summarizeSession`. See packages/core/src/session.ts.
+
+**Q: Where do opening names come from, and why not your own table?**
+From the ECOUrl header Chess.com writes in each PGN (`openingFamily` in core). It matches what the player sees on Chess.com and nothing is guessed. Games without a name are left out, and the Openings page says how many.
+
 ## Gamification
 
 **Q: How did you design the gamification data?**
@@ -241,6 +256,9 @@ A session row can be deleted, which logs the user out everywhere at once. A JWT 
 
 **Q: Tell me about a bug you found.**
 During the 100-game benchmark the live "mistakes found" counter went down (3, then 1). The code was `progress.mistakes += await analyzeGame(...)` inside each of three parallel worker loops. JavaScript reads `progress.mistakes` before the `await`, so each loop added its result to a stale total and overwrote the others. It's a classic lost-update race, the same thing that happens with two database transactions doing read-modify-write. Fix: await first into a local variable, then add (`apps/web/src/engine/analyze.ts`). The saved mistakes were always correct; only the display was wrong.
+
+**Q: Why did the end-to-end test fail after adding the session cards?**
+The cards loaded their counts after the page rendered and pushed the board down, then off screen. Playwright clicked where the board had been. The fix was product-level too: the cards render at once with 'Counting...' and sit below the board, so the puzzle stays first and nothing moves.
 
 ## What would you do differently
 
