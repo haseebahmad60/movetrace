@@ -89,27 +89,49 @@ export function shuffledOrder<T extends Pick<Puzzle, 'gameId' | 'weight'>>(
 ): T[] {
   const left = [...puzzles];
   const out: T[] = [];
+  // Kept up to date as puzzles are picked, so each step is one pass over `left`
+  // (the first version recounted inside the loop and took minutes for 3,000 puzzles).
+  const leftInGame = new Map<string, number>();
+  for (const p of left) leftInGame.set(p.gameId, (leftInGame.get(p.gameId) ?? 0) + 1);
+  const lastSeen = new Map<string, number>();
+  const need = (p: T) => (leftInGame.get(p.gameId)! - 1) * (gap + 1) + 1;
   while (left.length) {
-    const recent = out.slice(-gap).map((p) => p.gameId);
-    let pool = left.filter((p) => !recent.includes(p.gameId));
-    const leftInGame = (g: string) => left.filter((p) => p.gameId === g).length;
-    const need = (p: T) => (leftInGame(p.gameId) - 1) * (gap + 1) + 1;
+    const recent = new Set(out.slice(-gap).map((p) => p.gameId));
+    let pool = left.filter((p) => !recent.has(p.gameId));
     const tight = pool.filter((p) => need(p) + (gap + 1) >= left.length);
     if (tight.length) {
-      const most = Math.max(...tight.map(need));
+      let most = 0;
+      for (const p of tight) most = Math.max(most, need(p));
       pool = tight.filter((p) => need(p) === most);
     }
     if (!pool.length) {
       // Every remaining game is recent. Pick from the one used furthest back.
-      const lastSeen = (g: string) => out.map((p) => p.gameId).lastIndexOf(g);
-      const oldest = Math.min(...left.map((p) => lastSeen(p.gameId)));
-      pool = left.filter((p) => lastSeen(p.gameId) === oldest);
+      const seen = (g: string) => lastSeen.get(g) ?? -1;
+      let oldest = Infinity;
+      for (const p of left) oldest = Math.min(oldest, seen(p.gameId));
+      pool = left.filter((p) => seen(p.gameId) === oldest);
     }
     const pick = weightedPick(pool, rng);
+    lastSeen.set(pick.gameId, out.length);
     out.push(pick);
+    leftInGame.set(pick.gameId, leftInGame.get(pick.gameId)! - 1);
     left.splice(left.indexOf(pick), 1);
   }
   return out;
+}
+
+/**
+ * A random sample of n items, heavier ones more likely (Efraimidis and Spirakis: each item
+ * gets the key u^(1/weight) and the n largest keys win). One pass and a sort, so it's fast
+ * for any size. Used to cut a big backlog of due puzzles down to one session.
+ */
+export function sampleWeighted<T extends { weight: number }>(items: T[], n: number, rng: Rng): T[] {
+  if (items.length <= n) return [...items];
+  return items
+    .map((item) => ({ item, key: Math.pow(rng(), 1 / Math.max(item.weight, 1)) }))
+    .sort((a, b) => b.key - a.key)
+    .slice(0, n)
+    .map((x) => x.item);
 }
 
 function weightedPick<T extends { weight: number }>(items: T[], rng: Rng): T {

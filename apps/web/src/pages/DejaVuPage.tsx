@@ -15,11 +15,13 @@ export interface DejaVuPageProps {
 export function DejaVuPage({ onPractice }: DejaVuPageProps) {
   const [tab, setTab] = useState<Tab>('positions');
   const [data, setData] = useState<Record<Tab, RepeatedPattern[]> | null>(null);
+  /** First visit with many games: how far the one-time replay has got. */
+  const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
   const [selected, setSelected] = useState<RepeatedPattern | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void loadDejaVu().then((d) => {
+    void loadDejaVu((done, total) => !cancelled && setReading({ done, total })).then((d) => {
       if (!cancelled)
         setData({ positions: d.positions.slice(0, 50), structures: d.structures.slice(0, 50) });
     });
@@ -53,7 +55,14 @@ export function DejaVuPage({ onPractice }: DejaVuPageProps) {
       </div>
 
       {!data ? (
-        <p className="muted">Looking through your games...</p>
+        <div className="muted" role="status">
+          <p>
+            Looking through your games
+            {reading ? `: ${reading.done} of ${reading.total}` : '...'}
+          </p>
+          {reading && <progress value={reading.done} max={reading.total} />}
+          <p className="small">This happens once. Next time the page opens straight away.</p>
+        </div>
       ) : !list.length ? (
         <div className="card">
           <p>Nothing repeats in 3 or more of your games yet.</p>

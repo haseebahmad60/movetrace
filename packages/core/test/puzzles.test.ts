@@ -3,6 +3,7 @@ import { winPercent } from '../src/eval';
 import {
   DEJA_VU_BOOST,
   groupedByGame,
+  sampleWeighted,
   keepsResult,
   markDejaVu,
   outcomeOf,
@@ -179,5 +180,41 @@ describe('markDejaVu', () => {
   it('does not change the input', () => {
     markDejaVu(list, () => true);
     expect(list[0]!.weight).toBe(30);
+  });
+});
+
+describe('shuffledOrder at scale', () => {
+  it('orders a 300-puzzle session from many games in well under a second', () => {
+    const many = Array.from({ length: 300 }, (_, i) => ({
+      gameId: `g${i % 150}`,
+      weight: 1 + (i % 7),
+    }));
+    let seed = 1;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const start = performance.now();
+    const out = shuffledOrder(many, rng);
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(out).toHaveLength(300);
+    for (let i = 1; i < out.length; i++) {
+      const recent = out.slice(Math.max(0, i - 10), i).map((p) => p.gameId);
+      expect(recent).not.toContain(out[i]!.gameId);
+    }
+  });
+});
+
+describe('sampleWeighted', () => {
+  const items = Array.from({ length: 1000 }, (_, i) => ({ id: i, weight: i < 10 ? 1000 : 1 }));
+  let seed = 7;
+  const rng = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+
+  it('returns everything when there are fewer items than asked for', () => {
+    expect(sampleWeighted(items.slice(0, 5), 10, rng)).toHaveLength(5);
+  });
+
+  it('returns n distinct items, favoring heavy ones', () => {
+    const out = sampleWeighted(items, 50, rng);
+    expect(out).toHaveLength(50);
+    expect(new Set(out.map((p) => p.id)).size).toBe(50);
+    expect(out.filter((p) => p.id < 10).length).toBeGreaterThanOrEqual(8);
   });
 });

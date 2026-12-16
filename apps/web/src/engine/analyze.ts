@@ -1,4 +1,10 @@
-import { findMistakes, pliesFromPgn, type Game, type PositionAnalysis } from '@movetrace/core';
+import {
+  findMistakes,
+  pliesFromPgn,
+  positionKey,
+  type Game,
+  type PositionAnalysis,
+} from '@movetrace/core';
 import { db, type StoredMistake } from '../db';
 import { queueSync } from '../sync';
 import { Engine } from './engine';
@@ -34,8 +40,11 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
   const ms = Math.round(performance.now() - start);
 
   // One transaction: either the game's evals and mistakes are all saved, or none are.
-  await db.transaction('rw', db.analyses, db.mistakes, db.syncQueue, async () => {
+  const tables = [db.analyses, db.mistakes, db.syncQueue, db.gameKeys];
+  await db.transaction('rw', tables, async () => {
     await db.analyses.put({ gameId: game.id, depth, positions, analyzedAt: Date.now(), ms });
+    // The position keys come free here, so deja vu never has to replay this game again.
+    await db.gameKeys.put({ gameId: game.id, keys: plies.map((p) => positionKey(p.fenBefore)) });
     await db.mistakes.where('gameId').equals(game.id).delete();
     await db.mistakes.bulkPut(mistakes);
     await queueSync('game', { gameId: game.id });

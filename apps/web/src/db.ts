@@ -33,6 +33,16 @@ export interface PuzzleAttempt {
   attemptedAt: number;
 }
 
+/**
+ * The position key (FEN without move counters) before every ply of a game.
+ * Replaying a PGN with chess.js is the slow part of deja vu (about 5 ms a game, so
+ * 10 seconds for 2,000 games), so each game is replayed once and the keys kept here.
+ */
+export interface GameKeys {
+  gameId: string;
+  keys: string[];
+}
+
 /** A small key-value store for user settings, such as the daily goal. */
 export interface Setting {
   key: string;
@@ -61,6 +71,7 @@ export const db = new Dexie('movetrace') as Dexie & {
   reviews: EntityTable<ReviewState, 'puzzleId'>;
   attempts: EntityTable<PuzzleAttempt, 'id'>;
   settings: EntityTable<Setting, 'key'>;
+  gameKeys: EntityTable<GameKeys, 'gameId'>;
 };
 
 db.version(1).stores({
@@ -79,3 +90,6 @@ db.version(2).stores({
 
 // Version 3 adds settings (the daily goal for gamification).
 db.version(3).stores({ settings: 'key' });
+
+// Version 4 caches each game's position keys, so deja vu and puzzles load fast.
+db.version(4).stores({ gameKeys: 'gameId' });

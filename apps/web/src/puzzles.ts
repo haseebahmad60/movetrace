@@ -4,6 +4,7 @@ import {
   keepsResult,
   markDejaVu,
   newReviewState,
+  sampleWeighted,
   puzzleFromMistake,
   review,
   shuffledOrder,
@@ -34,22 +35,30 @@ export async function loadPuzzleQueue(
   focus: PuzzleFocus | null = null,
   now = Date.now(),
 ): Promise<Puzzle[]> {
+  // Deja vu needs every game replayed once, which can take a while the first time with
+  // thousands of games. Puzzles don't wait for it: after half a second they load without
+  // the deja vu boost, and the boost applies next time (decision D-035). A focus on one
+  // pattern does need it, so that waits.
+  const dejaVuReady = loadDejaVu();
   const [mistakes, reviews, dejaVu] = await Promise.all([
     db.mistakes.toArray(),
     db.reviews.toArray(),
-    loadDejaVu(),
+    focus ? dejaVuReady : Promise.race([dejaVuReady, wait(500).then(() => null)]),
   ]);
   const byId = new Map(reviews.map((r) => [r.puzzleId, r]));
-  const repeated = new Set([...dejaVu.positions, ...dejaVu.structures].map((p) => p.key));
+  const colorOf = dejaVu?.colorOf ?? new Map();
+  const repeated = new Set(
+    dejaVu ? [...dejaVu.positions, ...dejaVu.structures].map((p) => p.key) : [],
+  );
   const keysOf = new Map(
     mistakes.map((m) => [
       m.id,
-      [mistakeKey(m, 'positions', dejaVu.colorOf), mistakeKey(m, 'structures', dejaVu.colorOf)],
+      [mistakeKey(m, 'positions', colorOf), mistakeKey(m, 'structures', colorOf)],
     ]),
   );
 
   const chosen = focus
-    ? mistakes.filter((m) => mistakeKey(m, focus.kind, dejaVu.colorOf) === focus.key)
+    ? mistakes.filter((m) => mistakeKey(m, focus.kind, colorOf) === focus.key)
     : mistakes.filter((m) => {
         const r = byId.get(m.id);
         return !r || (!r.retired && r.dueAt <= now);
@@ -57,8 +66,16 @@ export async function loadPuzzleQueue(
   const ready = markDejaVu(chosen.map(puzzleFromMistake), (id) =>
     (keysOf.get(id) ?? []).some((k) => k !== null && repeated.has(k)),
   );
-  return order === 'shuffled' ? shuffledOrder(ready, Math.random) : groupedByGame(ready);
+  // A big backlog (thousands of due puzzles) is cut to one session's worth, picked by
+  // weight, so serious mistakes still come first. The rest stay due for next time.
+  const session = sampleWeighted(ready, SESSION_SIZE, Math.random);
+  return order === 'shuffled' ? shuffledOrder(session, Math.random) : groupedByGame(session);
 }
+
+/** The most puzzles loaded at once. Nobody solves 300 in a sitting. */
+export const SESSION_SIZE = 300;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** One engine kept for checking answers and playing replies. Created on first use. */
 let engine: Engine | null = null;
