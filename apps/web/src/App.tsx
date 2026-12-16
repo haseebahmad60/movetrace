@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ProgressChip } from './components/ProgressChip';
 import { SyncChip } from './components/SyncStatus';
 import { minutesLeft, useAnalysisRun } from './engine/run';
@@ -47,6 +47,8 @@ export function App() {
   const { page, params } = useRoute();
   const run = useAnalysisRun();
   const due = useLiveQuery(() => puzzlesDue(), []);
+  /** On narrow screens the page list folds behind a Menu button. */
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Keyed on the query text: `params` is a new object on every render.
   const query = params.toString();
@@ -103,6 +105,16 @@ export function App() {
 
   return (
     <div className="page">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById('main')?.focus();
+        }}
+      >
+        Skip to content
+      </a>
       <header className="header">
         <button type="button" className="logo nav-link" onClick={() => go('overview')}>
           Movetrace
@@ -120,14 +132,26 @@ export function App() {
             {left !== null && ` · ${left} min left`}
           </button>
         )}
-        <nav className="nav">
+        <button
+          type="button"
+          className="menu-toggle secondary"
+          aria-expanded={menuOpen}
+          aria-controls="site-nav"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          {menuOpen ? 'Close menu' : 'Menu'}
+        </button>
+        <nav id="site-nav" className={menuOpen ? 'nav open' : 'nav'} aria-label="Pages">
           {(Object.keys(LABELS) as PageId[]).map((id) => (
             <button
               key={id}
               type="button"
               className={id === page ? 'nav-link active' : 'nav-link'}
               aria-current={id === page ? 'page' : undefined}
-              onClick={() => go(id)}
+              onClick={() => {
+                setMenuOpen(false);
+                go(id);
+              }}
             >
               {LABELS[id]}
               {id === 'puzzles' && due ? <span className="count">{due}</span> : null}
@@ -136,7 +160,9 @@ export function App() {
         </nav>
       </header>
 
-      <main className="main">{content}</main>
+      <main id="main" className="main" tabIndex={-1}>
+        {content}
+      </main>
 
       <footer className="footer">
         <span>

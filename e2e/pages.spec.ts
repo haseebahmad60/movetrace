@@ -39,3 +39,32 @@ test('a wrong password is refused', async ({ page }) => {
   await main.getByRole('button', { name: 'Log in' }).click();
   await expect(main.getByRole('status')).toHaveText(/wrong email or password/i);
 });
+
+test('dark theme, and a backup round trip with no data lost or overwritten', async ({ page }) => {
+  await page.goto('/#/settings');
+  const main = page.getByRole('main');
+  await main.getByTestId('theme').selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  const download = page.waitForEvent('download');
+  await main.getByRole('button', { name: 'Export a backup' }).click();
+  const file = await (await download).path();
+  const { readFileSync } = await import('node:fs');
+  const backup = JSON.parse(readFileSync(file, 'utf8'));
+  expect(backup.format).toBe('movetrace-backup');
+  expect(backup.version).toBe(1);
+
+  // A broken file is refused with a reason, and nothing changes.
+  await main.getByLabel('Import a backup').setInputFiles({
+    name: 'broken.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"format":"something else"}'),
+  });
+  await expect(main.getByTestId('backup')).toContainText('not a Movetrace backup');
+
+  // The real file shows what it would do before writing anything.
+  await main.getByLabel('Import a backup').setInputFiles(file);
+  await expect(main.getByTestId('import-plan')).toContainText('Nothing is written until');
+  await main.getByRole('button', { name: "Add what's new" }).click();
+  await expect(main.getByTestId('backup')).toContainText('Imported.');
+});

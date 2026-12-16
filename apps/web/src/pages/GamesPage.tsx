@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { BATCH, estimateMinutes } from '../components/NextStep';
 import { StatTiles } from '../components/StatTiles';
 import { DEFAULT_DEPTH, defaultPoolSize } from '../engine/analyze';
+import { ENGINE_NAME } from '../engine/engine';
 import { minutesLeft, startAnalysis, stopAnalysis, useAnalysisRun } from '../engine/run';
 import { go, hrefFor } from '../nav';
 import { loadOverview } from '../stats';
@@ -135,56 +136,64 @@ export function GamesPage() {
         )}
       </div>
 
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Type</th>
-            <th>Opponent</th>
-            <th>Result</th>
-            <th title="How close your moves were to Stockfish's, 0 to 100">Your accuracy</th>
-            <th>Blunders</th>
-            <th>Other errors</th>
-          </tr>
-        </thead>
-        <tbody>
-          {o.rows.slice(0, 300).map((r) => (
-            <tr key={r.game.id}>
-              <td>{new Date(r.game.playedAt).toLocaleDateString()}</td>
-              <td className="cap">{r.game.timeClass}</td>
-              <td>
-                <a href={r.game.url} target="_blank" rel="noreferrer">
-                  {r.game.opponent}
-                </a>
-              </td>
-              <td className={`result-${r.game.result} cap`}>{r.game.result}</td>
-              {r.accuracy === null ? (
-                <td className="muted" colSpan={3}>
-                  Not analyzed yet
-                </td>
-              ) : (
-                <>
-                  <td className={accuracyClass(r.accuracy)}>{r.accuracy}%</td>
-                  <td>
-                    {r.blunders ? (
-                      <a href={hrefFor('mistakes', { game: r.game.id })}>{r.blunders}</a>
-                    ) : (
-                      '0'
-                    )}
-                  </td>
-                  <td>
-                    {r.mistakes ? (
-                      <a href={hrefFor('mistakes', { game: r.game.id })}>{r.mistakes}</a>
-                    ) : (
-                      '0'
-                    )}
-                  </td>
-                </>
-              )}
+      <div className="table-scroll">
+        <table className="table">
+          <caption className="muted small table-caption">
+            Accuracy and errors come from {ENGINE_NAME} at depth {DEFAULT_DEPTH}, run in your
+            browser. Chess.com uses a different engine and formula, so its numbers will differ.
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Type</th>
+              <th scope="col">Opponent</th>
+              <th scope="col">Result</th>
+              <th scope="col" title="How close your moves were to Stockfish's, 0 to 100">
+                Your accuracy
+              </th>
+              <th scope="col">Blunders</th>
+              <th scope="col">Other errors</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {o.rows.slice(0, 300).map((r) => (
+              <tr key={r.game.id}>
+                <td>{new Date(r.game.playedAt).toLocaleDateString()}</td>
+                <td className="cap">{r.game.timeClass}</td>
+                <td>
+                  <a href={r.game.url} target="_blank" rel="noreferrer">
+                    {r.game.opponent}
+                  </a>
+                </td>
+                <td className={`result-${r.game.result} cap`}>{r.game.result}</td>
+                {r.accuracy === null ? (
+                  <td className="muted" colSpan={3}>
+                    Not analyzed yet
+                  </td>
+                ) : (
+                  <>
+                    <td className={accuracyClass(r.accuracy)}>{r.accuracy}%</td>
+                    <td>
+                      {r.blunders ? (
+                        <a href={hrefFor('mistakes', { game: r.game.id })}>{r.blunders}</a>
+                      ) : (
+                        '0'
+                      )}
+                    </td>
+                    <td>
+                      {r.mistakes ? (
+                        <a href={hrefFor('mistakes', { game: r.game.id })}>{r.mistakes}</a>
+                      ) : (
+                        '0'
+                      )}
+                    </td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {o.rows.length > 300 && (
         <p className="muted">Showing the newest 300 of {o.rows.length} games.</p>
       )}

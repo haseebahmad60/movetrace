@@ -266,34 +266,50 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
         </div>
       ) : (
         <div className="puzzle">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>As</th>
-                <th>Games</th>
-                <th>Won / drawn / lost</th>
-                <th>Score</th>
-                <th>Your mistakes here</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((p) => (
-                <tr
-                  key={p.key}
-                  className={selected?.key === p.key ? 'selected-row' : 'clickable-row'}
-                  onClick={() => setSelected(p)}
-                >
-                  <td>{p.color}</td>
-                  <td>{p.games}</td>
-                  <td>
-                    {p.record.wins} / {p.record.draws} / {p.record.losses}
-                  </td>
-                  <td className={p.scorePct < 40 ? 'result-loss' : ''}>{p.scorePct}%</td>
-                  <td>{p.mistakes || ''}</td>
+          <div className="table-scroll dejavu-table">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">As</th>
+                  <th scope="col">Games</th>
+                  <th scope="col">Won / drawn / lost</th>
+                  <th scope="col">Score</th>
+                  <th scope="col">Your mistakes here</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {list.map((p) => (
+                  <tr
+                    key={p.key}
+                    className={selected?.key === p.key ? 'selected-row' : 'clickable-row'}
+                    onClick={() => setSelected(p)}
+                  >
+                    <td>
+                      {/* The button makes the row reachable by keyboard and screen readers. */}
+                      <button
+                        type="button"
+                        className="row-button"
+                        aria-pressed={selected?.key === p.key}
+                        aria-label={`Show this ${where} as ${p.color}, seen in ${games(p.games)}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelected(p);
+                        }}
+                      >
+                        {p.color}
+                      </button>
+                    </td>
+                    <td>{p.games}</td>
+                    <td>
+                      {p.record.wins} / {p.record.draws} / {p.record.losses}
+                    </td>
+                    <td className={p.scorePct < 40 ? 'result-loss' : ''}>{p.scorePct}%</td>
+                    <td>{p.mistakes || ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {selected && (
             <div className="puzzle-side">
               <Board fen={selected.exampleFen} orientation={selected.color} />

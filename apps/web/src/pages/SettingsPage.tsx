@@ -8,7 +8,9 @@ import { engineCores, setEngineCores } from '../engine/run';
 import { BUY_ME_A_COFFEE_URL } from '../links';
 import { go } from '../nav';
 import { dailyGoal, setDailyGoal } from '../progress';
+import { BackupCard, DataLocation } from '../components/Backup';
 import { SyncDetails } from '../components/SyncStatus';
+import { setTheme, themeChoice, type ThemeChoice } from '../theme';
 import { pullState, setSignedIn, syncNow } from '../sync';
 
 const GOOGLE_ERRORS: Record<string, string> = {
@@ -30,6 +32,7 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
   const [next, setNext] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [theme, setThemeState] = useState<ThemeChoice>(themeChoice);
   const goal = useLiveQuery(() => dailyGoal(), []);
   const cores = useLiveQuery(() => engineCores(), []);
   const maxCores = Math.max(1, navigator.hardwareConcurrency || 2);
@@ -278,7 +281,28 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
         </span>
       </label>
 
+      <h2>Appearance</h2>
+      <label className="card form">
+        Theme
+        <select
+          value={theme}
+          onChange={(e) => {
+            const t = e.target.value as ThemeChoice;
+            setTheme(t);
+            setThemeState(t);
+          }}
+          data-testid="theme"
+        >
+          <option value="system">Same as my device</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+        <span className="muted">Saved in this browser only.</span>
+      </label>
+
       <h2>Your data</h2>
+      <DataLocation signedIn={!!user} />
+      <BackupCard />
       <div className="card">
         <p>
           Your Chess.com usernames are on the <a href="#/import">Import page</a>, where you can add

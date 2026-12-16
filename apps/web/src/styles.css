@@ -12,6 +12,20 @@
   --accent-strong: #234f3b;
   --danger: #b3412f;
   --warning: #b7791f;
+  /* Text on an accent background. */
+  --on-accent: #ffffff;
+  /* Soft fills for chips, badges and hover states. */
+  --accent-soft: #eef3ec;
+  --accent-soft-border: #cfdcc9;
+  --gold-soft: #fbf3df;
+  --gold-badge: #f3e6c8;
+  --gold-text: #7a4f12;
+  --gold-border: #e8d3a2;
+  --gold-strong-border: #d9b96a;
+  --danger-soft: #f7e6e2;
+  --danger-soft-border: #efc4ba;
+  --heat-1: #b9d3b0;
+  --heat-2: #6fa077;
 
   color-scheme: light;
   font-family:
@@ -22,6 +36,37 @@
     sans-serif;
   color: var(--text);
   background: var(--bg);
+}
+
+/*
+  Dark theme (decision D-046): warm charcoal with the same green accent, lightened so it
+  reads on a dark background. Still no blue. Chosen in Settings; "System" follows the
+  operating system.
+*/
+:root[data-theme='dark'] {
+  --bg: #1b1916;
+  --surface: #25221e;
+  --text: #ece6dc;
+  --muted: #a8a093;
+  --border: #3b372f;
+  --accent: #6fb08a;
+  --accent-strong: #8fc7a4;
+  --danger: #e57a63;
+  --warning: #dcaa4c;
+  --on-accent: #12201a;
+  --accent-soft: #23352b;
+  --accent-soft-border: #35503f;
+  --gold-soft: #3a2f1c;
+  --gold-badge: #4a3a1e;
+  --gold-text: #f0cf8a;
+  --gold-border: #6b5428;
+  --gold-strong-border: #8a6c32;
+  --danger-soft: #3d2420;
+  --danger-soft-border: #6e3a30;
+  --heat-1: #35503f;
+  --heat-2: #4f8463;
+
+  color-scheme: dark;
 }
 
 * {
@@ -120,7 +165,7 @@ button {
   border-radius: 6px;
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   cursor: pointer;
 }
 
@@ -300,8 +345,8 @@ select {
   margin-left: 0.5rem;
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
-  background: #f3e6c8;
-  color: #7a4f12;
+  background: var(--gold-badge);
+  color: var(--gold-text);
   font-size: 0.8rem;
   font-weight: 600;
 }
@@ -309,9 +354,9 @@ select {
 .chip {
   margin-right: auto;
   margin-left: 1rem;
-  background: #eef3ec;
+  background: var(--accent-soft);
   color: var(--accent-strong);
-  border: 1px solid #cfdcc9;
+  border: 1px solid var(--accent-soft-border);
   border-radius: 999px;
   font-size: 0.85rem;
   padding: 0.25rem 0.75rem;
@@ -375,11 +420,11 @@ select {
 }
 
 .day-1 {
-  background: #b9d3b0;
+  background: var(--heat-1);
 }
 
 .day-2 {
-  background: #6fa077;
+  background: var(--heat-2);
 }
 
 .day-3 {
@@ -405,8 +450,8 @@ select {
 }
 
 .achievement.earned {
-  border: 1px solid #d9b96a;
-  background: #fbf3df;
+  border: 1px solid var(--gold-strong-border);
+  background: var(--gold-soft);
   color: var(--text);
 }
 
@@ -416,7 +461,7 @@ button.secondary {
 }
 
 button.secondary:hover:not(:disabled) {
-  background: #eef3ec;
+  background: var(--accent-soft);
 }
 
 .logo.nav-link {
@@ -427,9 +472,9 @@ button.secondary:hover:not(:disabled) {
 .chip-busy {
   margin-left: 0.5rem;
   margin-right: 0;
-  background: #fbf3df;
-  color: #7a4f12;
-  border-color: #e8d3a2;
+  background: var(--gold-soft);
+  color: var(--gold-text);
+  border-color: var(--gold-border);
 }
 
 .chip-busy + .nav {
@@ -443,7 +488,7 @@ button.secondary:hover:not(:disabled) {
   padding: 0 0.35rem;
   border-radius: 999px;
   background: var(--warning);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 0.75rem;
   font-weight: 600;
   text-align: center;
@@ -535,7 +580,7 @@ a.button {
 }
 
 a.button:hover {
-  background: #eef3ec;
+  background: var(--accent-soft);
 }
 
 .divider {
@@ -548,7 +593,7 @@ button.danger {
 }
 
 button.danger:hover:not(:disabled) {
-  background: #f7e6e2;
+  background: var(--danger-soft);
 }
 
 p.error {
@@ -579,9 +624,9 @@ p.error {
 }
 
 .chip-warn {
-  background: #fbeae6;
+  background: var(--danger-soft);
   color: var(--danger);
-  border-color: #efc4ba;
+  border-color: var(--danger-soft-border);
 }
 
 .failures {
@@ -681,7 +726,7 @@ label.check {
 .tab.active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .move-list {
@@ -822,4 +867,136 @@ label.check {
 
 .links {
   padding-left: 1.2rem;
+}
+
+/* Phase 4: backup import, file picker. */
+.file-button {
+  display: inline-block;
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  color: var(--accent-strong);
+  cursor: pointer;
+}
+
+.file-button:hover {
+  background: var(--accent-soft);
+}
+
+.file-button:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.file-button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.import-plan {
+  margin-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+/* Phase 4: skip link, menu on narrow screens, touch targets (decision D-047). */
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -3rem;
+  padding: 0.5rem 0.9rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  z-index: 10;
+}
+
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+.main:focus {
+  outline: none;
+}
+
+.menu-toggle {
+  display: none;
+}
+
+.table-caption {
+  caption-side: bottom;
+  text-align: left;
+  padding-top: 0.5rem;
+}
+
+.dejavu-table {
+  flex: 1;
+  min-width: 16rem;
+}
+
+@media (max-width: 76rem) {
+  .header {
+    padding: 0.75rem 1rem;
+  }
+
+  .menu-toggle {
+    display: inline-block;
+    margin-left: auto;
+  }
+
+  /* The chips sit next to the logo; the menu button goes to the right. */
+  .chip {
+    margin-right: 0;
+    margin-left: 0.5rem;
+  }
+
+  .nav {
+    display: none;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
+  }
+
+  .nav.open {
+    display: flex;
+  }
+
+  .nav .nav-link {
+    text-align: left;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .main {
+    padding: 1.5rem 1rem;
+  }
+}
+
+@media (max-width: 30rem) {
+  .chip {
+    font-size: 0.75rem;
+    padding: 0.2rem 0.55rem;
+  }
+
+  h1 {
+    font-size: 1.6rem;
+  }
+}
+
+/* Fingers need bigger targets than mouse pointers (WCAG 2.5.8 asks for 24px; 44px is
+   the usual touch guideline). */
+@media (pointer: coarse) {
+  button,
+  select,
+  .file-button {
+    min-height: 44px;
+  }
+
+  .move {
+    min-height: 40px;
+    min-width: 40px;
+  }
 }
