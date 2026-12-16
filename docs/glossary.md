@@ -28,7 +28,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **CI (continuous integration)**: Running the checks (lint, tests, build) automatically on every push, on a clean machine. Ours is GitHub Actions.
 
-**Cold start**: The wait when a sleeping server has to start before answering. Render's free plan sleeps after about 15 idle minutes, so the first request after that takes 30 to 60 seconds.
+**Client id**: The id a row has in the browser's queue, sent with the item so the server can say which rows it stored.
+
+**Cold start**: The wait when a sleeping server has to start before answering. On Vercel, a function instance that hasn't run for a while needs a second or two to start.
 
 **Composite primary key**: A primary key made of two or more columns together, like (mistake_id, tag_id) in `mistake_tags`.
 
@@ -45,6 +47,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **CSRF (cross-site request forgery)**: An attack where another website makes your browser send a request to our API, and the browser attaches your login cookie automatically. Defended with SameSite cookies and checks on the request origin.
 
 **Cubic time (O(n³))**: Work that grows with the cube of the input. 10 times more puzzles means 1,000 times slower. The old puzzle shuffle was like this.
+
+**Debounce**: Waiting until changes stop for a moment before acting. Auto-sync waits 8 seconds after the last change, so a run of puzzles becomes one request instead of twenty.
 
 **Dependency injection**: Passing a function's helpers (like `fetch` or a clock) in as parameters instead of hard-coding them, so tests can pass fakes. See `PoliteFetcher`.
 
@@ -65,6 +69,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Environment variable**: A setting given to a program from outside, like `DATABASE_URL`. Keeps secrets and per-environment values out of the code.
 
 **ESLint**: A tool that reads code and reports likely bugs and bad patterns without running it.
+
+**Exponential backoff**: Waiting longer after each failure before retrying: 30 seconds, 1 minute, 2 minutes, up to 10. It keeps a broken server or network from being hammered.
 
 **FEN (Forsyth-Edwards Notation)**: One line of text that describes a chess position: piece placement, side to move, castling rights, en passant square, halfmove clock, fullmove number.
 
@@ -90,7 +96,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Headless browser**: A real browser running without a window, controlled by a script. Playwright uses one for tests and our benchmark.
 
-**Health check**: A cheap endpoint (`/health`) a host calls to see if the server is alive. Render only sends traffic once it answers.
+**Health check**: A cheap endpoint (`/health`) a host or a test calls to see if the server is alive. CI's Docker job checks it.
 
 **Heuristic**: A simple rule of thumb that is right most of the time but not always. Our motif detectors are heuristics.
 
@@ -142,6 +148,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Parameterized query**: SQL where user values are sent separately from the query text ($1, $2), so they can never change the query. Prevents SQL injection.
 
+**Partial failure**: When some items of a batch succeed and others don't. The server lists the saved and skipped ids, so the client deletes exactly the saved ones.
+
 **PGlite**: PostgreSQL compiled to WASM. It runs inside a Node process, so tests get a real Postgres without installing a server.
 
 **PGN (Portable Game Notation)**: The standard text format for a whole chess game: headers (players, date, result) and the moves.
@@ -174,6 +182,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **SHA-256**: A fast hash function. Fine for long random tokens, wrong for passwords (too fast to slow down guessing).
 
+**Single-flight**: Making sure only one copy of an operation runs at a time; callers that arrive meanwhile share its result. `syncNow` is single-flight so two syncs never send the same rows at once.
+
 **SM-2**: The spaced repetition algorithm behind Anki. Each item has an interval and an "ease"; success multiplies the interval, failure resets it.
 
 **Spaced repetition**: Reviewing something just before you'd forget it. Each success pushes the next review further away; a failure brings it back soon.
@@ -194,6 +204,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Time zone offset**: Minutes between UTC and local time. JavaScript's `getTimezoneOffset()` returns UTC minus local, so -300 for Pakistan (UTC+5).
 
+**Timeout**: A limit on how long to wait for an answer. Every wait on a Stockfish worker has one, so a hung worker can't freeze the analysis.
+
 **Timing attack**: Guessing a secret by measuring how long a comparison takes (a normal string compare stops at the first wrong character). `timingSafeEqual` always takes the same time.
 
 **Transaction (database)**: A group of writes that either all happen or none do. We save a game's evals and mistakes in one Dexie transaction.
@@ -211,6 +223,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Vitest**: The test runner for core and the API. Same API as Jest, but built on Vite.
 
 **WASM (WebAssembly)**: A compact binary format browsers can run at close to native speed. Stockfish's C++ code is compiled to WASM so it runs in the browser.
+
+**Web Locks API**: A browser API (`navigator.locks`) that lets code in several tabs of the same site take turns. Sync holds the lock `movetrace-sync` while it runs.
 
 **Web Worker**: A background thread in the browser. Code in a worker can't touch the page, but it can run heavy work (like Stockfish) without freezing the UI. It talks to the page by sending messages.
 

@@ -10,8 +10,8 @@ Everything is saved in the browser first. When you're logged in, the app sends y
 2. **Send.** `syncNow()` in `apps/web/src/sync.ts` reads the queue:
    - Games first, grouped by Chess.com account, 100 per request, each with its mistakes: `POST /api/sync/games`.
    - Then reviews and attempts, 500 per request: `POST /api/sync/progress`.
-   - Items are deleted from the queue only after the server answered OK. If the network fails halfway, the rest stays queued for next time.
-3. **Server side** (`apps/api/src/routes/sync.ts`): validate with Zod, then upsert everything in one transaction. Puzzle ids from the browser look like `chesscom:<game id>:<ply>`; the server turns them into its own mistake ids with a join that also checks ownership. Unknown ids are skipped and counted.
+   - Items are deleted from the queue only after the server confirmed them by id. If the network fails halfway, the rest stays queued for next time. Since Dec 2026 sync also runs by itself; see note 20 for the details.
+3. **Server side** (`apps/api/src/routes/sync.ts`): validate with Zod, then upsert everything in one transaction. Puzzle ids from the browser look like `chesscom:<game id>:<ply>`; the server turns them into its own mistake ids with a join that also checks ownership. Unknown ids are skipped, and their client ids come back in `skippedIds` so the browser keeps them.
 4. **Pull.** After login, `pullState()` calls `GET /api/sync/state` and fills in accounts, mistakes and reviews that this browser doesn't have. Local data wins where both exist.
 5. **Same-site API.** The browser calls `/api/...` on its own address; Vite (dev) or a Cloudflare Pages Function (production) forwards it to the API. See decision D-018.
 

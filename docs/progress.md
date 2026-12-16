@@ -91,6 +91,19 @@ Haseeb's second round of feedback:
 - Privacy page at /privacy.html (Google needs one).
 - Next recommended: one-click "import new games", a clock report, an opening report, drilling a deja vu pattern as a set.
 
+## Improvement brief (Dec 16, evening)
+
+Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He allowed pushing to GitHub after tests pass, one phase at a time.
+
+### Phase 1: reliability (done)
+
+- Sync data loss fixed (D-038): the client deleted whole batches even when the server skipped items. Now the server returns `savedIds`/`skippedIds`, skipped rows stay, their game is queued and retried, the newest review wins, duplicates are sent once.
+- Automatic sync: debounced 8 s after a change, on reconnect, on tab hide, when leaving Puzzles; single flight plus a Web Lock across tabs; backoff on errors; header chip and Settings details (pending, last sync, error). Manual Sync now stays.
+- Stockfish reliability (D-039): timeouts on start and per position, worker error handlers, replace and retry once, per-game failure reasons on the Games page, Stop ends at once. The puzzle checker recovers too.
+- Engine lines: the analysis now keeps the principal variation (8 moves); new mistakes store the best line and the refutation.
+- Web unit tests (new): 20 tests with fake-indexeddb and a fake worker. API: 4 new sync tests.
+- Docs: README and others said Render; they now say Vercel. Learn note 20.
+
 ## Next
 
 1. Once Render and Pages exist: set the variables from docs/learn/14-deployment.md, open the pages.dev address, and run through the demo steps in the README. Migration 0002 runs by itself on start.

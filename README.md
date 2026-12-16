@@ -4,7 +4,7 @@
 
 A chess training web app. It imports your Chess.com games, analyzes them with Stockfish in your browser, finds your blunders, mistakes and missed wins, and trains you on the mistakes you keep repeating. Its "deja vu" view shows the positions and pawn structures you reach again and again, and how you score in them.
 
-Status: MVP feature complete. See [docs/progress.md](docs/progress.md).
+Status: live at https://movetrace-54w.pages.dev. See [docs/progress.md](docs/progress.md) for what's done and what's next.
 
 ## What it does
 
@@ -14,7 +14,7 @@ Status: MVP feature complete. See [docs/progress.md](docs/progress.md).
 4. **Puzzles** are made from your own mistakes, weighted by how bad they were. Shuffled (never two from the same game within 10 puzzles) or grouped by game. Puzzles from winning positions continue for up to 3 moves, with the engine replying. Mistakes in positions you keep reaching come up twice as often. Spaced repetition brings each one back after 1 day, 3 days, then longer, and retires it after 4 solves in a row. Any move that keeps the result is accepted, not only the engine's first choice.
 5. **Deja vu** lists positions and pawn structures you have reached in 3 or more games, with your score in them.
 6. **Progress**: XP for every puzzle, levels, a daily goal with a streak, and 13 achievements. All of it is computed from your puzzle history.
-7. **Accounts** are optional. With one, your mistakes and puzzle progress sync to the server and come back on another device. Every puzzle attempt is logged.
+7. **Accounts** are optional. With one, your mistakes and puzzle progress sync to the server by themselves, a few seconds after each change and again when you come back online, and come back on another device. A sync item leaves the browser's queue only after the server confirms it stored it. Every puzzle attempt is logged.
 
 ## Architecture
 
@@ -35,8 +35,8 @@ flowchart LR
     Static[static files<br/>+ COOP/COEP headers]
     Fn[Pages Function<br/>/api proxy]
   end
-  subgraph Render
-    API[Fastify API<br/>auth, sync, stats]
+  subgraph Vercel
+    API[Fastify API<br/>one function<br/>auth, sync, stats]
   end
   PG[(Neon<br/>PostgreSQL)]
   UI -- games JSON --> CC
@@ -51,13 +51,13 @@ The heavy work (engine analysis) runs in the browser, so the server stays small 
 - `packages/core`: pure TypeScript chess logic with no browser or server code, used by both apps. Most unit tests live here.
 - `apps/web`: React + Vite. Stockfish runs in Web Workers. Data lives in IndexedDB first and syncs through a queue (offline first).
 - `apps/api`: Fastify + Zod + Drizzle on PostgreSQL. Session cookies (httpOnly, SameSite=Lax), argon2 password hashes, an Origin check against CSRF, rate limits.
-- `apps/web/functions`: a Cloudflare Pages Function that forwards `/api/*` to Render, so the browser only ever talks to one site and the session cookie stays first-party.
+- `apps/web/functions`: a Cloudflare Pages Function that forwards `/api/*` to the API on Vercel, so the browser only ever talks to one site and the session cookie stays first-party.
 
 Every design choice and the alternatives are in [docs/decisions.md](docs/decisions.md).
 
 ## Try the demo
 
-Live: _the pages.dev address goes here once deployed_ (see [docs/progress.md](docs/progress.md)).
+Live: https://movetrace-54w.pages.dev
 
 1. On **Import**, type a Chess.com username (try `haseebatchess`), keep "rapid" ticked and click Import.
 2. On **Games**, set "Games to analyze" to 10 and click Analyze. Each game takes 10 to 30 seconds, depending on your CPU. The page stays usable.
@@ -92,8 +92,10 @@ The end-to-end tests build the web app, start the API on an in-memory database, 
 ## Deploying
 
 - **Database**: Neon. Copy the connection string.
-- **API**: Render, from `render.yaml`. Set `DATABASE_URL`, `ALLOWED_ORIGINS` (the pages.dev address) and `PROXY_SECRET`. Migrations run when the server starts.
-- **Web**: Cloudflare Pages. Root directory `apps/web`, build command `pnpm build`, output `dist`. Variables: `NODE_VERSION=24`, `API_ORIGIN` (the Render address) and `PROXY_SECRET` (the same value as on Render).
+- **API**: Vercel, as one function (decision D-031). Root directory `apps/api`; `apps/api/vercel.json` sets the build. Set `DATABASE_URL`, `ALLOWED_ORIGINS` (the pages.dev address) and `PROXY_SECRET`, plus the three `GOOGLE_*` variables for Google sign-in. Migrations run when a new instance starts. `render.yaml` and the Dockerfile are kept for running the API as a normal server (Render, Docker), but the live API is on Vercel.
+- **Web**: Cloudflare Pages. Root directory `apps/web`, build command `pnpm build`, output `dist`. Variables: `NODE_VERSION=24`, `API_ORIGIN` (the Vercel address) and `PROXY_SECRET` (the same value as on the API).
+
+Both deploy from GitHub: a push to `main` redeploys the web app and the API.
 
 Step by step, with the reasons, in [docs/learn/14-deployment.md](docs/learn/14-deployment.md).
 

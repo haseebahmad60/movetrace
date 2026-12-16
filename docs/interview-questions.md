@@ -22,6 +22,9 @@ Engine analysis is the expensive part: about 8,000 positions per 100 games. On a
 **Q: Why put the classifier in a shared package?**
 It's pure logic with no browser or Node dependencies, so the same code can run in the web app now, in the API if we ever re-check results, and in a React Native app later. It also makes it the easiest part to test: 80+ unit tests run in about a second.
 
+**Q: How does automatic sync avoid sending the same thing twice at once?**
+Single flight: `syncNow()` keeps the running promise; a caller that arrives meanwhile waits and then shares one follow-up run. Across tabs, the Web Locks API (`navigator.locks.request('movetrace-sync', ...)`) makes them take turns. And the server is idempotent anyway: attempts have a unique index, reviews upsert.
+
 ## Algorithms and chess logic
 
 **Q: How do you decide a move was a blunder?**
@@ -82,6 +85,12 @@ Zod schemas per route (`parseBody` in `apps/api/src/validate.ts`). On failure: 4
 **Q: How do you make sync safe to retry?**
 Every write is an upsert on a unique key, or an insert that ignores duplicates, inside one transaction. So the same request twice leaves the database the same as once (idempotent). The client deletes queue items only after a 200. See `apps/api/src/routes/sync.ts` and `apps/web/src/sync.ts`.
 
+**Q: How does the sync API handle a batch where some items can't be saved?**
+The client sends its own row id (`clientId`) with each item. The server stores what it can in one transaction and answers `savedIds` and `skippedIds`. The client deletes exactly the saved rows and keeps the rest. Before this fix the client deleted the whole batch even when items were skipped, so progress was lost. `apps/api/src/routes/sync.ts`, `apps/web/src/sync.ts` (`sendProgress`), decision D-038.
+
+**Q: Two devices sync the same puzzle's review in the wrong order. Which one wins?**
+The newer one. Each review carries the time it changed (`updatedAt`), and the upsert has `setWhere updated_at <= new`, so an older state can't overwrite a newer one. It uses the devices' clocks, which is good enough for a personal app; a vector clock or server-assigned versions would be the stricter answer.
+
 ## Auth and security
 
 **Q: How do you store passwords?**
@@ -100,7 +109,7 @@ Every query on user data filters by the session's user id through a join to `che
 Login returns the same 401 message for unknown email and wrong password, and for an unknown email still runs argon2 against a dummy hash so the response time is the same.
 
 **Q: Why does the browser call the API through the web app's own address?**
-Different sites would make the session cookie third-party: Safari blocks those, and it would need `SameSite=None`. A Cloudflare Pages Function forwards `/api/*` to Render, so the cookie is first-party. Decision D-018.
+Different sites would make the session cookie third-party: Safari blocks those, and it would need `SameSite=None`. A Cloudflare Pages Function forwards `/api/*` to the API (on Vercel since D-031), so the cookie is first-party. Decision D-018.
 
 ## Testing
 
@@ -122,6 +131,12 @@ One long test walks the main flow: import, analyze with real Stockfish, solve a 
 **Q: How do you test a puzzle answer by clicking a board?**
 chessground accepts click-from, click-to. The test takes the board's bounding box, divides it into 8 by 8 squares, flips the coordinates when the board is shown from Black's side, and clicks the centers of the two squares from the UCI move.
 
+**Q: How do you test browser code that uses IndexedDB and fetch?**
+`fake-indexeddb` gives Dexie an in-memory IndexedDB in Node, and `vi.stubGlobal('fetch', ...)` swaps in a fake server with the same rules as the real route. So the real `syncNow` runs, and tests check what is left in the queue after partial failures, network errors, duplicates and concurrent calls. `apps/web/test/sync.test.ts`.
+
+**Q: How do you test that a crashed Web Worker doesn't hang the app?**
+The engine takes a worker factory, so tests pass a fake worker that answers UCI commands, stays silent, hangs on `go`, or fires `onerror`. With short timeouts the tests check that every promise settles, a new engine is started, and the game is retried or marked failed. `apps/web/test/engine.test.ts`.
+
 ## Performance
 
 **Q: How do you keep the UI responsive during analysis?**
@@ -132,6 +147,9 @@ Measured first: depth 14 costs about 200 ms per position on one core. 100 rapid 
 
 **Q: How does the import respect Chess.com's rate limits?**
 All requests go through one `PoliteFetcher`: a promise-chain queue so only one request is in flight, a minimum gap of 250 ms, and exponential backoff on 429 and 5xx. `packages/core/src/rate-limit.ts`.
+
+**Q: How do you stop a crashed or hung Stockfish worker from freezing the analysis?**
+Every wait has a timeout (30 s to start, 60 s per position) and the worker's `onerror` rejects the waiting call. The engine then terminates its worker and rejects all later calls. The pool replaces it and retries the game once; a game that fails twice is marked failed with the reason. Finished games are already saved, so nothing is lost. `apps/web/src/engine/engine.ts`, `analyze.ts`, D-039.
 
 ## Deployment and DevOps
 
@@ -145,10 +163,10 @@ It makes the install fail if `package.json` and `pnpm-lock.yaml` disagree. So CI
 Multi-threaded Stockfish uses `SharedArrayBuffer`, which browsers only allow on "cross-origin isolated" pages, to defend against Spectre-style timing attacks. Those two headers turn isolation on. They're set in `apps/web/public/_headers` for Cloudflare Pages and in `apps/web/vite.config.ts` for the dev server.
 
 **Q: How is the app deployed?**
-Three free services. Cloudflare Pages serves the static app with COOP/COEP headers and runs a Pages Function that forwards `/api/*` to the API. Render runs the Fastify API, which runs migrations on start. Neon hosts Postgres. See `render.yaml`, `apps/web/functions/api/[[path]].ts` and docs/learn/14-deployment.md.
+Three free services. Cloudflare Pages serves the static app with COOP/COEP headers and runs a Pages Function that forwards `/api/*` to the API. Vercel runs the Fastify API as one function, which runs migrations when an instance starts (D-031; it was Render until Render asked for a card). Neon hosts Postgres. See `apps/api/vercel.json`, `apps/api/src/vercel.ts`, `apps/web/functions/api/[[path]].ts` and docs/learn/14-deployment.md.
 
 **Q: Your API sits behind a proxy. What broke, and how did you fix it?**
-Rate limits are per IP, but behind the Pages proxy every request comes from a Cloudflare address, so all users would share one limit of 10 logins a minute. The proxy now sends the real IP in `x-client-ip` with a shared secret header. The API believes `x-client-ip` only when the secret matches, compared with `timingSafeEqual` so the secret can't be guessed by timing. Plain `X-Forwarded-For` was rejected because anyone calling Render directly can forge it. `clientIp` in `apps/api/src/app.ts`, decision D-024.
+Rate limits are per IP, but behind the Pages proxy every request comes from a Cloudflare address, so all users would share one limit of 10 logins a minute. The proxy now sends the real IP in `x-client-ip` with a shared secret header. The API believes `x-client-ip` only when the secret matches, compared with `timingSafeEqual` so the secret can't be guessed by timing. Plain `X-Forwarded-For` was rejected because anyone calling the API directly can forge it. `clientIp` in `apps/api/src/app.ts`, decision D-024.
 
 **Q: Explain your Dockerfile.**
 A shared base copies only the `package.json` files and the lockfile, so Docker can cache the install layers until dependencies change. One stage installs production dependencies, another installs everything and builds with tsup. The final stage copies production `node_modules`, the bundle and the migrations, and runs as the `node` user, not root. CI builds the image and calls `/health` on it. `apps/api/Dockerfile`, decision D-025.
@@ -157,7 +175,7 @@ A shared base copies only the `package.json` files and the lockfile, so Docker c
 Drizzle generates a numbered SQL file in `apps/api/drizzle`. The server applies any new files on start, and Drizzle records which ones ran in its own table, so each runs once. For one server that's enough. With several servers, I'd run migrations as a separate release step so they don't race, and write them to be backward compatible (add a column, deploy, then remove the old one later).
 
 **Q: What are the weak points of free hosting here?**
-Render's free service sleeps, so the first login after a quiet period waits 30 to 60 seconds. Neon's free plan has storage and compute limits. The app is designed around that: analysis and puzzles run in the browser and don't need the server, so only login and sync feel the cold start.
+A Vercel function has cold starts: the first request on a new instance builds the app and checks migrations, a second or two. Neon's free plan has storage and compute limits. The app is designed around that: analysis and puzzles run in the browser and don't need the server, so only login and sync feel the cold start.
 
 ## Product and usability
 

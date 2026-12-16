@@ -20,7 +20,7 @@ There are three packages, and the split follows one rule: chess logic has no ide
 - **apps/web** does the heavy lifting. It fetches games from Chess.com one request at a time, runs a pool of Stockfish workers, and stores everything in IndexedDB. Every change that should reach the server also goes into a sync queue in the same transaction.
 - **apps/api** is small on purpose. It handles accounts (argon2 hashes, hashed session tokens, httpOnly cookies), accepts batched uploads from the sync queue, and returns them on a new device. Postgres through Drizzle, with migrations in SQL files.
 
-In production the browser only ever talks to one address. Cloudflare Pages serves the app and forwards `/api/*` to Render through a Pages Function. That keeps the session cookie first-party and makes the CSRF story simple: SameSite=Lax cookies plus an Origin check.
+In production the browser only ever talks to one address. Cloudflare Pages serves the app and forwards `/api/*` to the API on Vercel through a Pages Function. That keeps the session cookie first-party and makes the CSRF story simple: SameSite=Lax cookies plus an Origin check.
 
 The full picture, with a diagram, is in the README.
 
@@ -48,7 +48,7 @@ Haseeb then asked for a stronger core feature and gamification. docs/plan-v2.md 
 - Motif detection looks one move ahead, so it misses deeper tactics and sometimes mislabels.
 - Analysis uses the lite Stockfish network at depth 14. It is strong, but not as strong as a full server engine.
 - Only mistakes and progress sync. On a new device, deja vu and the Games page need a re-import.
-- Render's free plan sleeps, so the first login after a quiet period waits up to a minute.
+- The API runs as a Vercel function, so the first request on a new instance waits a second or two while it starts (D-031).
 - Only Chess.com is supported. Lichess, lessons and mobile were out of scope, but the import and core are written so a second source could be added beside `chesscom.ts`.
 - The Buy me a coffee link is still a placeholder.
 
