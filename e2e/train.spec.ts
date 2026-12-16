@@ -61,6 +61,9 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
 
   // Mistakes were found and turned into puzzles.
   await nav.getByRole('button', { name: 'Puzzles' }).click();
+  // Wait until the filtered page is gone, or the old board could be read and then replaced.
+  await expect(page).toHaveURL(/#\/puzzles$/);
+  await expect(main.getByText(/^Practicing/)).toHaveCount(0);
   await expect(main.getByText(/^Puzzle 1 of \d+$/)).toBeVisible();
   await expect(main.locator('cg-board')).toBeVisible();
 
@@ -70,10 +73,11 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   const puzzle = main.getByTestId('puzzle');
   const clickMove = async (fen: string, uci: string) => {
     const board = main.locator('cg-board');
-    await board.scrollIntoViewIfNeeded();
-    const box = (await board.boundingBox())!;
     const blackView = fen.split(' ')[1] === 'b';
     for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) {
+      // Measured before each click, in case anything above the board moved.
+      await board.scrollIntoViewIfNeeded();
+      const box = (await board.boundingBox())!;
       const file = sq.charCodeAt(0) - 97;
       const rank = Number(sq[1]) - 1;
       const col = blackView ? 7 - file : file;
@@ -83,6 +87,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
     }
   };
   for (let move = 0; move < 3; move++) {
+    await expect(puzzle).toHaveAttribute('data-status', 'solving');
     const fen = (await puzzle.getAttribute('data-fen'))!;
     await clickMove(fen, (await puzzle.getAttribute('data-best'))!);
     // Wait until the puzzle is over, or the engine has replied and it's our move again
