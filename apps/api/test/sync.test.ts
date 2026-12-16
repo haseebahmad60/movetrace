@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mistakeTags, puzzleAttempts, puzzleReviews } from '../src/db/schema';
+import { MOTIFS } from '@movetrace/core';
+import { MOTIF_TAGS, mistakeTags, puzzleAttempts, puzzleReviews } from '../src/db/schema';
 import { createTestApp, ORIGIN, signUp } from './helpers';
 
 const FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
@@ -83,6 +84,22 @@ describe('sync routes', () => {
       motifs: ['hanging_piece'],
     });
     expect(state.accounts).toEqual([{ platform: 'chesscom', username: 'haseebatchess' }]);
+  });
+
+  it('accepts the line motifs (pin, skewer, ...) added in migration 0004', async () => {
+    const payload = gamesPayload('haseebatchess', '555');
+    payload.games[0]!.mistakes[0]!.motifs = ['pin', 'deflection'];
+    // A different position, so the repeated-mistakes test below keeps its count.
+    payload.games[0]!.mistakes[0]!.positionKey = '8/8/8/8/8/8/8/K6k w - -';
+    const res = await send('POST', '/api/sync/games', alice, payload);
+    expect(res.statusCode).toBe(200);
+    const state = (await send('GET', '/api/sync/state', alice)).json();
+    const m = state.mistakes.find((x: { gameId: string }) => x.gameId === 'chesscom:555');
+    expect([...m.motifs].sort()).toEqual(['deflection', 'pin']);
+  });
+
+  it('the seeded tag list matches the motifs in core', () => {
+    expect([...MOTIF_TAGS]).toEqual([...MOTIFS]);
   });
 
   it('rejects an invalid game with 400', async () => {

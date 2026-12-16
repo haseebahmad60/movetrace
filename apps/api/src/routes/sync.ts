@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { DAILY_GOALS } from '@movetrace/core';
+import { DAILY_GOALS, MOTIFS } from '@movetrace/core';
 import { requireUser } from '../auth';
 import type { Db } from '../db/client';
 import {
@@ -38,7 +38,7 @@ const mistakeSchema = z.object({
   clockSeconds: z.number().min(0).nullable(),
   positionKey: z.string().min(10).max(100),
   structureKey: z.string().min(7).max(80),
-  motifs: z.array(z.enum(['hanging_piece', 'fork', 'missed_mate', 'back_rank'])).max(4),
+  motifs: z.array(z.enum(MOTIFS as [string, ...string[]])).max(MOTIFS.length),
 });
 
 const gamesBody = z.object({

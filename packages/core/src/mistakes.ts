@@ -96,6 +96,9 @@ export function findMistakes(
         evalBefore: before.eval,
         evalAfter: after.eval,
         refutationUci: after.bestUci,
+        refutationLine: after.pv,
+        bestLine: before.pv,
+        missedWin: c.kind === 'missed_win',
       }),
     });
   }

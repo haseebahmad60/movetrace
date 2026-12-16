@@ -175,4 +175,15 @@ export const puzzleAttempts = pgTable(
   ],
 );
 
-export const MOTIF_TAGS = ['hanging_piece', 'fork', 'missed_mate', 'back_rank'] as const;
+/** Seeded by migrations 0001 and 0004. Must match MOTIFS in packages/core/src/motifs.ts. */
+export const MOTIF_TAGS = [
+  'hanging_piece',
+  'fork',
+  'missed_mate',
+  'back_rank',
+  'pin',
+  'skewer',
+  'discovered_attack',
+  'removing_the_defender',
+  'deflection',
+] as const;

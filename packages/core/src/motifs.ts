@@ -1,7 +1,34 @@
 import { Chess, type Square } from 'chess.js';
 import { forColor, type Color, type Eval } from './eval';
+import { lineMotifs, type LineMotif } from './tactics';
 
-export type Motif = 'hanging_piece' | 'fork' | 'missed_mate' | 'back_rank';
+export type Motif = 'hanging_piece' | 'fork' | 'missed_mate' | 'back_rank' | LineMotif;
+
+/** Every motif, in the order they are shown. The server's tag list matches this. */
+export const MOTIFS: readonly Motif[] = [
+  'hanging_piece',
+  'fork',
+  'missed_mate',
+  'back_rank',
+  'pin',
+  'skewer',
+  'discovered_attack',
+  'removing_the_defender',
+  'deflection',
+];
+
+/** Plain names for the UI. */
+export const MOTIF_LABEL: Record<Motif, string> = {
+  hanging_piece: 'Hanging piece',
+  fork: 'Fork',
+  missed_mate: 'Missed mate',
+  back_rank: 'Back rank',
+  pin: 'Pin',
+  skewer: 'Skewer',
+  discovered_attack: 'Discovered attack',
+  removing_the_defender: 'Removing the defender',
+  deflection: 'Deflection',
+};
 
 export const PIECE_VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 
@@ -17,6 +44,12 @@ export interface MotifInput {
    * position after the played move). This is "how the mistake gets punished".
    */
   refutationUci: string | null;
+  /** The engine's whole line after the mistake (starting with refutationUci), if known. */
+  refutationLine?: string[];
+  /** The engine's line from the position before the mistake (starting with the best move). */
+  bestLine?: string[];
+  /** True for a missed win: the tactic in the best line is what the player missed. */
+  missedWin?: boolean;
 }
 
 function toChessColor(c: Color): 'w' | 'b' {
@@ -48,6 +81,14 @@ export function detectMotifs(input: MotifInput): Motif[] {
     }
     if (isFork(afterMistake, input.refutationUci, input.mover)) motifs.push('fork');
     if (isBackRank(afterMistake, input)) motifs.push('back_rank');
+    // Line tactics need the whole line as proof (tactics.ts).
+    if (input.refutationLine?.[0] === input.refutationUci)
+      motifs.push(...lineMotifs(afterMistake, input.refutationLine));
+  }
+  // For a missed win, the tactic the player could have played.
+  if (input.missedWin && input.bestLine?.length) {
+    for (const m of lineMotifs(input.fenBefore, input.bestLine))
+      if (!motifs.includes(m)) motifs.push(m);
   }
   return motifs;
 }

@@ -1,0 +1,116 @@
+import type { MistakeKind } from './classify';
+import type { Mistake } from './mistakes';
+import { MOTIF_LABEL, MOTIFS, type Motif } from './motifs';
+import type { Phase } from './phase';
+
+/** Under this many seconds on your clock counts as time trouble. */
+export const TIME_TROUBLE_SECONDS = 60;
+
+export type PatternKind = 'positions' | 'structures';
+
+/**
+ * Which mistakes to show or practice. Every field is optional; an empty filter matches
+ * everything. It round-trips through the address bar (filterToParams / filterFromParams),
+ * so "Practice fork mistakes" is a link like #/puzzles?motif=fork (decision D-041).
+ */
+export interface MistakeFilter {
+  motif?: Motif;
+  phase?: Phase;
+  kind?: MistakeKind;
+  /** Blunders and missed wins only. */
+  serious?: boolean;
+  /** Under TIME_TROUBLE_SECONDS on the clock. */
+  timePressure?: boolean;
+  gameId?: string;
+  /** Opening family, as `openingFamily` gives it. */
+  opening?: string;
+  /** A deja vu pattern: the kind and its "color|key". */
+  pattern?: { kind: PatternKind; key: string };
+}
+
+/** Facts about a mistake that live outside it (its game's opening, its deja vu keys). */
+export interface FilterContext {
+  openingOf?: (gameId: string) => string | null;
+  patternKeyOf?: (m: Mistake, kind: PatternKind) => string | null;
+}
+
+export function matchesFilter(m: Mistake, f: MistakeFilter, ctx: FilterContext = {}): boolean {
+  if (f.motif && !m.motifs.includes(f.motif)) return false;
+  if (f.phase && m.phase !== f.phase) return false;
+  if (f.kind && m.kind !== f.kind) return false;
+  if (f.serious && m.kind === 'mistake') return false;
+  if (f.timePressure && (m.clockSeconds === null || m.clockSeconds >= TIME_TROUBLE_SECONDS))
+    return false;
+  if (f.gameId && m.gameId !== f.gameId) return false;
+  if (f.opening && ctx.openingOf?.(m.gameId) !== f.opening) return false;
+  if (f.pattern && ctx.patternKeyOf?.(m, f.pattern.kind) !== f.pattern.key) return false;
+  return true;
+}
+
+export function isEmptyFilter(f: MistakeFilter): boolean {
+  return Object.values(f).every((v) => v === undefined || v === false);
+}
+
+const PHASES: readonly Phase[] = ['opening', 'middlegame', 'endgame'];
+const KINDS: readonly MistakeKind[] = ['blunder', 'mistake', 'missed_win'];
+
+/** For links: only the fields that are set. */
+export function filterToParams(f: MistakeFilter): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (f.motif) out.motif = f.motif;
+  if (f.phase) out.phase = f.phase;
+  if (f.kind) out.type = f.kind;
+  if (f.serious) out.serious = '1';
+  if (f.timePressure) out.time = 'pressure';
+  if (f.gameId) out.game = f.gameId;
+  if (f.opening) out.opening = f.opening;
+  if (f.pattern) {
+    out.pattern = f.pattern.kind;
+    out.key = f.pattern.key;
+  }
+  return out;
+}
+
+/** Reads a filter back from the address bar. Unknown values are dropped. */
+export function filterFromParams(p: { get(name: string): string | null }): MistakeFilter {
+  const f: MistakeFilter = {};
+  const motif = p.get('motif');
+  if (motif && (MOTIFS as readonly string[]).includes(motif)) f.motif = motif as Motif;
+  const phase = p.get('phase');
+  if (phase && (PHASES as readonly string[]).includes(phase)) f.phase = phase as Phase;
+  const kind = p.get('type');
+  if (kind && (KINDS as readonly string[]).includes(kind)) f.kind = kind as MistakeKind;
+  if (p.get('serious') === '1') f.serious = true;
+  if (p.get('time') === 'pressure') f.timePressure = true;
+  const game = p.get('game');
+  if (game) f.gameId = game;
+  const opening = p.get('opening');
+  if (opening) f.opening = opening;
+  // "kind" was the deja vu parameter before Dec 2026; old links still work.
+  const pattern = p.get('pattern') ?? p.get('kind');
+  const key = p.get('key');
+  if ((pattern === 'positions' || pattern === 'structures') && key)
+    f.pattern = { kind: pattern, key };
+  return f;
+}
+
+const KIND_WORDS: Record<MistakeKind, string> = {
+  blunder: 'blunders',
+  mistake: 'mistakes',
+  missed_win: 'missed wins',
+};
+
+/** A short label like "fork mistakes in the endgame". */
+export function describeFilter(f: MistakeFilter): string {
+  const parts: string[] = [];
+  if (f.motif) parts.push(MOTIF_LABEL[f.motif].toLowerCase());
+  if (f.timePressure) parts.push('time-pressure');
+  let noun = f.kind ? KIND_WORDS[f.kind] : f.serious ? 'blunders and missed wins' : 'mistakes';
+  if (f.pattern)
+    noun = `${noun} from one deja vu ${f.pattern.kind === 'positions' ? 'position' : 'pawn structure'}`;
+  const where: string[] = [];
+  if (f.phase) where.push(`in the ${f.phase}`);
+  if (f.opening) where.push(`in the ${f.opening}`);
+  if (f.gameId) where.push('from one game');
+  return [...parts, noun, ...where].join(' ');
+}

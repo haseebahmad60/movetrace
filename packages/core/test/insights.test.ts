@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mistakeInsights } from '../src/insights';
+import { mistakeInsights, rankScore, reliabilityOf } from '../src/insights';
 import type { Mistake } from '../src/mistakes';
 
 function mistake(over: Partial<Mistake>): Mistake {
@@ -28,7 +28,7 @@ describe('mistakeInsights', () => {
     expect(mistakeInsights([mistake({}), mistake({})])).toEqual([]);
   });
 
-  it('finds the phase where serious errors cluster', () => {
+  it('finds the phase where serious errors cluster, with the sample size', () => {
     const list = [
       mistake({ kind: 'blunder', phase: 'endgame' }),
       mistake({ kind: 'blunder', phase: 'endgame' }),
@@ -36,26 +36,57 @@ describe('mistakeInsights', () => {
       mistake({ kind: 'blunder', phase: 'opening' }),
       mistake({}),
     ];
-    const texts = mistakeInsights(list).map((i) => i.text);
-    expect(texts).toContain('75% of your blunders and missed wins happen in the endgame.');
+    const phase = mistakeInsights(list).find((i) => i.id === 'phase:endgame')!;
+    expect(phase.text).toBe('3 of your 4 blunders and missed wins (75%) happen in the endgame.');
+    expect(phase.filter).toEqual({ phase: 'endgame', serious: true });
+    expect(phase.practiceLabel).toBe('Practice endgame errors');
   });
 
   it('reports time trouble only when it is common', () => {
     const fast = Array.from({ length: 4 }, () => mistake({ clockSeconds: 20 }));
     const slow = Array.from({ length: 4 }, () => mistake({ clockSeconds: 300 }));
-    const texts = mistakeInsights([...fast, ...slow]).map((i) => i.text);
-    expect(texts).toContain('50% of your mistakes come with under a minute on your clock.');
+    const time = mistakeInsights([...fast, ...slow]).find((i) => i.id === 'time')!;
+    expect(time.text).toBe(
+      '4 of your 8 timed mistakes (50%) came with under a minute on your clock.',
+    );
+    expect(time.filter).toEqual({ timePressure: true });
 
     const calm = [mistake({ clockSeconds: 20 }), ...slow, ...slow];
-    expect(mistakeInsights(calm).some((i) => i.text.includes('minute'))).toBe(false);
+    expect(mistakeInsights(calm).some((i) => i.id === 'time')).toBe(false);
   });
 
-  it('names the most common motif and puts the strongest line first', () => {
-    const list = Array.from({ length: 5 }, (_, i) =>
+  it('gives each motif with 3+ examples a line and a practice filter', () => {
+    const list = Array.from({ length: 6 }, (_, i) =>
       mistake({ motifs: i < 4 ? ['hanging_piece'] : ['fork'] }),
     );
     const out = mistakeInsights(list);
-    expect(out.map((i) => i.text)).toContain('In 80% of your mistakes you leave a piece hanging.');
-    expect(out[0]!.share).toBeGreaterThanOrEqual(out[out.length - 1]!.share);
+    const hanging = out.find((i) => i.id === 'motif:hanging_piece')!;
+    expect(hanging.text).toBe('You leave a piece hanging in 4 of your 6 mistakes (67%).');
+    expect(hanging.filter).toEqual({ motif: 'hanging_piece' });
+    expect(hanging.practiceLabel).toBe('Practice hanging piece mistakes');
+    // Two forks is too few to call a weakness.
+    expect(out.some((i) => i.id === 'motif:fork')).toBe(false);
+  });
+
+  it('ranks by frequency, cost and how many examples back it', () => {
+    // 3 costly pins out of 40 vs 30 cheaper forks out of 40.
+    const list = [
+      ...Array.from({ length: 3 }, () => mistake({ motifs: ['pin'], drop: 60 })),
+      ...Array.from({ length: 30 }, () => mistake({ motifs: ['fork'], drop: 25 })),
+      ...Array.from({ length: 7 }, () => mistake({})),
+    ];
+    const out = mistakeInsights(list);
+    const ids = out.map((i) => i.id);
+    expect(ids.indexOf('motif:fork')).toBeLessThan(ids.indexOf('motif:pin'));
+    expect(out.find((i) => i.id === 'motif:pin')!.reliability).toBe('low');
+    expect(out.find((i) => i.id === 'motif:fork')!.reliability).toBe('high');
+  });
+
+  it('reliability and score helpers', () => {
+    expect(reliabilityOf(5)).toBe('low');
+    expect(reliabilityOf(6)).toBe('medium');
+    expect(reliabilityOf(15)).toBe('high');
+    expect(rankScore(50, 40, 15)).toBe(20);
+    expect(rankScore(50, 40, 3)).toBe(4);
   });
 });
