@@ -81,8 +81,15 @@ Haseeb's second round of feedback:
 
 - Puzzles took forever with 2,154 games. Fixed (D-035): the shuffle was cubic, a session now loads at most 300 puzzles, and game positions are cached. Under 1 second with 2,000 games.
 - The Account page is now Settings, with password change, engine count, clear this browser and delete account.
-- Sign in with Google (D-036). Built and tested. **Open ask for Haseeb:** create a Google OAuth client and put three values in Vercel (steps in the thread and in apps/api/.env.example). The button stays hidden until then.
+- Sign in with Google (D-036). Live and tested on Dec 16: Google Cloud project "Movetrace" (under the university account), client "Movetrace web", app published (In production). Vercel has GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REDIRECT_URI. An extra, unused secret named `movetrace_googlelogin` can be deleted in Vercel.
 - Learn note 18.
+
+## Competitor review and deja vu filters (Dec 16)
+
+- docs/competitor-review.md: each feature against the apps Haseeb listed, and what to take.
+- Deja vu filters and sorting, and a "Converted" tile (D-037), learn note 19.
+- Privacy page at /privacy.html (Google needs one).
+- Next recommended: one-click "import new games", a clock report, an opening report, drilling a deja vu pattern as a set.
 
 ## Next
 
