@@ -15,6 +15,13 @@
       "when": 1797365876483,
       "tag": "0001_seed_motif_tags",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797392747125,
+      "tag": "0002_user_daily_goal",
+      "breakpoints": true
     }
   ]
 }

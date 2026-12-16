@@ -53,7 +53,7 @@ describe('sync routes', () => {
   });
   afterAll(() => t.close());
 
-  const send = (method: 'GET' | 'POST', url: string, cookie?: string, payload?: unknown) =>
+  const send = (method: 'GET' | 'POST' | 'PUT', url: string, cookie?: string, payload?: unknown) =>
     t.app.inject({
       method,
       url,
@@ -120,6 +120,20 @@ describe('sync routes', () => {
     expect(state.reviews).toEqual([
       expect.objectContaining({ puzzleId: 'chesscom:111:5', successStreak: 1 }),
     ]);
+    // Attempts come back too, so XP and streaks follow the user to a new device.
+    expect(state.attempts).toEqual([attempt]);
+  });
+
+  it('saves the daily goal and returns it with the state', async () => {
+    expect((await send('GET', '/api/sync/state', bob)).json().settings).toEqual({ dailyGoal: 5 });
+    const res = await send('PUT', '/api/settings', bob, { dailyGoal: 10 });
+    expect(res.statusCode).toBe(204);
+    expect((await send('GET', '/api/sync/state', bob)).json().settings).toEqual({ dailyGoal: 10 });
+  });
+
+  it('rejects a daily goal that is not one of the choices', async () => {
+    expect((await send('PUT', '/api/settings', bob, { dailyGoal: 7 })).statusCode).toBe(400);
+    expect((await send('PUT', '/api/settings', undefined, { dailyGoal: 5 })).statusCode).toBe(401);
   });
 
   it("a user cannot touch another user's puzzles (authorization check)", async () => {

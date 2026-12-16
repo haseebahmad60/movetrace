@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { DAILY_GOALS } from '@movetrace/core';
 import { requireUser } from '../auth';
 import type { Db } from '../db/client';
 import {
@@ -11,8 +12,18 @@ import {
   puzzleAttempts,
   puzzleReviews,
   tags,
+  users,
 } from '../db/schema';
 import { parseBody } from '../validate';
+
+const settingsSchema = z.object({
+  dailyGoal: z
+    .number()
+    .int()
+    .refine((n) => (DAILY_GOALS as readonly number[]).includes(n), {
+      message: `dailyGoal must be one of ${DAILY_GOALS.join(', ')}`,
+    }),
+});
 
 const mistakeSchema = z.object({
   ply: z.number().int().min(0),
@@ -267,7 +278,33 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
       .innerJoin(games, eq(games.id, mistakes.gameId))
       .where(eq(puzzleReviews.userId, userId));
 
+    // Attempts come back too, so XP, streaks and achievements follow the user.
+    const attemptRows = await db
+      .select({
+        platformGameId: games.platformGameId,
+        ply: mistakes.ply,
+        solved: puzzleAttempts.solved,
+        secondsTaken: puzzleAttempts.secondsTaken,
+        attemptedAt: puzzleAttempts.attemptedAt,
+      })
+      .from(puzzleAttempts)
+      .innerJoin(mistakes, eq(mistakes.id, puzzleAttempts.mistakeId))
+      .innerJoin(games, eq(games.id, mistakes.gameId))
+      .where(eq(puzzleAttempts.userId, userId));
+
+    const [settings] = await db
+      .select({ dailyGoal: users.dailyGoal })
+      .from(users)
+      .where(eq(users.id, userId));
+
     return {
+      settings,
+      attempts: attemptRows.map((a) => ({
+        puzzleId: `chesscom:${a.platformGameId}:${a.ply}`,
+        solved: a.solved,
+        secondsTaken: a.secondsTaken,
+        attemptedAt: a.attemptedAt.getTime(),
+      })),
       accounts,
       mistakes: mistakeRows.map(({ mistakeId: _id, ...m }) => ({
         ...m,
@@ -282,6 +319,14 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
         retired: r.retired,
       })),
     };
+  });
+
+  /** Saves user settings. Only the daily goal so far. */
+  app.put('/api/settings', { preHandler: requireUser }, async (req, reply) => {
+    const body = parseBody(settingsSchema, req.body, reply);
+    if (!body) return;
+    await db.update(users).set({ dailyGoal: body.dailyGoal }).where(eq(users.id, req.user!.id));
+    return reply.code(204).send();
   });
 }
 

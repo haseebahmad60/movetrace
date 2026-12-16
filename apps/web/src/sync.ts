@@ -7,7 +7,10 @@ import { db, type PuzzleAttempt, type StoredMistake } from './db';
  * the queue to the API when the user is logged in and online. This is what lets the
  * app work offline.
  */
-export async function queueSync(kind: 'game' | 'attempt' | 'review', payload: unknown) {
+export async function queueSync(
+  kind: 'game' | 'attempt' | 'review' | 'settings',
+  payload: unknown,
+) {
   await db.syncQueue.add({ kind, payload, createdAt: Date.now() });
 }
 
@@ -25,7 +28,8 @@ export interface SyncResult {
 export async function syncNow(): Promise<SyncResult> {
   const items = await db.syncQueue.toArray();
   const gameItems = items.filter((i) => i.kind === 'game');
-  const progressItems = items.filter((i) => i.kind !== 'game');
+  const progressItems = items.filter((i) => i.kind === 'review' || i.kind === 'attempt');
+  const settingsItems = items.filter((i) => i.kind === 'settings');
   const result: SyncResult = { games: 0, progress: 0, skipped: 0 };
 
   // Group games by account, 100 per request.
@@ -79,6 +83,13 @@ export async function syncNow(): Promise<SyncResult> {
     result.skipped += res.skipped;
     await db.syncQueue.bulkDelete(chunk.map((x) => x.id!));
   }
+
+  // Settings: only the newest value matters.
+  const latest = settingsItems.at(-1);
+  if (latest) {
+    await api('PUT', '/settings', latest.payload);
+    await db.syncQueue.bulkDelete(settingsItems.map((x) => x.id!));
+  }
   return result;
 }
 
@@ -115,6 +126,8 @@ interface ServerState {
   accounts: { platform: 'chesscom'; username: string }[];
   mistakes: (Omit<StoredMistake, 'id' | 'drop'> & { platformGameId: string })[];
   reviews: ReviewState[];
+  attempts: Omit<PuzzleAttempt, 'id'>[];
+  settings: { dailyGoal: number };
 }
 
 /**
@@ -123,11 +136,17 @@ interface ServerState {
  * exist; the server only fills gaps. Game PGNs are not on the server (the plan keeps
  * them in the browser), so the accounts are restored and "Import new games" fetches them.
  */
-export async function pullState(): Promise<{ mistakes: number; reviews: number }> {
+export async function pullState(): Promise<{
+  mistakes: number;
+  reviews: number;
+  attempts: number;
+}> {
   const state = await api<ServerState>('GET', '/sync/state');
   let mistakes = 0;
   let reviews = 0;
-  await db.transaction('rw', db.accounts, db.mistakes, db.reviews, async () => {
+  let attempts = 0;
+  const tables = [db.accounts, db.mistakes, db.reviews, db.attempts, db.settings];
+  await db.transaction('rw', tables, async () => {
     for (const a of state.accounts) {
       const id = `chesscom:${a.username}`;
       if (!(await db.accounts.get(id))) {
@@ -150,6 +169,16 @@ export async function pullState(): Promise<{ mistakes: number; reviews: number }
       await db.reviews.put(r);
       reviews++;
     }
+    // An attempt is the same one if it's for the same puzzle at the same moment.
+    for (const a of state.attempts) {
+      const here = await db.attempts.where('puzzleId').equals(a.puzzleId).toArray();
+      if (here.some((x) => x.attemptedAt === a.attemptedAt)) continue;
+      await db.attempts.add(a);
+      attempts++;
+    }
+    // The server's goal only fills in when this browser never set one.
+    if (!(await db.settings.get('dailyGoal')))
+      await db.settings.put({ key: 'dailyGoal', value: state.settings.dailyGoal });
   });
-  return { mistakes, reviews };
+  return { mistakes, reviews, attempts };
 }

@@ -7,14 +7,19 @@ import {
   type PuzzleInfo,
 } from '@movetrace/core';
 import { db } from './db';
+import { queueSync } from './sync';
 
 export async function dailyGoal(): Promise<number> {
   const row = await db.settings.get('dailyGoal');
   return typeof row?.value === 'number' ? row.value : DEFAULT_DAILY_GOAL;
 }
 
+/** Saves the goal and queues it for sync, so it follows the user to other devices. */
 export async function setDailyGoal(goal: number) {
-  await db.settings.put({ key: 'dailyGoal', value: goal });
+  await db.transaction('rw', db.settings, db.syncQueue, async () => {
+    await db.settings.put({ key: 'dailyGoal', value: goal });
+    await queueSync('settings', { dailyGoal: goal });
+  });
 }
 
 /** Kind and line length of a puzzle, from its mistake. */
