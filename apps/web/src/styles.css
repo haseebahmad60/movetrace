@@ -504,3 +504,18 @@ button.secondary:hover:not(:disabled) {
 .card > h2:first-child {
   margin-top: 0;
 }
+
+/* Narrow windows: let the header wrap instead of squeezing the chips into tall columns. */
+.header {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip,
+.nav-link {
+  white-space: nowrap;
+}
+
+.nav {
+  flex-wrap: wrap;
+}
