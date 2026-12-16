@@ -209,3 +209,47 @@ export function timeClassesByGames(all: GameStat[]): { timeClass: TimeClass; gam
     .map(([timeClass, games]) => ({ timeClass, games }))
     .sort((a, b) => b.games - a.games);
 }
+
+/**
+ * A comparison in words, always with the numbers and the direction first, then how sure
+ * we can be. "Down 8 points (89% to 81%)" and "could still be normal variation" rather
+ * than hiding a visible change behind "no clear change".
+ */
+export interface ChangeText {
+  /** Like "Down 8 points (89% to 81%)". Null when a side has no games. */
+  change: string | null;
+  /** Good, bad or neither for the player, from the direction alone. */
+  tone: 'good' | 'bad' | 'neutral';
+  /** How much to trust it, in plain words. */
+  certainty: string;
+}
+
+export function describeChange(
+  c: Comparison,
+  higherIsBetter: boolean,
+  unit = '',
+  pointsWord = unit === '%' ? 'points' : '',
+): ChangeText {
+  if (c.recent === null || c.previous === null)
+    return { change: null, tone: 'neutral', certainty: 'Not enough games to compare yet.' };
+  const diff = round1(c.recent - c.previous);
+  const from = `${c.previous}${unit}`;
+  const to = `${c.recent}${unit}`;
+  const size = `${Math.abs(diff)}${pointsWord ? ` ${pointsWord}` : ''}`;
+  const change =
+    diff === 0
+      ? `No change (${from} both times)`
+      : `${diff > 0 ? 'Up' : 'Down'} ${size} (${from} to ${to})`;
+  const tone = diff === 0 ? 'neutral' : diff > 0 === higherIsBetter ? 'good' : 'bad';
+  const n = Math.min(c.recentN, c.previousN);
+  let certainty: string;
+  if (c.verdict === 'not enough games')
+    certainty = `Only ${n} ${n === 1 ? 'game' : 'games'} on one side, so treat this as a first sign.`;
+  else if (c.verdict === 'no clear change')
+    certainty =
+      diff === 0
+        ? 'Steady.'
+        : `Could still be normal variation: results swing a lot over ${n} games.`;
+  else certainty = 'Bigger than the usual swing between games, so this looks real.';
+  return { change, tone, certainty };
+}

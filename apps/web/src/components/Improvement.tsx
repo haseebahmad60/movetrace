@@ -5,6 +5,8 @@ import {
   MOTIF_LABEL,
   timeClassesByGames,
   WINDOW,
+  describeChange,
+  type ChangeText,
   type Comparison,
   type GameStat,
   type TimeClass,
@@ -13,17 +15,36 @@ import { ENGINE_NAME } from '../engine/engine';
 import { hrefFor } from '../nav';
 import { loadGameStats } from '../stats';
 
-const VERDICT_CLASS: Record<Comparison['verdict'], string> = {
-  better: 'result-win',
-  worse: 'result-loss',
-  'no clear change': '',
-  'not enough games': 'muted',
+const TONE_CLASS: Record<ChangeText['tone'], string> = {
+  good: 'result-win',
+  bad: 'result-loss',
+  neutral: '',
 };
+
+/** The change with its direction, then how sure we can be (decision D-049). */
+function Change({ t }: { t: ChangeText }) {
+  return (
+    <>
+      {t.change && <strong className={TONE_CLASS[t.tone]}>{t.change}.</strong>}{' '}
+      <span className="muted small">{t.certainty}</span>
+    </>
+  );
+}
 
 const fmt = (x: number | null, unit = '') => (x === null ? 'n/a' : `${x}${unit}`);
 
 /** One row of the "last 10 against the 10 before" table. */
-function Row({ label, c, unit = '' }: { label: string; c: Comparison; unit?: string }) {
+function Row({
+  label,
+  c,
+  unit = '',
+  higherIsBetter,
+}: {
+  label: string;
+  c: Comparison;
+  unit?: string;
+  higherIsBetter: boolean;
+}) {
   return (
     <tr>
       <th scope="row">{label}</th>
@@ -33,7 +54,9 @@ function Row({ label, c, unit = '' }: { label: string; c: Comparison; unit?: str
       <td>
         {fmt(c.previous, unit)} <span className="muted small">({c.previousN} games)</span>
       </td>
-      <td className={VERDICT_CLASS[c.verdict]}>{c.verdict}</td>
+      <td>
+        <Change t={describeChange(c, higherIsBetter, unit)} />
+      </td>
     </tr>
   );
 }
@@ -162,8 +185,8 @@ function ImprovementCard({
       </div>
       <p className="muted small">
         Your last {WINDOW} {timeClass} games against the {WINDOW} before them. All analyzed by{' '}
-        {ENGINE_NAME} at depth {r.depth}. "Better" or "worse" only when the change is bigger than
-        the normal game-to-game swing.
+        {ENGINE_NAME} at depth {r.depth}. Ten games swing a lot by chance, so each change also says
+        whether it is bigger than that usual swing.
         {r.otherDepth > 0 &&
           ` ${r.otherDepth} games analyzed at another depth are left out, so the numbers compare like with like.`}
       </p>
@@ -184,22 +207,18 @@ function ImprovementCard({
             </tr>
           </thead>
           <tbody>
-            <Row label="Accuracy" c={r.accuracy} unit="%" />
-            <Row label="Blunders per game" c={r.blundersPerGame} />
-            <Row label="Errors per game" c={r.errorsPerGame} />
-            <Row label="Score" c={r.score} unit="%" />
+            <Row label="Accuracy" c={r.accuracy} unit="%" higherIsBetter />
+            <Row label="Blunders per game" c={r.blundersPerGame} higherIsBetter={false} />
+            <Row label="Errors per game" c={r.errorsPerGame} higherIsBetter={false} />
+            <Row label="Score" c={r.score} unit="%" higherIsBetter />
           </tbody>
         </table>
       </div>
       {r.accuracyVsHistory.previousN > 0 && (
         <p>
-          Recent accuracy {fmt(r.accuracyVsHistory.recent, '%')} against{' '}
-          {fmt(r.accuracyVsHistory.previous, '%')} over your {r.accuracyVsHistory.previousN} older
-          games:{' '}
-          <span className={VERDICT_CLASS[r.accuracyVsHistory.verdict]}>
-            {r.accuracyVsHistory.verdict}
-          </span>
-          .
+          Accuracy in your last {r.accuracyVsHistory.recentN} games against all{' '}
+          {r.accuracyVsHistory.previousN} older ones:{' '}
+          <Change t={describeChange(r.accuracyVsHistory, true, '%')} />
         </p>
       )}
       {r.motifs.length > 0 && (
@@ -212,8 +231,12 @@ function ImprovementCard({
                   {MOTIF_LABEL[m.motif]}: {m.recentPer10} now, {m.previousPer10} before
                 </span>
                 <span>
-                  <span className={VERDICT_CLASS[m.comparison.verdict]}>
-                    {m.comparison.verdict}
+                  <span className={TONE_CLASS[describeChange(m.comparison, false).tone]}>
+                    {m.recentPer10 < m.previousPer10
+                      ? 'fewer'
+                      : m.recentPer10 > m.previousPer10
+                        ? 'more'
+                        : 'same'}
                   </span>{' '}
                   · <a href={hrefFor('puzzles', { motif: m.motif })}>Practice</a>
                 </span>
@@ -251,17 +274,14 @@ export function TrendTeaser() {
   return (
     <div className="card" data-testid="trend">
       <h2>Are you improving?</h2>
-      {a.verdict === 'not enough games' ? (
+      {a.recent === null || a.previous === null ? (
         <p>
           {r.games} analyzed {top.timeClass} games so far. Trends need {WINDOW * 2}.
         </p>
       ) : (
         <p>
-          Accuracy in your last {a.recentN} {top.timeClass} games: {a.recent}%, against {a.previous}
-          % in the {a.previousN} before.{' '}
-          <span className={VERDICT_CLASS[a.verdict]}>
-            {a.verdict === 'no clear change' ? 'No clear change yet.' : `Clearly ${a.verdict}.`}
-          </span>
+          Accuracy in your last {a.recentN} {top.timeClass} games against the {a.previousN} before:{' '}
+          <Change t={describeChange(a, true, '%')} />
         </p>
       )}
       <a href={hrefFor('progress')}>See all trends</a>

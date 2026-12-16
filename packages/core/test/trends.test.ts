@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   compare,
+  describeChange,
   improvementReport,
   mainDepth,
   timeClassesByGames,
+  type Comparison,
   type GameStat,
 } from '../src/trends';
 
@@ -96,5 +98,41 @@ describe('helpers', () => {
       { timeClass: 'rapid', games: 2 },
       { timeClass: 'blitz', games: 1 },
     ]);
+  });
+});
+
+describe('describeChange', () => {
+  const c = (recent: number, previous: number, verdict: Comparison['verdict'], n = 10) => ({
+    recent,
+    previous,
+    recentN: n,
+    previousN: n,
+    verdict,
+  });
+
+  it('always shows the numbers and the direction, even within normal variation', () => {
+    const t = describeChange(c(81, 89, 'no clear change'), true, '%');
+    expect(t.change).toBe('Down 8 points (89% to 81%)');
+    expect(t.tone).toBe('bad');
+    expect(t.certainty).toMatch(/normal variation/);
+  });
+
+  it('calls a clear change real, and judges the direction by what is good', () => {
+    const t = describeChange(c(0.4, 1.2, 'worse'), false);
+    expect(t.change).toBe('Down 0.8 (1.2 to 0.4)');
+    expect(t.tone).toBe('good');
+    expect(t.certainty).toMatch(/looks real/);
+  });
+
+  it('says how few games there are', () => {
+    const t = describeChange(c(80, 70, 'not enough games', 3), true, '%');
+    expect(t.change).toBe('Up 10 points (70% to 80%)');
+    expect(t.certainty).toMatch(/Only 3 games/);
+  });
+
+  it('handles a missing side', () => {
+    expect(describeChange({ ...c(80, 0, 'not enough games'), previous: null }, true).change).toBe(
+      null,
+    );
   });
 });
