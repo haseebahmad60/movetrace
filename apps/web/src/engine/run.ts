@@ -1,16 +1,27 @@
 import { useSyncExternalStore } from 'react';
 import type { Game } from '@movetrace/core';
+import { MAX_ENGINES } from '../backup-schema';
 import { db } from '../db';
 import { analyzeGames, defaultPoolSize, type AnalysisProgress } from './analyze';
 
-/** How many engines to run at once: the user's choice in Settings, else one per spare core. */
+/**
+ * How many engines to run at once: the user's choice in Settings, else one per spare core.
+ * Always a whole number from 1 to the machine's cores (at most MAX_ENGINES), whatever is
+ * stored: a damaged setting must never start dozens of Stockfish workers (D-062).
+ */
 export async function engineCores(): Promise<number> {
   const row = await db.settings.get('engineCores');
-  return typeof row?.value === 'number' ? row.value : defaultPoolSize();
+  return typeof row?.value === 'number' ? clampEngines(row.value) : defaultPoolSize();
+}
+
+export function clampEngines(n: number): number {
+  const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2;
+  if (!Number.isFinite(n)) return 1;
+  return Math.max(1, Math.min(Math.floor(n), cores, MAX_ENGINES));
 }
 
 export async function setEngineCores(n: number) {
-  await db.settings.put({ key: 'engineCores', value: n });
+  await db.settings.put({ key: 'engineCores', value: clampEngines(n) });
 }
 
 /**

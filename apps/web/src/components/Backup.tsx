@@ -9,6 +9,7 @@ import {
   type ImportMode,
   type ImportPlan,
 } from '../backup';
+import { MAX_BACKUP_BYTES } from '../backup-schema';
 
 const TABLE_LABEL: Record<keyof ImportPlan, string> = {
   accounts: 'Chess.com accounts',
@@ -55,9 +56,13 @@ export function DataLocation({ signedIn }: { signedIn: boolean }) {
 export function BackupCard() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState<{ backup: Backup; plan: ImportPlan; name: string } | null>(
-    null,
-  );
+  const [pending, setPending] = useState<{
+    backup: Backup;
+    plan: ImportPlan;
+    name: string;
+    duplicateAttempts: number;
+    ignoredSettings: string[];
+  } | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function onExport() {
@@ -73,9 +78,13 @@ export function BackupCard() {
     setError(null);
     setPending(null);
     if (!file) return;
+    if (file.size > MAX_BACKUP_BYTES) {
+      setError('This file is too big to be a Movetrace backup. Nothing was imported.');
+      return;
+    }
     try {
-      const backup = parseBackup(await file.text());
-      setPending({ backup, plan: await planImport(backup), name: file.name });
+      const checked = await parseBackup(await file.text());
+      setPending({ ...checked, plan: await planImport(checked.backup), name: file.name });
     } catch (err) {
       setError(err instanceof BackupError ? err.message : `Couldn't read the file: ${String(err)}`);
     }
@@ -156,6 +165,14 @@ export function BackupCard() {
               </tbody>
             </table>
           </div>
+          {(pending.duplicateAttempts > 0 || pending.ignoredSettings.length > 0) && (
+            <p className="muted small" data-testid="import-notes">
+              {pending.duplicateAttempts > 0 &&
+                `${pending.duplicateAttempts} puzzle attempts are listed twice in the file; each is imported once. `}
+              {pending.ignoredSettings.length > 0 &&
+                `Settings this app doesn't use are left out: ${pending.ignoredSettings.join(', ')}.`}
+            </p>
+          )}
           <div className="row">
             <button type="button" disabled={busy} onClick={() => void onImport('add')}>
               Add what's new
@@ -180,7 +197,9 @@ export function BackupCard() {
             </button>
           </div>
           <p className="muted small">
-            "Add what's new" keeps everything already here. Nothing is ever deleted by an import.
+            "Add what's new" keeps everything already here. An import never deletes your games,
+            puzzles or progress. Replacing a game with different moves clears only its cached
+            position list and game review, which are rebuilt when needed.
           </p>
         </div>
       )}

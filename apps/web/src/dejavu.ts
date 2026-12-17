@@ -11,6 +11,8 @@ import {
   type DejaVuGame,
   type RepeatedPattern,
 } from '@movetrace/core';
+import { useSyncExternalStore } from 'react';
+import Dexie, { type ObservabilitySet } from 'dexie';
 import { db, type GameKeys, type StoredMistake } from './db';
 
 export type PatternKind = 'positions' | 'structures';
@@ -30,6 +32,44 @@ export interface DejaVuData {
   }[];
   /** The player's color in each game, for building mistake keys. */
   colorOf: Map<string, DejaVuGame['color']>;
+  /** Games whose positions could not be read this time (the worker failed twice). */
+  skippedGames: number;
+}
+
+// ---------------------------------------------------------------------------
+// Knowing when the data changed (D-061).
+
+/**
+ * Goes up every time the games or mistakes tables change, in this tab or another one.
+ * Dexie's "storagemutated" event reports every committed write, with the tables it
+ * touched, also from other tabs. Counting rows (the old check) missed a game whose PGN
+ * changed or a reanalysis that found the same number of different mistakes.
+ */
+let generation = 0;
+const generationListeners = new Set<() => void>();
+const WATCHED = /^idb:\/\/movetrace\/(games|mistakes)\//;
+
+Dexie.on('storagemutated', (parts: ObservabilitySet) => {
+  if (!Object.keys(parts).some((k) => WATCHED.test(k))) return;
+  generation++;
+  generationListeners.forEach((l) => l());
+});
+
+export function dataGeneration(): number {
+  return generation;
+}
+
+/** The generation as React state, so a page can reload when the data changes. */
+export function useDataGeneration(): number {
+  return useSyncExternalStore(
+    (l) => {
+      generationListeners.add(l);
+      return () => {
+        generationListeners.delete(l);
+      };
+    },
+    () => generation,
+  );
 }
 
 /** The deja vu key of a mistake, in the same "color|key" form as the patterns. */
@@ -43,11 +83,67 @@ export function mistakeKey(
   return dejaVuKey(color, kind === 'positions' ? m.positionKey : m.structureKey);
 }
 
-/** Replays one batch of games in the keys worker. */
-function replayInWorker(worker: Worker, games: { id: string; pgn: string }[]) {
+// ---------------------------------------------------------------------------
+// Replaying games in the keys worker (D-061).
+
+/** The part of a Worker the replay uses, so tests can pass a fake one. */
+export interface KeysWorker {
+  postMessage(games: { id: string; pgn: string }[]): void;
+  terminate(): void;
+  onmessage: ((e: MessageEvent) => void) | null;
+  onerror: ((e: ErrorEvent) => void) | null;
+  onmessageerror: ((e: MessageEvent) => void) | null;
+}
+
+let createKeysWorker = (): KeysWorker =>
+  new Worker(new URL('./keys.worker.ts', import.meta.url), { type: 'module' });
+
+/** For tests: replay with a fake worker. Returns a function that restores the real one. */
+export function setKeysWorkerFactory(factory: () => KeysWorker) {
+  const before = createKeysWorker;
+  createKeysWorker = factory;
+  return () => {
+    createKeysWorker = before;
+  };
+}
+
+/** One batch of 100 games takes well under a second; this only catches a hung worker. */
+let batchTimeoutMs = 30_000;
+/** For tests: a shorter hang guard. */
+export function setKeysBatchTimeout(ms: number) {
+  batchTimeoutMs = ms;
+}
+const BATCH = 100;
+
+/**
+ * Replays one batch of games in the keys worker. Rejects on a worker error, a message
+ * that can't be read, an answer that isn't a list, or no answer in time. Every handler
+ * is removed afterwards, so a late message can't resolve an old promise.
+ */
+function replayInWorker(worker: KeysWorker, games: { id: string; pgn: string }[]) {
   return new Promise<GameKeys[]>((resolve, reject) => {
-    worker.onmessage = (e: MessageEvent<GameKeys[]>) => resolve(e.data);
-    worker.onerror = (e) => reject(new Error(e.message));
+    const done = () => {
+      clearTimeout(timer);
+      worker.onmessage = null;
+      worker.onerror = null;
+      worker.onmessageerror = null;
+    };
+    const fail = (why: string) => {
+      done();
+      reject(new Error(why));
+    };
+    const timer = setTimeout(
+      () => fail(`the position reader did not answer within ${batchTimeoutMs / 1000} s`),
+      batchTimeoutMs,
+    );
+    worker.onmessage = (e: MessageEvent) => {
+      const data: unknown = e.data;
+      if (!Array.isArray(data)) return fail('the position reader sent something unexpected');
+      done();
+      resolve(data as GameKeys[]);
+    };
+    worker.onerror = (e) => fail(`the position reader crashed${e.message ? `: ${e.message}` : ''}`);
+    worker.onmessageerror = () => fail('the position reader sent a message that could not be read');
     worker.postMessage(games);
   });
 }
@@ -56,51 +152,92 @@ function replayInWorker(worker: Worker, games: { id: string; pgn: string }[]) {
  * Makes sure every game has its position keys cached. The replay runs in a Web Worker,
  * 100 games at a time, so the page stays responsive. Analyzed games already have keys
  * (analysis saves them), so usually only new imports need this, once.
+ *
+ * A batch that fails (crash, hang, garbage) is tried once more with a new worker. If that
+ * fails too, its games are skipped for this run, not cached as empty, so they are tried
+ * again next time. A malformed PGN never fails a batch: the worker gives it no keys.
+ * `stillWanted` says whether anyone still needs this run; if not, it stops early.
+ * Returns how many games were skipped.
  */
-async function fillKeyCache(onProgress?: (done: number, total: number) => void) {
+async function fillKeyCache(
+  onProgress: ((done: number, total: number) => void) | undefined,
+  stillWanted: () => boolean,
+): Promise<number> {
   const [gameIds, cached] = await Promise.all([
     db.games.toCollection().primaryKeys(),
     db.gameKeys.toCollection().primaryKeys(),
   ]);
   const have = new Set(cached);
   const missing = gameIds.filter((id) => !have.has(id));
-  if (!missing.length) return;
-  const worker = new Worker(new URL('./keys.worker.ts', import.meta.url), { type: 'module' });
+  if (!missing.length) return 0;
+  let worker: KeysWorker | null = null;
+  let skipped = 0;
   try {
-    for (let i = 0; i < missing.length; i += 100) {
-      const games = await db.games.bulkGet(missing.slice(i, i + 100));
+    for (let i = 0; i < missing.length; i += BATCH) {
+      if (!stillWanted()) break;
+      const games = await db.games.bulkGet(missing.slice(i, i + BATCH));
       const batch = games.filter((g) => g !== undefined).map((g) => ({ id: g.id, pgn: g.pgn }));
-      await db.gameKeys.bulkPut(await replayInWorker(worker, batch));
-      onProgress?.(Math.min(i + 100, missing.length), missing.length);
+      let keys: GameKeys[] | null = null;
+      for (let attempt = 0; attempt < 2 && !keys; attempt++) {
+        worker ??= createKeysWorker();
+        try {
+          keys = await replayInWorker(worker, batch);
+        } catch (err) {
+          console.warn('Deja vu:', err);
+          worker.terminate();
+          worker = null;
+        }
+      }
+      if (keys) {
+        const asked = new Set(batch.map((g) => g.id));
+        await db.gameKeys.bulkPut(keys.filter((k) => asked.has(k.gameId) && Array.isArray(k.keys)));
+      } else skipped += batch.length;
+      onProgress?.(Math.min(i + BATCH, missing.length), missing.length);
     }
   } finally {
-    worker.terminate();
+    worker?.terminate();
   }
+  return skipped;
 }
 
+// ---------------------------------------------------------------------------
+// The cached result.
+
 /**
- * Deja vu results are kept in memory until the number of games or mistakes changes.
- * Both the Deja vu page and the puzzle queue use them.
+ * Deja vu results are kept in memory until the games or mistakes change (the data
+ * generation, D-061). Both the Deja vu page and the puzzle queue use them.
  */
-let cache: { stamp: string; data: Promise<DejaVuData> } | null = null;
+let cache: { stamp: number; data: Promise<DejaVuData> } | null = null;
 
 export async function loadDejaVu(
   onProgress?: (done: number, total: number) => void,
 ): Promise<DejaVuData> {
-  const stamp = `${await db.games.count()}:${await db.mistakes.count()}`;
+  const stamp = generation;
   if (cache?.stamp !== stamp) {
-    const data = compute(onProgress);
-    cache = { stamp, data };
+    // A newer run replaces an older one; the older one stops replaying games.
+    const mine = { stamp, data: null as unknown as Promise<DejaVuData> };
+    mine.data = compute(onProgress, () => cache === mine);
+    cache = mine;
     // A failed run must not stay cached forever.
-    data.catch(() => {
-      if (cache?.data === data) cache = null;
+    mine.data.catch(() => {
+      if (cache === mine) cache = null;
     });
   }
   return cache.data;
 }
 
-async function compute(onProgress?: (done: number, total: number) => void): Promise<DejaVuData> {
-  await fillKeyCache(onProgress);
+/** For tests: forget the cached result. */
+export function resetDejaVuCache() {
+  cache = null;
+}
+
+async function compute(
+  onProgress: ((done: number, total: number) => void) | undefined,
+  stillWanted: () => boolean,
+): Promise<DejaVuData> {
+  const skippedGames = await fillKeyCache(onProgress, stillWanted);
+  // Replaced by a newer run while replaying: hand over to it rather than return old data.
+  if (!stillWanted() && cache) return cache.data;
   const [games, keys, mistakes] = await Promise.all([
     db.games.toArray(),
     db.gameKeys.toArray(),
@@ -124,7 +261,7 @@ async function compute(onProgress?: (done: number, total: number) => void): Prom
     positions: mistakeKey(m, 'positions', colorOf),
     structures: mistakeKey(m, 'structures', colorOf),
   }));
-  const data = { games: list, mistakeKeys, colorOf };
+  const data = { games: list, mistakeKeys, colorOf, skippedGames };
   return { ...data, ...findDejaVu(data, {}, 3) };
 }
 

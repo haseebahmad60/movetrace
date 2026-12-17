@@ -1,0 +1,196 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Game } from '@movetrace/core';
+import { applyImport, buildBackup } from '../src/backup';
+import { db, type StoredMistake } from '../src/db';
+import {
+  dataGeneration,
+  loadDejaVu,
+  resetDejaVuCache,
+  setKeysBatchTimeout,
+  setKeysWorkerFactory,
+  type KeysWorker,
+} from '../src/dejavu';
+import { replayKeys } from '../src/keys';
+import { resetSyncForTests } from '../src/sync';
+
+type Mode = 'ok' | 'crash' | 'hang' | 'garbage';
+
+/** A keys worker that replays for real, or breaks the way a browser worker can. */
+class FakeKeysWorker implements KeysWorker {
+  onmessage: ((e: MessageEvent) => void) | null = null;
+  onerror: ((e: ErrorEvent) => void) | null = null;
+  onmessageerror: ((e: MessageEvent) => void) | null = null;
+  terminated = false;
+  constructor(private readonly mode: Mode) {}
+  postMessage(games: { id: string; pgn: string }[]) {
+    setTimeout(() => {
+      if (this.terminated) return;
+      if (this.mode === 'crash') this.onerror?.({ message: 'out of memory' } as ErrorEvent);
+      else if (this.mode === 'garbage') this.onmessage?.({ data: 'nonsense' } as MessageEvent);
+      else if (this.mode === 'ok') this.onmessage?.({ data: replayKeys(games) } as MessageEvent);
+    }, 1);
+  }
+  terminate() {
+    this.terminated = true;
+  }
+}
+
+/** Workers handed out in this order; then healthy ones. Records how many were made. */
+function workers(...modes: Mode[]) {
+  const made: FakeKeysWorker[] = [];
+  const restore = setKeysWorkerFactory(() => {
+    const w = new FakeKeysWorker(modes[made.length] ?? 'ok');
+    made.push(w);
+    return w;
+  });
+  return { made, restore };
+}
+
+const PGN_A = '1. e4 e5 2. Nf3 Nc6 *';
+const PGN_B = '1. d4 d5 2. c4 e6 *';
+
+function game(id: string, pgn = PGN_A): Game {
+  return {
+    id: `chesscom:${id}`,
+    platform: 'chesscom',
+    platformGameId: id,
+    account: 'tester',
+    url: `https://www.chess.com/game/live/${id}`,
+    pgn,
+    playedAt: 1_700_000_000_000 + Number(id),
+    timeClass: 'rapid',
+    timeControl: '600',
+    color: 'white',
+    result: 'win',
+    opponent: 'someone',
+    playerRating: 1500,
+    opponentRating: 1500,
+    openingEco: null,
+  };
+}
+
+function mistake(gameId: string, ply: number, positionKey: string): StoredMistake {
+  return {
+    id: `${gameId}:${ply}`,
+    gameId,
+    ply,
+    fenBefore: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    positionKey,
+    structureKey: 's',
+    playedUci: 'e2e4',
+    playedSan: 'e4',
+    bestUci: 'd2d4',
+    kind: 'blunder',
+    drop: 30,
+    winBefore: 50,
+    winAfter: 20,
+    phase: 'opening',
+    clockSeconds: null,
+    motifs: [],
+  };
+}
+
+let restore: (() => void) | null = null;
+beforeEach(async () => {
+  resetSyncForTests();
+  resetDejaVuCache();
+  setKeysBatchTimeout(50);
+  await db.delete();
+  await db.open();
+});
+afterEach(() => {
+  restore?.();
+  restore = null;
+});
+
+describe('deja vu cache invalidation (D-061)', () => {
+  it('notices a game whose PGN changed while the game count stayed the same', async () => {
+    restore = workers().restore;
+    await db.games.bulkPut([game('1'), game('2')]);
+    const first = await loadDejaVu();
+    expect(first.games.find((g) => g.id === 'chesscom:1')!.fens[1]).toContain('4P3');
+
+    const b = await buildBackup();
+    b.games = b.games.map((g) => (g.id === 'chesscom:1' ? { ...g, pgn: PGN_B } : g));
+    await applyImport(b, 'replace');
+    expect(await db.games.count()).toBe(2);
+
+    const second = await loadDejaVu();
+    expect(second).not.toBe(first);
+    const fens = second.games.find((g) => g.id === 'chesscom:1')!.fens;
+    // The second position is after 1. d4 now, not 1. e4.
+    expect(fens[1]).toContain('3P4');
+  });
+
+  it('notices a changed mistake while the mistake count stayed the same', async () => {
+    restore = workers().restore;
+    await db.games.put(game('1'));
+    await db.mistakes.put(mistake('chesscom:1', 2, 'old-key'));
+    const before = dataGeneration();
+    const first = await loadDejaVu();
+    await db.mistakes.put(mistake('chesscom:1', 2, 'new-key'));
+    expect(dataGeneration()).toBeGreaterThan(before);
+    const second = await loadDejaVu();
+    expect(second.mistakeKeys[0]!.positions).toBe('white|new-key');
+    expect(first.mistakeKeys[0]!.positions).toBe('white|old-key');
+  });
+
+  it('notices a reanalysis that finds the same number of mistakes in other positions', async () => {
+    restore = workers().restore;
+    await db.games.put(game('1'));
+    await db.mistakes.bulkPut([mistake('chesscom:1', 2, 'a'), mistake('chesscom:1', 4, 'b')]);
+    await loadDejaVu();
+    await db.transaction('rw', db.mistakes, async () => {
+      await db.mistakes.where('gameId').equals('chesscom:1').delete();
+      await db.mistakes.bulkPut([mistake('chesscom:1', 6, 'c'), mistake('chesscom:1', 8, 'd')]);
+    });
+    const again = await loadDejaVu();
+    expect(again.mistakeKeys.map((m) => m.positions).sort()).toEqual(['white|c', 'white|d']);
+  });
+
+  it('keeps the cached result while nothing changes', async () => {
+    const w = workers();
+    restore = w.restore;
+    await db.games.put(game('1'));
+    const first = await loadDejaVu();
+    expect(await loadDejaVu()).toBe(first);
+    expect(w.made).toHaveLength(1);
+  });
+});
+
+describe('the keys worker fails safely (D-061)', () => {
+  it('replaces a crashed worker and finishes', async () => {
+    const w = workers('crash');
+    restore = w.restore;
+    await db.games.bulkPut([game('1'), game('2')]);
+    const data = await loadDejaVu();
+    expect(data.skippedGames).toBe(0);
+    expect(w.made).toHaveLength(2);
+    expect(w.made[0]!.terminated).toBe(true);
+    expect(await db.gameKeys.count()).toBe(2);
+  });
+
+  it('gives up on a batch after two failures without caching it, and tries again later', async () => {
+    const w = workers('hang', 'garbage');
+    restore = w.restore;
+    await db.games.bulkPut([game('1'), game('2')]);
+    const data = await loadDejaVu();
+    expect(data.skippedGames).toBe(2);
+    expect(data.games).toHaveLength(2);
+    expect(await db.gameKeys.count()).toBe(0);
+    // Next time (after any change), the games are read again.
+    await db.games.put(game('3'));
+    const next = await loadDejaVu();
+    expect(next.skippedGames).toBe(0);
+    expect(await db.gameKeys.count()).toBe(3);
+  });
+
+  it('a malformed PGN gives that game no positions instead of failing the rest', () => {
+    const keys = replayKeys([
+      { id: 'a', pgn: PGN_A },
+      { id: 'b', pgn: '1. e4 Qxh7 2. nonsense' },
+    ]);
+    expect(keys[0]!.keys.length).toBeGreaterThan(0);
+    expect(keys[1]).toEqual({ gameId: 'b', keys: [] });
+  });
+});

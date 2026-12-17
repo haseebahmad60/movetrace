@@ -8,6 +8,7 @@ import {
   findDejaVu,
   loadDejaVu,
   patternDetails,
+  useDataGeneration,
   type DejaVuData,
   type PatternKind,
 } from '../dejavu';
@@ -91,16 +92,39 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
   /** First visit with many games: how far the one-time replay has got. */
   const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
   const [selected, setSelected] = useState<RepeatedPattern | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  /** Changes when games or mistakes change anywhere (an analysis, a backup): reload then. */
+  const generation = useDataGeneration();
 
   useEffect(() => {
     let cancelled = false;
-    void loadDejaVu((done, total) => !cancelled && setReading({ done, total })).then((d) => {
-      if (!cancelled) setData(d);
-    });
+    // After the first load, wait a moment: an analysis changes mistakes game after game.
+    const timer = setTimeout(
+      () => {
+        setError(null);
+        loadDejaVu((done, total) => !cancelled && setReading({ done, total })).then(
+          (d) => {
+            if (!cancelled) setData(d);
+          },
+          (err: unknown) => {
+            console.error(err);
+            if (!cancelled)
+              setError(
+                `Deja vu could not read your games (${err instanceof Error ? err.message : String(err)}).`,
+              );
+          },
+        );
+      },
+      data ? 1_000 : 0,
+    );
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, []);
+    // `data` is left out on purpose: loading new data must not trigger another load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [generation, attempt]);
 
   // Recomputed when a filter changes. One pass over the positions, so it's quick.
   const view = useMemo(() => {
@@ -242,7 +266,21 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
         </div>
       )}
 
-      {!data ? (
+      {data && data.skippedGames > 0 && (
+        <p className="muted small" data-testid="dejavu-skipped">
+          {games(data.skippedGames)} could not be read this time and are left out. They will be
+          tried again next time.
+        </p>
+      )}
+      {error && !data ? (
+        <div className="card" role="alert" data-testid="dejavu-error">
+          <p className="error">{error}</p>
+          <p className="muted">Your games are safe. This only affects this page.</p>
+          <button type="button" onClick={() => setAttempt(attempt + 1)}>
+            Try again
+          </button>
+        </div>
+      ) : !data ? (
         <div className="muted" role="status">
           <p>
             Looking through your games

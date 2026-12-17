@@ -8,6 +8,12 @@ import {
 } from './db';
 import type { Game, ReviewState } from '@movetrace/core';
 import { queueSync } from './sync';
+import {
+  checkBackupTables,
+  LOCAL_ONLY_SETTINGS,
+  MAX_BACKUP_BYTES,
+  MAX_ROWS,
+} from './backup-schema';
 
 /*
  * Export and import of everything in this browser as one JSON file (decision D-045).
@@ -18,10 +24,8 @@ import { queueSync } from './sync';
  */
 
 export const BACKUP_FORMAT = 'movetrace-backup';
-export const BACKUP_VERSION = 1;
-
-/** Device state, not the player's data: never exported or imported. */
-const LOCAL_ONLY_SETTINGS = new Set(['syncSignedIn', 'lastSyncedAt']);
+/** 2 since D-057/D-062: attempts may carry the moves completed. Version 1 still imports. */
+export const BACKUP_VERSION = 2;
 
 export interface Backup {
   format: typeof BACKUP_FORMAT;
@@ -79,58 +83,24 @@ export async function downloadBackup() {
 
 export class BackupError extends Error {}
 
-type Check = (x: Record<string, unknown>) => boolean;
-const str =
-  (k: string): Check =>
-  (x) =>
-    typeof x[k] === 'string' && (x[k] as string).length > 0;
-const num =
-  (k: string): Check =>
-  (x) =>
-    typeof x[k] === 'number' && Number.isFinite(x[k]);
-const bool =
-  (k: string): Check =>
-  (x) =>
-    typeof x[k] === 'boolean';
-const arr =
-  (k: string): Check =>
-  (x) =>
-    Array.isArray(x[k]);
-const oneOf =
-  (k: string, values: readonly string[]): Check =>
-  (x) =>
-    values.includes(x[k] as string);
+const TABLES = Object.keys(MAX_ROWS) as (keyof typeof MAX_ROWS)[];
 
-/** The fields each table needs. Extra fields are kept; missing or wrong ones fail. */
-const SHAPES: Record<Exclude<keyof Backup, 'format' | 'version' | 'exportedAt'>, Check[]> = {
-  accounts: [str('id'), str('username')],
-  games: [
-    str('id'),
-    str('pgn'),
-    num('playedAt'),
-    oneOf('timeClass', ['bullet', 'blitz', 'rapid', 'daily']),
-    oneOf('color', ['white', 'black']),
-    oneOf('result', ['win', 'draw', 'loss']),
-  ],
-  analyses: [str('gameId'), num('depth'), arr('positions')],
-  mistakes: [
-    str('id'),
-    str('gameId'),
-    num('ply'),
-    str('fenBefore'),
-    str('playedUci'),
-    oneOf('kind', ['blunder', 'mistake', 'missed_win']),
-    arr('motifs'),
-  ],
-  attempts: [str('puzzleId'), bool('solved'), num('attemptedAt'), num('secondsTaken')],
-  reviews: [str('puzzleId'), num('dueAt'), num('intervalDays'), num('ease'), bool('retired')],
-  settings: [str('key')],
+/**
+ * Older backup versions, brought up to the current one before the check.
+ * Version 1 to 2: attempts may carry `moves` (D-057); nothing to change.
+ */
+const MIGRATIONS: Record<number, (d: Record<string, unknown>) => Record<string, unknown>> = {
+  1: (d) => ({ ...d, version: 2 }),
 };
 
-const TABLES = Object.keys(SHAPES) as (keyof typeof SHAPES)[];
-
-/** Reads and checks a backup. Throws a BackupError that says what is wrong. */
-export function parseBackup(text: string): Backup {
+/**
+ * Reads and checks a backup (D-045, made strict in D-062): the format and version, then
+ * every row and nested value (see backup-schema.ts), duplicate keys, ids, references,
+ * settings and sizes. Throws a BackupError that says what is wrong. Writes nothing.
+ */
+export async function parseBackup(text: string): Promise<CheckedImport> {
+  if (text.length > MAX_BACKUP_BYTES)
+    throw new BackupError('This file is too big to be a Movetrace backup.');
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -139,22 +109,47 @@ export function parseBackup(text: string): Backup {
   }
   if (typeof data !== 'object' || data === null || Array.isArray(data))
     throw new BackupError('This file is not a Movetrace backup.');
-  const d = data as Record<string, unknown>;
+  let d = data as Record<string, unknown>;
   if (d.format !== BACKUP_FORMAT) throw new BackupError('This file is not a Movetrace backup.');
-  if (typeof d.version !== 'number' || d.version > BACKUP_VERSION)
+  if (typeof d.version !== 'number' || !Number.isInteger(d.version) || d.version < 1)
+    throw new BackupError('This backup has no valid version number.');
+  if (d.version > BACKUP_VERSION)
     throw new BackupError(
       `This backup is version ${String(d.version)}; this app reads up to version ${BACKUP_VERSION}. Reload the page to get the newest app.`,
     );
-  for (const table of TABLES) {
-    const rows = d[table] ?? [];
-    if (!Array.isArray(rows)) throw new BackupError(`"${table}" should be a list.`);
-    rows.forEach((row, i) => {
-      if (typeof row !== 'object' || row === null || !SHAPES[table].every((c) => c(row)))
-        throw new BackupError(`Row ${i + 1} of "${table}" is damaged or incomplete.`);
-    });
-    d[table] = rows;
+  while ((d.version as number) < BACKUP_VERSION) d = MIGRATIONS[d.version as number]!(d);
+
+  const localGames = new Set<string>(await db.games.toCollection().primaryKeys());
+  let checked;
+  try {
+    checked = checkBackupTables(d, localGames);
+  } catch (err) {
+    throw new BackupError(err instanceof Error ? err.message : String(err));
   }
-  return d as unknown as Backup;
+  const t = checked.tables;
+  return {
+    backup: {
+      format: BACKUP_FORMAT,
+      version: BACKUP_VERSION,
+      exportedAt: typeof d.exportedAt === 'number' ? d.exportedAt : 0,
+      accounts: t.accounts as unknown as Account[],
+      games: t.games as unknown as Game[],
+      analyses: t.analyses as unknown as GameAnalysis[],
+      mistakes: t.mistakes as unknown as StoredMistake[],
+      attempts: t.attempts as unknown as PuzzleAttempt[],
+      reviews: t.reviews as unknown as ReviewState[],
+      settings: t.settings as unknown as Setting[],
+    },
+    duplicateAttempts: checked.duplicateAttempts,
+    ignoredSettings: checked.ignoredSettings,
+  };
+}
+
+/** A backup that passed every check, with what the check left out. */
+export interface CheckedImport {
+  backup: Backup;
+  duplicateAttempts: number;
+  ignoredSettings: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -226,9 +221,31 @@ export async function planImport(backup: Backup): Promise<ImportPlan> {
 /**
  * Writes the backup. "add" keeps every row that is here and adds only the new ones.
  * "replace" also overwrites rows with the same key (attempts are never duplicated).
- * Nothing is deleted. New games, attempts and reviews are queued for sync.
+ * Player data is never deleted. New games, attempts, reviews and the daily goal are
+ * queued for sync.
+ *
+ * A replaced game whose PGN differs from the one here loses its cached position keys and
+ * its cached game review, which were made from the old moves (D-061). Both are rebuilt
+ * on demand. Everything happens in one transaction, existing keys included, so a change
+ * made in another tab meanwhile can't slip between the check and the write.
  */
 export async function applyImport(backup: Backup, mode: ImportMode) {
+  const tables = [
+    db.accounts,
+    db.games,
+    db.analyses,
+    db.mistakes,
+    db.attempts,
+    db.reviews,
+    db.settings,
+    db.syncQueue,
+    db.gameKeys,
+    db.gameReviews,
+  ];
+  return db.transaction('rw', tables, () => writeImport(backup, mode));
+}
+
+async function writeImport(backup: Backup, mode: ImportMode) {
   const have = await existingKeys();
   const pick = <T>(table: (typeof TABLES)[number], rows: T[]) =>
     mode === 'replace' && table !== 'attempts'
@@ -242,30 +259,28 @@ export async function applyImport(backup: Backup, mode: ImportMode) {
     backup.settings.filter((s) => !LOCAL_ONLY_SETTINGS.has(s.key)),
   );
 
-  await db.transaction(
-    'rw',
-    [
-      db.accounts,
-      db.games,
-      db.analyses,
-      db.mistakes,
-      db.attempts,
-      db.reviews,
-      db.settings,
-      db.syncQueue,
-    ],
-    async () => {
-      await db.accounts.bulkPut(pick('accounts', backup.accounts));
-      await db.games.bulkPut(games);
-      await db.analyses.bulkPut(pick('analyses', backup.analyses));
-      await db.mistakes.bulkPut(pick('mistakes', backup.mistakes));
-      await db.attempts.bulkAdd(attempts.map(({ id: _id, ...a }) => a));
-      await db.reviews.bulkPut(reviews);
-      await db.settings.bulkPut(settings);
-      for (const g of games) await queueSync('game', { gameId: g.id });
-      for (const a of attempts) await queueSync('attempt', a);
-      for (const r of reviews) await queueSync('review', r);
-    },
-  );
-  return { games: games.length, attempts: attempts.length, reviews: reviews.length };
+  // Games whose moves change: their cached keys and review no longer match.
+  const before = await db.games.bulkGet(games.map((g) => g.id));
+  const changed = games.filter((g, i) => before[i] && before[i].pgn !== g.pgn).map((g) => g.id);
+
+  await db.accounts.bulkPut(pick('accounts', backup.accounts));
+  await db.games.bulkPut(games);
+  await db.gameKeys.bulkDelete(changed);
+  await db.gameReviews.bulkDelete(changed);
+  await db.analyses.bulkPut(pick('analyses', backup.analyses));
+  await db.mistakes.bulkPut(pick('mistakes', backup.mistakes));
+  await db.attempts.bulkAdd(attempts.map(({ id: _id, ...a }) => a));
+  await db.reviews.bulkPut(reviews);
+  await db.settings.bulkPut(settings);
+  for (const g of games) await queueSync('game', { gameId: g.id });
+  for (const a of attempts) await queueSync('attempt', a);
+  for (const r of reviews) await queueSync('review', r);
+  const goal = settings.find((s) => s.key === 'dailyGoal');
+  if (goal) await queueSync('settings', { dailyGoal: goal.value });
+  return {
+    games: games.length,
+    attempts: attempts.length,
+    reviews: reviews.length,
+    changedGames: changed.length,
+  };
 }

@@ -9,6 +9,7 @@ import {
   planImport,
   type Backup,
 } from '../src/backup';
+import { MAX_BACKUP_BYTES } from '../src/backup-schema';
 import { resetSyncForTests } from '../src/sync';
 
 function game(id: string): Game {
@@ -40,6 +41,7 @@ function mistake(gameId: string): StoredMistake {
     positionKey: 'k',
     structureKey: 's',
     playedUci: 'e2e4',
+    playedSan: 'e4',
     bestUci: 'd2d4',
     kind: 'blunder',
     drop: 30,
@@ -85,7 +87,7 @@ describe('export', () => {
     await seed();
     const b = await buildBackup(42);
     expect(b.format).toBe('movetrace-backup');
-    expect(b.version).toBe(1);
+    expect(b.version).toBe(2);
     expect(b.exportedAt).toBe(42);
     expect(b.games).toHaveLength(2);
     expect(b.mistakes).toHaveLength(1);
@@ -98,14 +100,14 @@ describe('export', () => {
   it('round-trips through JSON', async () => {
     await seed();
     const b = await buildBackup(42);
-    expect(parseBackup(JSON.stringify(b))).toEqual(b);
+    expect((await parseBackup(JSON.stringify(b))).backup).toEqual(b);
   });
 });
 
 describe('checking a file', () => {
   const valid = (): Backup => ({
     format: 'movetrace-backup',
-    version: 1,
+    version: 2,
     exportedAt: 1,
     accounts: [],
     games: [game('1')],
@@ -116,27 +118,187 @@ describe('checking a file', () => {
     settings: [],
   });
 
-  it('refuses text that is not JSON', () => {
-    expect(() => parseBackup('not json')).toThrow(BackupError);
+  const parse = (b: unknown) => parseBackup(JSON.stringify(b));
+  type Loose = Record<string, unknown>;
+
+  it('refuses text that is not JSON', async () => {
+    await expect(parseBackup('not json')).rejects.toThrow(BackupError);
   });
 
-  it('refuses JSON from somewhere else', () => {
-    expect(() => parseBackup('{"games": []}')).toThrow(/not a Movetrace backup/);
+  it('refuses JSON from somewhere else', async () => {
+    await expect(parseBackup('{"games": []}')).rejects.toThrow(/not a Movetrace backup/);
   });
 
-  it('refuses a newer version it cannot read', () => {
-    expect(() => parseBackup(JSON.stringify({ ...valid(), version: 2 }))).toThrow(/version 2/);
+  it('refuses a newer version it cannot read', async () => {
+    await expect(parse({ ...valid(), version: 3 })).rejects.toThrow(/version 3/);
   });
 
-  it('names the damaged row', () => {
+  it('reads a version 1 backup (before attempts had moves)', async () => {
+    const r = await parse({ ...valid(), version: 1 });
+    expect(r.backup.version).toBe(2);
+    expect(r.backup.games).toHaveLength(1);
+  });
+
+  it('names the damaged row', async () => {
     const b = valid();
-    (b.games[0] as unknown as Record<string, unknown>).result = 'maybe';
-    expect(() => parseBackup(JSON.stringify(b))).toThrow('Row 1 of "games" is damaged');
+    (b.games[0] as unknown as Loose).result = 'maybe';
+    await expect(parse(b)).rejects.toThrow('Row 1 of "games" is damaged: "result"');
   });
 
-  it('treats a missing table as empty', () => {
+  it('treats a missing table as empty', async () => {
     const { analyses: _a, ...rest } = valid();
-    expect(parseBackup(JSON.stringify(rest)).analyses).toEqual([]);
+    expect((await parse(rest)).backup.analyses).toEqual([]);
+  });
+
+  describe('nested records (D-062)', () => {
+    it('refuses a mistake with a bad move, motif or phase', async () => {
+      for (const [field, value] of [
+        ['bestUci', 'z9z9'],
+        ['motifs', ['fork', 'telepathy']],
+        ['phase', 'lunch'],
+        ['fenBefore', 'not a fen'],
+        ['bestLine', ['e2e4', 42]],
+        ['winBefore', 140],
+      ] as const) {
+        const b = valid();
+        b.mistakes = [{ ...mistake('chesscom:1'), [field]: value }];
+        await expect(parse(b), field).rejects.toThrow(`"${field}"`);
+      }
+    });
+
+    it('refuses an analysis with a broken engine score or line', async () => {
+      const good = { eval: { cp: 20 }, bestUci: 'e2e4', pv: ['e2e4', 'e7e5'] };
+      const analysis = (positions: unknown[]) => ({
+        gameId: 'chesscom:1',
+        depth: 14,
+        positions,
+        analyzedAt: 1,
+        ms: 10,
+      });
+      const b = valid();
+      b.analyses = [analysis([good, { ...good, bestUci: null }])] as never;
+      expect((await parse(b)).backup.analyses).toHaveLength(1);
+      for (const bad of [
+        { ...good, eval: { cp: 20, mate: 3 } },
+        { ...good, eval: {} },
+        { ...good, eval: { cp: 'lots' } },
+        { ...good, pv: 'e2e4' },
+        'position',
+      ]) {
+        b.analyses = [analysis([good, bad])] as never;
+        await expect(parse(b)).rejects.toThrow('"positions" item 2');
+      }
+    });
+
+    it('refuses bad attempts and review schedules', async () => {
+      const attempt = { puzzleId: 'chesscom:1:10', solved: true, secondsTaken: 4, attemptedAt: 9 };
+      const reviewRow = {
+        puzzleId: 'chesscom:1:10',
+        dueAt: 1,
+        intervalDays: 1,
+        ease: 2.5,
+        successStreak: 0,
+        retired: false,
+      };
+      for (const [table, row] of [
+        ['attempts', { ...attempt, solved: 'yes' }],
+        ['attempts', { ...attempt, moves: -2 }],
+        ['attempts', { ...attempt, puzzleId: 'lichess:1:10' }],
+        ['reviews', { ...reviewRow, ease: 99 }],
+        ['reviews', { ...reviewRow, dueAt: -5 }],
+      ] as const) {
+        await expect(parse({ ...valid(), [table]: [row] })).rejects.toThrow(`of "${table}"`);
+      }
+    });
+  });
+
+  describe('settings (D-062)', () => {
+    const withSetting = (key: string, value: unknown) => ({
+      ...valid(),
+      settings: [{ key, value }],
+    });
+
+    it('refuses an engine count that would start too many workers', async () => {
+      for (const n of [0, 64, 1e9, 2.5, -1, '8'])
+        await expect(parse(withSetting('engineCores', n))).rejects.toThrow('"engineCores"');
+      expect((await parse(withSetting('engineCores', 4))).backup.settings).toHaveLength(1);
+    });
+
+    it('refuses a daily goal or puzzle rating out of range', async () => {
+      await expect(parse(withSetting('dailyGoal', 7))).rejects.toThrow('"dailyGoal"');
+      await expect(
+        parse(withSetting('puzzleRating', { rating: 99999, rd: 50, vol: 0.06, games: 1 })),
+      ).rejects.toThrow('"puzzleRating"');
+      await expect(parse(withSetting('puzzleRating', 'high'))).rejects.toThrow('"puzzleRating"');
+    });
+
+    it('leaves out unknown and device-only settings, and says so', async () => {
+      const b = valid();
+      b.settings = [
+        { key: 'favouriteColor', value: 'green' },
+        { key: 'syncSignedIn', value: true },
+        { key: 'dailyGoal', value: 5 },
+      ];
+      const r = await parse(b);
+      expect(r.backup.settings.map((x) => x.key)).toEqual(['dailyGoal']);
+      expect(r.ignoredSettings).toEqual(['favouriteColor']);
+    });
+  });
+
+  describe('keys and references (D-062)', () => {
+    it('refuses a game listed twice', async () => {
+      await expect(parse({ ...valid(), games: [game('1'), game('1')] })).rejects.toThrow(
+        'repeats "chesscom:1"',
+      );
+    });
+
+    it('imports an attempt listed twice only once', async () => {
+      const a = { puzzleId: 'chesscom:1:10', solved: true, secondsTaken: 4, attemptedAt: 9 };
+      const r = await parse({ ...valid(), attempts: [a, a, { ...a, attemptedAt: 10 }] });
+      expect(r.backup.attempts).toHaveLength(2);
+      expect(r.duplicateAttempts).toBe(1);
+      await applyImport(r.backup, 'add');
+      await applyImport(r.backup, 'replace');
+      expect(await db.attempts.count()).toBe(2);
+    });
+
+    it('refuses ids that do not match their parts', async () => {
+      await expect(
+        parse({ ...valid(), games: [{ ...game('1'), id: 'chesscom:2' }] }),
+      ).rejects.toThrow('wrong id');
+      await expect(
+        parse({ ...valid(), mistakes: [{ ...mistake('chesscom:1'), id: 'chesscom:1:11' }] }),
+      ).rejects.toThrow('does not match');
+    });
+
+    it('refuses an analysis whose game is neither in the file nor here', async () => {
+      const analysis = { gameId: 'chesscom:9', depth: 14, positions: [], analyzedAt: 1, ms: 1 };
+      await expect(parse({ ...valid(), analyses: [analysis] })).rejects.toThrow('chesscom:9');
+      await db.games.put(game('9'));
+      expect((await parse({ ...valid(), analyses: [analysis] })).backup.analyses).toHaveLength(1);
+    });
+
+    it('accepts mistakes whose game was never imported (restored from the server)', async () => {
+      const r = await parse({ ...valid(), mistakes: [mistake('chesscom:77')] });
+      expect(r.backup.mistakes).toHaveLength(1);
+    });
+  });
+
+  describe('size (D-062)', () => {
+    it('refuses more rows than any real player has', async () => {
+      const many = Array.from({ length: 51 }, (_, i) => ({
+        id: `chesscom:u${i}`,
+        platform: 'chesscom',
+        username: `u${i}`,
+        lastImportedAt: null,
+      }));
+      await expect(parse({ ...valid(), accounts: many })).rejects.toThrow('at most 50');
+    });
+
+    it('refuses text longer than the size limit before parsing it', async () => {
+      const huge = { length: MAX_BACKUP_BYTES + 1 } as unknown as string;
+      await expect(parseBackup(huge)).rejects.toThrow('too big');
+    });
   });
 });
 
@@ -176,6 +338,31 @@ describe('import', () => {
     expect(await db.attempts.count()).toBe(1);
   });
 
+  it('replacing a game with different moves clears its cached keys and review (D-061)', async () => {
+    await seed();
+    await db.gameKeys.bulkPut([
+      { gameId: 'chesscom:1', keys: ['old'] },
+      { gameId: 'chesscom:2', keys: ['kept'] },
+    ]);
+    await db.gameReviews.put({ gameId: 'chesscom:1', depth: 14, positions: [], createdAt: 1 });
+    const b = await buildBackup();
+    b.games = b.games.map((g) => (g.id === 'chesscom:1' ? { ...g, pgn: '1. d4 d5 *' } : g));
+    const r = await applyImport(b, 'replace');
+    expect(r.changedGames).toBe(1);
+    expect(await db.gameKeys.get('chesscom:1')).toBeUndefined();
+    expect(await db.gameReviews.get('chesscom:1')).toBeUndefined();
+    expect((await db.gameKeys.get('chesscom:2'))?.keys).toEqual(['kept']);
+    expect((await db.games.get('chesscom:1'))?.pgn).toBe('1. d4 d5 *');
+  });
+
+  it('queues an imported daily goal for account sync', async () => {
+    const b = await buildBackup();
+    b.settings = [{ key: 'dailyGoal', value: 20 }];
+    await applyImport(b, 'add');
+    const queued = (await db.syncQueue.toArray()).filter((i) => i.kind === 'settings');
+    expect(queued.map((i) => i.payload)).toEqual([{ dailyGoal: 20 }]);
+  });
+
   it('into an empty browser: restores everything and queues it for sync', async () => {
     await seed();
     const b = await buildBackup();
@@ -188,6 +375,6 @@ describe('import', () => {
     expect((await db.settings.get('dailyGoal'))?.value).toBe(10);
     expect(await db.settings.get('syncSignedIn')).toBeUndefined();
     const kinds = (await db.syncQueue.toArray()).map((i) => i.kind).sort();
-    expect(kinds).toEqual(['attempt', 'game', 'game', 'review']);
+    expect(kinds).toEqual(['attempt', 'game', 'game', 'review', 'settings']);
   });
 });
