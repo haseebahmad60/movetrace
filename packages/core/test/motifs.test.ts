@@ -25,9 +25,12 @@ describe('hanging piece', () => {
     expect(m).toContain('hanging_piece');
   });
 
-  it('defended queen taken by a knight still counts (worth more than the taker)', () => {
-    // After 1. Qd4, the knight on b5 takes it. The c3 pawn defends d4 but that doesn't help.
-    expect(isHangingPiece('4k3/8/8/1n6/3Q4/2P5/8/4K3 b - - 0 1', 'b5d4', 'white')).toBe(true);
+  it('defended queen taken by a knight counts when the line keeps the material', () => {
+    // After 1. Qd4, the knight on b5 takes it. The c3 pawn takes back, but 9 for 3 is a win.
+    const fen = '4k3/8/8/1n6/3Q4/2P5/8/4K3 b - - 0 1';
+    expect(isHangingPiece(fen, 'b5d4', 'white', ['b5d4', 'c3d4'])).toBe(true);
+    // Without the line there is no proof, so no label (D-065).
+    expect(isHangingPiece(fen, 'b5d4', 'white')).toBe(false);
   });
 
   it('a defended knight traded for a knight is not hanging', () => {
@@ -76,6 +79,7 @@ describe('back rank', () => {
         evalBefore: { cp: 0 },
         evalAfter: { mate: -1 },
         refutationUci: 'e8e1',
+        refutationLine: ['e8e1'],
       }),
     );
     expect(m).toContain('back_rank');

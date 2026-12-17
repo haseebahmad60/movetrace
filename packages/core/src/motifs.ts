@@ -1,6 +1,6 @@
 import { Chess, type Square } from 'chess.js';
 import { forColor, type Color, type Eval } from './eval';
-import { lineMotifs, type LineMotif } from './tactics';
+import { lineMotifs, lineOutcome, works, type LineMotif } from './tactics';
 
 export type Motif = 'hanging_piece' | 'fork' | 'missed_mate' | 'back_rank' | LineMotif;
 
@@ -66,7 +66,8 @@ function playUci(chess: Chess, uci: string) {
 
 /**
  * Finds the tactical motifs behind a mistake. Each check is a simple rule, explained
- * on its own function. They are heuristics: good enough to group mistakes, not perfect.
+ * on its own function. Since D-065 every label except "missed mate" needs the engine's
+ * line as proof, not just the shape on the board: fewer labels, but correct ones.
  */
 export function detectMotifs(input: MotifInput): Motif[] {
   const motifs: Motif[] = [];
@@ -76,14 +77,15 @@ export function detectMotifs(input: MotifInput): Motif[] {
     const chess = new Chess(input.fenBefore);
     playUci(chess, input.playedUci);
     const afterMistake = chess.fen();
-    if (isHangingPiece(afterMistake, input.refutationUci, input.mover)) {
+    const line =
+      input.refutationLine?.[0] === input.refutationUci ? input.refutationLine : undefined;
+    if (isHangingPiece(afterMistake, input.refutationUci, input.mover, line)) {
       motifs.push('hanging_piece');
     }
-    if (isFork(afterMistake, input.refutationUci, input.mover)) motifs.push('fork');
+    if (isFork(afterMistake, input.refutationUci, input.mover, line)) motifs.push('fork');
     if (isBackRank(afterMistake, input)) motifs.push('back_rank');
     // Line tactics need the whole line as proof (tactics.ts).
-    if (input.refutationLine?.[0] === input.refutationUci)
-      motifs.push(...lineMotifs(afterMistake, input.refutationLine));
+    if (line) motifs.push(...lineMotifs(afterMistake, line));
   }
   // For a missed win, the tactic the player could have played.
   if (input.missedWin && input.bestLine?.length) {
@@ -103,9 +105,19 @@ export function isMissedMate({ evalBefore, evalAfter, mover }: MotifInput): bool
 
 /**
  * The opponent's best reply captures one of our pieces (not a pawn) that was either
- * undefended, or worth more than the piece that takes it.
+ * undefended, or worth more than the piece that takes it (D-065):
+ * - With the engine's line (`line`, starting with the capture), the line must also keep
+ *   the material: the capturer ends at least 2 points up, or mates. A "free" piece whose
+ *   capture walks into a pin or a fork is not hanging.
+ * - Without a line, only an undefended piece counts. A defended piece taken by a smaller
+ *   one needs the line to show the trade really wins.
  */
-export function isHangingPiece(fenAfterMistake: string, refutationUci: string, mover: Color) {
+export function isHangingPiece(
+  fenAfterMistake: string,
+  refutationUci: string,
+  mover: Color,
+  line?: string[],
+) {
   const chess = new Chess(fenAfterMistake);
   const target = refutationUci.slice(2, 4) as Square;
   const victim = chess.get(target);
@@ -114,14 +126,24 @@ export function isHangingPiece(fenAfterMistake: string, refutationUci: string, m
   if (victim.type === 'p') return false;
 
   const defended = chess.attackers(target, toChessColor(mover)).length > 0;
-  return !defended || PIECE_VALUE[victim.type]! > PIECE_VALUE[attacker.type]!;
+  if (!line) return !defended;
+  if (defended && PIECE_VALUE[victim.type]! <= PIECE_VALUE[attacker.type]!) return false;
+  return works(lineOutcome(fenAfterMistake, line));
 }
 
 /**
  * After the opponent's best reply, the piece that moved attacks two or more of our
  * pieces that are each worth more than it (or the king). Pawn forks count.
+ * With the engine's line (D-065), one of the forked pieces must then be captured on its
+ * square and the line must win material or mate. A fork that loses the forking piece,
+ * or that the defender escapes, is not labeled.
  */
-export function isFork(fenAfterMistake: string, refutationUci: string, mover: Color): boolean {
+export function isFork(
+  fenAfterMistake: string,
+  refutationUci: string,
+  mover: Color,
+  line?: string[],
+): boolean {
   const chess = new Chess(fenAfterMistake);
   const move = playUci(chess, refutationUci);
   const forker = chess.get(move.to);
@@ -129,36 +151,70 @@ export function isFork(fenAfterMistake: string, refutationUci: string, mover: Co
   const forkerValue = PIECE_VALUE[forker.type]!;
   const us = toChessColor(mover);
 
-  let targets = 0;
+  const targets: { square: string; type: string }[] = [];
   for (const row of chess.board()) {
     for (const sq of row) {
       if (!sq || sq.color !== us) continue;
       const worthIt = sq.type === 'k' || PIECE_VALUE[sq.type]! > forkerValue;
-      if (worthIt && chess.attackers(sq.square, forker.color).includes(move.to)) targets++;
+      if (worthIt && chess.attackers(sq.square, forker.color).includes(move.to))
+        targets.push({ square: sq.square, type: sq.type });
     }
   }
-  return targets >= 2;
+  if (targets.length < 2) return false;
+  if (!line) return true;
+  const o = lineOutcome(fenAfterMistake, line);
+  return (
+    works(o) &&
+    o.captures.some(
+      (c) => c.ply >= 2 && targets.some((t) => t.square === c.square && t.type === c.piece),
+    )
+  );
 }
 
 /**
- * After the mistake the opponent has a quick mate (3 moves or less), our king sits on
- * its back rank, and the opponent's best reply is a rook or queen landing on that rank.
+ * A back-rank mate, read from the engine's mating line (D-065). All of these must hold:
+ * 1. the engine says the opponent mates in 3 or less after the mistake,
+ * 2. the refutation line (starting with the opponent's reply) is played out and really
+ *    ends in checkmate,
+ * 3. the mating move is a rook or queen landing on our back rank, with our king on it,
+ * 4. at least one square in front of the king is taken by one of our own pieces: the
+ *    king is shut in by its own army, which is what makes it a back-rank mate.
+ * Without the line there is no proof, and no label.
  */
 export function isBackRank(fenAfterMistake: string, input: MotifInput): boolean {
   const { evalAfter, mover, refutationUci } = input;
-  if (!refutationUci || evalAfter.mate === undefined) return false;
+  const line = input.refutationLine;
+  if (!refutationUci || evalAfter.mate === undefined || line?.[0] !== refutationUci) return false;
   const mateForOpponent = -forColor(evalAfter.mate, mover);
   if (mateForOpponent <= 0 || mateForOpponent > 3) return false;
 
   const chess = new Chess(fenAfterMistake);
+  let last: ReturnType<typeof playUci> | null = null;
+  for (const uci of line.slice(0, 2 * mateForOpponent)) {
+    try {
+      last = playUci(chess, uci);
+    } catch {
+      return false;
+    }
+    if (chess.isCheckmate()) break;
+  }
+  const us = toChessColor(mover);
+  if (!last || !chess.isCheckmate() || chess.turn() !== us) return false;
+
   const backRank = mover === 'white' ? '1' : '8';
-  const kingSquare = chess
+  if (last.to[1] !== backRank || (last.piece !== 'r' && last.piece !== 'q')) return false;
+  const king = chess
     .board()
     .flat()
-    .find((sq) => sq?.type === 'k' && sq.color === toChessColor(mover))?.square;
-  if (!kingSquare || kingSquare[1] !== backRank) return false;
-
-  const piece = chess.get(refutationUci.slice(0, 2) as Square);
-  const lands = refutationUci[3] === backRank;
-  return !!piece && (piece.type === 'r' || piece.type === 'q') && lands;
+    .find((sq) => sq?.type === 'k' && sq.color === us)?.square;
+  if (!king || king[1] !== backRank) return false;
+  const forward = mover === 'white' ? 1 : -1;
+  const file = king.charCodeAt(0);
+  const rank = Number(king[1]) + forward;
+  for (const f of [file - 1, file, file + 1]) {
+    if (f < 97 || f > 104) continue;
+    const piece = chess.get(`${String.fromCharCode(f)}${rank}` as Square);
+    if (piece && piece.color === us) return true;
+  }
+  return false;
 }

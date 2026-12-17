@@ -200,15 +200,29 @@ export function MistakeDetail({
             </span>
           ))}
         </p>
-        <ul className="why">
+        <ul className="why" data-testid="explanation-facts">
           {e.sentences.map((s) => (
             <li key={s}>{s}</li>
           ))}
         </ul>
+        {e.patterns.length > 0 && (
+          <>
+            <p className="small">
+              <strong>Pattern</strong>{' '}
+              <span className="muted">(our reading of the engine line)</span>
+            </p>
+            <ul className="why" data-testid="explanation-patterns">
+              {e.patterns.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </>
+        )}
         {error && <p className="error small">{error}</p>}
         <p className="muted small">
-          Lines are Stockfish&apos;s, at the depth the game was analyzed. Tactic names are only
-          given when the line proves them.
+          The facts above come straight from Stockfish&apos;s line, at the depth the game was
+          analyzed. Pattern names are Movetrace&apos;s reading of that line: given only when the
+          line shows the pattern winning, but still an interpretation.
         </p>
         <p className="row">
           <a href={hrefFor('puzzles', { game: m.gameId })}>Practice this game&apos;s mistakes</a>

@@ -79,7 +79,7 @@ export function lineOutcome(fen: string, line: string[], maxPlies = 8): LineOutc
 }
 
 /** The line wins at least a minor piece's worth (net), or mates. */
-function works(o: LineOutcome): boolean {
+export function works(o: LineOutcome): boolean {
   return o.mate || o.swing >= 2;
 }
 
@@ -159,9 +159,13 @@ export function isPin(fen: string, line: string[]): boolean {
   const { pins } = lineTactics(fen, line[0]!);
   if (!pins.length) return false;
   const o = lineOutcome(fen, line);
-  return (
-    works(o) && pins.some((p) => o.captures.some((c) => c.ply > 0 && c.square === p.front.square))
-  );
+  // The pinned piece itself must fall, still on its square (D-065).
+  return works(o) && pins.some((p) => capturedLater(o, p.front));
+}
+
+/** The attacker captures this very piece on its square later in the line. */
+function capturedLater(o: LineOutcome, piece: { square: string; type: string }): boolean {
+  return o.captures.some((c) => c.ply > 0 && c.square === piece.square && c.piece === piece.type);
 }
 
 /**
@@ -173,14 +177,16 @@ export function isSkewer(fen: string, line: string[]): boolean {
   const { skewers } = lineTactics(fen, line[0]!);
   if (!skewers.length) return false;
   const o = lineOutcome(fen, line);
-  return (
-    works(o) && skewers.some((s) => o.captures.some((c) => c.ply > 0 && c.square === s.back.square))
-  );
+  return works(o) && skewers.some((s) => capturedLater(o, s.back));
 }
 
 /**
  * Discovered attack: the first move uncovers a bishop, rook or queen that now attacks a
- * victim piece worth at least a knight (or gives check), and the line wins material or mates.
+ * victim piece worth at least a knight (or gives check), and the line wins material or
+ * mates *through* that uncovered attack (D-065):
+ * - the uncovered target is captured on its square later in the line, or
+ * - the uncovered target is the king (a discovered check) and the line wins or mates.
+ * The geometry alone, with the gain coming from somewhere else, is not enough.
  */
 export function isDiscoveredAttack(fen: string, line: string[]): boolean {
   if (!line.length) return false;
@@ -189,7 +195,7 @@ export function isDiscoveredAttack(fen: string, line: string[]): boolean {
   const from = line[0]!.slice(0, 2);
   const m = playUci(chess, line[0]!);
   if (!m) return false;
-  let found = false;
+  const targets: { square: Square; type: string }[] = [];
   // Look outward from the square the piece left: a slider behind it, a target in front.
   for (const d of [...ROOK_DIRS, ...BISHOP_DIRS]) {
     const back = ray(chess, from, [-d[0], -d[1]] as [number, number])[0];
@@ -197,9 +203,12 @@ export function isDiscoveredAttack(fen: string, line: string[]): boolean {
     if (!back || !front || back.color !== attacker || front.color === attacker) continue;
     if (back.square === m.to || front.square === m.to) continue;
     if (!dirsOf(back.type).some(([x, y]) => x === d[0] && y === d[1])) continue;
-    if (front.type === 'k' || VALUE[front.type]! >= 3) found = true;
+    if (front.type === 'k' || VALUE[front.type]! >= 3) targets.push(front);
   }
-  return found && works(lineOutcome(fen, line));
+  if (!targets.length) return false;
+  const o = lineOutcome(fen, line);
+  if (!works(o)) return false;
+  return targets.some((t) => t.type === 'k' || capturedLater(o, t));
 }
 
 /**
@@ -225,7 +234,13 @@ export function isRemovingTheDefender(fen: string, line: string[]): boolean {
     }
   if (!guarded.length) return false;
   const o = lineOutcome(fen, line);
-  return works(o) && o.captures.some((c) => c.ply >= 2 && guarded.includes(c.square));
+  const pieceOn = new Map(guarded.map((g) => [g, chess.get(g as Square)?.type]));
+  return (
+    works(o) &&
+    o.captures.some(
+      (c) => c.ply >= 2 && guarded.includes(c.square) && pieceOn.get(c.square) === c.piece,
+    )
+  );
 }
 
 /**

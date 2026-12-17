@@ -40,7 +40,9 @@ describe('explainMistake', () => {
       'The best answer is Qxd4+, taking your knight on d4, which nothing defended.',
     );
     expect(e.sentences.join(' ')).toMatch(/3 points of material worse off/);
-    expect(e.sentences.join(' ')).toMatch(/Hanging piece/);
+    // Pattern names are kept apart from the facts (D-065).
+    expect(e.sentences.join(' ')).not.toMatch(/Hanging piece/);
+    expect(e.patterns.join(' ')).toMatch(/Hanging piece/);
     expect(e.sentences).toContain('You had 42 seconds left on your clock.');
   });
 
@@ -76,7 +78,7 @@ describe('explainMistake', () => {
     });
     expect(e.sentences[0]).toMatch(/winning position \(90% winning chance\)/);
     expect(e.sentences.join(' ')).toMatch(/Be4\+ was better\. It wins 5 points/);
-    expect(e.sentences.join(' ')).toMatch(/uses a skewer/);
+    expect(e.patterns.join(' ')).toMatch(/uses a skewer/);
   });
 
   it('a line ending in mate says so', () => {

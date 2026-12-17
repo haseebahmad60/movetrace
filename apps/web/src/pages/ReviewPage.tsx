@@ -619,10 +619,9 @@ function MoveNote({
       bestLine: move.bestLine,
       refutationLine: move.replyLine,
     });
-    sentences =
-      move.color === you
-        ? e.sentences
-        : e.sentences.map((s) => aboutOpponent(s, names[move.color]));
+    // Facts first, then pattern names (our interpretation of the line, D-065).
+    const all = [...e.sentences, ...e.patterns];
+    sentences = move.color === you ? all : all.map((s) => aboutOpponent(s, names[move.color]));
   }
   const praise: Partial<Record<MoveLabel, string>> = {
     brilliant: `${who} gave up material for something better, and nothing else kept the advantage.`,

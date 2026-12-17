@@ -68,8 +68,17 @@ export interface Explanation {
   refutation: LineReport | null;
   /** From the position before the mistake: the best move and what follows. */
   bestLine: LineReport | null;
-  /** Plain sentences, in reading order. */
+  /**
+   * Facts, in reading order: what the engine says (win chances, its line, mate) and what
+   * is measured on the board along that line (captures, material). Nothing interpreted.
+   */
   sentences: string[];
+  /**
+   * Pattern names (fork, pin, back rank...) and what they mean. These are Movetrace's
+   * reading of the engine line: each needs the line as proof (D-065), but naming a
+   * pattern is still an interpretation, so it is shown apart from the facts.
+   */
+  patterns: string[];
 }
 
 /** One-line definitions, shown next to a motif the position actually shows. */
@@ -124,6 +133,7 @@ export function explainMistake(
     m.bestLine?.[0] === m.bestUci ? m.bestLine : best ? [m.bestUci] : undefined,
   );
   const sentences: string[] = [];
+  const patterns: string[] = [];
   const wb = Math.round(m.winBefore);
   const wa = Math.round(m.winAfter);
 
@@ -167,7 +177,8 @@ export function explainMistake(
       ...m.motifs.filter((x) => x === 'hanging_piece' || x === 'fork'),
       ...refutation.motifs,
     ];
-    for (const motif of shown) sentences.push(`${MOTIF_LABEL[motif]}: ${MOTIF_MEANING[motif]}`);
+    for (const motif of new Set(shown))
+      patterns.push(`${MOTIF_LABEL[motif]}: ${MOTIF_MEANING[motif]}`);
   } else if (played) {
     sentences.push(
       'The engine line for this mistake is not stored yet. Open it in a moment to see how it is punished.',
@@ -187,17 +198,20 @@ export function explainMistake(
         parts.push(`It takes the ${PIECE_NAME[capture.type]} on ${m.bestUci.slice(2, 4)}.`);
       for (const motif of bestLine.motifs)
         if (!refutation?.motifs.includes(motif))
-          parts.push(`It uses a ${MOTIF_LABEL[motif].toLowerCase()}: ${MOTIF_MEANING[motif]}`);
+          patterns.push(
+            `The better move uses a ${MOTIF_LABEL[motif].toLowerCase()}: ${MOTIF_MEANING[motif]}`,
+          );
     }
     sentences.push(parts.join(' '));
   }
 
+  // A missed mate is an engine fact (it reported a forced mate), not an interpretation.
   if (m.motifs.includes('missed_mate') && !bestLine?.outcome.mate)
     sentences.push(`${MOTIF_LABEL.missed_mate}: ${MOTIF_MEANING.missed_mate}`);
   if (m.motifs.includes('back_rank') && !refutation?.motifs.length)
-    sentences.push(`${MOTIF_LABEL.back_rank}: ${MOTIF_MEANING.back_rank}`);
+    patterns.push(`${MOTIF_LABEL.back_rank}: ${MOTIF_MEANING.back_rank}`);
   if (m.clockSeconds !== null && m.clockSeconds < 60)
     sentences.push(`You had ${Math.round(m.clockSeconds)} seconds left on your clock.`);
 
-  return { mover, played, best, refutation, bestLine, sentences };
+  return { mover, played, best, refutation, bestLine, sentences, patterns };
 }
