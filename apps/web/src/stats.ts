@@ -3,6 +3,10 @@ import {
   gameAccuracy,
   mistakeInsights,
   openingFamily,
+  openingVariation,
+  OPENING_PLIES,
+  pgnSans,
+  moveCount,
   type Conversion,
   type GameStat,
   type Game,
@@ -16,6 +20,10 @@ export interface GameRow {
   accuracy: number | null;
   blunders: number;
   mistakes: number;
+  /** Full moves in the game (D-056). */
+  moves: number;
+  /** The opening family, like "Sicilian Defense", when Chess.com names it. */
+  opening: string | null;
 }
 
 export interface Overview {
@@ -64,6 +72,8 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
       game,
       accuracy: a ? gameAccuracy(a.positions, game.color) : null,
       ...(counts.get(game.id) ?? { blunders: 0, mistakes: 0 }),
+      moves: moveCount(game.pgn),
+      opening: openingFamily(game.pgn),
     };
   });
   const done = rows.filter((r) => r.accuracy !== null);
@@ -126,6 +136,11 @@ export async function loadGameStats(): Promise<GameStat[]> {
       errors: ms.length,
       motifs: ms.flatMap((m) => m.motifs),
       opening: openingFamily(g.pgn),
+      variation: openingVariation(g.pgn),
+      sans: pgnSans(g.pgn).slice(0, OPENING_PLIES),
+      playerRating: g.playerRating,
+      opponentRating: g.opponentRating,
+      firstErrorPly: a && ms.length ? Math.min(...ms.map((m) => m.ply)) : null,
     };
   });
 }

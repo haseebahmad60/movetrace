@@ -152,6 +152,12 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await nav.getByRole('button', { name: 'Openings' }).click();
   await main.getByTestId('openings').getByRole('button').first().click();
   await expect(main.getByTestId('opening-detail')).toContainText(/games?: \d+ won/);
+  // The explorer: follow the most played first move; the path shows it.
+  const explorer = main.getByTestId('explorer');
+  if (!(await explorer.getByTestId('explorer-moves').count()))
+    await explorer.getByLabel('Playing as').selectOption('black');
+  await explorer.getByTestId('explorer-moves').getByRole('button').first().click();
+  await expect(explorer.getByTestId('explorer-path')).toContainText('1.');
 
   // A training session: start one, end it, and get a summary with a suggestion.
   await nav.getByRole('button', { name: 'Puzzles' }).click();

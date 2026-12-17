@@ -1,13 +1,21 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
+import { Chess } from 'chess.js';
 import {
+  EARLY_MOVE,
   filterToParams,
   MOTIF_LABEL,
+  openingHighlights,
   openingReport,
+  openingTree,
+  variations,
+  type GameStat,
+  type OpeningHighlight,
   type Color,
   type OpeningRow,
   type TimeClass,
 } from '@movetrace/core';
+import { Board } from '../components/Board';
 import { ENGINE_NAME } from '../engine/engine';
 import { hrefFor } from '../nav';
 import { loadGameStats } from '../stats';
@@ -39,6 +47,12 @@ export function OpeningsPage() {
           })
         : [],
     [stats, color, timeClass],
+  );
+
+  const highlights = useMemo(
+    () =>
+      stats ? openingHighlights(stats.filter((g) => !timeClass || g.timeClass === timeClass)) : [],
+    [stats, timeClass],
   );
 
   if (!stats) return <p className="muted">Loading...</p>;
@@ -80,6 +94,8 @@ export function OpeningsPage() {
         </p>
       </div>
 
+      {highlights.length > 0 && <Highlights items={highlights} onPick={setSelectedId} />}
+
       {!rows.length ? (
         <div className="card">
           <p>No games match.</p>
@@ -92,12 +108,14 @@ export function OpeningsPage() {
               <thead>
                 <tr>
                   <th scope="col">Opening</th>
-                  <th scope="col">As</th>
                   <th scope="col">Games</th>
                   <th scope="col">Won / drawn / lost</th>
                   <th scope="col">Score</th>
+                  <th scope="col" title="The rating your results in it were worth">
+                    Performance
+                  </th>
                   <th scope="col">Accuracy</th>
-                  <th scope="col">Errors per game</th>
+                  <th scope="col">Errors / game</th>
                 </tr>
               </thead>
               <tbody>
@@ -111,14 +129,15 @@ export function OpeningsPage() {
                         onClick={() => setSelectedId(rowId(r))}
                       >
                         {r.opening}
-                      </button>
+                      </button>{' '}
+                      <span className="muted small nowrap">as {r.color}</span>
                     </td>
-                    <td>{r.color}</td>
                     <td>{r.games}</td>
                     <td>
-                      {r.wins} / {r.draws} / {r.losses}
+                      <ScoreBar wins={r.wins} draws={r.draws} losses={r.losses} />
                     </td>
                     <td className={r.scorePct < 40 ? 'result-loss' : ''}>{r.scorePct}%</td>
+                    <td>{r.performance ?? ''}</td>
                     <td>{r.accuracy === null ? '' : `${r.accuracy}%`}</td>
                     <td>{r.errorsPerGame ?? ''}</td>
                   </tr>
@@ -126,15 +145,33 @@ export function OpeningsPage() {
               </tbody>
             </table>
           </div>
-          {selected && <OpeningDetail row={selected} />}
+          {selected && (
+            <OpeningDetail
+              row={selected}
+              games={stats.filter(
+                (g) =>
+                  g.opening === selected.opening &&
+                  g.color === selected.color &&
+                  (!timeClass || g.timeClass === timeClass),
+              )}
+            />
+          )}
         </div>
       )}
+
+      <Explorer
+        games={stats.filter((g) => !timeClass || g.timeClass === timeClass)}
+        color={color || 'white'}
+        onColor={setColor}
+      />
     </section>
   );
 }
 
-function OpeningDetail({ row }: { row: OpeningRow }) {
+function OpeningDetail({ row, games }: { row: OpeningRow; games: GameStat[] }) {
   const params = filterToParams({ opening: row.opening });
+  const vars = variations(games).slice(0, 5);
+  const fe = row.firstErrors;
   return (
     <aside className="card" data-testid="opening-detail">
       <h2>
@@ -152,6 +189,39 @@ function OpeningDetail({ row }: { row: OpeningRow }) {
         </p>
       ) : (
         <p className="muted">None of these games is analyzed yet.</p>
+      )}
+      {row.performance !== null && (
+        <p>
+          Performance rating <strong>{row.performance}</strong>: what your results here were worth
+          against these opponents.
+        </p>
+      )}
+      {fe.medianMove !== null && (
+        <p data-testid="first-error">
+          Your first error usually comes on <strong>move {fe.medianMove}</strong>.{' '}
+          {fe.earlyPct !== null && fe.earlyPct > 0 && (
+            <>
+              In {fe.earlyPct}% of analyzed games it came before move {EARLY_MOVE}, still in the
+              opening.
+            </>
+          )}
+        </p>
+      )}
+      {vars.length > 1 && (
+        <>
+          <h3 className="small">Variations</h3>
+          <ul className="variation-list">
+            {vars.map((v) => (
+              <li key={v.variation}>
+                {v.variation.replace(`${row.opening} `, '') || row.opening}:{' '}
+                <span className={v.scorePct < 40 ? 'result-loss' : ''}>{v.scorePct}%</span>{' '}
+                <span className="muted small">
+                  in {v.games} {v.games === 1 ? 'game' : 'games'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {row.topMotifs.length > 0 && (
         <p>
@@ -177,5 +247,178 @@ function OpeningDetail({ row }: { row: OpeningRow }) {
       </ul>
       <p className="muted small">The links cover the opening with both colors.</p>
     </aside>
+  );
+}
+
+const HIGHLIGHT_TITLE: Record<OpeningHighlight['kind'], string> = {
+  best: 'Your best opening',
+  worst: 'Needs work',
+  early_errors: 'Earliest errors',
+};
+
+/** Best, worst, and where you go wrong earliest, as three cards (D-056). */
+function Highlights({
+  items,
+  onPick,
+}: {
+  items: OpeningHighlight[];
+  onPick: (id: string) => void;
+}) {
+  return (
+    <div className="tiles opening-highlights" data-testid="opening-highlights">
+      {items.map((h) => (
+        <button
+          type="button"
+          key={h.kind}
+          className="tile highlight-tile"
+          onClick={() => onPick(`${h.color}|${h.opening}`)}
+        >
+          <span className="muted small">{HIGHLIGHT_TITLE[h.kind]}</span>
+          <strong>{h.opening}</strong>
+          <span className="small">
+            as {h.color}:{' '}
+            {h.kind === 'early_errors'
+              ? `first error around move ${h.medianMove}`
+              : `${h.scorePct}% in ${h.games} games`}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Your own opening explorer (D-056), like Lichess's "my games" tab: from the start, the
+ * moves played in your games with how often and how well. Click a move to go deeper.
+ */
+function Explorer({
+  games,
+  color,
+  onColor,
+}: {
+  games: GameStat[];
+  color: 'white' | 'black';
+  onColor: (c: 'white' | 'black') => void;
+}) {
+  const [path, setPath] = useState<string[]>([]);
+  const moves = useMemo(() => openingTree(games, color, path), [games, color, path]);
+  const fen = useMemo(() => {
+    const chess = new Chess();
+    for (const san of path) chess.move(san);
+    return chess.fen();
+  }, [path]);
+  const moveLabel = (i: number) => (i % 2 === 0 ? `${i / 2 + 1}. ` : '');
+  return (
+    <section className="explorer" data-testid="explorer">
+      <h2>Your opening explorer</h2>
+      <p className="muted small">
+        The moves in your games as {color}, with how often each was played and how you scored. Click
+        a move to follow it.
+      </p>
+      <div className="row">
+        <label>
+          Playing as
+          <select
+            value={color}
+            onChange={(e) => {
+              setPath([]);
+              onColor(e.target.value as 'white' | 'black');
+            }}
+          >
+            <option value="white">White</option>
+            <option value="black">Black</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!path.length}
+          onClick={() => setPath([])}
+        >
+          Start position
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          disabled={!path.length}
+          onClick={() => setPath(path.slice(0, -1))}
+        >
+          Back one move
+        </button>
+      </div>
+      <p className="explorer-path" data-testid="explorer-path">
+        {path.length ? (
+          path.map((san, i) => (
+            <button
+              type="button"
+              key={i}
+              className="nav-link"
+              onClick={() => setPath(path.slice(0, i + 1))}
+            >
+              {moveLabel(i)}
+              {san}
+            </button>
+          ))
+        ) : (
+          <span className="muted">Start position</span>
+        )}
+      </p>
+      <div className="explorer-body">
+        <Board fen={fen} orientation={color} label="Opening explorer position" />
+        {moves.length ? (
+          <table className="table" data-testid="explorer-moves">
+            <thead>
+              <tr>
+                <th scope="col">Move</th>
+                <th scope="col">Games</th>
+                <th scope="col">Won / drawn / lost</th>
+                <th scope="col">Score</th>
+              </tr>
+            </thead>
+            <tbody>
+              {moves.map((m) => (
+                <tr key={m.san}>
+                  <td>
+                    <button
+                      type="button"
+                      className="row-button"
+                      onClick={() => setPath([...path, m.san])}
+                    >
+                      {m.san}
+                    </button>{' '}
+                    {!m.yours && <span className="muted small">opponent</span>}
+                  </td>
+                  <td>{m.games}</td>
+                  <td>
+                    <ScoreBar wins={m.wins} draws={m.draws} losses={m.losses} />
+                  </td>
+                  <td className={m.games >= 3 && m.scorePct < 40 ? 'result-loss' : ''}>
+                    {m.scorePct}%
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="muted">No games go further from here.</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Wins, draws and losses as one bar, like the explorer bars on Lichess. */
+function ScoreBar({ wins, draws, losses }: { wins: number; draws: number; losses: number }) {
+  const n = wins + draws + losses || 1;
+  return (
+    <span
+      className="score-bar"
+      title={`${wins} won, ${draws} drawn, ${losses} lost`}
+      aria-label={`${wins} won, ${draws} drawn, ${losses} lost`}
+    >
+      <span className="score-win" style={{ width: `${(wins / n) * 100}%` }} />
+      <span className="score-draw" style={{ width: `${(draws / n) * 100}%` }} />
+      <span className="score-loss" style={{ width: `${(losses / n) * 100}%` }} />
+    </span>
   );
 }

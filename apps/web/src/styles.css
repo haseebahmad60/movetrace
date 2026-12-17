@@ -1553,3 +1553,73 @@ label.check {
   border: 0;
   cursor: pointer;
 }
+
+/* Openings: highlights, explorer and score bars (D-056). */
+.opening-highlights {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+
+.highlight-tile {
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.highlight-tile:hover {
+  border-color: var(--accent);
+}
+
+.explorer {
+  margin-top: 2rem;
+}
+
+.explorer-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  min-height: 1.5rem;
+}
+
+.explorer-body {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 48rem) {
+  .explorer-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.score-bar {
+  display: flex;
+  width: 6rem;
+  height: 0.75rem;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.score-win {
+  background: var(--accent);
+}
+
+.score-draw {
+  background: var(--muted, #9a9384);
+}
+
+.score-loss {
+  background: var(--danger);
+}
+
+.variation-list {
+  margin: 0 0 1rem;
+  padding-left: 1.25rem;
+}
+
+.nowrap {
+  white-space: nowrap;
+}

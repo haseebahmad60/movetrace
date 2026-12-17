@@ -148,11 +148,11 @@ export function GamesPage() {
               <th scope="col">Type</th>
               <th scope="col">Opponent</th>
               <th scope="col">Result</th>
+              <th scope="col">Opening</th>
+              <th scope="col">Moves</th>
               <th scope="col" title="How close your moves were to Stockfish's, 0 to 100">
                 Your accuracy
               </th>
-              <th scope="col">Blunders</th>
-              <th scope="col">Other errors</th>
               <th scope="col">
                 <span className="sr-only">Review and analysis</span>
               </th>
@@ -169,28 +169,12 @@ export function GamesPage() {
                   </a>
                 </td>
                 <td className={`result-${r.game.result} cap`}>{r.game.result}</td>
+                <td className="small">{r.opening ?? <span className="muted">Unknown</span>}</td>
+                <td>{r.moves}</td>
                 {r.accuracy === null ? (
-                  <td className="muted" colSpan={3}>
-                    Not analyzed yet
-                  </td>
+                  <td className="muted">Not analyzed yet</td>
                 ) : (
-                  <>
-                    <td className={accuracyClass(r.accuracy)}>{r.accuracy}%</td>
-                    <td>
-                      {r.blunders ? (
-                        <a href={hrefFor('mistakes', { game: r.game.id })}>{r.blunders}</a>
-                      ) : (
-                        '0'
-                      )}
-                    </td>
-                    <td>
-                      {r.mistakes ? (
-                        <a href={hrefFor('mistakes', { game: r.game.id })}>{r.mistakes}</a>
-                      ) : (
-                        '0'
-                      )}
-                    </td>
-                  </>
+                  <td className={accuracyClass(r.accuracy)}>{r.accuracy}%</td>
                 )}
                 <td className="game-links">
                   <a
