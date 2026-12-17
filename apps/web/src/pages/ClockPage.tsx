@@ -176,7 +176,10 @@ export function ClockPage() {
                             0
                           )}
                           {c.blunders > 0 && (
-                            <span className="muted small"> ({c.blunders} blunders)</span>
+                            <span className="muted small">
+                              {' '}
+                              ({c.blunders} {c.blunders === 1 ? 'blunder' : 'blunders'})
+                            </span>
                           )}
                         </td>
                       );

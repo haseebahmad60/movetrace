@@ -5,6 +5,7 @@
 // then:
 //   node apps/web/scripts/engine-bench.mjs [depth=14] [games=4] [url]
 // The positions come from a fixed set of legal random games, so every run sees the same work.
+/* global Worker -- used inside page.evaluate, which runs in the browser */
 import { chromium } from '@playwright/test';
 import { Chess } from 'chess.js';
 

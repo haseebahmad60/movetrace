@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { describeChange, filterToParams, type ChangeText } from '@movetrace/core';
+import { describeChange, filterToParams, RECUR_WINDOW, type ChangeText } from '@movetrace/core';
 import { hrefFor } from '../nav';
 import { loadRecurring } from '../reports';
 
@@ -18,6 +18,17 @@ export function Recurring() {
   const r = useLiveQuery(() => loadRecurring(), []);
   if (!r || (!r.motifs.length && !r.spots.length)) return null;
   const since = r.since === null ? null : new Date(r.since).toLocaleDateString();
+  // Nothing before the recent window: there is nothing to compare with yet.
+  if (!r.previousGames)
+    return (
+      <>
+        <h2>Are old weaknesses coming back?</h2>
+        <p className="muted small">
+          This compares your last {RECUR_WINDOW} analyzed games with the {RECUR_WINDOW} before them.
+          You have {r.recentGames}, so there is nothing earlier to compare with yet.
+        </p>
+      </>
+    );
 
   return (
     <>
