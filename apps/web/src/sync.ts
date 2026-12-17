@@ -199,6 +199,9 @@ async function sendGames(): Promise<number> {
             openingEco: g.openingEco,
             analyzedAt: analysis?.analyzedAt ?? null,
             mistakes: mistakes.map(toServerMistake),
+            // With an analysis here, these are all of the game's current mistakes, so the
+            // server archives the ones a newer analysis no longer finds (D-060).
+            mistakesComplete: analysis !== undefined,
           };
         }),
       );
@@ -258,6 +261,7 @@ export function planProgress(items: SyncItem[]): { reviews: Outgoing[]; attempts
           solved: a.solved,
           secondsTaken: a.secondsTaken,
           attemptedAt: a.attemptedAt,
+          ...(a.moves !== undefined && { moves: a.moves }),
         },
       });
     }
@@ -270,6 +274,8 @@ interface ProgressResponse {
   skipped: number;
   savedIds?: number[];
   skippedIds?: number[];
+  /** Puzzles the server archived after a newer analysis (D-060). Never retried. */
+  rejectedIds?: number[];
 }
 
 async function sendProgress(): Promise<{ saved: number; skipped: number; queuedGames: boolean }> {
@@ -292,8 +298,12 @@ async function sendProgress(): Promise<{ saved: number; skipped: number; queuedG
     let done: Outgoing[];
     if (res.savedIds) {
       const ok = new Set(res.savedIds);
-      done = chunk.filter((x) => ok.has(x.clientId));
-      for (const x of chunk) if (!ok.has(x.clientId)) skippedPuzzles.add(x.puzzleId);
+      const refused = new Set(res.rejectedIds ?? []);
+      // Rejected rows leave the queue too: the puzzle is gone on the server, and a
+      // retry would be refused forever. The attempt itself stays in this browser.
+      done = chunk.filter((x) => ok.has(x.clientId) || refused.has(x.clientId));
+      for (const x of chunk)
+        if (!ok.has(x.clientId) && !refused.has(x.clientId)) skippedPuzzles.add(x.puzzleId);
     } else {
       // An older server only sends counts. Drop rows only when nothing was skipped;
       // otherwise keep the whole chunk. Repeats are harmless (see the server route).

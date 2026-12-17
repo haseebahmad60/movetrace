@@ -103,6 +103,12 @@ export const mistakes = pgTable(
     clockSeconds: real('clock_seconds'),
     positionKey: text('position_key').notNull(),
     structureKey: text('structure_key').notNull(),
+    /**
+     * Set when a newer, complete analysis of the game no longer finds this mistake
+     * (decision D-060). An archived mistake is not a puzzle any more and is not restored
+     * to other devices, but its reviews and attempts stay as history. Null means active.
+     */
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
   },
   (t) => [
     uniqueIndex('mistakes_game_ply').on(t.gameId, t.ply),
@@ -167,6 +173,8 @@ export const puzzleAttempts = pgTable(
     solved: boolean('solved').notNull(),
     secondsTaken: integer('seconds_taken').notNull(),
     attemptedAt: timestamp('attempted_at', { withTimezone: true }).notNull(),
+    /** Player moves completed (D-057). Null for attempts sent by older clients. */
+    moves: integer('moves'),
   },
   (t) => [
     index('puzzle_attempts_user_time_idx').on(t.userId, t.attemptedAt),

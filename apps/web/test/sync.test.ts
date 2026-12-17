@@ -11,6 +11,9 @@ function fakeServer() {
   const games = new Set<string>();
   const attempts = new Set<string>();
   const reviews = new Map<string, number>();
+  /** Puzzle ids whose mistake a newer analysis dropped (D-060). */
+  const archived = new Set<string>();
+  const sentGames: { platformGameId: string; mistakesComplete?: boolean }[] = [];
   const calls: string[] = [];
   let inFlight = 0;
   let maxInFlight = 0;
@@ -34,26 +37,32 @@ function fakeServer() {
         headers: { 'Content-Type': 'application/json' },
       });
     if (url === '/api/sync/games') {
-      for (const g of body.games) games.add(g.platformGameId);
+      for (const g of body.games) {
+        games.add(g.platformGameId);
+        sentGames.push(g);
+      }
       return json({ saved: { games: body.games.length, mistakes: 0 } });
     }
     if (url === '/api/sync/progress') {
       const savedIds: number[] = [];
       const skippedIds: number[] = [];
+      const rejectedIds: number[] = [];
       for (const r of body.reviews) {
-        if (games.has(r.puzzleId.split(':')[1])) {
+        if (archived.has(r.puzzleId)) rejectedIds.push(r.clientId);
+        else if (games.has(r.puzzleId.split(':')[1])) {
           savedIds.push(r.clientId);
           reviews.set(r.puzzleId, r.successStreak);
         } else skippedIds.push(r.clientId);
       }
       for (const a of body.attempts) {
-        if (games.has(a.puzzleId.split(':')[1])) {
+        if (archived.has(a.puzzleId)) rejectedIds.push(a.clientId);
+        else if (games.has(a.puzzleId.split(':')[1])) {
           savedIds.push(a.clientId);
           attempts.add(`${a.puzzleId}@${a.attemptedAt}`);
         } else skippedIds.push(a.clientId);
       }
       const counts = { saved: savedIds.length, skipped: skippedIds.length };
-      return json(oldServer ? counts : { ...counts, savedIds, skippedIds });
+      return json(oldServer ? counts : { ...counts, savedIds, skippedIds, rejectedIds });
     }
     if (url === '/api/settings') return new Response(null, { status: 204 });
     return json({ error: 'not found' }, 404);
@@ -63,6 +72,8 @@ function fakeServer() {
     games,
     attempts,
     reviews,
+    archived,
+    sentGames,
     calls,
     get maxInFlight() {
       return maxInFlight;
@@ -125,6 +136,29 @@ afterEach(() => {
 });
 
 describe('syncNow', () => {
+  it('drops rows for an archived puzzle instead of retrying them forever (D-060)', async () => {
+    server.games.add('6');
+    server.archived.add('chesscom:6:5');
+    await queueSync('attempt', { ...attempt('6', 600), moves: 2 });
+    await queueSync('review', review('6', 1));
+    const res = await syncNow();
+    expect(res.skipped).toBe(0);
+    expect(await db.syncQueue.count()).toBe(0);
+    // The attempt itself stays in this browser's history.
+  });
+
+  it('marks a game sent with its analysis as the complete mistake set (D-060)', async () => {
+    await db.games.bulkPut([game('7'), game('8')]);
+    await db.analyses.put({ gameId: 'chesscom:7', depth: 14, positions: [], analyzedAt: 1, ms: 1 });
+    await queueSync('game', { gameId: 'chesscom:7' });
+    await queueSync('game', { gameId: 'chesscom:8' });
+    await syncNow();
+    const byId = new Map(server.sentGames.map((g) => [g.platformGameId, g.mistakesComplete]));
+    expect(byId.get('7')).toBe(true);
+    // Not analyzed here: its mistakes may have come from the server, so nothing is archived.
+    expect(byId.get('8')).toBe(false);
+  });
+
   it('keeps skipped items and deletes only the saved ones', async () => {
     server.games.add('1'); // already on the server
     await queueSync('attempt', attempt('1', 100));

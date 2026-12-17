@@ -70,7 +70,7 @@ describe('sync routes', () => {
   it('saves games, mistakes and motif tags', async () => {
     const res = await send('POST', '/api/sync/games', alice, gamesPayload());
     expect(res.statusCode).toBe(200);
-    expect(res.json().saved).toEqual({ games: 1, mistakes: 1 });
+    expect(res.json().saved).toEqual({ games: 1, mistakes: 1, archived: 0 });
     expect(await t.db.select().from(mistakeTags)).toHaveLength(1);
   });
 
@@ -129,7 +129,14 @@ describe('sync routes', () => {
       attempts: [attempt],
     };
     const res = await send('POST', '/api/sync/progress', alice, payload);
-    expect(res.json()).toEqual({ saved: 2, skipped: 0, savedIds: [], skippedIds: [] });
+    expect(res.json()).toEqual({
+      saved: 2,
+      skipped: 0,
+      rejected: 0,
+      savedIds: [],
+      skippedIds: [],
+      rejectedIds: [],
+    });
     await send('POST', '/api/sync/progress', alice, { reviews: [], attempts: [attempt] });
     expect(await t.db.select().from(puzzleAttempts)).toHaveLength(1);
 
@@ -218,7 +225,12 @@ describe('sync routes', () => {
         reviews: [review('chesscom:900:5', 1, 1, 1000), review('chesscom:901:5', 2, 1, 1000)],
         attempts: [attempt('chesscom:900:5', 3, 5000), attempt('chesscom:901:5', 4, 5000)],
       });
-      expect(res.json()).toEqual({ saved: 2, skipped: 2, savedIds: [1, 3], skippedIds: [2, 4] });
+      expect(res.json()).toMatchObject({
+        saved: 2,
+        skipped: 2,
+        savedIds: [1, 3],
+        skippedIds: [2, 4],
+      });
 
       // Later the missing game arrives and the same skipped items go through.
       await send('POST', '/api/sync/games', carol, gamesPayload('carolchess', '901'));
@@ -226,7 +238,12 @@ describe('sync routes', () => {
         reviews: [review('chesscom:901:5', 2, 1, 1000)],
         attempts: [attempt('chesscom:901:5', 4, 5000)],
       });
-      expect(retry.json()).toEqual({ saved: 2, skipped: 0, savedIds: [2, 4], skippedIds: [] });
+      expect(retry.json()).toMatchObject({
+        saved: 2,
+        skipped: 0,
+        savedIds: [2, 4],
+        skippedIds: [],
+      });
       const state = (await send('GET', '/api/sync/state', carol)).json();
       expect(state.attempts).toHaveLength(2);
       expect(state.reviews).toHaveLength(2);
@@ -268,6 +285,146 @@ describe('sync routes', () => {
         attempts: [attempt('chesscom:111:5', -1, 5000)],
       });
       expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe('reanalysis reconciles mistakes (D-060)', () => {
+    // One account for every case (signups are rate limited); each case uses its own
+    // Chess.com username, so each has its own copy of game 900.
+    let rec: string;
+    beforeAll(async () => {
+      rec = (await signUp(t.app, 'recon@example.com')).cookie;
+    });
+    /** The same game with mistakes at the given plies. */
+    const GAME_OF: Record<string, string> = {
+      rec1: '900',
+      carol2: '901',
+      dave2: '902',
+      fay: '903',
+      shared: '904',
+    };
+    const withPlies = (plies: number[], complete: boolean | undefined, user: string) => {
+      const p = gamesPayload(user, GAME_OF[user]);
+      const base = p.games[0]!.mistakes[0]!;
+      const game = { ...p.games[0]!, mistakes: plies.map((ply) => ({ ...base, ply })) };
+      return {
+        ...p,
+        games: [complete === undefined ? game : { ...game, mistakesComplete: complete }],
+      };
+    };
+    const progress = (plies: number[], clientStart: number, at: number, game = '900') => ({
+      reviews: plies.map((ply, i) => ({
+        clientId: clientStart + i,
+        puzzleId: `chesscom:${game}:${ply}`,
+        dueAt: at + 86_400_000,
+        intervalDays: 1,
+        ease: 2.5,
+        successStreak: 1,
+        retired: false,
+        updatedAt: at,
+      })),
+      attempts: plies.map((ply, i) => ({
+        clientId: clientStart + 100 + i,
+        puzzleId: `chesscom:${game}:${ply}`,
+        solved: true,
+        secondsTaken: 9,
+        attemptedAt: at,
+        moves: 2,
+      })),
+    });
+    const plies = (state: { mistakes: { ply: number; gameId: string }[] }, game = '900') =>
+      state.mistakes
+        .filter((m) => m.gameId === `chesscom:${game}`)
+        .map((m) => m.ply)
+        .sort((a, b) => a - b);
+
+    it('archives mistakes a newer complete analysis drops, and keeps their history', async () => {
+      const carol = rec;
+      // 1. Four mistakes, then progress on all of them.
+      await send('POST', '/api/sync/games', carol, withPlies([5, 7, 9, 11], true, 'rec1'));
+      const first = await send(
+        'POST',
+        '/api/sync/progress',
+        carol,
+        progress([5, 7, 9, 11], 1, 1e12),
+      );
+      expect(first.json().savedIds).toHaveLength(8);
+
+      // 2. The same game analyzed again finds only two of them.
+      const again = await send('POST', '/api/sync/games', carol, withPlies([5, 7], true, 'rec1'));
+      expect(again.json().saved).toEqual({ games: 1, mistakes: 2, archived: 2 });
+
+      // 3. A new device restores the account.
+      const state = (await send('GET', '/api/sync/state', carol)).json();
+
+      // 4. Only the current mistakes are active puzzles, with only their reviews.
+      expect(plies(state)).toEqual([5, 7]);
+      expect(state.reviews.map((r: { puzzleId: string }) => r.puzzleId).sort()).toEqual([
+        'chesscom:900:5',
+        'chesscom:900:7',
+      ]);
+
+      // 5. History is kept: all four attempts come back (XP and streaks need them),
+      // with their moves, and the old reviews are still stored.
+      expect(state.attempts).toHaveLength(4);
+      expect(state.attempts[0].moves).toBe(2);
+      const storedReviews = await t.db.select().from(puzzleReviews);
+      const storedAttempts = await t.db.select().from(puzzleAttempts);
+      expect(storedReviews.length).toBeGreaterThanOrEqual(4);
+      expect(storedAttempts.length).toBeGreaterThanOrEqual(4);
+    });
+
+    it('refuses new progress on an archived puzzle and tells the client not to retry', async () => {
+      const carol = rec;
+      await send('POST', '/api/sync/games', carol, withPlies([5, 9], true, 'carol2'));
+      await send('POST', '/api/sync/games', carol, withPlies([5], true, 'carol2'));
+      const before = (await t.db.select().from(puzzleAttempts)).length;
+      const res = await send(
+        'POST',
+        '/api/sync/progress',
+        carol,
+        progress([9, 5], 50, 2e12, '901'),
+      );
+      const body = res.json();
+      expect(body.rejectedIds.sort((a: number, b: number) => a - b)).toEqual([50, 150]);
+      expect(body.savedIds.sort((a: number, b: number) => a - b)).toEqual([51, 151]);
+      expect(body.skippedIds).toEqual([]);
+      expect((await t.db.select().from(puzzleAttempts)).length).toBe(before + 1);
+    });
+
+    it('a mistake that comes back in a later analysis is active again', async () => {
+      const dave = rec;
+      await send('POST', '/api/sync/games', dave, withPlies([5, 9], true, 'dave2'));
+      await send('POST', '/api/sync/games', dave, withPlies([5], true, 'dave2'));
+      await send('POST', '/api/sync/games', dave, withPlies([5, 9], true, 'dave2'));
+      const state = (await send('GET', '/api/sync/state', dave)).json();
+      expect(plies(state, '902')).toEqual([5, 9]);
+    });
+
+    it('an analysis with no mistakes archives them all; older clients archive nothing', async () => {
+      const fay = rec;
+      await send('POST', '/api/sync/games', fay, withPlies([5, 9], true, 'fay'));
+      // An older client sends no mistakesComplete: nothing is archived.
+      await send('POST', '/api/sync/games', fay, withPlies([5], undefined, 'fay'));
+      expect(plies((await send('GET', '/api/sync/state', fay)).json(), '903')).toEqual([5, 9]);
+      await send('POST', '/api/sync/games', fay, withPlies([], true, 'fay'));
+      expect(plies((await send('GET', '/api/sync/state', fay)).json(), '903')).toEqual([]);
+    });
+
+    it("one user's reanalysis never touches another user's copy of the same game", async () => {
+      const gus = rec;
+      const hal = bob;
+      // Same Chess.com username and game for both users: separate rows per user.
+      await send('POST', '/api/sync/games', gus, withPlies([5, 9], true, 'shared'));
+      await send('POST', '/api/sync/games', hal, withPlies([5, 9], true, 'shared'));
+      await send('POST', '/api/sync/games', gus, withPlies([5], true, 'shared'));
+      const halPlies = (await send('GET', '/api/sync/state', hal))
+        .json()
+        .mistakes.filter((m: { gameId: string }) => m.gameId === 'chesscom:904')
+        .map((m: { ply: number }) => m.ply)
+        .sort((a: number, b: number) => a - b);
+      expect(halPlies).toEqual([5, 9]);
+      expect(plies((await send('GET', '/api/sync/state', gus)).json(), '904')).toEqual([5]);
     });
   });
 });

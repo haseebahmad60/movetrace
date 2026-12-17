@@ -17,7 +17,7 @@ export function statsRoutes(app: FastifyInstance, db: Db) {
       FROM mistakes m
       JOIN games g ON g.id = m.game_id
       JOIN chess_accounts a ON a.id = g.account_id
-      WHERE a.user_id = ${req.user!.id}
+      WHERE a.user_id = ${req.user!.id} AND m.archived_at IS NULL
       GROUP BY m.position_key
       HAVING COUNT(DISTINCT m.game_id) >= 3
       ORDER BY times_wrong DESC

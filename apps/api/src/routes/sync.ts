@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { DAILY_GOALS, MOTIFS } from '@movetrace/core';
@@ -60,6 +60,12 @@ const gamesBody = z.object({
         openingEco: z.string().max(3).nullable(),
         analyzedAt: z.number().int().positive().nullable(),
         mistakes: z.array(mistakeSchema).max(100),
+        /**
+         * True when `mistakes` is the complete set from the game's latest analysis
+         * (D-060). The server then archives its other mistakes of this game. Older
+         * clients leave it out, and nothing is archived.
+         */
+        mistakesComplete: z.boolean().optional(),
       }),
     )
     .max(200),
@@ -99,6 +105,7 @@ const progressBody = z.object({
         solved: z.boolean(),
         secondsTaken: z.number().int().min(0).max(86_400),
         attemptedAt: z.number().int().positive(),
+        moves: z.number().int().min(0).max(20).optional(),
       }),
     )
     .max(1000),
@@ -108,6 +115,12 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
   /**
    * Uploads games and their mistakes. Everything happens in one transaction: if any
    * row fails, nothing is saved, so the server never holds half a game.
+   *
+   * Reanalysis (D-060): when a game comes with `mistakesComplete`, the mistakes it lists
+   * are the game's whole current set. Any other active mistake of that game is archived
+   * (archived_at set), not deleted: its reviews and attempts stay as history, it stops
+   * being a puzzle, and /sync/state no longer sends it to other devices. A mistake that
+   * comes back in a later analysis is made active again.
    */
   app.post('/api/sync/games', { preHandler: requireUser }, async (req, reply) => {
     const body = parseBody(gamesBody, req.body, reply);
@@ -127,6 +140,7 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
       const tagRows = await tx.select().from(tags);
       const tagId = new Map(tagRows.map((t) => [t.name, t.id]));
       let mistakeCount = 0;
+      let archivedCount = 0;
 
       for (const g of body.games) {
         const fields = {
@@ -159,6 +173,7 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
             clockSeconds: m.clockSeconds,
             positionKey: m.positionKey,
             structureKey: m.structureKey,
+            archivedAt: null,
           };
           const [row] = await tx
             .insert(mistakes)
@@ -173,8 +188,24 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
           if (tagValues.length) await tx.insert(mistakeTags).values(tagValues);
           mistakeCount++;
         }
+
+        if (g.mistakesComplete) {
+          const current = g.mistakes.map((m) => m.ply);
+          const stale = await tx
+            .update(mistakes)
+            .set({ archivedAt: new Date() })
+            .where(
+              and(
+                eq(mistakes.gameId, game!.id),
+                isNull(mistakes.archivedAt),
+                current.length ? notInArray(mistakes.ply, current) : undefined,
+              ),
+            )
+            .returning({ id: mistakes.id });
+          archivedCount += stale.length;
+        }
       }
-      return { games: body.games.length, mistakes: mistakeCount };
+      return { games: body.games.length, mistakes: mistakeCount, archived: archivedCount };
     });
 
     return { saved: counts };
@@ -183,7 +214,9 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
   /**
    * Uploads puzzle review states and attempts. A puzzle the server doesn't know yet
    * (its game wasn't synced) is skipped, and its client id is listed in `skippedIds`, so
-   * the client keeps it and retries after sending the game. Everything else is in one
+   * the client keeps it and retries after sending the game. A puzzle whose mistake is
+   * archived (a newer analysis dropped it, D-060) is refused: nothing new is attached to
+   * it, and its client id is listed in `rejectedIds`, so the client stops sending it. Everything else is in one
    * transaction: either all the saved items are stored, or the request fails and the
    * client keeps everything. Repeats are harmless: attempts are unique per user, puzzle
    * and time, and a review only replaces an older one.
@@ -197,19 +230,30 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
     const mistakeIds = await resolvePuzzleIds(db, userId, ids);
     const savedIds: number[] = [];
     const skippedIds: number[] = [];
+    const rejectedIds: number[] = [];
     let skipped = 0;
-    const note = (item: { clientId?: number | undefined }, ok: boolean) => {
-      if (!ok) skipped++;
-      if (item.clientId !== undefined) (ok ? savedIds : skippedIds).push(item.clientId);
+    let rejected = 0;
+    /** Returns the mistake id to store against, or null after noting why not. */
+    const target = (item: { clientId?: number | undefined; puzzleId: string }) => {
+      const found = mistakeIds.get(item.puzzleId);
+      if (found && !found.archived) return found.id;
+      if (found) {
+        rejected++;
+        if (item.clientId !== undefined) rejectedIds.push(item.clientId);
+      } else {
+        skipped++;
+        if (item.clientId !== undefined) skippedIds.push(item.clientId);
+      }
+      return null;
+    };
+    const saved = (item: { clientId?: number | undefined }) => {
+      if (item.clientId !== undefined) savedIds.push(item.clientId);
     };
 
     await db.transaction(async (tx) => {
       for (const r of body.reviews) {
-        const mistakeId = mistakeIds.get(r.puzzleId);
-        if (!mistakeId) {
-          note(r, false);
-          continue;
-        }
+        const mistakeId = target(r);
+        if (!mistakeId) continue;
         const values = {
           dueAt: new Date(r.dueAt),
           intervalDays: r.intervalDays,
@@ -227,14 +271,11 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
             // A late sync from another device must not undo newer progress.
             setWhere: sql`${puzzleReviews.updatedAt} <= ${values.updatedAt.toISOString()}`,
           });
-        note(r, true);
+        saved(r);
       }
       for (const a of body.attempts) {
-        const mistakeId = mistakeIds.get(a.puzzleId);
-        if (!mistakeId) {
-          note(a, false);
-          continue;
-        }
+        const mistakeId = target(a);
+        if (!mistakeId) continue;
         await tx
           .insert(puzzleAttempts)
           .values({
@@ -243,18 +284,21 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
             solved: a.solved,
             secondsTaken: a.secondsTaken,
             attemptedAt: new Date(a.attemptedAt),
+            moves: a.moves ?? null,
           })
           .onConflictDoNothing();
         // Already stored counts as saved: the client can drop it from its queue.
-        note(a, true);
+        saved(a);
       }
     });
 
     return {
-      saved: body.reviews.length + body.attempts.length - skipped,
+      saved: body.reviews.length + body.attempts.length - skipped - rejected,
       skipped,
+      rejected,
       savedIds,
       skippedIds,
+      rejectedIds,
     };
   });
 
@@ -291,7 +335,7 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
       .innerJoin(chessAccounts, eq(chessAccounts.id, games.accountId))
       .leftJoin(mistakeTags, eq(mistakeTags.mistakeId, mistakes.id))
       .leftJoin(tags, eq(tags.id, mistakeTags.tagId))
-      .where(eq(chessAccounts.userId, userId))
+      .where(and(eq(chessAccounts.userId, userId), isNull(mistakes.archivedAt)))
       .groupBy(mistakes.id, games.platformGameId);
 
     const reviewRows = await db
@@ -307,9 +351,10 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
       .from(puzzleReviews)
       .innerJoin(mistakes, eq(mistakes.id, puzzleReviews.mistakeId))
       .innerJoin(games, eq(games.id, mistakes.gameId))
-      .where(eq(puzzleReviews.userId, userId));
+      .where(and(eq(puzzleReviews.userId, userId), isNull(mistakes.archivedAt)));
 
-    // Attempts come back too, so XP, streaks and achievements follow the user.
+    // Attempts come back too, so XP, streaks and achievements follow the user. Attempts
+    // at archived puzzles are history and come back as well (D-060).
     const attemptRows = await db
       .select({
         platformGameId: games.platformGameId,
@@ -317,6 +362,7 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
         solved: puzzleAttempts.solved,
         secondsTaken: puzzleAttempts.secondsTaken,
         attemptedAt: puzzleAttempts.attemptedAt,
+        moves: puzzleAttempts.moves,
       })
       .from(puzzleAttempts)
       .innerJoin(mistakes, eq(mistakes.id, puzzleAttempts.mistakeId))
@@ -335,6 +381,7 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
         solved: a.solved,
         secondsTaken: a.secondsTaken,
         attemptedAt: a.attemptedAt.getTime(),
+        ...(a.moves !== null && { moves: a.moves }),
       })),
       accounts,
       mistakes: mistakeRows.map(({ mistakeId: _id, ...m }) => ({
@@ -367,15 +414,21 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
  * simply finds nothing.
  */
 async function resolvePuzzleIds(db: Db, userId: string, ids: string[]) {
-  const out = new Map<string, string>();
+  const out = new Map<string, { id: string; archived: boolean }>();
   if (!ids.length) return out;
   const gameIds = [...new Set(ids.map((id) => id.split(':')[1]!))];
   const rows = await db
-    .select({ id: mistakes.id, ply: mistakes.ply, platformGameId: games.platformGameId })
+    .select({
+      id: mistakes.id,
+      ply: mistakes.ply,
+      platformGameId: games.platformGameId,
+      archivedAt: mistakes.archivedAt,
+    })
     .from(mistakes)
     .innerJoin(games, eq(games.id, mistakes.gameId))
     .innerJoin(chessAccounts, eq(chessAccounts.id, games.accountId))
     .where(and(eq(chessAccounts.userId, userId), inArray(games.platformGameId, gameIds)));
-  for (const r of rows) out.set(`chesscom:${r.platformGameId}:${r.ply}`, r.id);
+  for (const r of rows)
+    out.set(`chesscom:${r.platformGameId}:${r.ply}`, { id: r.id, archived: r.archivedAt !== null });
   return out;
 }
