@@ -1,12 +1,11 @@
 import {
   DEFAULT_DAILY_GOAL,
-  attemptXp,
+  maxPuzzleMoves,
   progressOf,
-  puzzleLength,
   type Progress,
   type PuzzleInfo,
 } from '@movetrace/core';
-import { db } from './db';
+import { db, type StoredMistake } from './db';
 import { queueSync } from './sync';
 
 export async function dailyGoal(): Promise<number> {
@@ -22,10 +21,9 @@ export async function setDailyGoal(goal: number) {
   });
 }
 
-/** Kind and line length of a puzzle, from its mistake. */
-export async function puzzleInfo(puzzleId: string): Promise<PuzzleInfo | undefined> {
-  const m = await db.mistakes.get(puzzleId);
-  return m && { kind: m.kind, moves: puzzleLength(m.winBefore) };
+/** Kind and line length of a puzzle, from its mistake (maxPuzzleMoves, the one length rule). */
+export function infoOf(m: StoredMistake): PuzzleInfo {
+  return { kind: m.kind, moves: maxPuzzleMoves(m) };
 }
 
 /**
@@ -41,9 +39,7 @@ export async function loadProgress(now = Date.now()): Promise<Progress> {
     db.analyses.count(),
     dailyGoal(),
   ]);
-  const info = new Map(
-    mistakes.map((m) => [m.id, { kind: m.kind, moves: puzzleLength(m.winBefore) }]),
-  );
+  const info = new Map(mistakes.map((m) => [m.id, infoOf(m)]));
   return progressOf({
     attempts,
     puzzleInfo: (id) => info.get(id),
@@ -53,13 +49,4 @@ export async function loadProgress(now = Date.now()): Promise<Progress> {
     now,
     offsetMinutes: new Date(now).getTimezoneOffset(),
   });
-}
-
-/** XP an attempt that is about to be saved will earn. */
-export async function xpFor(puzzleId: string, solved: boolean): Promise<number> {
-  const [info, earlier] = await Promise.all([
-    puzzleInfo(puzzleId),
-    db.attempts.where('puzzleId').equals(puzzleId).count(),
-  ]);
-  return attemptXp(solved, info ?? { kind: 'mistake', moves: 1 }, earlier === 0);
 }

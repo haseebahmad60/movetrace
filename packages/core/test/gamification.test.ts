@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   achievementsOf,
+  attemptMoves,
   attemptXp,
   dayKey,
   levelOf,
@@ -138,6 +139,28 @@ describe('progressOf', () => {
     puzzleId,
     solved,
     attemptedAt: at(iso),
+  });
+
+  it('counts the moves an attempt completed, and the puzzle length for old attempts', () => {
+    const info = new Map([['chesscom:3:40', { kind: 'mistake' as const, moves: 5 }]]);
+    const base = {
+      puzzleInfo: (id: string) => info.get(id),
+      retired: 0,
+      gamesAnalyzed: 0,
+      goal: 5,
+      now: at('2026-12-17T12:00:00Z'),
+      offsetMinutes: PKT,
+    };
+    // A five-move conversion that ended after 2 moves because it was plainly won.
+    const ended = { ...attempt('chesscom:3:40', true, '2026-12-17T10:00:00Z'), moves: 2 };
+    const p = progressOf({ ...base, attempts: [ended] });
+    expect(p.xp).toBe(2 * (10 + 5));
+    expect(p.achievements.find((a) => a.id === 'line-3')!.earned).toBe(false);
+    // An attempt saved before D-057 has no moves: the puzzle's length stands in.
+    const old = attempt('chesscom:3:40', true, '2026-12-17T10:00:00Z');
+    expect(progressOf({ ...base, attempts: [old] }).xp).toBe(2 * (10 + 4 * 5));
+    expect(attemptMoves({}, { kind: 'mistake', moves: 5 })).toBe(5);
+    expect(attemptMoves({ moves: 0 }, { kind: 'mistake', moves: 5 })).toBe(1);
   });
 
   it('adds up XP, today, streak and achievements from the attempts', () => {

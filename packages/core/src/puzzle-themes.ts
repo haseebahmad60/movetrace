@@ -1,7 +1,6 @@
 import { Chess } from 'chess.js';
 import type { Mistake } from './mistakes';
 import { MOTIF_LABEL, MOTIFS, type Motif } from './motifs';
-import { puzzleLength } from './puzzles';
 import { isSacrifice } from './review';
 import { playUci } from './tactics';
 
@@ -52,7 +51,7 @@ const EXTRA_LABEL: Record<ExtraTheme, string> = {
   endgame: 'Endgame',
   short: 'One move',
   long: 'Two or three moves',
-  veryLong: 'Four moves or more',
+  veryLong: 'Long (up to 4 or 5 moves)',
 };
 
 export const THEME_LABEL: Record<PuzzleTheme, string> = { ...MOTIF_LABEL, ...EXTRA_LABEL };
@@ -95,7 +94,9 @@ type PuzzleSource = Pick<
  * How many of the player's own moves the engine's best line takes to checkmate, or null
  * when it doesn't mate. The line is stored with up to 8 half-moves.
  */
-export function mateLength(m: PuzzleSource): number | null {
+export function mateLength(
+  m: Pick<PuzzleSource, 'fenBefore' | 'bestUci' | 'bestLine'>,
+): number | null {
   const line = m.bestLine?.[0] === m.bestUci ? m.bestLine : [m.bestUci];
   const chess = new Chess(m.fenBefore);
   for (let i = 0; i < line.length; i++) {
@@ -106,15 +107,23 @@ export function mateLength(m: PuzzleSource): number | null {
 }
 
 /**
- * The most player moves a puzzle can ask for (D-055). A forced mate runs to the mate.
- * A crushing position has to be converted, so up to 5 moves; it ends sooner once the
- * position is plainly won (see `isWonEnough`). Anything else follows `puzzleLength`.
+ * How many player moves a puzzle asks for. This is the one length rule (D-057): puzzle
+ * generation, theme labels, difficulty, XP and achievements all read it.
+ * - A forced mate in the best line runs to the mate (up to 4 moves, the stored line's length).
+ * - A crushing position (85%+) has to be converted: up to 5 moves. It ends sooner once the
+ *   position is plainly won (WON_ENOUGH_CP, see continueLine).
+ * - A good position (70%+) gets 2 moves: the idea and its follow-up.
+ * - Anything else is about one idea: 1 move.
+ * It is a maximum. What the player actually completed is saved on each attempt (`moves`).
  */
-export function maxPuzzleMoves(m: PuzzleSource): number {
+export function maxPuzzleMoves(
+  m: Pick<PuzzleSource, 'fenBefore' | 'bestUci' | 'bestLine' | 'winBefore'>,
+): number {
   const mate = mateLength(m);
   if (mate) return mate;
   if (m.winBefore >= 85) return 5;
-  return puzzleLength(m.winBefore);
+  if (m.winBefore >= 70) return 2;
+  return 1;
 }
 
 /**
@@ -146,7 +155,7 @@ export function puzzleThemes(m: PuzzleSource): PuzzleTheme[] {
   if (!mate)
     themes.add(m.winBefore >= 85 ? 'crushing' : m.winBefore >= 70 ? 'advantage' : 'equality');
   themes.add(m.phase);
-  const moves = mate ?? puzzleLength(m.winBefore);
+  const moves = maxPuzzleMoves(m);
   themes.add(moves === 1 ? 'short' : moves <= 3 ? 'long' : 'veryLong');
   return PUZZLE_THEMES.filter((t) => themes.has(t));
 }
@@ -160,27 +169,41 @@ const HARD_MOTIFS: readonly PuzzleTheme[] = [
   'deflection',
 ];
 
+/** The lowest and highest estimate. Chess.com ratings go below 600, so the floor is 400. */
+export const PUZZLE_RATING_MIN = 400;
+export const PUZZLE_RATING_MAX = 3000;
+
 /**
- * A difficulty rating for a puzzle (D-055). Lichess rates puzzles from thousands of
- * players' attempts; Movetrace has one player, so it estimates instead. It starts from the
- * player's own rating in that game (the position came from a game at that level) and
- * adjusts for what makes puzzles harder or easier on Lichess: length, quiet moves,
+ * An estimated difficulty for a puzzle (D-055, scale fixed in D-058).
+ *
+ * The scale: the player's own game rating. A puzzle starts at the player's rating in the
+ * game it came from, because the player got this exact position wrong at that level. Then
+ * it moves for what makes puzzles harder or easier on Lichess: more moves, quiet moves,
  * sacrifices and subtle tactics are harder; mate in one and plain captures are easier.
+ * The player's puzzle rating starts on the same scale (startRating in rating.ts), so a
+ * 600-rated player meets puzzles near 600 and starts near 600, not at 1500.
+ *
+ * This is an estimate from the position and one game rating, not a rating calibrated from
+ * thousands of players' attempts like Lichess's. The UI calls it "estimated".
+ *
+ * `fallbackRating` is used when the game has no rating (the player's usual rating).
  */
 export function estimatePuzzleRating(
-  m: PuzzleSource,
+  m: Pick<PuzzleSource, 'fenBefore' | 'bestUci' | 'bestLine' | 'winBefore'>,
   themes: readonly PuzzleTheme[],
   gameRating: number | null,
+  fallbackRating = 1500,
 ): number {
-  let r = gameRating ?? 1500;
-  const mate = mateLength(m);
-  const moves = mate ?? puzzleLength(m.winBefore);
-  r += 120 * (Math.min(moves, 5) - 1);
+  let r = gameRating ?? fallbackRating;
+  const moves = maxPuzzleMoves(m);
+  // The first extra moves add the most; moves 4 and 5 of a conversion are usually easier.
+  r += 120 * (Math.min(moves, 3) - 1) + 60 * Math.max(0, Math.min(moves, 5) - 3);
   if (themes.includes('mateIn1')) r -= 250;
   if (themes.includes('quietMove')) r += 150;
   if (themes.includes('sacrifice')) r += 120;
   if (themes.some((t) => HARD_MOTIFS.includes(t))) r += 80;
   if (themes.includes('capture') && !themes.includes('sacrifice')) r -= 80;
   if (themes.includes('endgame')) r += 40;
-  return Math.round(Math.min(2800, Math.max(600, r)) / 10) * 10;
+  const clamped = Math.min(PUZZLE_RATING_MAX, Math.max(PUZZLE_RATING_MIN, r));
+  return Math.round(clamped / 10) * 10;
 }

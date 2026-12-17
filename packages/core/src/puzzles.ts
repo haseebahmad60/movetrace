@@ -6,6 +6,7 @@ import {
   estimatePuzzleRating,
   maxPuzzleMoves,
   puzzleThemes,
+  WON_ENOUGH_CP,
   type PuzzleTheme,
 } from './puzzle-themes';
 
@@ -20,9 +21,12 @@ export interface Puzzle {
   kind: MistakeKind;
   /** How much win chance the real move lost. Bigger means the puzzle shows up more. */
   weight: number;
-  /** Win chance (0-100) for the side to move with the best move. Used to check other answers. */
+  /** Win chance (0-100) for the side to move with the best move: the first step's baseline. */
   bestWin: number;
-  /** How many of the player's moves the puzzle asks for (see puzzleLength). */
+  /**
+   * The most player moves the puzzle asks for (maxPuzzleMoves, the one length rule).
+   * A long conversion puzzle can end sooner once the position is plainly won.
+   */
   moves: number;
   /** True when the mistake happened in a position or structure the player keeps reaching. */
   dejaVu: boolean;
@@ -30,18 +34,6 @@ export interface Puzzle {
   themes: PuzzleTheme[];
   /** Estimated difficulty, on the same scale as the player's puzzle rating (D-055). */
   rating: number;
-}
-
-/**
- * How many moves a puzzle asks for, from the win chance with the best move.
- * A clearly winning position (85%+) has to be converted, so the puzzle goes on for 3 moves:
- * after each good move the engine replies and you keep going. A good position (70%+)
- * gets 2 moves. Anything else is about one idea, so 1 move. Decision D-027.
- */
-export function puzzleLength(bestWin: number): number {
-  if (bestWin >= 85) return 3;
-  if (bestWin >= 70) return 2;
-  return 1;
 }
 
 /** Deja vu puzzles count this many times as much in the shuffled order (decision D-028). */
@@ -60,7 +52,15 @@ export function markDejaVu<T extends Pick<Puzzle, 'id' | 'weight' | 'dejaVu'>>(
   );
 }
 
-export function puzzleFromMistake(m: Mistake, gameRating: number | null = null): Puzzle {
+/**
+ * `gameRating` is the player's rating in the mistake's game; `fallbackRating` stands in
+ * when that game has none (the player's usual rating, see startRating).
+ */
+export function puzzleFromMistake(
+  m: Mistake,
+  gameRating: number | null = null,
+  fallbackRating = 1500,
+): Puzzle {
   const themes = puzzleThemes(m);
   return {
     id: `${m.gameId}:${m.ply}`,
@@ -74,7 +74,7 @@ export function puzzleFromMistake(m: Mistake, gameRating: number | null = null):
     moves: maxPuzzleMoves(m),
     dejaVu: false,
     themes,
-    rating: estimatePuzzleRating(m, themes, gameRating),
+    rating: estimatePuzzleRating(m, themes, gameRating, fallbackRating),
   };
 }
 
@@ -175,7 +175,7 @@ export function groupedByGame<T extends Pick<Puzzle, 'gameId' | 'weight' | 'ply'
 export type Outcome = 'win' | 'draw' | 'loss';
 
 /** Win chance (0-100) for `mover`. Mate 0 here means `mover` just delivered mate. */
-function winFor(e: Eval, mover: 'white' | 'black'): number {
+export function winFor(e: Eval, mover: 'white' | 'black'): number {
   if (e.mate === 0) return 100;
   return winPercent(forColor(toCentipawns(e), mover));
 }
@@ -202,14 +202,47 @@ const RANK: Record<Outcome, number> = { loss: 0, draw: 1, win: 2 };
  * Rule 2 stops the original mistake from being accepted when it lands just inside
  * the same bucket.
  *
- * `bestWin` is the mover's win chance with the best move (the mistake's winBefore), and
+ * `expectedWin` is the mover's win chance with the best move *at this step of the line*
+ * (see `stepBaseline`): the mistake's winBefore on the first move, and the engine's eval
+ * of the new position on later moves. Comparing a later move with the first position's
+ * win chance would accept real mistakes once the player is far ahead, and reject good
+ * moves once the position got harder (decision D-057).
  * `moveEval` is the engine's eval after the player's move, White's view.
  * `moveEval` with mate 0 means the player's move delivered checkmate.
  */
-export function keepsResult(ply: number, bestWin: number, moveEval: Eval): boolean {
+export function keepsResult(ply: number, expectedWin: number, moveEval: Eval): boolean {
   if (moveEval.mate === 0) return true;
   const moveWin = winFor(moveEval, moverOf(ply));
-  const sameOrBetter = RANK[outcomeOfWin(moveWin)] >= RANK[outcomeOfWin(bestWin)];
-  const notAMistake = bestWin - moveWin < MISTAKE_DROP;
+  const sameOrBetter = RANK[outcomeOfWin(moveWin)] >= RANK[outcomeOfWin(expectedWin)];
+  const notAMistake = expectedWin - moveWin < MISTAKE_DROP;
   return sameOrBetter && notAMistake;
+}
+
+/**
+ * The baseline for one step of a puzzle line: the win chance (0-100) of the side to move
+ * when it plays the engine's best move. `bestEval` is the engine's eval of the step's
+ * position (White's view), which is also the eval after its best move.
+ */
+export function stepBaseline(bestEval: Eval, mover: 'white' | 'black'): number {
+  return winFor(bestEval, mover);
+}
+
+/**
+ * Should the line go on after the engine's reply? `movesDone` is how many player moves
+ * are already solved, `maxMoves` the puzzle's length (maxPuzzleMoves), `bestEval` the
+ * engine's eval of the position the player now faces (White's view).
+ * Returns that step's baseline, or null when the puzzle is complete:
+ * - the player already made every move the puzzle asks for, or
+ * - the player is up by WON_ENOUGH_CP with no mate on the board, so the rest is easy.
+ * A forced mate always goes on (up to maxMoves), even far ahead in material.
+ */
+export function continueLine(
+  bestEval: Eval,
+  mover: 'white' | 'black',
+  movesDone: number,
+  maxMoves: number,
+): { expectedWin: number } | null {
+  if (movesDone >= maxMoves) return null;
+  if (bestEval.mate === undefined && forColor(bestEval.cp, mover) >= WON_ENOUGH_CP) return null;
+  return { expectedWin: stepBaseline(bestEval, mover) };
 }

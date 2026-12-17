@@ -12,9 +12,22 @@ export interface AttemptLike {
   puzzleId: string;
   solved: boolean;
   attemptedAt: number;
+  /**
+   * Player moves completed in this attempt (D-057). Missing on attempts saved before it
+   * and on attempts restored from older backups; then the puzzle's length is used.
+   */
+  moves?: number;
 }
 
-/** What XP needs to know about a puzzle. */
+/**
+ * How many moves an attempt counts for: what the player completed when that was saved,
+ * otherwise the puzzle's length (maxPuzzleMoves), never below 1.
+ */
+export function attemptMoves(a: Pick<AttemptLike, 'moves'>, info: PuzzleInfo): number {
+  return Math.max(1, a.moves ?? info.moves);
+}
+
+/** What XP needs to know about a puzzle. `moves` is maxPuzzleMoves of its mistake. */
 export interface PuzzleInfo {
   kind: MistakeKind;
   moves: number;
@@ -210,7 +223,8 @@ export function progressOf(input: ProgressInput): Progress {
   let longestLine = 0;
 
   for (const a of attempts) {
-    const info = input.puzzleInfo(a.puzzleId) ?? FALLBACK;
+    const known = input.puzzleInfo(a.puzzleId) ?? FALLBACK;
+    const info = { kind: known.kind, moves: attemptMoves(a, known) };
     xp += attemptXp(a.solved, info, !tried.has(a.puzzleId));
     tried.add(a.puzzleId);
     if (!a.solved) {

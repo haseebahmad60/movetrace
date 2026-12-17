@@ -85,11 +85,51 @@ describe('puzzleThemes', () => {
   });
 });
 
-describe('puzzle length', () => {
-  it('a mate runs to the mate, a crushing position up to 5 moves', () => {
+describe('puzzle length: one rule everywhere (D-057)', () => {
+  const mateIn3 = mistake({
+    fenBefore: '8/8/6k1/8/8/8/R7/1R4K1 w - - 0 1',
+    bestUci: 'a2a6',
+    bestLine: ['a2a6', 'g6g7', 'b1b7', 'g7g8', 'a6a8'],
+    winBefore: 100,
+    kind: 'missed_win',
+  });
+
+  it('one move for an ordinary position', () => {
+    const m = mistake({ winBefore: 60 });
+    expect(maxPuzzleMoves(m)).toBe(1);
+    expect(puzzleThemes(m)).toContain('short');
+    expect(puzzleFromMistake(m).moves).toBe(1);
+  });
+
+  it('two moves for a good position', () => {
+    const m = mistake({ winBefore: 75 });
+    expect(maxPuzzleMoves(m)).toBe(2);
+    expect(puzzleThemes(m)).toContain('long');
+  });
+
+  it('a forced mate runs to the mate: mate in 1, 2 and 3', () => {
+    expect(maxPuzzleMoves(backRank)).toBe(1);
     expect(maxPuzzleMoves(ladder)).toBe(2);
-    expect(maxPuzzleMoves(mistake({ winBefore: 90 }))).toBe(5);
-    expect(maxPuzzleMoves(mistake({ winBefore: 60 }))).toBe(1);
+    expect(maxPuzzleMoves(mateIn3)).toBe(3);
+    expect(puzzleThemes(mateIn3)).toEqual(expect.arrayContaining(['mateIn3', 'long']));
+    expect(puzzleFromMistake(mateIn3).moves).toBe(3);
+  });
+
+  it('a five-move conversion is labeled long everywhere, not as three moves', () => {
+    const m = mistake({ winBefore: 90 });
+    expect(maxPuzzleMoves(m)).toBe(5);
+    expect(puzzleFromMistake(m).moves).toBe(5);
+    expect(puzzleThemes(m)).toContain('veryLong');
+    expect(puzzleThemes(m)).not.toContain('long');
+  });
+
+  it('difficulty grows with the same length the puzzle uses', () => {
+    const one = estimatePuzzleRating(mistake({ winBefore: 60 }), [], 1500);
+    const two = estimatePuzzleRating(mistake({ winBefore: 75 }), [], 1500);
+    const five = estimatePuzzleRating(mistake({ winBefore: 90 }), [], 1500);
+    expect(one).toBe(1500);
+    expect(two).toBe(1620);
+    expect(five).toBe(1860);
   });
 });
 
@@ -100,6 +140,7 @@ describe('estimatePuzzleRating', () => {
     expect(one).toBeLessThan(1200);
     expect(two).toBeGreaterThan(1200);
     expect(estimatePuzzleRating(ladder, [], null)).toBe(1620);
+    expect(estimatePuzzleRating(ladder, [], null, 900)).toBe(1020);
   });
 
   it('puzzleFromMistake carries themes, rating and length', () => {

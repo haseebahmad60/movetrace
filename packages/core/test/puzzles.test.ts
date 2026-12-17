@@ -7,7 +7,8 @@ import {
   keepsResult,
   markDejaVu,
   outcomeOf,
-  puzzleLength,
+  continueLine,
+  stepBaseline,
   shuffledOrder,
   type Puzzle,
 } from '../src/puzzles';
@@ -148,20 +149,70 @@ describe('keepsResult', () => {
   });
 });
 
-describe('puzzleLength', () => {
-  it('asks for 3 moves in a clearly winning position', () => {
-    expect(puzzleLength(85)).toBe(3);
-    expect(puzzleLength(99)).toBe(3);
+describe('multi-move puzzles judge each step against its own baseline (D-057)', () => {
+  // Step 1 of a conversion puzzle: White is clearly better (86% with the best move).
+  const firstBaseline = 86;
+
+  it('step baselines come from the eval of the position the player faces, for the mover', () => {
+    expect(stepBaseline({ cp: 900 }, 'white')).toBeCloseTo(winPercent(900));
+    expect(stepBaseline({ cp: 900 }, 'black')).toBeCloseTo(winPercent(-900));
+    expect(stepBaseline({ mate: 2 }, 'white')).toBeCloseTo(winPercent(1000));
+    expect(stepBaseline({ mate: -3 }, 'white')).toBeCloseTo(winPercent(-1000));
   });
 
-  it('asks for 2 moves in a good position', () => {
-    expect(puzzleLength(70)).toBe(2);
-    expect(puzzleLength(84.9)).toBe(2);
+  it('rejects a move that throws away most of a bigger lead at a later step', () => {
+    // After the engine's reply White is at +9 (99%). A move to +2.5 (about 71%) is a real
+    // mistake here, though it would pass against the first position's 86%.
+    const step2 = stepBaseline({ cp: 900 }, 'white');
+    const alternative = { cp: 250 };
+    expect(keepsResult(22, firstBaseline, alternative)).toBe(true); // the old, wrong check
+    expect(keepsResult(22, step2, alternative)).toBe(false);
   });
 
-  it('asks for 1 move otherwise', () => {
-    expect(puzzleLength(69.9)).toBe(1);
-    expect(puzzleLength(50)).toBe(1);
+  it('accepts a good alternative when the position got harder after the reply', () => {
+    // The reply found counterplay: the best move now only keeps +1.0 (about 59%).
+    // A move to +0.8 keeps the result; against the first 86% it would be failed.
+    const step2 = stepBaseline({ cp: 100 }, 'white');
+    const alternative = { cp: 80 };
+    expect(keepsResult(22, firstBaseline, alternative)).toBe(false); // the old, wrong check
+    expect(keepsResult(22, step2, alternative)).toBe(true);
+  });
+
+  it('still rejects a genuinely losing move at a later step', () => {
+    const step2 = stepBaseline({ cp: 100 }, 'white');
+    expect(keepsResult(22, step2, { cp: -300 })).toBe(false);
+  });
+
+  it('accepts an alternative that keeps a forced win at a later step', () => {
+    const step3 = stepBaseline({ mate: 3 }, 'white');
+    expect(keepsResult(24, step3, { cp: 1500 })).toBe(true);
+    expect(keepsResult(24, step3, { cp: 200 })).toBe(false);
+  });
+
+  it('judges Black against its own baseline', () => {
+    const step2 = stepBaseline({ cp: -700 }, 'black');
+    expect(keepsResult(23, step2, { cp: -650 })).toBe(true);
+    expect(keepsResult(23, step2, { cp: -150 })).toBe(false);
+  });
+});
+
+describe('continueLine', () => {
+  it('stops once every move of the puzzle is made', () => {
+    expect(continueLine({ cp: 50 }, 'white', 2, 2)).toBeNull();
+    expect(continueLine({ cp: 50 }, 'white', 1, 2)).toEqual({ expectedWin: winPercent(50) });
+  });
+
+  it('stops a conversion early once the position is plainly won', () => {
+    expect(continueLine({ cp: 650 }, 'white', 2, 5)).toBeNull();
+    expect(continueLine({ cp: -650 }, 'black', 2, 5)).toBeNull();
+    expect(continueLine({ cp: 400 }, 'white', 2, 5)).not.toBeNull();
+  });
+
+  it('keeps going through a forced mate, however big the lead', () => {
+    // Before D-057 the check read `mate === null`, never true, so mates ended after one move.
+    const mating = { expectedWin: winPercent(1000) };
+    expect(continueLine({ mate: 2 }, 'white', 1, 3)).toEqual(mating);
+    expect(continueLine({ mate: -2 }, 'black', 1, 3)).toEqual(mating);
   });
 });
 

@@ -12,10 +12,43 @@ export interface Rating {
   vol: number;
   /** Puzzles rated so far. */
   games: number;
+  /**
+   * The game rating the puzzle rating started from (D-058), or null when there were no
+   * rated games. Missing on ratings saved before D-058, which started at 1500.
+   */
+  seededFrom?: number | null;
 }
 
-/** Lichess starts every player at 1500 and shows the rating as provisional at first. */
-export const START_RATING: Rating = { rating: 1500, rd: 350, vol: 0.06, games: 0 };
+/** With no games to go on, start in the middle with a wide deviation, like Lichess. */
+export const START_RATING: Rating = {
+  rating: 1500,
+  rd: 350,
+  vol: 0.06,
+  games: 0,
+  seededFrom: null,
+};
+
+/**
+ * Deviation for a rating seeded from the player's games. Narrower than 350 because the
+ * game rating is real evidence, still wide enough to move quickly in the first puzzles.
+ */
+export const SEEDED_RD = 250;
+
+/**
+ * Where the puzzle rating starts (D-058). Puzzles are rated on the scale of the player's
+ * game rating (estimatePuzzleRating), so the player starts there too: the median of
+ * their recent game ratings. The median ignores a few odd games (a new account, a
+ * different time control). With no rated games, START_RATING.
+ */
+export function startRating(gameRatings: readonly (number | null)[]): Rating {
+  const known = gameRatings.filter((r): r is number => typeof r === 'number' && r > 0);
+  if (!known.length) return START_RATING;
+  const sorted = [...known].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const median = sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  const rating = Math.round(Math.min(3000, Math.max(400, median)));
+  return { rating, rd: SEEDED_RD, vol: 0.06, games: 0, seededFrom: rating };
+}
 /** Above this deviation the rating is shown as provisional ("?"). Lichess uses 110. */
 export const PROVISIONAL_RD = 110;
 /** Puzzle ratings are estimates with this much uncertainty. */
@@ -74,6 +107,7 @@ export function rate(player: Rating, puzzleRating: number, score: number): Ratin
     rd: Math.max(45, Math.round(newPhi * SCALE * 10) / 10),
     vol,
     games: player.games + 1,
+    seededFrom: player.seededFrom,
   };
 }
 

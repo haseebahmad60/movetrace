@@ -22,6 +22,7 @@ import { SessionEnd, SessionPicker } from '../components/TrainingSessions';
 import { db } from '../db';
 import { go } from '../nav';
 import {
+  firstStep,
   isCorrect,
   loadPuzzleQueue,
   loadPuzzleRating,
@@ -54,8 +55,6 @@ export interface PuzzlesPageProps {
   /** A structured training session: a short set with a summary at the end. */
   session?: SessionId | null;
 }
-
-const firstStep = (p: Puzzle): LineStep => ({ fen: p.fen, ply: p.ply, bestUci: p.solutionUci });
 
 const NO_FILTER: MistakeFilter = {};
 
@@ -134,12 +133,13 @@ export function PuzzlesPage({
   }, [puzzle]);
 
   const finish = useCallback(
-    async (p: Puzzle, solved: boolean, usedHelp: boolean) => {
+    async (p: Puzzle, solved: boolean, usedHelp: boolean, movesDone: number) => {
       const result = await recordAttempt(
         p,
         solved,
         Math.round((Date.now() - started.current) / 1000),
         usedHelp,
+        movesDone,
       );
       setXp(result.xp);
       setRatingChange(result.rating);
@@ -172,7 +172,7 @@ export function PuzzlesPage({
       let next: Awaited<ReturnType<typeof nextStep>>;
       const usedHelp = wrong > 0 || hint !== null;
       try {
-        if (!(await isCorrect(puzzle, step, uci))) {
+        if (!(await isCorrect(step, uci))) {
           if (wrong === 0) {
             // One more chance: put the piece back and say so.
             setWrong(1);
@@ -182,12 +182,12 @@ export function PuzzlesPage({
             setStatus('solving');
             return;
           }
-          return finish(puzzle, false, true);
+          return finish(puzzle, false, true, moveNo - 1);
         }
         setTryAgain(false);
-        if (moveNo >= puzzle.moves) return finish(puzzle, true, usedHelp);
+        if (moveNo >= puzzle.moves) return finish(puzzle, true, usedHelp, moveNo);
         setStatus('replying');
-        next = await nextStep(step, uci);
+        next = await nextStep(step, uci, moveNo, puzzle.moves);
       } catch (err) {
         // The engine broke (it is replaced on the next try). Let the player move again.
         console.error(err);
@@ -198,7 +198,7 @@ export function PuzzlesPage({
         return;
       }
       // No reply possible (the game ended): the line is complete.
-      if (!next) return finish(puzzle, true, usedHelp);
+      if (!next) return finish(puzzle, true, usedHelp, moveNo);
       setHint(null);
       setStep(next.next);
       setMoveNo(moveNo + 1);
@@ -354,7 +354,8 @@ export function PuzzlesPage({
                   {puzzle.moves > 1 && (
                     <span className="muted">
                       {' '}
-                      Move {moveNo} of {puzzle.moves}.
+                      Move {moveNo} of {puzzle.themes.includes('mate') ? '' : 'up to '}
+                      {puzzle.moves}.
                     </span>
                   )}
                 </p>
@@ -404,7 +405,7 @@ export function PuzzlesPage({
                     <button
                       type="button"
                       className="secondary"
-                      onClick={() => void finish(puzzle, false, true)}
+                      onClick={() => void finish(puzzle, false, true, moveNo - 1)}
                       title="Counts as a miss, so the puzzle comes back sooner"
                     >
                       Show the answer
@@ -454,9 +455,10 @@ function RatingChip({ rating }: { rating: Rating }) {
       className="chip"
       data-testid="puzzle-rating"
       title={
-        provisional
-          ? 'Provisional: it settles after about 15 puzzles. Only your first try at a puzzle counts.'
-          : 'Only your first try at a puzzle counts.'
+        (provisional ? 'Provisional: it settles after about 15 puzzles. ' : '') +
+        'Only your first try at a puzzle counts. It is measured against estimated puzzle ' +
+        'difficulties on the scale of your game rating, so it is not comparable with ' +
+        'Lichess or Chess.com puzzle ratings.'
       }
     >
       Puzzle rating {Math.round(rating.rating)}
@@ -477,7 +479,9 @@ function PuzzleFacts({
   return (
     <div className="puzzle-facts" data-testid="puzzle-facts">
       <p className="small">
-        Puzzle rated about {puzzle.rating}.{' '}
+        <span title="Estimated from your rating in that game and the puzzle's length and themes, not from other players' attempts.">
+          Estimated difficulty {puzzle.rating}.
+        </span>{' '}
         {diff === null ? (
           <span className="muted">Not rated: you have tried this one before.</span>
         ) : (

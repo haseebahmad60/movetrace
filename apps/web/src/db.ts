@@ -31,6 +31,11 @@ export interface PuzzleAttempt {
   solved: boolean;
   secondsTaken: number;
   attemptedAt: number;
+  /**
+   * Player moves completed (D-057). Missing on attempts saved before Dec 17, 2026 and on
+   * attempts restored from the server or old backups; the puzzle's length stands in.
+   */
+  moves?: number;
 }
 
 /**

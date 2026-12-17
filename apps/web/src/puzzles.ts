@@ -15,13 +15,13 @@ import {
   sessionFilter,
   SESSION_LENGTH,
   SESSIONS,
-  forColor,
+  attemptMoves,
+  attemptXp,
+  continueLine,
   puzzleThemes,
   puzzleScore,
   rate,
-  START_RATING,
-  toCentipawns,
-  WON_ENOUGH_CP,
+  startRating,
   type PuzzleTheme,
   type Rating,
   type FilterContext,
@@ -30,7 +30,6 @@ import {
   type Puzzle,
 } from '@movetrace/core';
 import { db, type StoredMistake } from './db';
-import { xpFor } from './progress';
 import { loadDejaVu, mistakeKey } from './dejavu';
 import { Engine } from './engine/engine';
 import { queueSync } from './sync';
@@ -78,7 +77,11 @@ async function puzzleContext(waitForDejaVu: boolean) {
     };
   };
   const ratingOf = new Map(games.map((g) => [g.id, g.playerRating]));
+  // Games without a rating use the player's usual rating, the same one their puzzle
+  // rating starts from (D-058).
+  const usual = startRating(recentRatings(games)).rating;
   return {
+    usual,
     mistakes,
     reviews: new Map(reviews.map((r) => [r.puzzleId, r])),
     isDejaVu,
@@ -125,7 +128,7 @@ export async function loadPuzzleQueue(
   const c = await puzzleContext(!!filter.pattern || !!filter.dejaVu);
   const chosen = choose(c, filter, opts.now ?? Date.now());
   const ready = markDejaVu(
-    chosen.map((m) => puzzleFromMistake(m, c.ratingOf.get(m.gameId) ?? null)),
+    chosen.map((m) => puzzleFromMistake(m, c.ratingOf.get(m.gameId) ?? null, c.usual)),
     c.isDejaVu,
   );
   if (opts.worstFirst) return ready.sort((a, b) => b.weight - a.weight).slice(0, opts.limit);
@@ -179,6 +182,11 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 let engine: Engine | null = null;
 const CHECK_DEPTH = 12;
 
+/** For tests: check moves with a given engine (a fake worker) instead of Stockfish. */
+export function setPuzzleEngine(e: Engine | null) {
+  engine = e;
+}
+
 function puzzleEngine(): Engine {
   // A crashed or hung engine is replaced on the next move instead of failing every puzzle.
   if (!engine || engine.dead) engine = new Engine();
@@ -194,40 +202,53 @@ export function play(fen: string, uci: string): Chess {
 
 /**
  * One step of a puzzle line: the position, whose move it is (as a ply, for keepsResult),
- * and the engine's best move there.
+ * the engine's best move there, and the baseline the player's move is judged against:
+ * the mover's win chance with that best move, at this step (D-057).
  */
 export interface LineStep {
   fen: string;
   ply: number;
   bestUci: string;
+  expectedWin: number;
+}
+
+/** The first step of a puzzle: the mistake's position, judged against its winBefore. */
+export function firstStep(p: Puzzle): LineStep {
+  return { fen: p.fen, ply: p.ply, bestUci: p.solutionUci, expectedWin: p.bestWin };
 }
 
 /**
- * Is this move a correct answer at this step? The engine's best move always is. Any other
- * move is checked with the engine: correct if it keeps the result (see keepsResult in core),
- * measured against the puzzle's starting win chance.
+ * Is this move a correct answer at this step? The engine's best move always is, and so is
+ * any checkmate. Any other move is checked with the engine: correct if it keeps the result
+ * (see keepsResult in core), measured against this step's own baseline, not the first
+ * position's (D-057).
  */
-export async function isCorrect(puzzle: Puzzle, step: LineStep, uci: string): Promise<boolean> {
+export async function isCorrect(step: LineStep, uci: string): Promise<boolean> {
   if (uci === step.bestUci) return true;
   const chess = play(step.fen, uci);
   if (chess.isCheckmate()) return true;
   const { eval: moveEval } = await puzzleEngine().analyze(chess.fen(), CHECK_DEPTH);
-  return keepsResult(step.ply, puzzle.bestWin, moveEval);
+  return keepsResult(step.ply, step.expectedWin, moveEval);
 }
 
 /**
  * After a correct move that doesn't finish the puzzle: the engine plays the opponent's
- * best reply, then finds the player's best move in the new position.
- * Returns null when the puzzle is complete: the game is over, the engine has no move, or
- * the player is now so far ahead (WON_ENOUGH_CP, no mate on the way) that the rest is easy.
+ * best reply, then finds the player's best move in the new position and its eval, which
+ * becomes the next step's baseline.
+ * `movesDone` counts the player's moves solved so far, including `played`; `maxMoves` is
+ * the puzzle's length. Returns null when the puzzle is complete: the game is over, the
+ * engine has no move, or continueLine says so (all moves made, or plainly won).
  */
 export async function nextStep(
   step: LineStep,
   played: string,
+  movesDone: number,
+  maxMoves: number,
 ): Promise<{
   reply: string;
   next: LineStep;
 } | null> {
+  if (movesDone >= maxMoves) return null;
   const after = play(step.fen, played);
   if (after.isGameOver()) return null;
   const { bestUci: reply } = await puzzleEngine().analyze(after.fen(), CHECK_DEPTH);
@@ -237,24 +258,80 @@ export async function nextStep(
   const { bestUci, eval: ev } = await puzzleEngine().analyze(afterReply.fen(), CHECK_DEPTH);
   if (!bestUci) return null;
   const mover = afterReply.turn() === 'w' ? 'white' : 'black';
-  if (ev.mate === null && forColor(toCentipawns(ev), mover) >= WON_ENOUGH_CP) return null;
-  return { reply, next: { fen: afterReply.fen(), ply: step.ply + 2, bestUci } };
+  const go = continueLine(ev, mover, movesDone, maxMoves);
+  if (!go) return null;
+  return {
+    reply,
+    next: { fen: afterReply.fen(), ply: step.ply + 2, bestUci, expectedWin: go.expectedWin },
+  };
 }
 
 const RATING_KEY = 'puzzleRating';
+/** How many recent games the starting rating looks at. */
+const START_GAMES = 50;
+/**
+ * A rating saved before D-058 started at 1500 whatever the player's level. If it has
+ * fewer puzzles than this, it is rebuilt on the new scale from the attempts log.
+ */
+const REBUILD_BELOW = 30;
 
-/** The player's puzzle rating, or the starting one (1500, provisional). */
-export async function loadPuzzleRating(): Promise<Rating> {
-  const row = await db.settings.get(RATING_KEY);
-  return (row?.value as Rating | undefined) ?? START_RATING;
+function recentRatings(games: { playedAt: number; playerRating: number | null }[]) {
+  return [...games]
+    .sort((a, b) => b.playedAt - a.playedAt)
+    .slice(0, START_GAMES)
+    .map((g) => g.playerRating);
 }
 
 /**
- * Saves the attempt, updates the review schedule, and queues both for sync.
+ * The player's puzzle rating (D-058). Reads only, so it works inside useLiveQuery and
+ * inside recordAttempt's transaction:
+ * - a saved rating on the current scale is used as it is;
+ * - nothing saved: the start from the player's recent game ratings (startRating);
+ * - an old rating (saved before D-058, started at 1500) with few puzzles: rebuilt from
+ *   that start by replaying each puzzle's first attempt. Attempts don't record a hint or
+ *   a retry, so a solve counts as 1 there. Older ratings with many puzzles are kept.
+ */
+export async function loadPuzzleRating(): Promise<Rating> {
+  const row = await db.settings.get(RATING_KEY);
+  const saved = row?.value as Rating | undefined;
+  if (saved && (saved.seededFrom !== undefined || saved.games >= REBUILD_BELOW)) return saved;
+  const recent = await db.games.orderBy('playedAt').reverse().limit(START_GAMES).toArray();
+  const start = startRating(recent.map((g) => g.playerRating));
+  if (!saved) return start;
+  return replayFirstAttempts(start);
+}
+
+async function replayFirstAttempts(start: Rating): Promise<Rating> {
+  const attempts = await db.attempts.orderBy('attemptedAt').toArray();
+  const first = new Map<string, boolean>();
+  for (const a of attempts) if (!first.has(a.puzzleId)) first.set(a.puzzleId, a.solved);
+  const ids = [...first.keys()];
+  const mistakes = await db.mistakes.bulkGet(ids);
+  const games = await db.games.bulkGet(mistakes.map((m) => m?.gameId ?? ''));
+  let r = start;
+  ids.forEach((id, k) => {
+    const m = mistakes[k];
+    if (!m) return;
+    const p = puzzleFromMistake(m, games[k]?.playerRating ?? null, start.rating);
+    r = rate(r, p.rating, first.get(id) ? 1 : 0);
+  });
+  return r;
+}
+
+/**
+ * Saves one attempt (D-059). Everything happens in one IndexedDB transaction:
+ * 1. read how many attempts this puzzle already has (is this the first?),
+ * 2. store the attempt, with the moves the player completed,
+ * 3. update the review schedule,
+ * 4. update the puzzle rating (first attempts only, like Lichess),
+ * 5. queue the attempt and the review for sync.
+ * Either all of it is saved or none of it. IndexedDB runs read-write transactions on the
+ * same tables one after another, also across tabs, so two tabs finishing the same puzzle
+ * at once can't both count as the first attempt.
+ *
  * `usedHelp` means a hint or the second try. Such a solve still counts as solved, but the
  * review schedule treats it as a miss, so the puzzle comes back soon (D-055).
- * The puzzle rating changes only on the first attempt at a puzzle, like Lichess: after
- * seeing the answer, the next try says little about strength.
+ * `movesDone` is how many of the player's moves were correct.
  * Returns the new review state, the XP, and the rating before and after (null if unrated).
  */
 export async function recordAttempt(
@@ -262,24 +339,37 @@ export async function recordAttempt(
   solved: boolean,
   secondsTaken: number,
   usedHelp = false,
+  movesDone = solved ? 1 : 0,
 ) {
   const now = Date.now();
-  const [xp, earlier, before] = await Promise.all([
-    xpFor(puzzle.id, solved),
-    db.attempts.where('puzzleId').equals(puzzle.id).count(),
-    loadPuzzleRating(),
-  ]);
-  const attempt = { puzzleId: puzzle.id, solved, secondsTaken, attemptedAt: now };
-  const current = (await db.reviews.get(puzzle.id)) ?? newReviewState(puzzle.id, now);
-  const next = review(current, solved && !usedHelp, now);
-  const after = earlier === 0 ? rate(before, puzzle.rating, puzzleScore(solved, usedHelp)) : null;
+  const tables = [db.attempts, db.reviews, db.settings, db.syncQueue, db.games, db.mistakes];
+  return db.transaction('rw', tables, async () => {
+    const earlier = await db.attempts.where('puzzleId').equals(puzzle.id).count();
+    const attempt = {
+      puzzleId: puzzle.id,
+      solved,
+      secondsTaken,
+      attemptedAt: now,
+      moves: movesDone,
+    };
+    const current = (await db.reviews.get(puzzle.id)) ?? newReviewState(puzzle.id, now);
+    const next = review(current, solved && !usedHelp, now);
+    const before = await loadPuzzleRating();
+    const after = earlier === 0 ? rate(before, puzzle.rating, puzzleScore(solved, usedHelp)) : null;
+    const xp = attemptXp(
+      solved,
+      {
+        kind: puzzle.kind,
+        moves: attemptMoves(attempt, { kind: puzzle.kind, moves: puzzle.moves }),
+      },
+      earlier === 0,
+    );
 
-  await db.transaction('rw', db.attempts, db.reviews, db.syncQueue, async () => {
     await db.attempts.add(attempt);
     await db.reviews.put(next);
+    if (after) await db.settings.put({ key: RATING_KEY, value: after });
     await queueSync('attempt', attempt);
     await queueSync('review', next);
+    return { review: next, xp, rating: after ? { before, after } : null };
   });
-  if (after) await db.settings.put({ key: RATING_KEY, value: after });
-  return { review: next, xp, rating: after ? { before, after } : null };
 }

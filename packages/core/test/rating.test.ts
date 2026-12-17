@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { expectedScore, puzzleScore, rate, START_RATING } from '../src';
+import {
+  estimatePuzzleRating,
+  expectedScore,
+  PUZZLE_RATING_MIN,
+  puzzleScore,
+  rate,
+  SEEDED_RD,
+  START_RATING,
+  startRating,
+} from '../src';
 
 describe('Glicko-2 puzzle rating', () => {
   it('goes up after a solve and down after a fail, and gets surer', () => {
@@ -36,3 +45,67 @@ describe('Glicko-2 puzzle rating', () => {
     expect(puzzleScore(false, false)).toBe(0);
   });
 });
+
+describe('puzzle rating scale (D-058)', () => {
+  const levels = [600, 1200, 1500, 2000];
+
+  it('starts from the median of the game ratings, with a narrower deviation', () => {
+    expect(startRating([1180, 1200, 1250, null, 3000])).toMatchObject({
+      rating: 1225,
+      rd: SEEDED_RD,
+      games: 0,
+      seededFrom: 1225,
+    });
+    expect(startRating([])).toEqual(START_RATING);
+    expect(startRating([null, null])).toEqual(START_RATING);
+  });
+
+  it.each(levels)('a %i player starts on the same scale as their puzzles', (level) => {
+    const start = startRating(Array.from({ length: 20 }, (_, i) => level - 50 + i * 5));
+    const plain = estimatePuzzleRating(simple(60), [], level);
+    const long = estimatePuzzleRating(simple(90), ['quietMove', 'sacrifice'], level);
+    const mateIn1 = estimatePuzzleRating(simple(60), ['mateIn1', 'capture'], level);
+    expect(Math.abs(start.rating - level)).toBeLessThan(30);
+    expect(plain).toBe(level);
+    expect(long).toBeGreaterThan(level);
+    expect(long - level).toBeLessThanOrEqual(700);
+    expect(mateIn1).toBeLessThan(level);
+    expect(mateIn1).toBeGreaterThanOrEqual(PUZZLE_RATING_MIN);
+  });
+
+  it.each(levels)('a %i player gets a sensible rating after a handful of puzzles', (level) => {
+    // Five of their own puzzles near their level: three solved, two failed.
+    let r = startRating([level]);
+    for (const [puzzle, score] of [
+      [level + 100, 1],
+      [level, 0],
+      [level + 120, 1],
+      [level - 80, 0],
+      [level + 60, 1],
+    ] as const)
+      r = rate(r, puzzle, score);
+    expect(Math.abs(r.rating - level)).toBeLessThan(150);
+    // Even five misses in a row don't drop a player more than about 400 points.
+    let bad = startRating([level]);
+    for (let i = 0; i < 5; i++) bad = rate(bad, level, 0);
+    expect(level - bad.rating).toBeLessThan(450);
+    expect(bad.rating).toBeLessThan(level);
+  });
+
+  it('the old 1500 start was far off for a 600 player; the new start is not', () => {
+    const puzzle = estimatePuzzleRating(simple(60), [], 600);
+    // Old model: a 600 player starts at 1500 and solving a 600 puzzle barely moves them.
+    const old = rate(START_RATING, puzzle, 1);
+    expect(old.rating).toBeGreaterThan(1450);
+    const now = rate(startRating([600]), puzzle, 1);
+    expect(Math.abs(now.rating - 600)).toBeLessThan(150);
+  });
+
+  it('keeps where the rating started through updates', () => {
+    expect(rate(startRating([900]), 900, 1).seededFrom).toBe(900);
+  });
+});
+
+function simple(winBefore: number) {
+  return { fenBefore: '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', bestUci: 'e2e4', winBefore };
+}
