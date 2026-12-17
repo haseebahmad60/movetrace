@@ -26,6 +26,22 @@ export function clientIp(req: FastifyRequest, proxySecret: string | undefined): 
   return a.length === b.length && timingSafeEqual(a, b) ? ip : req.ip;
 }
 
+/**
+ * Why a state-changing request is refused, or null when it may go on (see the CSRF hook
+ * in buildApp, decision D-063).
+ */
+export function originVerdict(
+  origin: string | undefined,
+  fetchSite: string | string[] | undefined,
+  config: Pick<Config, 'ALLOWED_ORIGINS'>,
+): string | null {
+  if (fetchSite === 'cross-site') return 'Request from another site';
+  if (origin !== undefined)
+    return config.ALLOWED_ORIGINS.includes(origin) ? null : 'Request from an unknown origin';
+  if (fetchSite === 'same-origin') return null;
+  return 'Request without an Origin header';
+}
+
 export interface AppDeps {
   db: Db;
   config: Config;
@@ -54,15 +70,21 @@ export async function buildApp({ db, config, logger = false }: AppDeps) {
 
   /**
    * CSRF defense, part 2 (part 1 is the SameSite=Lax cookie): a request that changes
-   * data must come from one of our own pages. Browsers always send an Origin header on
-   * such requests, and a page on another site can't fake it.
+   * data must come from one of our own pages (decision D-063).
+   * - Origin present: it must be one of ALLOWED_ORIGINS. "null" (a sandboxed page or a
+   *   privacy redirect) is not on the list, so it fails.
+   * - Sec-Fetch-Site: cross-site is refused whatever the Origin says. Browsers set this
+   *   header themselves and pages can't change it.
+   * - No Origin at all: refused (fail closed), unless the browser says the request is
+   *   same-origin through Sec-Fetch-Site. Every current browser sends Origin on POST, PUT
+   *   and DELETE, so a missing one means an unusual client, and a state change with the
+   *   user's cookie from an unknown client is exactly what CSRF is.
+   * Reads (GET, HEAD, OPTIONS) change nothing and are not checked.
    */
   app.addHook('onRequest', async (req, reply) => {
     if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
-    const origin = req.headers.origin;
-    if (origin && !config.ALLOWED_ORIGINS.includes(origin)) {
-      return reply.code(403).send({ error: 'Request from an unknown origin' });
-    }
+    const verdict = originVerdict(req.headers.origin, req.headers['sec-fetch-site'], config);
+    if (verdict) return reply.code(403).send({ error: verdict });
   });
 
   /** Looks up the session cookie once per request and sets req.user. */
