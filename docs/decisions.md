@@ -353,3 +353,13 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 - The rating lives in the browser's settings table and is not synced yet.
   **Why:** Haseeb asked for themes, longer puzzles, a hint, a rating and a second chance, and pointed to Lichess. Lichess's puzzle code is open source and well tested, so we follow its ideas: themes from the solution line, Glicko-2, first attempt only.
   **Considered:** Starting at 1000 (Haseeb's suggestion; 1500 is the middle Glicko-2 is built around and corrects itself within about 15 puzzles). Rating puzzles from many players' results like Lichess (we have one player per browser, so we estimate). Ending long puzzles as soon as there is more than one good move, as Lichess does (it made almost every puzzle one move long, and we already accept every move that keeps the result). Scoring a hinted solve as 0 like Lichess (too harsh when every puzzle is the player's own mistake).
+
+## D-056: Games list shows moves and opening; opening insights
+
+**Chose:**
+
+- The Games list shows each game's opening and number of moves instead of the blunder and error counts (Haseeb's request). Errors are still one click away through Review and the Mistakes page.
+- The Openings page adds, from Lichess's explorer and Insights: highlight cards (best, needs work, earliest errors; 5 games minimum), a performance rating per opening, the median move of the first error and the share before move 15, the variations inside each opening, and a personal opening explorer (first 24 plies) with a win / draw / loss bar per move.
+- PGN moves are read with a small text parser (`pgnSans`) instead of chess.js, because the page reads every game.
+  **Why:** The old page listed results per opening but did not say where things go wrong. The first-error move and the explorer show exactly where in the opening the player struggles.
+  **Considered:** Comparing with the Lichess masters database (needs an outside API and network calls for every position; out of scope). Showing the move list of each game in the Games table (too long for a table; the review page has it).

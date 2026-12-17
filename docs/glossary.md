@@ -297,3 +297,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Puzzle theme**: A label for what a puzzle is about, like "mate in 2", "fork" or "quiet move". Used to pick puzzles to practice.
 
 **Quiet move**: A strong move that is not a check, a capture or a promotion. Harder to find, because nothing forces your eye to it.
+
+**Performance rating**: The rating your results were worth in a set of games: average opponent rating plus 400 times (wins minus losses) divided by games.
+
+**Opening explorer**: A tree of opening moves with how often each was played and how it scored. Lichess has one for all games; Movetrace's shows only yours.
+
+**Median**: The middle value after sorting. Unlike the average, one extreme value barely moves it.

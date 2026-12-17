@@ -84,6 +84,9 @@ packages/core/src/rating.ts implements Glicko-2, as Lichess does. Besides the ra
 **Q: How are puzzle themes found, for example 'mate in 2'?**
 puzzleThemes in packages/core/src/puzzle-themes.ts replays the engine's stored best line with chess.js. If it ends in checkmate after the player's move (an even half-move index), that is mate in (index/2 + 1). Check, capture and promotion come from playing the first move; 'quiet move' is a first move that is none of those and not a mate. Sacrifice reuses isSacrifice from the review code.
 
+**Q: How does the personal opening explorer work?**
+openingTree in packages/core/src/opening-insights.ts filters the player's games of one color whose first moves equal the clicked path, then groups them by the next move and tallies wins, draws and losses. The moves come from pgnSans, a small PGN text parser, and only the first 24 plies are kept per game, so it's fast in the browser.
+
 ## Database design and SQL
 
 **Q: Walk me through your schema.**
@@ -204,6 +207,9 @@ apps/web/src/engine/live.ts keeps only the newest position wanted. A new request
 
 **Q: The first game review hung after every move. How did you fix it?**
 It asked the live engine for every position as the player stepped. Now, like Chess.com, the whole game is analyzed first (apps/web/src/engine/review.ts) on several workers with a progress bar, saved in IndexedDB, and stepping only reads saved data. The live engine moved to a separate analysis board and redraws at most once per depth and every 250 ms.
+
+**Q: Why parse PGN moves with a regex-based reader instead of chess.js on the Openings page?**
+The page reads every imported game. chess.js replays each move and checks legality, which is slow for hundreds of games. pgnSans in packages/core/src/opening.ts only strips headers, comments, variations, move numbers and the result. Chess.com's PGNs are already legal, so nothing is lost. Comments are removed first, so a clock like 0:00:59.9 isn't read as move 59.
 
 ## Deployment and DevOps
 
