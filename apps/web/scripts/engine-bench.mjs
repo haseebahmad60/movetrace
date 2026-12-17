@@ -6,6 +6,7 @@
 //   node apps/web/scripts/engine-bench.mjs [depth=14] [games=4] [url]
 // The positions come from a fixed set of legal random games, so every run sees the same work.
 /* global Worker -- used inside page.evaluate, which runs in the browser */
+import { cpus } from 'node:os';
 import { chromium } from '@playwright/test';
 import { Chess } from 'chess.js';
 
@@ -35,6 +36,8 @@ const browser = await chromium.launch(
 const page = await browser.newPage();
 await page.goto(url);
 const cores = await page.evaluate(() => navigator.hardwareConcurrency);
+// The CPU name goes into the output, so a result can't be put on the wrong machine later.
+console.log(`cpu: ${cpus()[0]?.model.trim() ?? 'unknown'}`);
 console.log(`cores (logical): ${cores} · positions: ${fens.length} · depth ${depth}`);
 
 for (const workers of [1, 2, 3]) {

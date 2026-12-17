@@ -160,7 +160,7 @@ Phase B, precision and recovery (D-061, D-063 to D-065): tactic labels need the 
 
 Phase C, insight (D-066, D-067): the clock report and "Are old weaknesses coming back?".
 
-Phase D (D-068 to D-070): lazy-loaded pages (main bundle 578 to 440 kB), paged Games and Mistakes lists, puzzle queue under 1 s with 2,000 games, engine benchmark on the i5-7300U (1/2/3 workers: about 10, 15.5 and 18.3 positions/s), honest offline copy instead of a service worker.
+Phase D (D-068 to D-070): lazy-loaded pages (main bundle 578 to 440 kB), paged Games and Mistakes lists, puzzle queue under 1 s with 2,000 games, engine benchmark on Haseeb's ThinkPad T470 with an i5-7200U (1/2/3 workers: about 10, 15.5 and 18.3 positions/s; the docs first said i5-7300U, corrected in D-076), honest offline copy instead of a service worker.
 
 Tests: core 305, web 81 (scale test included), API 63, e2e 6 (run with `PW_CHANNEL=msedge pnpm e2e` on this laptop, because Playwright's own Chromium is not downloaded here).
 

@@ -14,8 +14,8 @@ Decisions D-068, D-069 and D-070.
 
 1. **Lazy pages.** In `apps/web/src/App.tsx`, each page is `lazy(() => import('./pages/X'))` inside a `Suspense`. Vite turns each `import()` into its own file. The main file went from 578 kB to 440 kB.
 2. **Puzzle queue.** `loadPuzzleQueue` used to turn every due mistake into a full puzzle (themes, length and difficulty all read the position with chess.js) and then pick 300. Now it picks first using only the weight (the drop in win chance, doubled for deja vu), and builds the 300 it picked. `mateLength` also keeps a bounded cache, since one puzzle asked it up to four times.
-3. **Scale test.** `apps/web/test/scale.test.ts` puts 2,000 games and 10,000 mistakes into a fake IndexedDB and times each loader. Times printed in Node on the i5-7300U: overview 0.5 s, clock report 0.2 s, recurring 0.15 s, puzzle queue about 0.8 s. The first deja vu fill takes about 12 s in Node, once; in the browser it runs in a worker and is cached.
-4. **Engine benchmark.** `apps/web/scripts/engine-bench.mjs` starts real Stockfish workers in a headless browser and splits 240 positions between them at depth 14. Results on the i5-7300U (2 cores, 4 threads): 1 worker about 10 positions/s, 2 about 15.5, 3 about 18.3.
+3. **Scale test.** `apps/web/test/scale.test.ts` puts 2,000 games and 10,000 mistakes into a fake IndexedDB and times each loader. Times printed in Node on Haseeb's ThinkPad T470 (i5-7200U): overview 0.5 s, clock report 0.2 s, recurring 0.15 s, puzzle queue about 0.8 s. The first deja vu fill takes about 12 s in Node, once; in the browser it runs in a worker and is cached.
+4. **Engine benchmark.** `apps/web/scripts/engine-bench.mjs` starts real Stockfish workers in a headless browser and splits 240 positions between them at depth 14. Results on Haseeb's ThinkPad T470 (i5-7200U, 2 cores, 4 threads), the only machine these numbers come from: 1 worker about 10 positions/s, 2 about 15.5, 3 about 18.3.
 
 ## Why 3 workers help on a 2-core laptop, but not 3 times
 
