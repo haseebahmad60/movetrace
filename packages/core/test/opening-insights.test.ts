@@ -3,6 +3,7 @@ import {
   firstErrors,
   moveCount,
   openingHighlights,
+  openingReport,
   openingTree,
   openingVariation,
   performanceRating,
@@ -140,5 +141,66 @@ describe('openingHighlights', () => {
       ['early_errors', 'French Defense', 5],
     ]);
     expect(openingHighlights(many(4, {}))).toEqual([]);
+  });
+});
+
+describe('openingHighlights follow the page filters (D-073)', () => {
+  const many = (k: number, p: Partial<GameStat>) => Array.from({ length: k }, () => game(p));
+  // White: Italian (wins) in rapid, London (losses) in blitz.
+  // Black: Sicilian (wins) in blitz, French (losses) in rapid.
+  const games = [
+    ...many(5, { color: 'white', timeClass: 'rapid', opening: 'Italian Game', result: 'win' }),
+    ...many(5, { color: 'white', timeClass: 'blitz', opening: 'London System', result: 'loss' }),
+    ...many(6, { color: 'black', timeClass: 'blitz', opening: 'Sicilian Defense', result: 'win' }),
+    ...many(5, { color: 'black', timeClass: 'rapid', opening: 'French Defense', result: 'loss' }),
+  ];
+  const ids = (opts: Parameters<typeof openingHighlights>[1]) =>
+    openingHighlights(games, opts).map((h) => `${h.kind}:${h.color}|${h.opening}`);
+
+  it('White, all time controls: only White openings', () => {
+    expect(ids({ color: 'white' })).toEqual([
+      'best:white|Italian Game',
+      'worst:white|London System',
+    ]);
+  });
+
+  it('Black, all time controls: only Black openings', () => {
+    expect(ids({ color: 'black' })).toEqual([
+      'best:black|Sicilian Defense',
+      'worst:black|French Defense',
+    ]);
+  });
+
+  it('both colors, blitz: only blitz games of either color', () => {
+    expect(ids({ timeClass: 'blitz' })).toEqual([
+      'best:black|Sicilian Defense',
+      'worst:white|London System',
+    ]);
+  });
+
+  it('White, rapid: one opening, so no separate worst', () => {
+    expect(ids({ color: 'white', timeClass: 'rapid' })).toEqual(['best:white|Italian Game']);
+  });
+
+  it('no filters: the combined results come back', () => {
+    // London and French both score 0%; the one listed last of the ties is the worst.
+    expect(ids({})).toEqual(['best:black|Sicilian Defense', 'worst:black|French Defense']);
+    expect(ids(undefined)).toEqual(ids({}));
+  });
+
+  it('every highlight names a row the table shows under the same filters', () => {
+    const combos = [
+      {},
+      { color: 'white' as const },
+      { color: 'black' as const },
+      { timeClass: 'blitz' as const },
+      { color: 'white' as const, timeClass: 'rapid' as const },
+      { color: 'black' as const, timeClass: 'bullet' as const },
+    ];
+    for (const opts of combos) {
+      const rows = new Set(openingReport(games, opts).map((r) => `${r.color}|${r.opening}`));
+      for (const h of openingHighlights(games, opts))
+        expect(rows.has(`${h.color}|${h.opening}`)).toBe(true);
+    }
   });
 });

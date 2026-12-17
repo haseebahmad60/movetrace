@@ -38,22 +38,13 @@ export function OpeningsPage() {
   const [timeClass, setTimeClass] = useState<TimeClass | ''>('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const rows = useMemo(
-    () =>
-      stats
-        ? openingReport(stats, {
-            color: color || undefined,
-            timeClass: timeClass || undefined,
-          })
-        : [],
-    [stats, color, timeClass],
-  );
-
-  const highlights = useMemo(
-    () =>
-      stats ? openingHighlights(stats.filter((g) => !timeClass || g.timeClass === timeClass)) : [],
-    [stats, timeClass],
-  );
+  // The table and the highlights use the same filters, so every highlight is a row
+  // shown below and clicking it opens that row's details (D-073).
+  const { rows, highlights } = useMemo(() => {
+    if (!stats) return { rows: [], highlights: [] };
+    const opts = { color: color || undefined, timeClass: timeClass || undefined };
+    return { rows: openingReport(stats, opts), highlights: openingHighlights(stats, opts) };
+  }, [stats, color, timeClass]);
 
   if (!stats) return <p className="muted">Loading...</p>;
   const named = stats.filter((g) => g.opening).length;

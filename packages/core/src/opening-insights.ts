@@ -1,4 +1,5 @@
 import type { Color } from './eval';
+import type { OpeningOptions } from './opening-report';
 import type { GameStat } from './trends';
 
 /*
@@ -133,11 +134,18 @@ export const HIGHLIGHT_MIN_GAMES = 5;
  * The three things worth saying first: your best opening, your worst, and the one where
  * you go wrong earliest. Each needs HIGHLIGHT_MIN_GAMES games; "best" and "worst" are
  * left out when they would be the same opening.
+ * `opts` takes the same color and time control as openingReport, so a highlight is always
+ * one of the rows the table shows under the same filters (D-073).
  */
-export function openingHighlights(games: GameStat[]): OpeningHighlight[] {
+export function openingHighlights(
+  games: GameStat[],
+  opts: Pick<OpeningOptions, 'color' | 'timeClass'> = {},
+): OpeningHighlight[] {
   const groups = new Map<string, GameStat[]>();
   for (const g of games) {
     if (!g.opening) continue;
+    if (opts.color && g.color !== opts.color) continue;
+    if (opts.timeClass && g.timeClass !== opts.timeClass) continue;
     const key = `${g.color}|${g.opening}`;
     groups.set(key, [...(groups.get(key) ?? []), g]);
   }
