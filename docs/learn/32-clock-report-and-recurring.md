@@ -12,8 +12,8 @@ Decisions D-066 and D-067.
 **Clock report**
 
 1. `loadClockReport` in `apps/web/src/reports.ts` reads the analyzed games and their mistakes.
-2. `parseClocks(pgn)` gives the clock after each ply. `clockReport` in `packages/core/src/clock-report.ts` counts the player's own moves (every second ply) in each range. That is the denominator.
-3. Each mistake lands in the range of its `clockSeconds`. Rate = errors / moves × 100.
+2. `readClocks(pgn)` gives the clock after each ply, or `null` for a move without a clock comment (D-072, see learn note 34). `clockReport` in `packages/core/src/clock-report.ts` counts the player's own moves that have a reading in each range. That is the denominator.
+3. Each mistake lands in the range of the reading at its ply, from the same list. Rate = errors / moves × 100. A move without a reading is in neither count. A game whose readings can't be matched to its moves is left out completely.
 4. Under 100 moves or 5 errors, the cell is marked "small sample".
 5. Mistakes with no clock, and games with no clocks, are left out and counted on the page.
 

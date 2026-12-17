@@ -329,3 +329,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Service worker**: A script the browser keeps between visits that can answer requests from a cache. It is what lets a web app open without a connection.
 
 **Memoization**: Remembering the answer to a function call so the same question isn't worked out again.
+
+**Derived data**: Data computed from other data, like an analysis from a PGN. It must be rebuilt or removed when its source changes (D-071).
+
+**Clock comment (`[%clk]`)**: Chess.com writes `{[%clk 0:09:56.5]}` after each move: the mover's time left. Movetrace reads one per ply and keeps a gap as `null` (D-072).
+
+**Attempt stamp**: The puzzle facts saved on an attempt (kind, length, help, difficulty), so its XP never depends on the current puzzle table (D-074).
+
+**COALESCE**: An SQL function that returns its first argument that is not NULL. `coalesce(kind, excluded.kind)` keeps a stored value and fills it only when empty.
+
+**Rating migration**: Moving a rating made under old rules onto the current scale, once, and keeping the old value for reference (D-075).

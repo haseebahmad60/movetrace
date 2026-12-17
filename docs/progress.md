@@ -166,6 +166,19 @@ Tests: core 305, web 81 (scale test included), API 63, e2e 6 (run with `PW_CHANN
 
 The migration runs by itself when a new API instance starts.
 
+## Data integrity pass (Dec 17, second brief)
+
+Haseeb's brief "Final Correctness Audit and Data Integrity Pass", done one issue at a time on the branch `claude/data-integrity-pass`. Each bug was reproduced with a failing test first. Nothing was deployed and no production setting was touched.
+
+- Backup replace kept old analysis and mistakes next to a new PGN. Now a game's analysis and mistakes are replaced as a unit; "add" skips a changed game's derived rows; attempts stay; a review goes only if its puzzle id now means another position; the server is told to archive the old mistakes (D-071).
+- Clock report: readings could shift onto the wrong move after a missing `[%clk]` comment. New `readClocks` keeps one slot per ply and refuses to guess; errors and moves come from the same readings; database version 6 recomputes stored clocks (D-072).
+- Opening highlights ignored the colour filter. They now use the table's filters; a Playwright test clicks every highlight (D-073).
+- Historical XP read the current mistakes. Attempts now record kind, length, help and difficulty; database version 7 stamps older ones; API migration 0006 adds four nullable columns; backups are version 3 (D-074).
+- Old-scale puzzle ratings with 30+ games were kept unchanged. Every old rating is now migrated once: replayed from first attempts when 80% are known, otherwise kept with a widened deviation; the old value is kept (D-075).
+- The benchmark laptop is a ThinkPad T470 with an i5-7200U, not an i5-7300U; the script now prints the CPU (D-076).
+- Learn note 34, glossary (+5), interview questions (+3).
+- Tests: core 342, web 115, API 65, e2e 7.
+
 ## Next
 
 Prioritized ideas. None are started.
@@ -204,6 +217,8 @@ Prioritized ideas. None are started.
 - Tactic detection proves tactics from the engine line, but only tactics that start with the line's first move.
 - Puzzles are at most 5 moves long (a forced mate up to 4, the length of the stored line).
 - Puzzle difficulty is an estimate from one game rating and the position, not a rating calibrated from many players.
-- Old attempts did not record hints or retries, so a rebuilt rating counts their solves as clean.
+- Old attempts did not record hints or retries, so a rebuilt rating counts their solves as clean. Attempts since D-074 record them.
+- Attempts whose mistake was already gone before D-074 have no record of their puzzle; their XP uses the fallback (a one-move mistake, 10 XP) and they are left out of a rating replay.
+- Mistakes analyzed before D-072 from games with a missing clock comment had no clock; database version 6 recomputes them from the PGN, but a mistake restored from the server without its game keeps what it had.
 - Analysis uses the lite Stockfish network at depth 14.
 - On a new browser, games have to be re-imported (or restored from a backup) for deja vu and the Games page. Puzzles and reviews come back from sync right away. Engine analysis is never synced; a backup carries it.

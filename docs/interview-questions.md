@@ -341,6 +341,15 @@ chessground caches the board's screen position and clears it only on scroll or r
 **Q: After a release the site 'wasn't loading' for the owner, but worked in a fresh browser. What can cause that?**
 A new IndexedDB version (Dexie version 5 added a table). An older tab still open gets a versionchange event and its database closes, so every query in that tab fails; a new tab can also be blocked until the old one lets go. apps/web/src/dbstatus.ts now reloads old tabs on versionchange, tells the user when the upgrade is blocked, and shows open errors. An ErrorBoundary per page stops one page's error from blanking the whole app.
 
+**Q: A clock report gave times to the wrong moves. Why, and how did you prove the fix?**
+`parseClocks` returned only the clock comments it found. One missing comment made the list one shorter than the moves, and the report read it by ply index, so every later reading sat one move off. `readClocks` (packages/core/src/game.ts) walks the movetext and keeps a slot per move, `null` when the comment is missing, and checks move numbers so it refuses to guess. The report now reads both the move counts and the error clocks from that one list. Tests cover a missing first, middle and last comment, other comment metadata, both colours, and the 0/10/30/60 s edges (D-072).
+
+**Q: How do you keep historical XP stable when the puzzle table keeps changing?**
+Every attempt stores the facts its XP needs (kind, length, help, difficulty) when it is saved. Older attempts were stamped while their mistakes still existed, by a Dexie upgrade and before each reanalysis. The server fills only empty columns with `COALESCE`, so a re-sent stamp can't overwrite the first one. I chose to store facts rather than the XP number, because the first-try bonus is decided by order across all devices; a stored number would bake in one device's view (D-074).
+
+**Q: How would you change a rating formula for existing users?**
+Migrate once and keep the old value. Movetrace replays each puzzle's first attempt with the new difficulty model when at least 80% of those puzzles are still known; otherwise it keeps the old number with a wide deviation so new results correct it quickly. The result is saved with a `migration` record, so reloads don't recompute it (D-075).
+
 ## What would you do differently
 
 **Q: If you started again, what would you change?**
