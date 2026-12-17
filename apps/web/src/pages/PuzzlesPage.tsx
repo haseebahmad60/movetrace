@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   describeFilter,
+  filterToParams,
+  PROVISIONAL_RD,
+  PUZZLE_THEMES,
+  THEME_LABEL,
+  type PuzzleTheme,
+  type Rating,
   isEmptyFilter,
   SESSION_LENGTH,
   SESSIONS,
@@ -17,6 +24,8 @@ import { go } from '../nav';
 import {
   isCorrect,
   loadPuzzleQueue,
+  loadPuzzleRating,
+  themeCounts,
   nextStep,
   play,
   recordAttempt,
@@ -28,6 +37,7 @@ import { flushSync } from '../sync';
 /**
  * solving: waiting for the player's move. checking: the engine is judging it.
  * replying: the move was right and the engine is playing the opponent's answer.
+ * A first wrong move goes back to solving with a "try again" note; the second fails (D-055).
  */
 type Status = 'solving' | 'checking' | 'replying' | 'solved' | 'failed';
 
@@ -73,6 +83,14 @@ export function PuzzlesPage({
   const [gameUrl, setGameUrl] = useState<string | null>(null);
   const [xp, setXp] = useState<number | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
+  /** Wrong moves so far in this puzzle. One is forgiven; two fail it. */
+  const [wrong, setWrong] = useState(0);
+  /** The square of the piece to move, once the player asks for a hint. */
+  const [hint, setHint] = useState<string | null>(null);
+  const [tryAgain, setTryAgain] = useState(false);
+  const [ratingChange, setRatingChange] = useState<{ before: Rating; after: Rating } | null>(null);
+  const rating = useLiveQuery(loadPuzzleRating, []);
+  const counts = useLiveQuery(themeCounts, []);
   const started = useRef(0);
 
   // Leaving the page ends the session: send the results now instead of after the delay.
@@ -99,6 +117,10 @@ export function PuzzlesPage({
       setMoveNo(1);
       setPlayed(null);
       setLastMove(null);
+      setWrong(0);
+      setTryAgain(false);
+      setHint(null);
+      setRatingChange(null);
       started.current = Date.now();
     });
     return () => {
@@ -112,13 +134,15 @@ export function PuzzlesPage({
   }, [puzzle]);
 
   const finish = useCallback(
-    async (p: Puzzle, solved: boolean) => {
+    async (p: Puzzle, solved: boolean, usedHelp: boolean) => {
       const result = await recordAttempt(
         p,
         solved,
         Math.round((Date.now() - started.current) / 1000),
+        usedHelp,
       );
       setXp(result.xp);
+      setRatingChange(result.rating);
       setStatus(solved ? 'solved' : 'failed');
       if (session) {
         const m = await db.mistakes.get(p.id);
@@ -146,9 +170,22 @@ export function PuzzlesPage({
       setStatus('checking');
       setEngineError(null);
       let next: Awaited<ReturnType<typeof nextStep>>;
+      const usedHelp = wrong > 0 || hint !== null;
       try {
-        if (!(await isCorrect(puzzle, step, uci))) return finish(puzzle, false);
-        if (moveNo >= puzzle.moves) return finish(puzzle, true);
+        if (!(await isCorrect(puzzle, step, uci))) {
+          if (wrong === 0) {
+            // One more chance: put the piece back and say so.
+            setWrong(1);
+            setTryAgain(true);
+            setPlayed(null);
+            setLastMove(null);
+            setStatus('solving');
+            return;
+          }
+          return finish(puzzle, false, true);
+        }
+        setTryAgain(false);
+        if (moveNo >= puzzle.moves) return finish(puzzle, true, usedHelp);
         setStatus('replying');
         next = await nextStep(step, uci);
       } catch (err) {
@@ -161,14 +198,15 @@ export function PuzzlesPage({
         return;
       }
       // No reply possible (the game ended): the line is complete.
-      if (!next) return finish(puzzle, true);
+      if (!next) return finish(puzzle, true, usedHelp);
+      setHint(null);
       setStep(next.next);
       setMoveNo(moveNo + 1);
       setPlayed(null);
       setLastMove(next.reply);
       setStatus('solving');
     },
-    [puzzle, step, status, moveNo, finish],
+    [puzzle, step, status, moveNo, finish, wrong, hint],
   );
 
   // Keyboard: N or Enter for the next puzzle once this one is over (Nielsen heuristic 7).
@@ -190,6 +228,10 @@ export function PuzzlesPage({
     setMoveNo(1);
     setPlayed(null);
     setLastMove(null);
+    setWrong(0);
+    setTryAgain(false);
+    setHint(null);
+    setRatingChange(null);
     started.current = Date.now();
   }
 
@@ -232,6 +274,31 @@ export function PuzzlesPage({
       ) : (
         <>
           <div className="row">
+            {!session && (
+              <label>
+                Theme
+                <select
+                  data-testid="theme-picker"
+                  value={filter.theme ?? ''}
+                  onChange={(e) =>
+                    go(
+                      'puzzles',
+                      filterToParams({
+                        ...filter,
+                        theme: (e.target.value || undefined) as PuzzleTheme | undefined,
+                      }),
+                    )
+                  }
+                >
+                  <option value="">All themes</option>
+                  {PUZZLE_THEMES.filter((t) => counts?.get(t) || filter.theme === t).map((t) => (
+                    <option key={t} value={t}>
+                      {THEME_LABEL[t]} ({counts?.get(t) ?? 0})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               Order
               <select value={order} onChange={(e) => setOrder(e.target.value as PuzzleOrder)}>
@@ -242,6 +309,7 @@ export function PuzzlesPage({
             <span className="muted">
               {queue.length ? `Puzzle ${Math.min(index + 1, queue.length)} of ${queue.length}` : ''}
             </span>
+            {rating && <RatingChip rating={rating} />}
           </div>
 
           {!puzzle || !step ? (
@@ -270,6 +338,7 @@ export function PuzzlesPage({
                 onMove={status === 'solving' ? onMove : undefined}
                 arrow={status === 'failed' ? step.bestUci : null}
                 lastMove={status === 'failed' ? null : lastMove}
+                hint={status === 'solving' ? hint : null}
               />
               <div className="puzzle-side">
                 <p>
@@ -290,6 +359,11 @@ export function PuzzlesPage({
                   )}
                 </p>
                 {engineError && <p className="error">{engineError}</p>}
+                {status === 'solving' && tryAgain && (
+                  <p className="result-draw" data-testid="try-again">
+                    Not that move. Try again: one more chance.
+                  </p>
+                )}
                 {status === 'checking' && <p className="muted">Checking your move...</p>}
                 {status === 'replying' && <p className="muted">Good. Your opponent replies...</p>}
                 {status === 'solved' && <p className="result-win">Correct.</p>}
@@ -299,7 +373,13 @@ export function PuzzlesPage({
                   </p>
                 )}
                 {status === 'failed' && (
-                  <p className="result-loss">Not quite. The arrow shows the best move.</p>
+                  <p className="result-loss" data-testid="puzzle-failed">
+                    Puzzle failed. The solution was {sanOf(step.fen, step.bestUci)}: the arrow shows
+                    it.
+                  </p>
+                )}
+                {(status === 'solved' || status === 'failed') && (
+                  <PuzzleFacts puzzle={puzzle} change={ratingChange} />
                 )}
                 {(status === 'solved' || status === 'failed') && (
                   <p>
@@ -314,7 +394,17 @@ export function PuzzlesPage({
                     <button
                       type="button"
                       className="secondary"
-                      onClick={() => void finish(puzzle, false)}
+                      data-testid="hint"
+                      disabled={hint !== null}
+                      onClick={() => setHint(step.bestUci.slice(0, 2))}
+                      title="Rings the piece to move. A solve with a hint counts as half."
+                    >
+                      {hint ? 'Move the ringed piece' : 'Hint'}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => void finish(puzzle, false, true)}
                       title="Counts as a miss, so the puzzle comes back sooner"
                     >
                       Show the answer
@@ -344,5 +434,72 @@ export function PuzzlesPage({
       {/* Below the board, so the puzzle stays the first thing on the page. */}
       {!sessionDef && !focus && <SessionPicker />}
     </section>
+  );
+}
+
+/** The move in SAN ("Nf5"), for the "the solution was" line. */
+function sanOf(fen: string, uci: string): string {
+  try {
+    return play(fen, uci).history()[0] ?? uci;
+  } catch {
+    return uci;
+  }
+}
+
+/** "Puzzle rating 1534", with a question mark while it is still provisional (like Lichess). */
+function RatingChip({ rating }: { rating: Rating }) {
+  const provisional = rating.rd > PROVISIONAL_RD;
+  return (
+    <span
+      className="chip"
+      data-testid="puzzle-rating"
+      title={
+        provisional
+          ? 'Provisional: it settles after about 15 puzzles. Only your first try at a puzzle counts.'
+          : 'Only your first try at a puzzle counts.'
+      }
+    >
+      Puzzle rating {Math.round(rating.rating)}
+      {provisional ? '?' : ''}
+    </span>
+  );
+}
+
+/** After a puzzle: its rating, your rating change, and its themes. */
+function PuzzleFacts({
+  puzzle,
+  change,
+}: {
+  puzzle: Puzzle;
+  change: { before: Rating; after: Rating } | null;
+}) {
+  const diff = change ? Math.round(change.after.rating) - Math.round(change.before.rating) : null;
+  return (
+    <div className="puzzle-facts" data-testid="puzzle-facts">
+      <p className="small">
+        Puzzle rated about {puzzle.rating}.{' '}
+        {diff === null ? (
+          <span className="muted">Not rated: you have tried this one before.</span>
+        ) : (
+          <span className={diff >= 0 ? 'result-win' : 'result-loss'} data-testid="rating-change">
+            Your rating {diff >= 0 ? '+' : ''}
+            {diff} ({Math.round(change!.after.rating)})
+          </span>
+        )}
+      </p>
+      <p className="theme-tags">
+        {puzzle.themes.map((t) => (
+          <button
+            type="button"
+            key={t}
+            className="badge theme-tag"
+            title="More puzzles with this theme"
+            onClick={() => go('puzzles', filterToParams({ theme: t }))}
+          >
+            {THEME_LABEL[t]}
+          </button>
+        ))}
+      </p>
+    </div>
   );
 }

@@ -19,6 +19,8 @@ export interface BoardProps {
   /** More arrows, each with a brush: green for good moves, red for threats. */
   arrows?: { uci: string; brush: 'green' | 'red' | 'yellow' }[];
   lastMove?: string | null;
+  /** A square to ring, as a hint ("e2"): the piece to move (puzzles, D-055). */
+  hint?: string | null;
   /** Read by screen readers, since the board itself is a picture. */
   label?: string;
   /** "large" fills the space it is given, up to the window height (review and analysis). */
@@ -51,6 +53,7 @@ export function Board({
   onMove,
   arrow,
   arrows,
+  hint,
   lastMove,
   label,
   size = 'normal',
@@ -104,16 +107,18 @@ export function Board({
           }
         : { color: undefined, dests: new Map() },
       drawable: {
-        autoShapes: [...(arrow ? [{ uci: arrow, brush: 'green' }] : []), ...(arrows ?? [])].map(
-          (a) => ({
+        autoShapes: [
+          ...[...(arrow ? [{ uci: arrow, brush: 'green' }] : []), ...(arrows ?? [])].map((a) => ({
             orig: a.uci.slice(0, 2) as Key,
             dest: a.uci.slice(2, 4) as Key,
             brush: a.brush,
-          }),
-        ),
+          })),
+          // A shape with no destination is drawn as a ring around the square.
+          ...(hint ? [{ orig: hint as Key, brush: 'green' }] : []),
+        ],
       },
     });
-  }, [fen, orientation, onMove, arrow, arrows, lastMove]);
+  }, [fen, orientation, onMove, arrow, arrows, lastMove, hint]);
 
   // Only for the position it was made in: a new position drops a stale picker.
   const picking = promotion && promotion.fen === fen && onMove ? promotion : null;

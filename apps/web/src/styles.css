@@ -1530,3 +1530,26 @@ label.check {
   background: var(--gold-soft);
   border-radius: 8px;
 }
+
+/* Puzzles: try again, rating, themes (D-055). */
+.result-draw {
+  color: var(--gold-text);
+  font-weight: 600;
+}
+
+.puzzle .chip,
+.row > .chip {
+  margin-right: 0;
+}
+
+.theme-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.badge.theme-tag {
+  margin-left: 0;
+  border: 0;
+  cursor: pointer;
+}

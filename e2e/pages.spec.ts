@@ -122,6 +122,8 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
   await expect(puzzle).toHaveAttribute('data-best', 'e7e8n');
 
   const click = async (sq: string) => {
+    // The whole board must be on screen: e1 is below the fold on a short window.
+    await main.locator('cg-board').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const box = (await main.locator('cg-board').boundingBox())!;
     const size = box.width / 8;
     const col = sq.charCodeAt(0) - 97;
@@ -138,9 +140,23 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
   await expect(picker).toHaveCount(0);
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
 
+  // A wrong move gets one more chance (D-055): the piece goes back, with a note.
+  await expect(main.getByTestId('puzzle-rating')).toContainText('Puzzle rating 1500?');
+  await click('e1');
+  await click('f1');
+  await expect(main.getByTestId('try-again')).toBeVisible({ timeout: 30_000 });
+  await expect(puzzle).toHaveAttribute('data-status', 'solving');
+
+  // The hint rings the piece to move.
+  await main.getByTestId('hint').click();
+  await expect(main.getByTestId('hint')).toHaveText('Move the ringed piece');
+
   // Picking the knight plays e7e8n, which is the answer.
   await click('e7');
   await click('e8');
   await picker.getByRole('button', { name: 'Knight' }).click();
   await expect(main.getByText('Correct.')).toBeVisible();
+  // Solved with help: rated as half a point, and the puzzle's themes are listed.
+  await expect(main.getByTestId('rating-change')).toBeVisible();
+  await expect(main.getByTestId('puzzle-facts')).toContainText('Promotion');
 });

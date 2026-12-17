@@ -98,7 +98,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
 
   // Solve it: the puzzle element carries the current position and the engine's best move.
   // Play it with two clicks (chessground accepts click-click). A puzzle from a winning
-  // position goes on for up to 3 moves, with the engine replying in between.
+  // position goes on for up to 5 moves (a mate to the mate), the engine replying in between.
   const puzzle = main.getByTestId('puzzle');
   const clickMove = async (fen: string, uci: string) => {
     const board = main.locator('cg-board');
@@ -115,7 +115,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
       await page.mouse.click(box.x + (col + 0.5) * size, box.y + (row + 0.5) * size);
     }
   };
-  for (let move = 0; move < 3; move++) {
+  for (let move = 0; move < 8; move++) {
     await expect(puzzle).toHaveAttribute('data-status', 'solving');
     const fen = (await puzzle.getAttribute('data-fen'))!;
     await clickMove(fen, (await puzzle.getAttribute('data-best'))!);
@@ -135,6 +135,8 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
     if ((await puzzle.getAttribute('data-status')) !== 'solving') break;
   }
   await expect(main.getByText('Correct.')).toBeVisible();
+  await expect(main.getByTestId('rating-change')).toContainText('+');
+  await expect(main.getByTestId('theme-picker')).toBeVisible();
 
   // Gamification: the solve earned XP (doubled on a first try), and today's goal moved.
   await expect(main.getByTestId('xp-gain')).toHaveText(/^\+\d+ XP$/);
