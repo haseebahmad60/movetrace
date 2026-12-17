@@ -140,6 +140,7 @@ Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He al
 - Review rebuilt like Chess.com's flow: whole game analyzed first with a progress bar, summary then moves, large board, brilliant and great moves from MultiPV 2, separate analysis board (D-052).
 - Review laid out like a game report: big centered board with player strips, panel with counts and badges, big Next and step buttons (D-053).
 - No more endless loading after an update or a page error; logo in the header and as the favicon (D-054).
+- Puzzles: 24 themes with a Theme menu, longer puzzles, a hint, one retry, and a Glicko-2 puzzle rating from 1500 (D-055, learn note 27). Next: sync the puzzle rating to the account.
 
 ## Next
 

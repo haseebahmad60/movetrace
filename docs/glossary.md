@@ -289,3 +289,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **XSS (cross-site scripting)**: An attacker getting their JavaScript to run on your page. httpOnly cookies limit the damage.
 
 **Zod**: A library that checks data at runtime (request bodies, environment variables) against a schema, and gives you the matching TypeScript type for free.
+
+**Glicko-2**: A rating system by Mark Glickman, used by Lichess. Like Elo, but it also tracks how sure it is about each rating (the rating deviation), so new players move fast and settled players move slowly.
+
+**Rating deviation (RD)**: In Glicko-2, how unsure the rating is. 350 for a new player; it shrinks with every result. Above 110 the rating is shown with a "?" as provisional.
+
+**Puzzle theme**: A label for what a puzzle is about, like "mate in 2", "fork" or "quiet move". Used to pick puzzles to practice.
+
+**Quiet move**: A strong move that is not a check, a capture or a promotion. Harder to find, because nothing forces your eye to it.

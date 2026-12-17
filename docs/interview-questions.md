@@ -78,6 +78,12 @@ Accuracy comes from engine evaluations, and a deeper search finds more errors. M
 **Q: How do you decide a move is 'great' or 'brilliant'?**
 Both need the second-best move, so the review runs Stockfish with MultiPV 2. Great: played the best move and the second best is 20+ points of win chance worse. Brilliant: also a piece sacrifice (isSacrifice in packages/core/src/review.ts), 10+ points better than the second best, and not worse afterwards. Recaptures and decided positions never count.
 
+**Q: How does the puzzle rating work, and why Glicko-2 instead of Elo?**
+packages/core/src/rating.ts implements Glicko-2, as Lichess does. Besides the rating it keeps a rating deviation (how unsure it is) and a volatility. A new player starts at 1500 with RD 350, so early results move the rating a lot; RD shrinks with each result so a settled rating moves slowly. Plain Elo uses one fixed K factor, so it is either too slow for new players or too jumpy for settled ones. Only the first attempt at a puzzle is rated, and a solve with a hint or a retry scores 0.5.
+
+**Q: How are puzzle themes found, for example 'mate in 2'?**
+puzzleThemes in packages/core/src/puzzle-themes.ts replays the engine's stored best line with chess.js. If it ends in checkmate after the player's move (an even half-move index), that is mate in (index/2 + 1). Check, capture and promotion come from playing the first move; 'quiet move' is a first move that is none of those and not a mate. Sacrifice reuses isSacrifice from the review code.
+
 ## Database design and SQL
 
 **Q: Walk me through your schema.**
@@ -287,6 +293,9 @@ A session row can be deleted, which logs the user out everywhere at once. A JWT 
 
 **Q: Why no 'brilliant' or 'only good move' labels like Chess.com?**
 Both need to know how good the second-best move was. The analysis stores only the best line. Guessing would be dishonest; MultiPV 2 would double the analysis time. It is listed as a next step (D-051).
+
+**Q: With only one player, how do you rate a puzzle's difficulty?**
+Lichess rates puzzles from thousands of players' results. Movetrace has one player per browser, so estimatePuzzleRating starts from the player's rating in the game the puzzle came from and adjusts for what makes puzzles harder on Lichess: length, quiet moves, sacrifices, subtle tactics up; mate in one and plain captures down. It is an estimate, so the rating code gives puzzles a fixed uncertainty (PUZZLE_RD = 80).
 
 ## Bugs worth telling
 

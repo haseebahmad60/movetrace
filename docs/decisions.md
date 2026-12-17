@@ -340,3 +340,16 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 - Logo: a cream knight on a green board square with a gold dotted trail of an L move (`apps/web/public/logo.svg`). Used in the header and as the favicon. No blue.
   **Why:** Haseeb reported the site "isn't loading" right after the review update added database version 5. In a fresh browser every page loaded, so the likely causes were an old open tab or a page error, which used to leave every page waiting or blank.
   **Considered:** A service worker that updates all tabs (more moving parts than this needs).
+
+## D-055: Puzzle themes, longer puzzles, hint, one retry, Glicko-2 puzzle rating
+
+**Chose:**
+
+- Themes read from the position and the engine's best line (`puzzle-themes.ts`): mate in 1 to 4, the tactics we already tag, sacrifice, quiet move, promotion, check, capture, advantage size, phase and length. A theme filter (`?theme=`) and a Theme menu on the Puzzles page.
+- Length: a forced mate runs to the mate; a crushing position (85%+) up to 5 moves, ending early once the player is 6 pawns up with no mate coming. Other puzzles keep the old 1 or 2 moves.
+- Hint: rings the piece to move. One retry: the first wrong move is forgiven, the second fails and names the solution.
+- A solve with a hint or a retry counts as solved, but the review schedule treats it as a miss so it comes back soon.
+- Puzzle rating: Glicko-2 starting at 1500 (RD 350, provisional "?" above RD 110), as on Lichess. Score 1 clean, 0.5 with help, 0 failed. Only the first attempt at a puzzle is rated. Each puzzle's rating is estimated from the player's rating in that game, plus or minus for length, quiet moves, sacrifices, subtle tactics, mate in one and plain captures.
+- The rating lives in the browser's settings table and is not synced yet.
+  **Why:** Haseeb asked for themes, longer puzzles, a hint, a rating and a second chance, and pointed to Lichess. Lichess's puzzle code is open source and well tested, so we follow its ideas: themes from the solution line, Glicko-2, first attempt only.
+  **Considered:** Starting at 1000 (Haseeb's suggestion; 1500 is the middle Glicko-2 is built around and corrects itself within about 15 puzzles). Rating puzzles from many players' results like Lichess (we have one player per browser, so we estimate). Ending long puzzles as soon as there is more than one good move, as Lichess does (it made almost every puzzle one move long, and we already accept every move that keeps the result). Scoring a hinted solve as 0 like Lichess (too harsh when every puzzle is the player's own mistake).
