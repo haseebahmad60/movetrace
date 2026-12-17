@@ -1,6 +1,6 @@
 import { moverOf, type MistakeKind } from './classify';
 import type { Color } from './eval';
-import type { TimeClass } from './game';
+import type { ClockProblem, TimeClass } from './game';
 import type { Mistake } from './mistakes';
 import type { Phase } from './phase';
 
@@ -69,8 +69,15 @@ export interface ClockGame {
   id: string;
   timeClass: TimeClass;
   color: Color;
-  /** Clock after each ply, both players, from parseClocks. Empty when the PGN has none. */
-  clocks: number[];
+  /**
+   * Clock after each ply, both players, from readClocks: null for a move without a clock
+   * comment. Empty when the PGN has none.
+   */
+  clocks: (number | null)[];
+  /** Who made ply 0. White unless the game was set up with Black to move. */
+  firstMover?: Color;
+  /** Set when the readings can't be matched to their moves: the game is left out. */
+  clockProblem?: ClockProblem | null;
 }
 
 export interface ClockReport {
@@ -80,6 +87,13 @@ export interface ClockReport {
   byPhase: Record<Phase, Record<ClockBucket, { errors: number; blunders: number }>>;
   gamesWithClocks: number;
   gamesWithoutClocks: number;
+  /**
+   * Games with clock comments that could not be matched to their moves (D-072): left out
+   * of every rate, moves and errors alike. Counted in gamesWithoutClocks too.
+   */
+  gamesUnaligned: number;
+  /** The player's moves, in games with clocks, that had no clock comment. Not counted. */
+  movesWithoutClock: number;
   /** Errors in analyzed games whose move had no clock reading. Left out of every table. */
   errorsWithoutClock: number;
 }
@@ -123,11 +137,13 @@ function finish(cell: ClockCell) {
 /**
  * Builds the report from analyzed games (with their clocks) and their mistakes.
  * Mistakes of games not in `games` are ignored, so the moves and the errors always come
- * from the same games.
+ * from the same games. An error's clock is read from the same per-ply readings as the
+ * moves (D-072), at the error's ply, so the numerator and the denominator use the same
+ * data: a move without a reading is in neither.
  */
 export function clockReport(
   games: readonly ClockGame[],
-  mistakes: readonly Pick<Mistake, 'gameId' | 'kind' | 'phase' | 'clockSeconds'>[],
+  mistakes: readonly Pick<Mistake, 'gameId' | 'ply' | 'kind' | 'phase'>[],
 ): ClockReport {
   const all = row(emptyCell);
   const byTimeClass = Object.fromEntries(TIME_CLASSES.map((t) => [t, row(emptyCell)])) as Record<
@@ -138,13 +154,23 @@ export function clockReport(
     PHASES.map((p) => [p, row(() => ({ errors: 0, blunders: 0 }))]),
   ) as ClockReport['byPhase'];
   const gameOf = new Map(games.map((g) => [g.id, g]));
+  const usable = (g: ClockGame) => !g.clockProblem && g.clocks.some((c) => c !== null);
+  const mover = (g: ClockGame, ply: number) =>
+    (g.firstMover ?? 'white') === 'white' ? moverOf(ply) : moverOf(ply + 1);
   let gamesWithClocks = 0;
+  let gamesUnaligned = 0;
+  let movesWithoutClock = 0;
 
   for (const g of games) {
-    if (!g.clocks.length) continue;
+    if (g.clockProblem && g.clocks.length) gamesUnaligned++;
+    if (!usable(g)) continue;
     gamesWithClocks++;
     g.clocks.forEach((seconds, ply) => {
-      if (moverOf(ply) !== g.color) return;
+      if (mover(g, ply) !== g.color) return;
+      if (seconds === null) {
+        movesWithoutClock++;
+        return;
+      }
       const b = clockBucket(seconds);
       all[b].moves++;
       byTimeClass[g.timeClass][b].moves++;
@@ -155,11 +181,12 @@ export function clockReport(
   for (const m of mistakes) {
     const g = gameOf.get(m.gameId);
     if (!g) continue;
-    if (m.clockSeconds === null || !g.clocks.length) {
+    const seconds = usable(g) && mover(g, m.ply) === g.color ? (g.clocks[m.ply] ?? null) : null;
+    if (seconds === null) {
       errorsWithoutClock++;
       continue;
     }
-    const b = clockBucket(m.clockSeconds);
+    const b = clockBucket(seconds);
     add(all[b], m.kind);
     add(byTimeClass[g.timeClass][b], m.kind);
     byPhase[m.phase][b].errors++;
@@ -176,6 +203,8 @@ export function clockReport(
     byPhase,
     gamesWithClocks,
     gamesWithoutClocks: games.length - gamesWithClocks,
+    gamesUnaligned,
+    movesWithoutClock,
     errorsWithoutClock,
   };
 }

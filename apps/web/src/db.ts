@@ -1,5 +1,12 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Game, Mistake, PositionAnalysis, ReviewPosition, ReviewState } from '@movetrace/core';
+import {
+  readClocks,
+  type Game,
+  type Mistake,
+  type PositionAnalysis,
+  type ReviewPosition,
+  type ReviewState,
+} from '@movetrace/core';
 
 /** A Chess.com account the user imports from. */
 export interface Account {
@@ -114,3 +121,28 @@ db.version(4).stores({ gameKeys: 'gameId' });
 
 // Version 5 keeps the game review's analysis, so a reviewed game opens at once.
 db.version(5).stores({ gameReviews: 'gameId' });
+
+// Version 6 recomputes each mistake's clock from its game's PGN with readClocks (D-072).
+// The old reader gave a whole game no clocks when one comment was missing, and could put
+// a reading on the wrong move when a comment was missing and another one extra. The
+// clock report and the clock filters must read the same numbers.
+db.version(6)
+  .stores({})
+  .upgrade(async (tx) => {
+    const games = new Map<string, Game>();
+    await tx.table<Game, string>('games').each((g) => void games.set(g.id, g));
+    const clocksOf = new Map<string, (number | null)[] | null>();
+    await tx
+      .table<StoredMistake, string>('mistakes')
+      .toCollection()
+      .modify((m) => {
+        const g = games.get(m.gameId);
+        // A mistake restored from the server without its game keeps what it has.
+        if (!g) return;
+        if (!clocksOf.has(g.id)) {
+          const r = readClocks(g.pgn);
+          clocksOf.set(g.id, r.problem ? null : r.byPly);
+        }
+        m.clockSeconds = clocksOf.get(g.id)?.[m.ply] ?? null;
+      });
+  });

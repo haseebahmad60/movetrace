@@ -53,6 +53,20 @@ describe('reports read analyzed games only', () => {
     expect(r.byTimeClass.blitz.lt10.moves).toBe(2);
   });
 
+  it('keeps readings on their moves when a clock comment is missing (D-072)', async () => {
+    // White's move 2 has no comment; the old reader moved 0:00:05 onto it and 0:02:00 off.
+    const gap =
+      '1. e4 {[%clk 0:01:30]} 1... e5 {[%clk 0:02:00]} 2. Nf3 2... Nc6 {[%clk 0:01:50]} 3. Bc4 {[%clk 0:00:05]} *';
+    await db.games.add(game('chesscom:1', 1, gap));
+    await db.analyses.add({ gameId: 'chesscom:1', depth: 12, positions: [], analyzedAt: 1, ms: 1 });
+    await db.mistakes.bulkAdd([mistake('chesscom:1', 4, 5), mistake('chesscom:1', 2, null)]);
+    const r = await loadClockReport();
+    expect(r.all.lt10).toMatchObject({ moves: 1, errors: 1 });
+    expect(r.all.gt60).toMatchObject({ moves: 1, errors: 0 });
+    expect(r.movesWithoutClock).toBe(1);
+    expect(r.errorsWithoutClock).toBe(1);
+  });
+
   it('feeds the recurring card from analyzed games, mistakes and attempts', async () => {
     await db.games.bulkAdd([game('chesscom:1', 1, CLOCKS)]);
     await db.analyses.add({ gameId: 'chesscom:1', depth: 12, positions: [], analyzedAt: 1, ms: 1 });

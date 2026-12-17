@@ -204,8 +204,12 @@ export function ClockPage() {
             <li>
               Based on {r.gamesWithClocks} analyzed {r.gamesWithClocks === 1 ? 'game' : 'games'}{' '}
               with clock times.
-              {r.gamesWithoutClocks > 0 &&
-                ` ${r.gamesWithoutClocks} analyzed games had no clock times and are left out.`}
+              {r.gamesWithoutClocks - r.gamesUnaligned > 0 &&
+                ` ${r.gamesWithoutClocks - r.gamesUnaligned} analyzed games had no clock times and are left out.`}
+              {r.gamesUnaligned > 0 &&
+                ` ${r.gamesUnaligned} analyzed games had clock times that could not be matched to their moves (the move numbers or comments did not line up), so they are left out rather than guessed.`}
+              {r.movesWithoutClock > 0 &&
+                ` ${r.movesWithoutClock} of your moves had no clock comment and are left out of both the moves and the errors.`}
               {r.errorsWithoutClock > 0 &&
                 ` ${r.errorsWithoutClock} errors had no clock reading and are left out.`}
             </li>

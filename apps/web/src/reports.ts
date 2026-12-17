@@ -1,6 +1,6 @@
 import {
   clockReport,
-  parseClocks,
+  readClocks,
   recurringWeaknesses,
   type ClockReport,
   type Recurrence,
@@ -25,12 +25,18 @@ async function analyzedGames() {
 export async function loadClockReport(): Promise<ClockReport & { analyzed: number }> {
   const [games, mistakes] = await Promise.all([analyzedGames(), db.mistakes.toArray()]);
   const report = clockReport(
-    games.map((g) => ({
-      id: g.id,
-      timeClass: g.timeClass,
-      color: g.color,
-      clocks: parseClocks(g.pgn),
-    })),
+    games.map((g) => {
+      // Per-ply readings, so a missing comment can't shift later moves (D-072).
+      const r = readClocks(g.pgn);
+      return {
+        id: g.id,
+        timeClass: g.timeClass,
+        color: g.color,
+        clocks: r.byPly,
+        firstMover: r.firstMover,
+        clockProblem: r.problem,
+      };
+    }),
     mistakes,
   );
   return { ...report, analyzed: games.length };
