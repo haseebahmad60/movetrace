@@ -166,7 +166,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **OAuth state parameter**: A random value sent to the provider and kept in a cookie. If the value that comes back doesn't match, someone else started the sign-in, so it's refused (a CSRF defense).
 
-**Offline-first**: The app saves to the device first and syncs to the server later, so it works without a connection.
+**Offline-first**: The app saves to the device first and syncs to the server later, so losing the connection loses no work. Movetrace has no service worker yet, so the page itself needs a connection to open (D-069).
 
 **Opening family**: The main name of an opening without its variation, like "Sicilian Defense" instead of "Sicilian Defense Najdorf Variation".
 

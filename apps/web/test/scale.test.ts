@@ -1,0 +1,161 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { Chess } from 'chess.js';
+import { positionKey, structureKey, type Game } from '@movetrace/core';
+import { db, type GameAnalysis, type StoredMistake } from '../src/db';
+import { loadClockReport, loadRecurring } from '../src/reports';
+import { loadOverview, loadGameStats } from '../src/stats';
+import { loadPuzzleQueue, sessionChoices, themeCounts } from '../src/puzzles';
+import { setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
+import { replayKeys } from '../src/keys';
+
+/** Deja vu replays games in a worker; here it runs in-process. */
+setKeysWorkerFactory(() => {
+  const w: KeysWorker = {
+    onmessage: null,
+    onerror: null,
+    onmessageerror: null,
+    postMessage: (games: { id: string; pgn: string }[]) =>
+      setTimeout(() => w.onmessage?.({ data: replayKeys(games) } as MessageEvent), 0),
+    terminate: () => {},
+  };
+  return w;
+});
+
+/*
+ * Scale check (Phase D): 2,000 analyzed games with 5 mistakes each must load the
+ * heavy pages' data in reasonable time. fake-indexeddb in Node is slower than a real
+ * browser's IndexedDB, so the limits here are loose; the printed times are what to
+ * compare between changes.
+ */
+const GAMES = 2000;
+
+/** A legal 60-ply game with clock comments, built once and reused for every game. */
+function sampleGame() {
+  const chess = new Chess();
+  const sans: string[] = [];
+  const fens: string[] = [];
+  let seed = 7;
+  for (let i = 0; i < 60 && !chess.isGameOver(); i++) {
+    const moves = chess.moves();
+    seed = (seed * 1103515245 + 12345) % 2 ** 31;
+    fens.push(chess.fen());
+    const san = moves[seed % moves.length]!;
+    chess.move(san);
+    sans.push(san);
+  }
+  fens.push(chess.fen());
+  let pgn = '';
+  sans.forEach((san, i) => {
+    const clk = Math.max(1, 180 - i * 3);
+    if (i % 2 === 0) pgn += `${i / 2 + 1}. `;
+    pgn += `${san} {[%clk 0:${String(Math.floor(clk / 60)).padStart(2, '0')}:${String(clk % 60).padStart(2, '0')}]} `;
+  });
+  return { pgn: `${pgn}*`, fens, plies: sans.length };
+}
+
+beforeAll(async () => {
+  await Promise.all(db.tables.map((t) => t.clear()));
+  const { pgn, fens, plies } = sampleGame();
+  const games: Game[] = [];
+  const analyses: GameAnalysis[] = [];
+  const mistakes: StoredMistake[] = [];
+  for (let g = 0; g < GAMES; g++) {
+    const id = `chesscom:${g}`;
+    games.push({
+      id,
+      platform: 'chesscom',
+      account: 'tester',
+      platformGameId: String(g),
+      url: 'https://www.chess.com/game/live/1',
+      pgn,
+      playedAt: g * 60_000,
+      timeControl: '180',
+      timeClass: g % 3 ? 'blitz' : 'rapid',
+      color: g % 2 ? 'black' : 'white',
+      result: g % 3 ? 'win' : 'loss',
+      opponent: 'x',
+      playerRating: 1200 + (g % 200),
+      opponentRating: 1200,
+      openingEco: null,
+    });
+    analyses.push({
+      gameId: id,
+      depth: 12,
+      positions: fens.map((_, i) => ({ eval: { cp: (i % 7) * 20 - 60 }, bestUci: null })),
+      analyzedAt: g,
+      ms: 1000,
+    });
+    for (let k = 0; k < 5; k++) {
+      const ply = (g % 2) + k * 10;
+      if (ply >= plies) continue;
+      mistakes.push({
+        id: `${id}:${ply}`,
+        gameId: id,
+        ply,
+        fenBefore: fens[ply]!,
+        playedSan: 'x',
+        playedUci: 'a2a3',
+        bestUci: 'a2a4',
+        kind: k === 0 ? 'blunder' : 'mistake',
+        winBefore: 60,
+        winAfter: 30,
+        drop: 30,
+        phase: k < 2 ? 'opening' : 'middlegame',
+        clockSeconds: Math.max(1, 180 - ply * 3),
+        positionKey: positionKey(fens[ply]!),
+        structureKey: structureKey(fens[ply]!),
+        motifs: k === 1 ? ['fork'] : [],
+      } as StoredMistake);
+    }
+  }
+  await db.games.bulkAdd(games);
+  await db.analyses.bulkAdd(analyses);
+  await db.mistakes.bulkAdd(mistakes);
+}, 120_000);
+
+async function timed<T>(label: string, f: () => Promise<T>): Promise<T> {
+  const t = performance.now();
+  const out = await f();
+  console.log(`${label}: ${Math.round(performance.now() - t)} ms`);
+  return out;
+}
+
+describe(`with ${GAMES} analyzed games`, () => {
+  it('loads the games overview', async () => {
+    const o = await timed('loadOverview', () => loadOverview());
+    expect(o.games).toBe(GAMES);
+    expect(o.analyzed).toBe(GAMES);
+  }, 60_000);
+
+  it('loads trend stats', async () => {
+    expect(await timed('loadGameStats', () => loadGameStats())).toHaveLength(GAMES);
+  }, 60_000);
+
+  it('builds the clock report', async () => {
+    const r = await timed('loadClockReport', () => loadClockReport());
+    expect(r.gamesWithClocks).toBe(GAMES);
+    expect(Object.values(r.all).reduce((s, c) => s + c.errors, 0)).toBe(GAMES * 5);
+  }, 60_000);
+
+  it('builds the recurring weaknesses card', async () => {
+    const r = await timed('loadRecurring', () => loadRecurring());
+    expect(r.recentGames).toBe(20);
+  }, 60_000);
+
+  it('builds the deja vu-aware puzzle queue', async () => {
+    // The first call replays every game once for deja vu keys; later calls use the cache.
+    const first = await timed('loadPuzzleQueue (first)', () => loadPuzzleQueue('shuffled'));
+    const again = await timed('loadPuzzleQueue (again)', () => loadPuzzleQueue('shuffled'));
+    expect(first.length).toBeGreaterThan(0);
+    expect(again.length).toBe(first.length);
+  }, 60_000);
+
+  it('counts puzzle themes and training sessions', async () => {
+    const themes = await timed('themeCounts', () => themeCounts());
+    expect(themes.size).toBeGreaterThan(0);
+    // The first call fills the deja vu key cache (one replay of every game, in a worker in
+    // the browser); later calls reuse it.
+    await timed('sessionChoices (first, fills key cache)', () => sessionChoices());
+    await timed('sessionChoices (cached keys)', () => sessionChoices());
+  }, 60_000);
+});

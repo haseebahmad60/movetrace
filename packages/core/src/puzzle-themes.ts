@@ -98,13 +98,27 @@ export function mateLength(
   m: Pick<PuzzleSource, 'fenBefore' | 'bestUci' | 'bestLine'>,
 ): number | null {
   const line = m.bestLine?.[0] === m.bestUci ? m.bestLine : [m.bestUci];
+  // One puzzle asks this up to four times (themes, length, difficulty), and each answer
+  // replays the line with chess.js, so answers are remembered. Bounded, so it can't grow
+  // without limit.
+  const key = `${m.fenBefore}|${line.join(' ')}`;
+  const hit = mateCache.get(key);
+  if (hit !== undefined) return hit;
+  if (mateCache.size >= MATE_CACHE_SIZE) mateCache.clear();
   const chess = new Chess(m.fenBefore);
+  let out: number | null = null;
   for (let i = 0; i < line.length; i++) {
-    if (!playUci(chess, line[i]!)) return null;
-    if (chess.isCheckmate()) return i % 2 === 0 ? i / 2 + 1 : null;
+    if (!playUci(chess, line[i]!)) break;
+    if (chess.isCheckmate()) {
+      out = i % 2 === 0 ? i / 2 + 1 : null;
+      break;
+    }
   }
-  return null;
+  mateCache.set(key, out);
+  return out;
 }
+const MATE_CACHE_SIZE = 20_000;
+const mateCache = new Map<string, number | null>();
 
 /**
  * How many player moves a puzzle asks for. This is the one length rule (D-057): puzzle

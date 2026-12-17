@@ -27,8 +27,9 @@ export function DataLocation({ signedIn }: { signedIn: boolean }) {
     <div className="card" data-testid="data-location">
       <h3>Where your data lives</h3>
       <p>
-        Everything is saved in <strong>this browser</strong> first, so the app works offline and
-        nothing is lost if the server is down.
+        Everything is saved in <strong>this browser</strong> first, so nothing is lost if your
+        connection drops or the server is down: changes wait and sync later. The page itself needs a
+        connection to open; there is no installable offline version yet.
       </p>
       <ul>
         <li>

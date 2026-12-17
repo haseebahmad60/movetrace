@@ -8,6 +8,8 @@ import { minutesLeft, startAnalysis, stopAnalysis, useAnalysisRun } from '../eng
 import { go, hrefFor } from '../nav';
 import { loadOverview } from '../stats';
 
+const PAGE_ROWS = 300;
+
 function formatMs(ms: number): string {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}m ${s % 60}s`;
@@ -24,6 +26,8 @@ export function GamesPage() {
   const o = useLiveQuery(() => loadOverview(), []);
   const run = useAnalysisRun();
   const [limit, setLimit] = useState(BATCH);
+  // Long lists render in pages of 300 rows, so 2,000+ games stay quick to show.
+  const [shown, setShown] = useState(PAGE_ROWS);
 
   if (!o) return <p className="muted">Loading...</p>;
 
@@ -159,7 +163,7 @@ export function GamesPage() {
             </tr>
           </thead>
           <tbody>
-            {o.rows.slice(0, 300).map((r) => (
+            {o.rows.slice(0, shown).map((r) => (
               <tr key={r.game.id}>
                 <td>{new Date(r.game.playedAt).toLocaleDateString()}</td>
                 <td className="cap">{r.game.timeClass}</td>
@@ -195,8 +199,13 @@ export function GamesPage() {
           </tbody>
         </table>
       </div>
-      {o.rows.length > 300 && (
-        <p className="muted">Showing the newest 300 of {o.rows.length} games.</p>
+      {o.rows.length > shown && (
+        <p className="muted">
+          Showing the newest {shown} of {o.rows.length} games.{' '}
+          <button type="button" className="secondary" onClick={() => setShown(shown + PAGE_ROWS)}>
+            Show {Math.min(PAGE_ROWS, o.rows.length - shown)} more
+          </button>
+        </p>
       )}
     </section>
   );

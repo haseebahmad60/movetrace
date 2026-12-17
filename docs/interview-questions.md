@@ -292,7 +292,7 @@ A day is the user's local calendar day. `dayKey` shifts the timestamp by the bro
 typescript-eslint doesn't support 7 yet, and type-aware lint rules were worth more than faster type checks. Decision D-006.
 
 **Q: Why analyze in the browser instead of on a server?**
-Engine time is the expensive part. On a server, every user's analysis would cost CPU we'd pay for. In the browser it uses the user's own cores, for free, and works offline. The costs: weaker engine settings (lite network, depth 14), slower on old laptops, and the results live in one browser until synced.
+Engine time is the expensive part. On a server, every user's analysis would cost CPU we'd pay for. In the browser it uses the user's own cores, for free, and keeps working if the connection drops after the page has loaded. The costs: weaker engine settings (lite network, depth 14), slower on old laptops, and the results live in one browser until synced.
 
 **Q: Why server sessions instead of JWT?**
 A session row can be deleted, which logs the user out everywhere at once. A JWT stays valid until it expires. For a small app with one API, a database lookup per request is cheap. Decision D-019.

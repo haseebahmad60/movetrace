@@ -129,14 +129,22 @@ export async function loadPuzzleQueue(
 ): Promise<Puzzle[]> {
   const c = await puzzleContext(!!filter.pattern || !!filter.dejaVu);
   const chosen = choose(c, filter, opts.now ?? Date.now());
-  const ready = markDejaVu(
-    chosen.map((m) => puzzleFromMistake(m, c.ratingOf.get(m.gameId) ?? null, c.usual)),
+  // Pick first on weight alone, then build only the picked puzzles: building one reads the
+  // position with chess.js, which for 10,000 due mistakes took seconds (Phase D scale test).
+  const light = markDejaVu(
+    chosen.map((m) => ({ id: m.id, gameId: m.gameId, weight: m.drop, dejaVu: false, m })),
     c.isDejaVu,
   );
-  if (opts.worstFirst) return ready.sort((a, b) => b.weight - a.weight).slice(0, opts.limit);
+  const build = (picked: typeof light) =>
+    picked.map((x) => ({
+      ...puzzleFromMistake(x.m, c.ratingOf.get(x.m.gameId) ?? null, c.usual),
+      weight: x.weight,
+      dejaVu: x.dejaVu,
+    }));
+  if (opts.worstFirst) return build(light.sort((a, b) => b.weight - a.weight).slice(0, opts.limit));
   // A big backlog (thousands of due puzzles) is cut to one session's worth, picked by
   // weight, so serious mistakes still come first. The rest stay due for next time.
-  const session = sampleWeighted(ready, opts.limit ?? SESSION_SIZE, Math.random);
+  const session = build(sampleWeighted(light, opts.limit ?? SESSION_SIZE, Math.random));
   return order === 'shuffled' ? shuffledOrder(session, Math.random) : groupedByGame(session);
 }
 

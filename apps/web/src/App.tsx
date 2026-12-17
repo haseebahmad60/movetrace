@@ -1,26 +1,50 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { ProgressChip } from './components/ProgressChip';
 import { SyncChip } from './components/SyncStatus';
 import { minutesLeft, useAnalysisRun } from './engine/run';
 import { BUY_ME_A_COFFEE_URL } from './links';
 import { go, useRoute, type PageId } from './nav';
-import { SettingsPage } from './pages/SettingsPage';
-import { DejaVuPage } from './pages/DejaVuPage';
-import { GamesPage } from './pages/GamesPage';
-import { ImportPage } from './pages/ImportPage';
-import { MistakesPage } from './pages/MistakesPage';
-import { OpeningsPage } from './pages/OpeningsPage';
-import { OverviewPage } from './pages/OverviewPage';
-import { ProgressPage } from './pages/ProgressPage';
-import { PuzzlesPage } from './pages/PuzzlesPage';
-import { ReviewPage } from './pages/ReviewPage';
-import { AnalysisPage } from './pages/AnalysisPage';
-import { ClockPage } from './pages/ClockPage';
 import { filterFromParams, filterToParams, isSessionId } from '@movetrace/core';
 import { db } from './db';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { OverviewPage } from './pages/OverviewPage';
+
 import { useDbProblem } from './dbstatus';
+
+/*
+ * Every page but the overview loads on first visit (D-068), so the first screen does not
+ * wait for the board, the review and the reports.
+ */
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+const DejaVuPage = lazy(() =>
+  import('./pages/DejaVuPage').then((m) => ({ default: m.DejaVuPage })),
+);
+const GamesPage = lazy(() => import('./pages/GamesPage').then((m) => ({ default: m.GamesPage })));
+const ImportPage = lazy(() =>
+  import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })),
+);
+const MistakesPage = lazy(() =>
+  import('./pages/MistakesPage').then((m) => ({ default: m.MistakesPage })),
+);
+const OpeningsPage = lazy(() =>
+  import('./pages/OpeningsPage').then((m) => ({ default: m.OpeningsPage })),
+);
+const ProgressPage = lazy(() =>
+  import('./pages/ProgressPage').then((m) => ({ default: m.ProgressPage })),
+);
+const PuzzlesPage = lazy(() =>
+  import('./pages/PuzzlesPage').then((m) => ({ default: m.PuzzlesPage })),
+);
+const ReviewPage = lazy(() =>
+  import('./pages/ReviewPage').then((m) => ({ default: m.ReviewPage })),
+);
+const AnalysisPage = lazy(() =>
+  import('./pages/AnalysisPage').then((m) => ({ default: m.AnalysisPage })),
+);
+const ClockPage = lazy(() => import('./pages/ClockPage').then((m) => ({ default: m.ClockPage })));
 
 /** Navigation order follows the workflow: import, analyze (Games), review, train. */
 const LABELS: Record<Exclude<PageId, 'review' | 'analysis' | 'clock'>, string> = {
@@ -215,7 +239,9 @@ export function App() {
             </button>
           </div>
         )}
-        <ErrorBoundary key={page}>{content}</ErrorBoundary>
+        <ErrorBoundary key={page}>
+          <Suspense fallback={<p className="muted">Loading...</p>}>{content}</Suspense>
+        </ErrorBoundary>
       </main>
 
       <footer className="footer">

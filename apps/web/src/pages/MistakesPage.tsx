@@ -56,6 +56,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
   const filter = useMemo(() => filterFromParams(params), [params]);
   const data = useLiveQuery(() => loadMistakes(), []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [shown, setShown] = useState(SHOWN);
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -83,6 +84,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
 
   function setFilter(next: MistakeFilter) {
     setSelectedId(null);
+    setShown(SHOWN);
     go('mistakes', filterToParams(next));
   }
 
@@ -248,7 +250,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {sorted.slice(0, SHOWN).map((m) => (
+                    {sorted.slice(0, shown).map((m) => (
                       <tr key={m.id} className={selected?.id === m.id ? 'selected-row' : undefined}>
                         <td className={`kind-${m.kind}`}>
                           <button
@@ -274,10 +276,18 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
                     ))}
                   </tbody>
                 </table>
-                {sorted.length > SHOWN && (
+                {sorted.length > shown && (
                   <p className="muted small">
-                    Showing the {SHOWN} most costly of {sorted.length}. Use the filters to narrow it
-                    down.
+                    Showing the {shown} {filter.gameId ? 'first' : 'most costly'} of {sorted.length}
+                    . Use the filters to narrow it down, or{' '}
+                    <button
+                      type="button"
+                      className="nav-link"
+                      onClick={() => setShown(shown + SHOWN)}
+                    >
+                      show {Math.min(SHOWN, sorted.length - shown)} more
+                    </button>
+                    .
                   </p>
                 )}
               </div>
