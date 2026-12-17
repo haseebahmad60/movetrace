@@ -21,7 +21,10 @@ import {
   puzzleThemes,
   puzzleScore,
   rate,
+  migrateOldRating,
+  onCurrentScale,
   startRating,
+  type FirstAttempt,
   type PuzzleTheme,
   type Rating,
   type FilterContext,
@@ -279,11 +282,6 @@ export async function nextStep(
 const RATING_KEY = 'puzzleRating';
 /** How many recent games the starting rating looks at. */
 const START_GAMES = 50;
-/**
- * A rating saved before D-058 started at 1500 whatever the player's level. If it has
- * fewer puzzles than this, it is rebuilt on the new scale from the attempts log.
- */
-const REBUILD_BELOW = 30;
 
 function recentRatings(games: { playedAt: number; playerRating: number | null }[]) {
   return [...games]
@@ -292,40 +290,65 @@ function recentRatings(games: { playedAt: number; playerRating: number | null }[
     .map((g) => g.playerRating);
 }
 
-/**
- * The player's puzzle rating (D-058). Reads only, so it works inside useLiveQuery and
- * inside recordAttempt's transaction:
- * - a saved rating on the current scale is used as it is;
- * - nothing saved: the start from the player's recent game ratings (startRating);
- * - an old rating (saved before D-058, started at 1500) with few puzzles: rebuilt from
- *   that start by replaying each puzzle's first attempt. Attempts don't record a hint or
- *   a retry, so a solve counts as 1 there. Older ratings with many puzzles are kept.
- */
-export async function loadPuzzleRating(): Promise<Rating> {
-  const row = await db.settings.get(RATING_KEY);
-  const saved = row?.value as Rating | undefined;
-  if (saved && (saved.seededFrom !== undefined || saved.games >= REBUILD_BELOW)) return saved;
+async function startFromGames(): Promise<Rating> {
   const recent = await db.games.orderBy('playedAt').reverse().limit(START_GAMES).toArray();
-  const start = startRating(recent.map((g) => g.playerRating));
-  if (!saved) return start;
-  return replayFirstAttempts(start);
+  return startRating(recent.map((g) => g.playerRating));
 }
 
-async function replayFirstAttempts(start: Rating): Promise<Rating> {
+/**
+ * The player's puzzle rating (D-058, D-075). Reads only, so it works inside useLiveQuery
+ * and inside recordAttempt's transaction:
+ * - a saved rating on the current scale is used as it is;
+ * - nothing saved: the start from the player's recent game ratings (startRating);
+ * - a rating saved before D-058 (it started at 1500): what migratePuzzleRating will save
+ *   for it, so the page shows the migrated value even before it is saved.
+ */
+export async function loadPuzzleRating(now = Date.now()): Promise<Rating> {
+  const saved = (await db.settings.get(RATING_KEY))?.value as Rating | undefined;
+  if (saved && onCurrentScale(saved)) return saved;
+  const start = await startFromGames();
+  if (!saved) return start;
+  return migrateOldRating(saved, start, await firstAttempts(start), now);
+}
+
+/**
+ * Moves a rating saved before D-058 to the current scale and saves it, once (D-075).
+ * Run when the app starts, before each attempt is saved, and after a backup import. Once
+ * saved, the rating carries `migration`, so later runs and reloads change nothing, even
+ * when new games change the start a fresh migration would use.
+ * Call inside a transaction on settings, attempts, mistakes and games, or alone.
+ * Returns true if it saved a migrated rating.
+ */
+export async function migratePuzzleRating(now = Date.now()): Promise<boolean> {
+  const run = async () => {
+    const saved = (await db.settings.get(RATING_KEY))?.value as Rating | undefined;
+    if (!saved || onCurrentScale(saved)) return false;
+    await db.settings.put({ key: RATING_KEY, value: await loadPuzzleRating(now) });
+    return true;
+  };
+  // Inside a caller's transaction on these tables, Dexie runs this as part of it.
+  return db.transaction('rw', [db.settings, db.attempts, db.mistakes, db.games], run);
+}
+
+/**
+ * Each puzzle's first attempt, in time order, with its difficulty on today's scale: the
+ * difficulty the attempt recorded (D-074), else today's estimate from its mistake, else
+ * null when the mistake is gone. Old attempts recorded no hint or retry: counted as clean.
+ */
+async function firstAttempts(start: Rating): Promise<FirstAttempt[]> {
   const attempts = await db.attempts.orderBy('attemptedAt').toArray();
-  const first = new Map<string, boolean>();
-  for (const a of attempts) if (!first.has(a.puzzleId)) first.set(a.puzzleId, a.solved);
-  const ids = [...first.keys()];
-  const mistakes = await db.mistakes.bulkGet(ids);
+  const first = new Map<string, (typeof attempts)[number]>();
+  for (const a of attempts) if (!first.has(a.puzzleId)) first.set(a.puzzleId, a);
+  const list = [...first.values()];
+  const mistakes = await db.mistakes.bulkGet(list.map((a) => a.puzzleId));
   const games = await db.games.bulkGet(mistakes.map((m) => m?.gameId ?? ''));
-  let r = start;
-  ids.forEach((id, k) => {
+  return list.map((a, k) => {
     const m = mistakes[k];
-    if (!m) return;
-    const p = puzzleFromMistake(m, games[k]?.playerRating ?? null, start.rating);
-    r = rate(r, p.rating, first.get(id) ? 1 : 0);
+    const puzzleRating =
+      a.puzzleRating ??
+      (m ? puzzleFromMistake(m, games[k]?.playerRating ?? null, start.rating).rating : null);
+    return { solved: a.solved, usedHelp: a.usedHelp, puzzleRating };
   });
-  return r;
 }
 
 /**
@@ -354,6 +377,8 @@ export async function recordAttempt(
   const now = Date.now();
   const tables = [db.attempts, db.reviews, db.settings, db.syncQueue, db.games, db.mistakes];
   return db.transaction('rw', tables, async () => {
+    // An old-scale rating is moved to the current scale before this attempt counts (D-075).
+    await migratePuzzleRating(now);
     const earlier = await db.attempts.where('puzzleId').equals(puzzle.id).count();
     // The puzzle as it is now goes into the attempt, so its XP and rating history
     // survive a reanalysis that changes or removes the mistake (D-074).

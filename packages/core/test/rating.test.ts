@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   estimatePuzzleRating,
   expectedScore,
+  migrateOldRating,
+  onCurrentScale,
   PUZZLE_RATING_MIN,
   puzzleScore,
   rate,
   SEEDED_RD,
   START_RATING,
   startRating,
+  type FirstAttempt,
+  type Rating,
 } from '../src';
 
 describe('Glicko-2 puzzle rating', () => {
@@ -109,3 +113,66 @@ describe('puzzle rating scale (D-058)', () => {
 function simple(winBefore: number) {
   return { fenBefore: '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1', bestUci: 'e2e4', winBefore };
 }
+
+describe('migrateOldRating (D-075)', () => {
+  const old = (games: number, rating = 1450): Rating => ({ rating, rd: 90, vol: 0.06, games });
+  /** n first attempts at puzzles near `level`, solving the easier half. */
+  const firsts = (n: number, level: number, unknown = 0): FirstAttempt[] =>
+    Array.from({ length: n }, (_, i) => ({
+      solved: i % 2 === 0,
+      puzzleRating: i < unknown ? null : level + (i % 2 === 0 ? -100 : 100),
+    }));
+
+  it('rebuilds a mature old rating from its first attempts on the new scale', () => {
+    for (const level of [600, 1200, 2000]) {
+      const start = startRating([level]);
+      const r = migrateOldRating(old(40), start, firsts(40, level), 7);
+      expect(Math.abs(r.rating - level)).toBeLessThan(150);
+      expect(r.games).toBe(40);
+      expect(r.migration).toMatchObject({ method: 'replayed', replayed: 40, unknown: 0, at: 7 });
+      expect(r.migration!.from).toEqual({ rating: 1450, rd: 90, vol: 0.06, games: 40 });
+      expect(onCurrentScale(r)).toBe(true);
+    }
+  });
+
+  it('rebuilds a young old rating the same way', () => {
+    const r = migrateOldRating(old(5), startRating([600]), firsts(5, 600), 1);
+    expect(r.migration!.method).toBe('replayed');
+    expect(r.rating).toBeLessThan(900);
+  });
+
+  it('with no game ratings, replays from the neutral start', () => {
+    const r = migrateOldRating(old(30), START_RATING, firsts(30, 1500), 1);
+    expect(r.migration!.method).toBe('replayed');
+    expect(Math.abs(r.rating - 1500)).toBeLessThan(150);
+    expect(r.seededFrom).toBeNull();
+  });
+
+  it('skips first attempts whose puzzle is gone, if most are still known', () => {
+    const r = migrateOldRating(old(40), startRating([1200]), firsts(40, 1200, 5), 1);
+    expect(r.migration).toMatchObject({ method: 'replayed', replayed: 35, unknown: 5 });
+    expect(r.games).toBe(35);
+  });
+
+  it('keeps the old value but widens it when too many puzzles are gone', () => {
+    const r = migrateOldRating(old(40, 1320), startRating([600]), firsts(40, 600, 20), 1);
+    expect(r).toMatchObject({ rating: 1320, rd: SEEDED_RD, games: 40 });
+    expect(r.migration).toMatchObject({ method: 'widened', replayed: 0, unknown: 20 });
+    expect(onCurrentScale(r)).toBe(true);
+  });
+
+  it('widens when there are no attempts to replay at all', () => {
+    const r = migrateOldRating(old(30, 1500), startRating([1200]), [], 1);
+    expect(r.migration!.method).toBe('widened');
+    expect(r.rating).toBe(1500);
+  });
+
+  it('a migrated rating stays marked after more puzzles are rated', () => {
+    const r = migrateOldRating(old(30, 1320), startRating([600]), [], 1);
+    const next = rate(r, 700, 1);
+    expect(next.migration).toEqual(r.migration);
+    expect(onCurrentScale(next)).toBe(true);
+    expect(onCurrentScale(old(30))).toBe(false);
+    expect(onCurrentScale(startRating([900]))).toBe(true);
+  });
+});

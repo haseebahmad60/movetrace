@@ -6,6 +6,7 @@ import {
   firstStep,
   isCorrect,
   loadPuzzleRating,
+  migratePuzzleRating,
   nextStep,
   play,
   recordAttempt,
@@ -205,10 +206,131 @@ describe('loadPuzzleRating (D-058)', () => {
     expect(r.rating).toBeGreaterThan(600);
     expect(r.rating).toBeLessThan(800);
   });
+});
 
-  it('keeps an old rating that already has many puzzles', async () => {
-    const old = { rating: 1320, rd: 70, vol: 0.06, games: 40 };
-    await db.settings.put({ key: 'puzzleRating', value: old });
-    expect(await loadPuzzleRating()).toEqual(old);
+describe('moving old puzzle ratings to the current scale (D-075)', () => {
+  /** A rating saved before D-058: no seededFrom, started at 1500. */
+  const oldRating = (games: number, rating = 1450) => ({ rating, rd: 80, vol: 0.06, games });
+  const saved = async () =>
+    (await db.settings.get('puzzleRating'))?.value as Record<string, unknown>;
+
+  /**
+   * n first attempts (and a few repeats), each at its own mistake in its own game with
+   * the given game rating. `gone` of the mistakes are removed afterwards (archived or
+   * dropped by a reanalysis).
+   */
+  async function history(n: number, gameRating: number | null, gone = 0) {
+    for (let i = 0; i < n; i++) {
+      const gid = `chesscom:${100 + i}`;
+      await db.games.put(game(gid, gameRating, 1000 + i));
+      await db.mistakes.put(mistake({ id: `${gid}:30`, gameId: gid }));
+      await db.attempts.add({
+        puzzleId: `${gid}:30`,
+        solved: i % 3 !== 0,
+        secondsTaken: 5,
+        attemptedAt: 10_000 + i,
+      });
+      // A later retry: never part of the rating.
+      await db.attempts.add({
+        puzzleId: `${gid}:30`,
+        solved: true,
+        secondsTaken: 5,
+        attemptedAt: 90_000 + i,
+      });
+    }
+    for (let i = 0; i < gone; i++) await db.mistakes.delete(`chesscom:${100 + i}:30`);
+  }
+
+  it('no saved rating: starts from the game ratings, nothing to migrate', async () => {
+    await db.games.put(game('chesscom:1', 1200, 1));
+    expect(await migratePuzzleRating()).toBe(false);
+    expect(await loadPuzzleRating()).toMatchObject({ rating: 1200, seededFrom: 1200, games: 0 });
+    expect(await db.settings.get('puzzleRating')).toBeUndefined();
+  });
+
+  it('an old rating with fewer than 30 puzzles is rebuilt from its first attempts', async () => {
+    await history(8, 600);
+    await db.settings.put({ key: 'puzzleRating', value: oldRating(8) });
+    expect(await migratePuzzleRating(5)).toBe(true);
+    const r = await saved();
+    expect(r.migration).toMatchObject({ method: 'replayed', replayed: 8, unknown: 0, at: 5 });
+    expect(r.games).toBe(8);
+    expect(r.rating as number).toBeLessThan(1000);
+  });
+
+  it("an old rating with 30+ puzzles is rebuilt too, on each player's own scale", async () => {
+    const results: number[] = [];
+    for (const level of [600, 1200, 2000]) {
+      await Promise.all(db.tables.map((t) => t.clear()));
+      await history(30, level);
+      await db.settings.put({ key: 'puzzleRating', value: oldRating(30, 1450) });
+      await migratePuzzleRating();
+      const r = await saved();
+      expect(r.migration).toMatchObject({ method: 'replayed', replayed: 30 });
+      expect((r.migration as { from: unknown }).from).toEqual(oldRating(30, 1450));
+      // Solving 2 of 3 puzzles rated near the game rating puts the player above it,
+      // within a few hundred points, whatever the old 1500-based number was.
+      expect(r.rating as number).toBeGreaterThan(level);
+      expect(r.rating as number).toBeLessThan(level + 600);
+      results.push(r.rating as number);
+    }
+    expect(results[0]!).toBeLessThan(results[1]!);
+    expect(results[1]!).toBeLessThan(results[2]!);
+  });
+
+  it('with no game ratings, the replay starts from the neutral 1500', async () => {
+    await history(30, null);
+    await db.settings.put({ key: 'puzzleRating', value: oldRating(30, 1100) });
+    await migratePuzzleRating();
+    const r = await saved();
+    expect(r.migration).toMatchObject({ method: 'replayed' });
+    expect(r.seededFrom).toBeNull();
+  });
+
+  it('with most mistakes missing or archived, keeps the old value and widens it', async () => {
+    await history(30, 1200, 20);
+    await db.settings.put({ key: 'puzzleRating', value: oldRating(30, 1380) });
+    await migratePuzzleRating();
+    const r = await saved();
+    expect(r).toMatchObject({ rating: 1380, games: 30, rd: 250 });
+    expect(r.migration).toMatchObject({ method: 'widened', unknown: 20 });
+  });
+
+  it('uses the difficulty an attempt recorded when its mistake is gone (D-074)', async () => {
+    await history(10, 1200, 10);
+    await db.attempts.toCollection().modify((a) => {
+      a.puzzleRating = 1200;
+    });
+    await db.settings.put({ key: 'puzzleRating', value: oldRating(10, 1450) });
+    await migratePuzzleRating();
+    expect((await saved()).migration).toMatchObject({ method: 'replayed', replayed: 10 });
+  });
+
+  it('migrates once: later runs and reloads leave the rating alone', async () => {
+    await history(30, 1200);
+    await db.settings.put({ key: 'puzzleRating', value: oldRating(30) });
+    expect(await migratePuzzleRating()).toBe(true);
+    const first = await saved();
+    // New games would change a fresh migration's start; the saved rating must not move.
+    await db.games.put(game('chesscom:999', 2400, 99_999_999));
+    expect(await migratePuzzleRating()).toBe(false);
+    db.close();
+    await db.open();
+    expect(await migratePuzzleRating()).toBe(false);
+    expect(await saved()).toEqual(first);
+    expect(await loadPuzzleRating()).toEqual(first);
+  });
+
+  it('the next attempt saves the migration before it rates', async () => {
+    await history(3, 600);
+    await db.settings.put({ key: 'puzzleRating', value: oldRating(3) });
+    const p = puzzleFromMistake(
+      mistake({ id: 'chesscom:500:30', gameId: 'chesscom:500' }),
+      600,
+      600,
+    );
+    const res = await recordAttempt(p, true, 5);
+    expect(res.rating!.before.migration).toMatchObject({ method: 'replayed' });
+    expect((await saved()).migration).toMatchObject({ method: 'replayed' });
   });
 });

@@ -17,6 +17,27 @@ export interface Rating {
    * rated games. Missing on ratings saved before D-058, which started at 1500.
    */
   seededFrom?: number | null;
+  /**
+   * Set once when a rating from before D-058 was moved to the current scale (D-075). Its
+   * presence, like seededFrom's, marks a rating on the current scale.
+   */
+  migration?: RatingMigration;
+}
+
+/** How an old rating was moved to the current scale, and what it was before (D-075). */
+export interface RatingMigration {
+  /**
+   * "replayed": rebuilt from the player's first attempts with today's difficulty model.
+   * "widened": too little history to replay; the old value kept, its deviation widened so
+   * the next puzzles correct it quickly.
+   */
+  method: 'replayed' | 'widened';
+  /** The old rating as it was saved, kept so no history is lost. */
+  from: { rating: number; rd: number; vol: number; games: number };
+  /** First attempts replayed, and first attempts whose puzzle difficulty is unknown. */
+  replayed: number;
+  unknown: number;
+  at: number;
 }
 
 /** With no games to go on, start in the middle with a wide deviation, like Lichess. */
@@ -103,11 +124,69 @@ export function rate(player: Rating, puzzleRating: number, score: number): Ratin
   const newPhi = 1 / Math.sqrt(1 / (phiStar * phiStar) + 1 / v);
   const newMu = mu + newPhi * newPhi * g * (score - e);
   return {
+    // seededFrom and migration go along: they say which scale the rating is on.
+    ...player,
     rating: Math.round((newMu * SCALE + 1500) * 10) / 10,
     rd: Math.max(45, Math.round(newPhi * SCALE * 10) / 10),
     vol,
     games: player.games + 1,
-    seededFrom: player.seededFrom,
+  };
+}
+
+/** True for a rating on the current scale (D-058): seeded from games, or migrated. */
+export function onCurrentScale(r: Rating): boolean {
+  return r.seededFrom !== undefined || r.migration !== undefined;
+}
+
+/** Below this share of first attempts with a known difficulty, an old rating isn't replayed. */
+export const REPLAY_MIN_COVERAGE = 0.8;
+
+/** One first attempt at a puzzle, for the migration. */
+export interface FirstAttempt {
+  solved: boolean;
+  /** Missing on attempts saved before D-074: counted as no help. */
+  usedHelp?: boolean;
+  /** The puzzle's difficulty on today's scale, or null when it can't be known any more. */
+  puzzleRating: number | null;
+}
+
+/**
+ * Moves a rating saved before D-058 (it started at 1500 whatever the player's level) to
+ * the current scale, once (D-075).
+ *
+ * - When at least REPLAY_MIN_COVERAGE of the player's first attempts (in time order)
+ *   still have a known difficulty, the rating is rebuilt: from `start` (the player's
+ *   game-rating start, startRating), each first attempt is rated again with today's
+ *   difficulty. Attempts whose difficulty is unknown are left out and counted.
+ * - Otherwise there is too little to replay. The old value is kept, but its deviation is
+ *   widened to at least SEEDED_RD, so the next puzzles, rated on the new scale, move it
+ *   quickly to where it belongs. Nothing is invented for the missing puzzles.
+ *
+ * The old rating is kept inside `migration.from` either way.
+ */
+export function migrateOldRating(
+  old: Rating,
+  start: Rating,
+  firsts: readonly FirstAttempt[],
+  now: number,
+): Rating {
+  const from = { rating: old.rating, rd: old.rd, vol: old.vol, games: old.games };
+  const known = firsts.filter((f) => f.puzzleRating !== null);
+  const unknown = firsts.length - known.length;
+  if (firsts.length > 0 && known.length / firsts.length >= REPLAY_MIN_COVERAGE) {
+    let r: Rating = { ...start };
+    for (const f of known) r = rate(r, f.puzzleRating!, puzzleScore(f.solved, f.usedHelp ?? false));
+    return {
+      ...r,
+      migration: { method: 'replayed', from, replayed: known.length, unknown, at: now },
+    };
+  }
+  return {
+    rating: old.rating,
+    rd: Math.max(old.rd, SEEDED_RD),
+    vol: old.vol,
+    games: old.games,
+    migration: { method: 'widened', from, replayed: 0, unknown, at: now },
   };
 }
 

@@ -189,7 +189,10 @@ export const SETTING_VALUES: Record<string, Check> = {
       number(30, 500)(v.rd) ??
       number(0.000_001, 1)(v.vol) ??
       number(0, 10_000_000, true)(v.games) ??
-      optional(nullable(number(0, 4_000)))(v.seededFrom)
+      optional(nullable(number(0, 4_000)))(v.seededFrom) ??
+      optional((m) =>
+        isObj(m) ? oneOf(['replayed', 'widened'])(m.method) : 'should be a rating migration',
+      )(v.migration)
     );
   },
 };

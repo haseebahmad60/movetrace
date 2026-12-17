@@ -8,6 +8,7 @@ import {
 } from './db';
 import type { Game, ReviewState } from '@movetrace/core';
 import { stampAttempts } from './attempt-stamps';
+import { migratePuzzleRating } from './puzzles';
 import { queueSync } from './sync';
 import {
   checkBackupTables,
@@ -336,6 +337,8 @@ async function writeImport(backup: Backup, mode: ImportMode) {
     );
   for (const a of attempts) if (!stamped.has(attemptKey(a))) await queueSync('attempt', a);
   for (const r of reviews) await queueSync('review', r);
+  // A puzzle rating from an old backup moves to the current scale here, once (D-075).
+  await migratePuzzleRating();
   const goal = settings.find((s) => s.key === 'dailyGoal');
   if (goal) await queueSync('settings', { dailyGoal: goal.value });
   return {
