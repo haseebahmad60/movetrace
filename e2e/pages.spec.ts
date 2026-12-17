@@ -21,6 +21,11 @@ test('every page opens with an empty database', async ({ page }) => {
   }
   await nav.getByRole('button', { name: 'Puzzles' }).click();
   await expect(main.getByText('No puzzles due right now.')).toBeVisible();
+  // The clock report is reached from Progress, not the menu.
+  await nav.getByRole('button', { name: 'Progress' }).click();
+  await main.getByRole('link', { name: 'Clock report' }).click();
+  await expect(main.getByRole('heading', { level: 1, name: 'Clock report' })).toBeVisible();
+  await expect(main.getByText('No analyzed games with clock times yet.')).toBeVisible();
 });
 
 test('the Buy me a coffee link is in the footer and on the Settings page', async ({ page }) => {
@@ -52,7 +57,7 @@ test('dark theme, and a backup round trip with no data lost or overwritten', asy
   const { readFileSync } = await import('node:fs');
   const backup = JSON.parse(readFileSync(file, 'utf8'));
   expect(backup.format).toBe('movetrace-backup');
-  expect(backup.version).toBe(1);
+  expect(backup.version).toBe(2);
 
   // A broken file is refused with a reason, and nothing changes.
   await main.getByLabel('Import a backup').setInputFiles({
