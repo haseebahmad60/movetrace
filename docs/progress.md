@@ -4,7 +4,7 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Plan v2 is done. The Dec 17 audit is on a branch, waiting for review (see below). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
+**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Plan v2 is done. The Dec 17 audit is live (see below). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
 
 ## Phase gates
 
@@ -145,7 +145,7 @@ Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He al
 
 ## Deep audit and hardening (Dec 17)
 
-Haseeb's brief "Deep Engineering Audit, Correctness Hardening and Learning Upgrade", with "go with the recommended options". Work is on the branch `claude/project-thread-07l9xk`, **not merged and not deployed** (a merge to main deploys to Cloudflare Pages and Vercel). Production secrets were not touched.
+Haseeb's brief "Deep Engineering Audit, Correctness Hardening and Learning Upgrade", with "go with the recommended options". Work was done on the branch `claude/project-thread-07l9xk`, then merged into main and deployed on Dec 17 after Haseeb said yes. CI passed (check, e2e, docker). Production secrets were not touched.
 
 Phase A, correctness (D-057 to D-062):
 
@@ -164,7 +164,7 @@ Phase D (D-068 to D-070): lazy-loaded pages (main bundle 578 to 440 kB), paged G
 
 Tests: core 305, web 81 (scale test included), API 63, e2e 6 (run with `PW_CHANNEL=msedge pnpm e2e` on this laptop, because Playwright's own Chromium is not downloaded here).
 
-To finish: Haseeb reviews the branch and merges it when happy. The migration runs by itself on the next API start.
+The migration runs by itself when a new API instance starts.
 
 ## Next
 
