@@ -159,6 +159,16 @@ describe('syncNow', () => {
     expect(byId.get('8')).toBe(false);
   });
 
+  it('marks an unanalyzed game as complete when a backup reset its mistakes (D-071)', async () => {
+    await db.games.put(game('9'));
+    await queueSync('game', { gameId: 'chesscom:9' });
+    await queueSync('game', { gameId: 'chesscom:9', mistakesComplete: true });
+    await syncNow();
+    expect(server.sentGames).toEqual([
+      expect.objectContaining({ platformGameId: '9', mistakesComplete: true, mistakes: [] }),
+    ]);
+  });
+
   it('keeps skipped items and deletes only the saved ones', async () => {
     server.games.add('1'); // already on the server
     await queueSync('attempt', attempt('1', 100));

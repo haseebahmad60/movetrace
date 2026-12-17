@@ -163,9 +163,16 @@ async function sendGames(): Promise<number> {
   const items = (await db.syncQueue.toArray()).filter((i) => i.kind === 'game');
   if (!items.length) return 0;
   const queueIds = new Map<string, number[]>();
+  // Games whose mistakes here are their whole set even without an analysis: a backup
+  // replaced their moves and the old mistakes were removed (D-071).
+  const complete = new Set<string>();
   for (const i of items) {
-    const gameId = (i.payload as { gameId: string }).gameId;
+    const { gameId, mistakesComplete } = i.payload as {
+      gameId: string;
+      mistakesComplete?: boolean;
+    };
     queueIds.set(gameId, [...(queueIds.get(gameId) ?? []), i.id!]);
+    if (mistakesComplete) complete.add(gameId);
   }
   const gameIds = [...queueIds.keys()];
   const found = await db.games.bulkGet(gameIds);
@@ -201,7 +208,7 @@ async function sendGames(): Promise<number> {
             mistakes: mistakes.map(toServerMistake),
             // With an analysis here, these are all of the game's current mistakes, so the
             // server archives the ones a newer analysis no longer finds (D-060).
-            mistakesComplete: analysis !== undefined,
+            mistakesComplete: analysis !== undefined || complete.has(g.id),
           };
         }),
       );

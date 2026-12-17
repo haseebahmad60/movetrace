@@ -224,10 +224,20 @@ export async function planImport(backup: Backup): Promise<ImportPlan> {
  * Player data is never deleted. New games, attempts, reviews and the daily goal are
  * queued for sync.
  *
- * A replaced game whose PGN differs from the one here loses its cached position keys and
- * its cached game review, which were made from the old moves (D-061). Both are rebuilt
- * on demand. Everything happens in one transaction, existing keys included, so a change
- * made in another tab meanwhile can't slip between the check and the write.
+ * A game's analysis and mistakes come from one engine run on one PGN, so they are written
+ * as a unit, never mixed (D-071):
+ * - "replace", the file's PGN differs from the one here: the old analysis and mistakes are
+ *   removed, then the file's are written. Without an analysis in the file the game is
+ *   unanalyzed again. Its cached position keys and game review go too (D-061).
+ * - "replace", same PGN, and the file has an analysis: the file's mistakes become the
+ *   game's whole set (a mistake here that the file's run did not find goes).
+ * - "add", the file's PGN differs: the game here stays, so the file's analysis, mistakes
+ *   and reviews for it are left out; they describe other moves.
+ * Attempts are the learning history and are always kept. A review is kept too, unless its
+ * puzzle id now names a different position (then the old schedule would drive a new
+ * puzzle); a review in the file for that puzzle is still taken.
+ * Everything happens in one transaction, existing keys included, so a change made in
+ * another tab meanwhile can't slip between the check and the write.
  */
 export async function applyImport(backup: Backup, mode: ImportMode) {
   const tables = [
@@ -245,34 +255,72 @@ export async function applyImport(backup: Backup, mode: ImportMode) {
   return db.transaction('rw', tables, () => writeImport(backup, mode));
 }
 
+const gameOfPuzzle = (id: string) => id.slice(0, id.lastIndexOf(':'));
+/** Same puzzle: same position and same move played. */
+const samePuzzle = (a: StoredMistake, b: StoredMistake) =>
+  a.fenBefore === b.fenBefore && a.playedUci === b.playedUci;
+
 async function writeImport(backup: Backup, mode: ImportMode) {
   const have = await existingKeys();
   const pick = <T>(table: (typeof TABLES)[number], rows: T[]) =>
     mode === 'replace' && table !== 'attempts'
       ? rows
       : rows.filter((r) => !have[table].has(keyOf(table, r as Record<string, unknown>)));
+
+  // Games whose PGN in the file differs from the one here.
+  const before = await db.games.bulkGet(backup.games.map((g) => g.id));
+  const differs = new Set(
+    backup.games.filter((g, i) => before[i] && before[i].pgn !== g.pgn).map((g) => g.id),
+  );
+  // "add" keeps those games as they are here, so the file's derived rows don't fit them.
+  const fits = (gameId: string) => mode === 'replace' || !differs.has(gameId);
+
   const games = pick('games', backup.games);
+  const analyses = pick('analyses', backup.analyses).filter((a) => fits(a.gameId));
+  const mistakes = pick('mistakes', backup.mistakes).filter((m) => fits(m.gameId));
   const attempts = pick('attempts', backup.attempts);
-  const reviews = pick('reviews', backup.reviews);
+  const reviews = pick('reviews', backup.reviews).filter((r) => fits(gameOfPuzzle(r.puzzleId)));
   const settings = pick(
     'settings',
     backup.settings.filter((s) => !LOCAL_ONLY_SETTINGS.has(s.key)),
   );
 
-  // Games whose moves change: their cached keys and review no longer match.
-  const before = await db.games.bulkGet(games.map((g) => g.id));
-  const changed = games.filter((g, i) => before[i] && before[i].pgn !== g.pgn).map((g) => g.id);
+  const changed = mode === 'replace' ? [...differs] : [];
+  // Games whose analysis and mistakes are replaced as a unit.
+  const reset = [
+    ...new Set([...changed, ...(mode === 'replace' ? analyses.map((a) => a.gameId) : [])]),
+  ];
+  const oldMistakes = reset.length ? await db.mistakes.where('gameId').anyOf(reset).toArray() : [];
+  const fileMistake = new Map(mistakes.map((m) => [m.id, m]));
+  const fileReviews = new Set(reviews.map((r) => r.puzzleId));
+  // A review whose id now names another position: its schedule belongs to the old puzzle.
+  const staleReviews = oldMistakes
+    .filter((m) => {
+      const next = fileMistake.get(m.id);
+      return next !== undefined && !samePuzzle(m, next) && !fileReviews.has(m.id);
+    })
+    .map((m) => m.id);
 
   await db.accounts.bulkPut(pick('accounts', backup.accounts));
   await db.games.bulkPut(games);
   await db.gameKeys.bulkDelete(changed);
   await db.gameReviews.bulkDelete(changed);
-  await db.analyses.bulkPut(pick('analyses', backup.analyses));
-  await db.mistakes.bulkPut(pick('mistakes', backup.mistakes));
+  await db.analyses.bulkDelete(changed);
+  await db.mistakes.bulkDelete(oldMistakes.map((m) => m.id));
+  await db.reviews.bulkDelete(staleReviews);
+  await db.analyses.bulkPut(analyses);
+  await db.mistakes.bulkPut(mistakes);
   await db.attempts.bulkAdd(attempts.map(({ id: _id, ...a }) => a));
   await db.reviews.bulkPut(reviews);
   await db.settings.bulkPut(settings);
-  for (const g of games) await queueSync('game', { gameId: g.id });
+  // A reset game's mistakes here are now its whole set, analyzed or not, so the server
+  // archives the ones that went (D-060, D-071).
+  const resetSet = new Set(reset);
+  for (const g of games)
+    await queueSync(
+      'game',
+      resetSet.has(g.id) ? { gameId: g.id, mistakesComplete: true } : { gameId: g.id },
+    );
   for (const a of attempts) await queueSync('attempt', a);
   for (const r of reviews) await queueSync('review', r);
   const goal = settings.find((s) => s.key === 'dailyGoal');

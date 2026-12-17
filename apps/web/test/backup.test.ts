@@ -378,3 +378,236 @@ describe('import', () => {
     expect(kinds).toEqual(['attempt', 'game', 'game', 'review', 'settings']);
   });
 });
+
+describe('import: a game whose moves changed (stale analysis)', () => {
+  const PGN_A = '1. e4 e5 *';
+  const PGN_B = '1. d4 d5 *';
+  const analysis = (gameId: string, analyzedAt: number) => ({
+    gameId,
+    depth: 14,
+    positions: [{ eval: { cp: 20 }, bestUci: 'e2e4', pv: [] }],
+    analyzedAt,
+    ms: 1,
+  });
+  const at = (gameId: string, ply: number, fenBefore?: string): StoredMistake => ({
+    ...mistake(gameId),
+    id: `${gameId}:${ply}`,
+    ply,
+    ...(fenBefore ? { fenBefore } : {}),
+  });
+  const OTHER_FEN = 'rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1';
+
+  /** Here: game 1 with PGN A, analyzed, two mistakes, attempts and reviews on both. */
+  async function seedA() {
+    await db.games.put({ ...game('1'), pgn: PGN_A });
+    await db.analyses.put(analysis('chesscom:1', 1) as never);
+    await db.mistakes.bulkPut([at('chesscom:1', 10), at('chesscom:1', 12)]);
+    await db.attempts.bulkAdd([
+      { puzzleId: 'chesscom:1:10', solved: true, secondsTaken: 5, attemptedAt: 100, moves: 1 },
+      { puzzleId: 'chesscom:1:12', solved: false, secondsTaken: 5, attemptedAt: 200, moves: 0 },
+    ]);
+    for (const id of ['chesscom:1:10', 'chesscom:1:12'])
+      await db.reviews.put({
+        puzzleId: id,
+        dueAt: 1,
+        intervalDays: 3,
+        ease: 2.5,
+        successStreak: 2,
+        retired: false,
+      });
+  }
+
+  /** A file with game 1 on PGN B and whatever derived rows the test gives it. */
+  function fileB(extra: Partial<Backup> = {}): Backup {
+    return {
+      format: 'movetrace-backup',
+      version: 2,
+      exportedAt: 1,
+      accounts: [],
+      games: [{ ...game('1'), pgn: PGN_B }],
+      analyses: [],
+      mistakes: [],
+      attempts: [],
+      reviews: [],
+      settings: [],
+      ...extra,
+    };
+  }
+
+  it('replace, no analysis in the file: the game becomes unanalyzed, old mistakes go', async () => {
+    await seedA();
+    const r = await applyImport(fileB(), 'replace');
+    expect(r.changedGames).toBe(1);
+    expect((await db.games.get('chesscom:1'))?.pgn).toBe(PGN_B);
+    expect(await db.analyses.get('chesscom:1')).toBeUndefined();
+    expect(await db.mistakes.where('gameId').equals('chesscom:1').count()).toBe(0);
+  });
+
+  it('replace, fresh analysis in the file: the file analysis and mistakes replace the old', async () => {
+    await seedA();
+    await applyImport(
+      fileB({
+        analyses: [analysis('chesscom:1', 99)] as never,
+        mistakes: [at('chesscom:1', 6, OTHER_FEN)],
+      }),
+      'replace',
+    );
+    expect((await db.analyses.get('chesscom:1'))?.analyzedAt).toBe(99);
+    const ids = (await db.mistakes.where('gameId').equals('chesscom:1').primaryKeys()).sort();
+    expect(ids).toEqual(['chesscom:1:6']);
+  });
+
+  it('replace, fewer mistakes in the file: none of the old ones survive', async () => {
+    await seedA();
+    await applyImport(
+      fileB({
+        analyses: [analysis('chesscom:1', 99)] as never,
+        mistakes: [at('chesscom:1', 12, OTHER_FEN)],
+      }),
+      'replace',
+    );
+    const left = await db.mistakes.where('gameId').equals('chesscom:1').toArray();
+    expect(left.map((m) => m.id)).toEqual(['chesscom:1:12']);
+    expect(left[0]!.fenBefore).toBe(OTHER_FEN);
+  });
+
+  it('replace, zero mistakes in the file: no old mistake is kept', async () => {
+    await seedA();
+    await applyImport(fileB({ analyses: [analysis('chesscom:1', 99)] as never }), 'replace');
+    expect(await db.mistakes.where('gameId').equals('chesscom:1').count()).toBe(0);
+    expect(await db.analyses.get('chesscom:1')).toBeDefined();
+  });
+
+  it('replace keeps every attempt; a review stays unless its id now means another position', async () => {
+    await seedA();
+    await applyImport(
+      fileB({
+        analyses: [analysis('chesscom:1', 99)] as never,
+        // Ply 10 is the same position as before; ply 12 is now a different one.
+        mistakes: [at('chesscom:1', 10), at('chesscom:1', 12, OTHER_FEN)],
+      }),
+      'replace',
+    );
+    expect(await db.attempts.count()).toBe(2);
+    expect((await db.reviews.get('chesscom:1:10'))?.successStreak).toBe(2);
+    expect(await db.reviews.get('chesscom:1:12')).toBeUndefined();
+  });
+
+  it('replace takes the review the file brings for a changed puzzle', async () => {
+    await seedA();
+    await applyImport(
+      fileB({
+        analyses: [analysis('chesscom:1', 99)] as never,
+        mistakes: [at('chesscom:1', 12, OTHER_FEN)],
+        reviews: [
+          {
+            puzzleId: 'chesscom:1:12',
+            dueAt: 5,
+            intervalDays: 1,
+            ease: 2,
+            successStreak: 7,
+            retired: false,
+          },
+        ],
+      }),
+      'replace',
+    );
+    expect((await db.reviews.get('chesscom:1:12'))?.successStreak).toBe(7);
+  });
+
+  it('replace, no analysis: an old review of a puzzle that is gone is kept as history', async () => {
+    await seedA();
+    await applyImport(fileB(), 'replace');
+    expect(await db.reviews.count()).toBe(2);
+    expect(await db.attempts.count()).toBe(2);
+  });
+
+  it('replace tells the server that the old mistakes are gone', async () => {
+    await seedA();
+    await applyImport(fileB(), 'replace');
+    const games = (await db.syncQueue.toArray()).filter((i) => i.kind === 'game');
+    expect(games.map((i) => i.payload)).toEqual([{ gameId: 'chesscom:1', mistakesComplete: true }]);
+  });
+
+  it('add keeps the game here and ignores the file analysis, mistakes and reviews made from other moves', async () => {
+    await db.games.put({ ...game('1'), pgn: PGN_A });
+    await applyImport(
+      fileB({
+        analyses: [analysis('chesscom:1', 99)] as never,
+        mistakes: [at('chesscom:1', 6, OTHER_FEN)],
+        reviews: [
+          {
+            puzzleId: 'chesscom:1:6',
+            dueAt: 5,
+            intervalDays: 1,
+            ease: 2,
+            successStreak: 7,
+            retired: false,
+          },
+        ],
+        attempts: [{ puzzleId: 'chesscom:1:6', solved: true, secondsTaken: 4, attemptedAt: 300 }],
+      }),
+      'add',
+    );
+    expect((await db.games.get('chesscom:1'))?.pgn).toBe(PGN_A);
+    expect(await db.analyses.get('chesscom:1')).toBeUndefined();
+    expect(await db.mistakes.count()).toBe(0);
+    expect(await db.reviews.count()).toBe(0);
+    // Attempts are the learning history: they are kept.
+    expect(await db.attempts.count()).toBe(1);
+  });
+
+  it('add with a changed game keeps the analysis and mistakes that are here', async () => {
+    await seedA();
+    await applyImport(
+      fileB({ analyses: [analysis('chesscom:1', 99)] as never, mistakes: [] }),
+      'add',
+    );
+    expect((await db.analyses.get('chesscom:1'))?.analyzedAt).toBe(1);
+    expect(await db.mistakes.count()).toBe(2);
+  });
+
+  it('unchanged moves, replace without analysis in the file: the analysis here stays', async () => {
+    await seedA();
+    const file = fileB();
+    file.games[0]!.pgn = PGN_A;
+    const r = await applyImport(file, 'replace');
+    expect(r.changedGames).toBe(0);
+    expect(await db.analyses.get('chesscom:1')).toBeDefined();
+    expect(await db.mistakes.count()).toBe(2);
+  });
+
+  it('unchanged moves, replace with an analysis in the file: its mistakes become the set', async () => {
+    await seedA();
+    const file = fileB({
+      analyses: [analysis('chesscom:1', 99)] as never,
+      mistakes: [at('chesscom:1', 10)],
+    });
+    file.games[0]!.pgn = PGN_A;
+    await applyImport(file, 'replace');
+    expect((await db.analyses.get('chesscom:1'))?.analyzedAt).toBe(99);
+    expect(await db.mistakes.where('gameId').equals('chesscom:1').primaryKeys()).toEqual([
+      'chesscom:1:10',
+    ]);
+    expect(await db.reviews.count()).toBe(2);
+  });
+
+  it('a failed write leaves everything as it was (one transaction)', async () => {
+    await seedA();
+    const file = fileB({ analyses: [analysis('chesscom:1', 99)] as never });
+    file.attempts = [{ puzzleId: 'chesscom:1:6', solved: true, secondsTaken: 1, attemptedAt: 9 }];
+    // The attempts write comes after the deletes: make it fail inside the transaction.
+    const fail = () => {
+      throw new Error('disk full');
+    };
+    db.attempts.hook('creating', fail);
+    try {
+      await expect(applyImport(file, 'replace')).rejects.toThrow('disk full');
+    } finally {
+      db.attempts.hook('creating').unsubscribe(fail);
+    }
+    expect((await db.games.get('chesscom:1'))?.pgn).toBe(PGN_A);
+    expect((await db.analyses.get('chesscom:1'))?.analyzedAt).toBe(1);
+    expect(await db.mistakes.count()).toBe(2);
+  });
+});
