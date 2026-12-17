@@ -1,6 +1,8 @@
 import Dexie, { type EntityTable } from 'dexie';
 import {
+  maxPuzzleMoves,
   readClocks,
+  type MistakeKind,
   type Game,
   type Mistake,
   type PositionAnalysis,
@@ -43,6 +45,16 @@ export interface PuzzleAttempt {
    * attempts restored from the server or old backups; the puzzle's length stands in.
    */
   moves?: number;
+  /**
+   * The puzzle as it was at this attempt (D-074): kind, length (maxPuzzleMoves), whether a
+   * hint or second try was used, and its difficulty rating. XP and rating history read
+   * these instead of the mistakes table, which changes with every reanalysis. Missing on
+   * attempts saved before D-074 whose mistake was already gone.
+   */
+  kind?: MistakeKind;
+  length?: number;
+  usedHelp?: boolean;
+  puzzleRating?: number;
 }
 
 /**
@@ -144,5 +156,24 @@ db.version(6)
           clocksOf.set(g.id, r.problem ? null : r.byPly);
         }
         m.clockSeconds = clocksOf.get(g.id)?.[m.ply] ?? null;
+      });
+  });
+
+// Version 7 stamps each attempt with its puzzle's kind and length while the mistake still
+// exists (D-074), so a later reanalysis that removes the mistake can't change old XP.
+// Attempts whose mistake is already gone keep nothing and use the fallback.
+db.version(7)
+  .stores({})
+  .upgrade(async (tx) => {
+    const mistakes = new Map<string, StoredMistake>();
+    await tx.table<StoredMistake, string>('mistakes').each((m) => void mistakes.set(m.id, m));
+    await tx
+      .table<PuzzleAttempt, number>('attempts')
+      .toCollection()
+      .modify((a) => {
+        const m = mistakes.get(a.puzzleId);
+        if (!m) return;
+        a.kind ??= m.kind;
+        a.length ??= maxPuzzleMoves(m);
       });
   });

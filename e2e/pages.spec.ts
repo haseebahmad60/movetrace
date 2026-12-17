@@ -57,7 +57,7 @@ test('dark theme, and a backup round trip with no data lost or overwritten', asy
   const { readFileSync } = await import('node:fs');
   const backup = JSON.parse(readFileSync(file, 'utf8'));
   expect(backup.format).toBe('movetrace-backup');
-  expect(backup.version).toBe(2);
+  expect(backup.version).toBe(3);
 
   // A broken file is refused with a reason, and nothing changes.
   await main.getByLabel('Import a backup').setInputFiles({

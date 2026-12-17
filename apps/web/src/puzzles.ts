@@ -355,12 +355,18 @@ export async function recordAttempt(
   const tables = [db.attempts, db.reviews, db.settings, db.syncQueue, db.games, db.mistakes];
   return db.transaction('rw', tables, async () => {
     const earlier = await db.attempts.where('puzzleId').equals(puzzle.id).count();
+    // The puzzle as it is now goes into the attempt, so its XP and rating history
+    // survive a reanalysis that changes or removes the mistake (D-074).
     const attempt = {
       puzzleId: puzzle.id,
       solved,
       secondsTaken,
       attemptedAt: now,
       moves: movesDone,
+      kind: puzzle.kind,
+      length: puzzle.moves,
+      usedHelp,
+      puzzleRating: Math.round(puzzle.rating),
     };
     const current = (await db.reviews.get(puzzle.id)) ?? newReviewState(puzzle.id, now);
     const next = review(current, solved && !usedHelp, now);

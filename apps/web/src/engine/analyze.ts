@@ -6,6 +6,7 @@ import {
   type PositionAnalysis,
 } from '@movetrace/core';
 import { db, type StoredMistake } from '../db';
+import { stampAttempts } from '../attempt-stamps';
 import { queueSync } from '../sync';
 import { Engine, EngineError } from './engine';
 
@@ -40,8 +41,10 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
   const ms = Math.round(performance.now() - start);
 
   // One transaction: either the game's evals and mistakes are all saved, or none are.
-  const tables = [db.analyses, db.mistakes, db.syncQueue, db.gameKeys];
+  const tables = [db.analyses, db.mistakes, db.syncQueue, db.gameKeys, db.attempts];
   await db.transaction('rw', tables, async () => {
+    // Attempts keep the old puzzles' kind and length before the mistakes change (D-074).
+    await stampAttempts(await db.mistakes.where('gameId').equals(game.id).primaryKeys());
     await db.analyses.put({ gameId: game.id, depth, positions, analyzedAt: Date.now(), ms });
     // The position keys come free here, so deja vu never has to replay this game again.
     await db.gameKeys.put({ gameId: game.id, keys: plies.map((p) => positionKey(p.fenBefore)) });

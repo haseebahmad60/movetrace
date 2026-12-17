@@ -17,6 +17,31 @@ export interface AttemptLike {
    * and on attempts restored from older backups; then the puzzle's length is used.
    */
   moves?: number;
+  /**
+   * The puzzle as it was when the attempt was made (D-074): its kind and its length
+   * (maxPuzzleMoves). Stamped on every attempt since Dec 17, 2026, and on older attempts
+   * while their mistake still existed (database version 7), so XP never depends on the
+   * puzzle table, which changes with each reanalysis.
+   */
+  kind?: MistakeKind;
+  length?: number;
+  /** A hint or the second try was used (D-055). Since D-074; missing on older attempts. */
+  usedHelp?: boolean;
+  /** The puzzle's difficulty when it was tried, on the D-058 scale. Since D-074. */
+  puzzleRating?: number;
+}
+
+/**
+ * What XP needs to know about an attempt's puzzle (D-074): what the attempt itself
+ * recorded first, then the puzzle as it is now, then a one-move mistake. Only the
+ * fields the attempt lacks come from the later sources.
+ */
+export function attemptInfo(
+  a: Pick<AttemptLike, 'kind' | 'length'>,
+  current: PuzzleInfo | undefined,
+): PuzzleInfo {
+  const now = current ?? FALLBACK;
+  return { kind: a.kind ?? now.kind, moves: a.length ?? now.moves };
 }
 
 /**
@@ -189,7 +214,10 @@ export function achievementsOf(stats: AchievementStats): Achievement[] {
 
 export interface ProgressInput {
   attempts: AttemptLike[];
-  /** Kind and line length of each puzzle, by id. Attempts at unknown puzzles count as 10 XP mistakes. */
+  /**
+   * Kind and line length of each puzzle, by id, for attempts that didn't record them.
+   * Attempts at unknown puzzles count as one-move mistakes (10 XP).
+   */
   puzzleInfo: (puzzleId: string) => PuzzleInfo | undefined;
   /** How many puzzles are retired (review states with retired = true). */
   retired: number;
@@ -223,7 +251,9 @@ export function progressOf(input: ProgressInput): Progress {
   let longestLine = 0;
 
   for (const a of attempts) {
-    const known = input.puzzleInfo(a.puzzleId) ?? FALLBACK;
+    // The first-try bonus goes to the earliest attempt at a puzzle, whichever device made
+    // it, so every device that has the same attempts computes the same XP.
+    const known = attemptInfo(a, input.puzzleInfo(a.puzzleId));
     const info = { kind: known.kind, moves: attemptMoves(a, known) };
     xp += attemptXp(a.solved, info, !tried.has(a.puzzleId));
     tried.add(a.puzzleId);

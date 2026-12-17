@@ -43,6 +43,13 @@
       "when": 1797488023996,
       "tag": "0005_archive_mistakes_attempt_moves",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797513578401,
+      "tag": "0006_attempt_puzzle_stamps",
+      "breakpoints": true
     }
   ]
 }

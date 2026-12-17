@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notInArray, sql, type AnyColumn } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { DAILY_GOALS, MOTIFS } from '@movetrace/core';
@@ -106,10 +106,37 @@ const progressBody = z.object({
         secondsTaken: z.number().int().min(0).max(86_400),
         attemptedAt: z.number().int().positive(),
         moves: z.number().int().min(0).max(20).optional(),
+        // The puzzle as it was at this attempt (D-074). Optional: older clients omit them.
+        kind: z.enum(['blunder', 'mistake', 'missed_win']).optional(),
+        length: z.number().int().min(1).max(20).optional(),
+        usedHelp: z.boolean().optional(),
+        puzzleRating: z.number().int().min(0).max(4000).optional(),
       }),
     )
     .max(1000),
 });
+
+/**
+ * Fills the puzzle stamps (D-074) and moves a stored attempt lacks, from the same attempt
+ * sent again. A value already stored is never changed: the first record wins.
+ */
+function stampFill(a: {
+  moves?: number | undefined;
+  kind?: 'blunder' | 'mistake' | 'missed_win' | undefined;
+  length?: number | undefined;
+  usedHelp?: boolean | undefined;
+  puzzleRating?: number | undefined;
+}) {
+  const fill = <T>(column: AnyColumn, value: T | undefined) =>
+    sql`coalesce(${column}, ${value ?? null})`;
+  return {
+    moves: fill(puzzleAttempts.moves, a.moves),
+    kind: fill(puzzleAttempts.kind, a.kind),
+    puzzleLength: fill(puzzleAttempts.puzzleLength, a.length),
+    usedHelp: fill(puzzleAttempts.usedHelp, a.usedHelp),
+    puzzleRating: fill(puzzleAttempts.puzzleRating, a.puzzleRating),
+  };
+}
 
 export function syncRoutes(app: FastifyInstance, db: Db) {
   /**
@@ -274,6 +301,26 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
         saved(r);
       }
       for (const a of body.attempts) {
+        // An attempt already stored on a puzzle that is archived now may still bring its
+        // puzzle stamps (D-074): they fill the stored row's gaps. Nothing new is added.
+        const archived = mistakeIds.get(a.puzzleId);
+        if (archived?.archived) {
+          const filled = await tx
+            .update(puzzleAttempts)
+            .set(stampFill(a))
+            .where(
+              and(
+                eq(puzzleAttempts.userId, userId),
+                eq(puzzleAttempts.mistakeId, archived.id),
+                eq(puzzleAttempts.attemptedAt, new Date(a.attemptedAt)),
+              ),
+            )
+            .returning({ id: puzzleAttempts.id });
+          if (filled.length) {
+            saved(a);
+            continue;
+          }
+        }
         const mistakeId = target(a);
         if (!mistakeId) continue;
         await tx
@@ -285,8 +332,17 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
             secondsTaken: a.secondsTaken,
             attemptedAt: new Date(a.attemptedAt),
             moves: a.moves ?? null,
+            kind: a.kind ?? null,
+            puzzleLength: a.length ?? null,
+            usedHelp: a.usedHelp ?? null,
+            puzzleRating: a.puzzleRating ?? null,
           })
-          .onConflictDoNothing();
+          // The same attempt again (a retry, or re-sent with its puzzle stamped, D-074):
+          // fill in what the stored row lacks, never change what it already has.
+          .onConflictDoUpdate({
+            target: [puzzleAttempts.userId, puzzleAttempts.mistakeId, puzzleAttempts.attemptedAt],
+            set: stampFill(a),
+          });
         // Already stored counts as saved: the client can drop it from its queue.
         saved(a);
       }
@@ -363,6 +419,10 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
         secondsTaken: puzzleAttempts.secondsTaken,
         attemptedAt: puzzleAttempts.attemptedAt,
         moves: puzzleAttempts.moves,
+        kind: puzzleAttempts.kind,
+        puzzleLength: puzzleAttempts.puzzleLength,
+        usedHelp: puzzleAttempts.usedHelp,
+        puzzleRating: puzzleAttempts.puzzleRating,
       })
       .from(puzzleAttempts)
       .innerJoin(mistakes, eq(mistakes.id, puzzleAttempts.mistakeId))
@@ -382,6 +442,10 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
         secondsTaken: a.secondsTaken,
         attemptedAt: a.attemptedAt.getTime(),
         ...(a.moves !== null && { moves: a.moves }),
+        ...(a.kind !== null && { kind: a.kind }),
+        ...(a.puzzleLength !== null && { length: a.puzzleLength }),
+        ...(a.usedHelp !== null && { usedHelp: a.usedHelp }),
+        ...(a.puzzleRating !== null && { puzzleRating: a.puzzleRating }),
       })),
       accounts,
       mistakes: mistakeRows.map(({ mistakeId: _id, ...m }) => ({

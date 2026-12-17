@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { ReviewState } from '@movetrace/core';
 import { api, ApiError } from './api';
+import { stampAttempts } from './attempt-stamps';
 import { db, type PuzzleAttempt, type StoredMistake, type SyncItem } from './db';
 
 /*
@@ -269,6 +270,10 @@ export function planProgress(items: SyncItem[]): { reviews: Outgoing[]; attempts
           secondsTaken: a.secondsTaken,
           attemptedAt: a.attemptedAt,
           ...(a.moves !== undefined && { moves: a.moves }),
+          ...(a.kind !== undefined && { kind: a.kind }),
+          ...(a.length !== undefined && { length: a.length }),
+          ...(a.usedHelp !== undefined && { usedHelp: a.usedHelp }),
+          ...(a.puzzleRating !== undefined && { puzzleRating: a.puzzleRating }),
         },
       });
     }
@@ -490,7 +495,7 @@ export async function pullState(): Promise<{
   let mistakes = 0;
   let reviews = 0;
   let attempts = 0;
-  const tables = [db.accounts, db.mistakes, db.reviews, db.attempts, db.settings];
+  const tables = [db.accounts, db.mistakes, db.reviews, db.attempts, db.settings, db.syncQueue];
   await db.transaction('rw', tables, async () => {
     for (const a of state.accounts) {
       const id = `chesscom:${a.username}`;
@@ -521,6 +526,8 @@ export async function pullState(): Promise<{
       await db.attempts.add(a);
       attempts++;
     }
+    // Attempts from older clients have no stamps: take them from the puzzles here (D-074).
+    await stampAttempts(state.attempts.filter((a) => a.kind === undefined).map((a) => a.puzzleId));
     // The server's goal only fills in when this browser never set one.
     if (!(await db.settings.get('dailyGoal')))
       await db.settings.put({ key: 'dailyGoal', value: state.settings.dailyGoal });

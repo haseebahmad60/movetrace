@@ -302,6 +302,7 @@ describe('sync routes', () => {
       dave2: '902',
       fay: '903',
       shared: '904',
+      stamps: '905',
     };
     const withPlies = (plies: number[], complete: boolean | undefined, user: string) => {
       const p = gamesPayload(user, GAME_OF[user]);
@@ -372,6 +373,85 @@ describe('sync routes', () => {
       const storedAttempts = await t.db.select().from(puzzleAttempts);
       expect(storedReviews.length).toBeGreaterThanOrEqual(4);
       expect(storedAttempts.length).toBeGreaterThanOrEqual(4);
+    });
+
+    it('keeps attempt stamps, fills gaps from a re-send, also on archived puzzles (D-074)', async () => {
+      await send('POST', '/api/sync/games', rec, withPlies([5, 7], true, 'stamps'));
+      const at = 2e12;
+      const base = progress([5, 7], 500, at, '905');
+      // Ply 5 comes stamped; ply 7 comes from an older client without stamps.
+      const first = {
+        ...base.attempts[0]!,
+        kind: 'blunder',
+        length: 3,
+        usedHelp: true,
+        puzzleRating: 1320,
+      };
+      await send('POST', '/api/sync/progress', rec, {
+        reviews: [],
+        attempts: [first, base.attempts[1]!],
+      });
+
+      // A reanalysis archives ply 7; then the client re-sends that attempt with its stamp.
+      await send('POST', '/api/sync/games', rec, withPlies([5], true, 'stamps'));
+      const stamped = { ...base.attempts[1]!, clientId: 700, kind: 'mistake', length: 1 };
+      const res = await send('POST', '/api/sync/progress', rec, {
+        reviews: [],
+        attempts: [stamped],
+      });
+      expect(res.json().savedIds).toEqual([700]);
+      // A different stamp sent later does not overwrite the first one.
+      await send('POST', '/api/sync/progress', rec, {
+        reviews: [],
+        attempts: [{ ...first, clientId: 701, kind: 'mistake', length: 1 }],
+      });
+
+      const state = (await send('GET', '/api/sync/state', rec)).json();
+      const mine = state.attempts
+        .filter((a: { puzzleId: string }) => a.puzzleId.startsWith('chesscom:905:'))
+        .sort((a: { puzzleId: string }, b: { puzzleId: string }) =>
+          a.puzzleId.localeCompare(b.puzzleId),
+        );
+      expect(mine).toEqual([
+        {
+          puzzleId: 'chesscom:905:5',
+          solved: true,
+          secondsTaken: 9,
+          attemptedAt: at,
+          moves: 2,
+          kind: 'blunder',
+          length: 3,
+          usedHelp: true,
+          puzzleRating: 1320,
+        },
+        {
+          puzzleId: 'chesscom:905:7',
+          solved: true,
+          secondsTaken: 9,
+          attemptedAt: at,
+          moves: 2,
+          kind: 'mistake',
+          length: 1,
+        },
+      ]);
+    });
+
+    it('still refuses a new attempt on an archived puzzle even with stamps', async () => {
+      const res = await send('POST', '/api/sync/progress', rec, {
+        reviews: [],
+        attempts: [
+          {
+            clientId: 900,
+            puzzleId: 'chesscom:905:7',
+            solved: true,
+            secondsTaken: 3,
+            attemptedAt: 3e12,
+            kind: 'mistake',
+            length: 1,
+          },
+        ],
+      });
+      expect(res.json().rejectedIds).toEqual([900]);
     });
 
     it('refuses new progress on an archived puzzle and tells the client not to retry', async () => {

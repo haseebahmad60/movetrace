@@ -159,6 +159,10 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
     secondsTaken: number(0, 86_400 * 30),
     attemptedAt: MILLIS,
     moves: optional(number(0, 20, true)),
+    kind: optional(oneOf(['blunder', 'mistake', 'missed_win'])),
+    length: optional(number(1, 20, true)),
+    usedHelp: optional(bool),
+    puzzleRating: optional(number(0, 4_000)),
   },
   reviews: {
     puzzleId: string(80),

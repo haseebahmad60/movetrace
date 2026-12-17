@@ -87,7 +87,7 @@ describe('export', () => {
     await seed();
     const b = await buildBackup(42);
     expect(b.format).toBe('movetrace-backup');
-    expect(b.version).toBe(2);
+    expect(b.version).toBe(3);
     expect(b.exportedAt).toBe(42);
     expect(b.games).toHaveLength(2);
     expect(b.mistakes).toHaveLength(1);
@@ -130,12 +130,12 @@ describe('checking a file', () => {
   });
 
   it('refuses a newer version it cannot read', async () => {
-    await expect(parse({ ...valid(), version: 3 })).rejects.toThrow(/version 3/);
+    await expect(parse({ ...valid(), version: 4 })).rejects.toThrow(/version 4/);
   });
 
   it('reads a version 1 backup (before attempts had moves)', async () => {
     const r = await parse({ ...valid(), version: 1 });
-    expect(r.backup.version).toBe(2);
+    expect(r.backup.version).toBe(3);
     expect(r.backup.games).toHaveLength(1);
   });
 

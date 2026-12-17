@@ -204,3 +204,60 @@ describe('progressOf', () => {
     expect(p.streak.current).toBe(0);
   });
 });
+
+describe('historical XP does not depend on the puzzle table (D-074)', () => {
+  const base = {
+    retired: 0,
+    gamesAnalyzed: 0,
+    goal: 5,
+    now: at('2026-12-17T12:00:00Z'),
+    offsetMinutes: PKT,
+  };
+  // A missed win with a 3-move line, solved fully on the first try: 2 x (20 + 2 x 5) = 60.
+  const stamped: AttemptLike = {
+    puzzleId: 'chesscom:5:20',
+    solved: true,
+    attemptedAt: at('2026-12-17T09:00:00Z'),
+    moves: 3,
+    kind: 'missed_win',
+    length: 3,
+  };
+
+  it('an attempt keeps its XP after its mistake is removed', () => {
+    const info = new Map([['chesscom:5:20', { kind: 'missed_win' as const, moves: 3 }]]);
+    const before = progressOf({ ...base, attempts: [stamped], puzzleInfo: (id) => info.get(id) });
+    const after = progressOf({ ...base, attempts: [stamped], puzzleInfo: () => undefined });
+    expect(before.xp).toBe(60);
+    expect(after.xp).toBe(60);
+  });
+
+  it('an attempt keeps its XP after a reanalysis changes the mistake', () => {
+    const changed = () => ({ kind: 'mistake' as const, moves: 1 });
+    expect(progressOf({ ...base, attempts: [stamped], puzzleInfo: changed }).xp).toBe(60);
+  });
+
+  it('an old attempt with only its length stamped uses the stored length', () => {
+    const old: AttemptLike = { ...stamped, moves: undefined, kind: 'blunder', length: 2 };
+    expect(progressOf({ ...base, attempts: [old], puzzleInfo: () => undefined }).xp).toBe(
+      2 * (15 + 5),
+    );
+  });
+
+  it('old attempts without stamps still use the current puzzle, then the documented fallback', () => {
+    const old: AttemptLike = { puzzleId: 'chesscom:5:20', solved: true, attemptedAt: 1 };
+    const info = () => ({ kind: 'blunder' as const, moves: 2 });
+    expect(progressOf({ ...base, attempts: [old], puzzleInfo: info }).xp).toBe(2 * (15 + 5));
+    // Nothing known at all: a one-move mistake (10 XP, doubled on the first try).
+    expect(progressOf({ ...base, attempts: [old], puzzleInfo: () => undefined }).xp).toBe(20);
+  });
+
+  it('only the earliest attempt at a puzzle earns the first-try bonus, in any order', () => {
+    const later = { ...stamped, attemptedAt: stamped.attemptedAt + 1000 };
+    const evenLater = { ...stamped, attemptedAt: stamped.attemptedAt + 2000 };
+    const xp = (attempts: AttemptLike[]) =>
+      progressOf({ ...base, attempts, puzzleInfo: () => undefined }).xp;
+    expect(xp([stamped, later, evenLater])).toBe(60 + 30 + 30);
+    // Two devices that each thought their attempt was the first: one bonus only.
+    expect(xp([evenLater, later, stamped])).toBe(120);
+  });
+});

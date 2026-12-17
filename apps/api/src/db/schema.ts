@@ -175,6 +175,15 @@ export const puzzleAttempts = pgTable(
     attemptedAt: timestamp('attempted_at', { withTimezone: true }).notNull(),
     /** Player moves completed (D-057). Null for attempts sent by older clients. */
     moves: integer('moves'),
+    /**
+     * The puzzle as it was at this attempt (D-074): kind, length, whether a hint or retry
+     * was used, difficulty. Null for attempts sent by older clients. XP history reads
+     * these, so it doesn't change when a reanalysis archives or changes the mistake.
+     */
+    kind: text('kind', { enum: ['blunder', 'mistake', 'missed_win'] }),
+    puzzleLength: integer('puzzle_length'),
+    usedHelp: boolean('used_help'),
+    puzzleRating: integer('puzzle_rating'),
   },
   (t) => [
     index('puzzle_attempts_user_time_idx').on(t.userId, t.attemptedAt),

@@ -7,6 +7,7 @@ import {
   type StoredMistake,
 } from './db';
 import type { Game, ReviewState } from '@movetrace/core';
+import { stampAttempts } from './attempt-stamps';
 import { queueSync } from './sync';
 import {
   checkBackupTables,
@@ -24,8 +25,12 @@ import {
  */
 
 export const BACKUP_FORMAT = 'movetrace-backup';
-/** 2 since D-057/D-062: attempts may carry the moves completed. Version 1 still imports. */
-export const BACKUP_VERSION = 2;
+/**
+ * 2 since D-057/D-062: attempts may carry the moves completed. 3 since D-074: attempts
+ * may carry their puzzle's kind, length, difficulty and whether help was used.
+ * Versions 1 and 2 still import.
+ */
+export const BACKUP_VERSION = 3;
 
 export interface Backup {
   format: typeof BACKUP_FORMAT;
@@ -88,9 +93,13 @@ const TABLES = Object.keys(MAX_ROWS) as (keyof typeof MAX_ROWS)[];
 /**
  * Older backup versions, brought up to the current one before the check.
  * Version 1 to 2: attempts may carry `moves` (D-057); nothing to change.
+ * Version 2 to 3: attempts may carry their puzzle's stamps (D-074); nothing to change.
  */
 const MIGRATIONS: Record<number, (d: Record<string, unknown>) => Record<string, unknown>> = {
   1: (d) => ({ ...d, version: 2 }),
+  // Version 2 to 3: the attempt stamps are optional (D-074). Nothing is invented for old
+  // attempts; the import stamps them from the puzzles that are here.
+  2: (d) => ({ ...d, version: 3 }),
 };
 
 /**
@@ -306,6 +315,8 @@ async function writeImport(backup: Backup, mode: ImportMode) {
   await db.gameKeys.bulkDelete(changed);
   await db.gameReviews.bulkDelete(changed);
   await db.analyses.bulkDelete(changed);
+  // Attempts keep the kind and length of the puzzles being removed (D-074).
+  await stampAttempts(oldMistakes.map((m) => m.id));
   await db.mistakes.bulkDelete(oldMistakes.map((m) => m.id));
   await db.reviews.bulkDelete(staleReviews);
   await db.analyses.bulkPut(analyses);
@@ -313,6 +324,8 @@ async function writeImport(backup: Backup, mode: ImportMode) {
   await db.attempts.bulkAdd(attempts.map(({ id: _id, ...a }) => a));
   await db.reviews.bulkPut(reviews);
   await db.settings.bulkPut(settings);
+  // Older attempts in the file get the puzzle they were made on, if it is here (D-074).
+  const stamped = await stampAttempts(attempts.map((a) => a.puzzleId));
   // A reset game's mistakes here are now its whole set, analyzed or not, so the server
   // archives the ones that went (D-060, D-071).
   const resetSet = new Set(reset);
@@ -321,7 +334,7 @@ async function writeImport(backup: Backup, mode: ImportMode) {
       'game',
       resetSet.has(g.id) ? { gameId: g.id, mistakesComplete: true } : { gameId: g.id },
     );
-  for (const a of attempts) await queueSync('attempt', a);
+  for (const a of attempts) if (!stamped.has(attemptKey(a))) await queueSync('attempt', a);
   for (const r of reviews) await queueSync('review', r);
   const goal = settings.find((s) => s.key === 'dailyGoal');
   if (goal) await queueSync('settings', { dailyGoal: goal.value });
