@@ -3,6 +3,7 @@ import type { TimeClass } from './game';
 import { reliabilityOf, type Reliability } from './insights';
 import type { Motif } from './motifs';
 import type { GameStat } from './trends';
+import { firstErrors, performanceRating, type FirstErrors } from './opening-insights';
 
 /*
  * The opening report (decision D-043). Groups games by opening family and color, the way
@@ -27,6 +28,10 @@ export interface OpeningRow {
   /** The most common tactics in this opening's mistakes. */
   topMotifs: { motif: Motif; count: number }[];
   reliability: Reliability;
+  /** The rating your results in this opening were worth (D-056). */
+  performance: number | null;
+  /** When your first error comes in these games (D-056). */
+  firstErrors: FirstErrors;
 }
 
 export interface OpeningOptions {
@@ -75,6 +80,8 @@ export function openingReport(games: GameStat[], opts: OpeningOptions = {}): Ope
         .sort((a, b) => b.count - a.count)
         .slice(0, 3),
       reliability: reliabilityOf(list.length),
+      performance: performanceRating(list),
+      firstErrors: firstErrors(list),
     });
   }
   return rows.sort((a, b) => b.games - a.games || a.opening.localeCompare(b.opening));
