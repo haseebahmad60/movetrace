@@ -64,6 +64,7 @@ async function puzzleContext(waitForDejaVu: boolean) {
     (keysOf.get(id) ?? []).some((k) => k !== null && repeated.has(k));
   // The opening filter needs each game's opening, read from its PGN; done only when asked.
   let openingOf: Map<string, string | null> | null = null;
+  const timeClassOf = new Map(games.map((g) => [g.id, g.timeClass]));
   // "Your last N games" means your last N analyzed games: the others have no mistakes yet.
   const byDate = games.filter((g) => analyzed.has(g.id)).sort((a, b) => b.playedAt - a.playedAt);
   const ctx = (filter: MistakeFilter): FilterContext => {
@@ -74,6 +75,7 @@ async function puzzleContext(waitForDejaVu: boolean) {
       patternKeyOf: (m, kind) => mistakeKey(m, kind, colorOf),
       recentGameIds: new Set(byDate.slice(0, filter.recent ?? 0).map((g) => g.id)),
       isDejaVu: (m) => isDejaVu(`${m.gameId}:${m.ply}`),
+      timeClassOf: (id) => timeClassOf.get(id) ?? null,
     };
   };
   const ratingOf = new Map(games.map((g) => [g.id, g.playerRating]));

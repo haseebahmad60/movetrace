@@ -3,6 +3,8 @@ import { isPuzzleTheme, puzzleThemes, THEME_LABEL, type PuzzleTheme } from './pu
 import type { Mistake } from './mistakes';
 import { MOTIF_LABEL, MOTIFS, type Motif } from './motifs';
 import type { Phase } from './phase';
+import { CLOCK_BUCKETS, clockBucket, isClockBucket, type ClockBucket } from './clock-report';
+import type { TimeClass } from './game';
 
 /** Under this many seconds on your clock counts as time trouble. */
 export const TIME_TROUBLE_SECONDS = 60;
@@ -33,6 +35,10 @@ export interface MistakeFilter {
   dejaVu?: boolean;
   /** A puzzle theme, like mate in 2 or quiet move (D-055). */
   theme?: PuzzleTheme;
+  /** A clock range from the clock report (D-066). */
+  clock?: ClockBucket;
+  /** Only mistakes from games of this time control. */
+  timeClass?: TimeClass;
 }
 
 /** Facts about a mistake that live outside it (its game's opening, its deja vu keys). */
@@ -42,6 +48,7 @@ export interface FilterContext {
   /** The ids of the player's last `recent` games. */
   recentGameIds?: ReadonlySet<string>;
   isDejaVu?: (m: Mistake) => boolean;
+  timeClassOf?: (gameId: string) => TimeClass | null;
 }
 
 export function matchesFilter(m: Mistake, f: MistakeFilter, ctx: FilterContext = {}): boolean {
@@ -57,6 +64,8 @@ export function matchesFilter(m: Mistake, f: MistakeFilter, ctx: FilterContext =
   if (f.recent && !ctx.recentGameIds?.has(m.gameId)) return false;
   if (f.dejaVu && !ctx.isDejaVu?.(m)) return false;
   if (f.theme && !puzzleThemes(m).includes(f.theme)) return false;
+  if (f.clock && (m.clockSeconds === null || clockBucket(m.clockSeconds) !== f.clock)) return false;
+  if (f.timeClass && ctx.timeClassOf?.(m.gameId) !== f.timeClass) return false;
   return true;
 }
 
@@ -66,6 +75,7 @@ export function isEmptyFilter(f: MistakeFilter): boolean {
 
 const PHASES: readonly Phase[] = ['opening', 'middlegame', 'endgame'];
 const KINDS: readonly MistakeKind[] = ['blunder', 'mistake', 'missed_win'];
+const TIME_CLASSES: readonly TimeClass[] = ['bullet', 'blitz', 'rapid', 'daily'];
 
 /** For links: only the fields that are set. */
 export function filterToParams(f: MistakeFilter): Record<string, string> {
@@ -84,6 +94,8 @@ export function filterToParams(f: MistakeFilter): Record<string, string> {
   if (f.recent) out.recent = String(f.recent);
   if (f.dejaVu) out.dejavu = '1';
   if (f.theme) out.theme = f.theme;
+  if (f.clock) out.clock = f.clock;
+  if (f.timeClass) out.tc = f.timeClass;
   return out;
 }
 
@@ -112,6 +124,10 @@ export function filterFromParams(p: { get(name: string): string | null }): Mista
   if (p.get('dejavu') === '1') f.dejaVu = true;
   const theme = p.get('theme');
   if (theme && isPuzzleTheme(theme)) f.theme = theme;
+  const clock = p.get('clock');
+  if (clock && isClockBucket(clock)) f.clock = clock;
+  const tc = p.get('tc');
+  if (tc && (TIME_CLASSES as readonly string[]).includes(tc)) f.timeClass = tc as TimeClass;
   return f;
 }
 
@@ -128,6 +144,7 @@ export function describeFilter(f: MistakeFilter): string {
   if (f.timePressure) parts.push('time-pressure');
   if (f.dejaVu) parts.push('deja vu');
   if (f.theme) parts.push(THEME_LABEL[f.theme].toLowerCase());
+  if (f.timeClass) parts.push(f.timeClass);
   let noun = f.kind ? KIND_WORDS[f.kind] : f.serious ? 'blunders and missed wins' : 'mistakes';
   if (f.pattern)
     noun = `${noun} from one deja vu ${f.pattern.kind === 'positions' ? 'position' : 'pawn structure'}`;
@@ -136,5 +153,9 @@ export function describeFilter(f: MistakeFilter): string {
   if (f.opening) where.push(`in the ${f.opening}`);
   if (f.gameId) where.push('from one game');
   if (f.recent) where.push(`from your last ${f.recent} games`);
+  if (f.clock)
+    where.push(
+      `with ${CLOCK_BUCKETS.find((b) => b.id === f.clock)!.label.toLowerCase()} on the clock`,
+    );
   return [...parts, noun, ...where].join(' ');
 }

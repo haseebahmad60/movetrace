@@ -1,0 +1,46 @@
+import {
+  clockReport,
+  parseClocks,
+  recurringWeaknesses,
+  type ClockReport,
+  type Recurrence,
+} from '@movetrace/core';
+import { db } from './db';
+
+/*
+ * Data for the clock report (D-066) and the "are old weaknesses coming back?" card
+ * (D-067). Both use analyzed games only, so every mistake and every move counted
+ * comes from the same set of games.
+ */
+
+async function analyzedGames() {
+  const [ids, games] = await Promise.all([
+    db.analyses.toCollection().primaryKeys(),
+    db.games.toArray(),
+  ]);
+  const analyzed = new Set(ids);
+  return games.filter((g) => analyzed.has(g.id));
+}
+
+export async function loadClockReport(): Promise<ClockReport & { analyzed: number }> {
+  const [games, mistakes] = await Promise.all([analyzedGames(), db.mistakes.toArray()]);
+  const report = clockReport(
+    games.map((g) => ({
+      id: g.id,
+      timeClass: g.timeClass,
+      color: g.color,
+      clocks: parseClocks(g.pgn),
+    })),
+    mistakes,
+  );
+  return { ...report, analyzed: games.length };
+}
+
+export async function loadRecurring(): Promise<Recurrence> {
+  const [games, mistakes, attempts] = await Promise.all([
+    analyzedGames(),
+    db.mistakes.toArray(),
+    db.attempts.toArray(),
+  ]);
+  return recurringWeaknesses(games, mistakes, attempts);
+}

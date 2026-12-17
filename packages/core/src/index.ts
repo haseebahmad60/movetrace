@@ -30,3 +30,5 @@ export * from './review';
 export * from './puzzle-themes';
 export * from './rating';
 export * from './opening-insights';
+export * from './clock-report';
+export * from './recurring';

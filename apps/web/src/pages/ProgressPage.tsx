@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { previousDay } from '@movetrace/core';
 import { Improvement } from '../components/Improvement';
+import { Recurring } from '../components/Recurring';
+import { hrefFor } from '../nav';
 import { loadProgress } from '../progress';
 
 const WEEKS = 12;
@@ -24,6 +26,13 @@ export function ProgressPage() {
       <h1>Progress</h1>
 
       <Improvement />
+
+      <Recurring />
+
+      <p>
+        <a href={hrefFor('clock')}>Clock report</a>{' '}
+        <span className="muted small">How often you go wrong with little time left.</span>
+      </p>
 
       <h2>Practice</h2>
 

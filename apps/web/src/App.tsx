@@ -16,13 +16,14 @@ import { ProgressPage } from './pages/ProgressPage';
 import { PuzzlesPage } from './pages/PuzzlesPage';
 import { ReviewPage } from './pages/ReviewPage';
 import { AnalysisPage } from './pages/AnalysisPage';
+import { ClockPage } from './pages/ClockPage';
 import { filterFromParams, filterToParams, isSessionId } from '@movetrace/core';
 import { db } from './db';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useDbProblem } from './dbstatus';
 
 /** Navigation order follows the workflow: import, analyze (Games), review, train. */
-const LABELS: Record<Exclude<PageId, 'review' | 'analysis'>, string> = {
+const LABELS: Record<Exclude<PageId, 'review' | 'analysis' | 'clock'>, string> = {
   overview: 'Overview',
   import: 'Import',
   games: 'Games',
@@ -99,6 +100,9 @@ export function App() {
     case 'progress':
       content = <ProgressPage />;
       break;
+    case 'clock':
+      content = <ClockPage />;
+      break;
     case 'settings':
       content = <SettingsPage params={params} />;
       break;
@@ -132,7 +136,8 @@ export function App() {
 
   const left = run.progress ? minutesLeft(run.progress) : null;
   /** A game review belongs under Games in the menu. */
-  const navPage = page === 'review' || page === 'analysis' ? 'games' : page;
+  const navPage =
+    page === 'review' || page === 'analysis' ? 'games' : page === 'clock' ? 'progress' : page;
 
   return (
     <div className="page">

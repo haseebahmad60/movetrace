@@ -1,0 +1,105 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { describeChange, filterToParams, type ChangeText } from '@movetrace/core';
+import { hrefFor } from '../nav';
+import { loadRecurring } from '../reports';
+
+const TONE_CLASS: Record<ChangeText['tone'], string> = {
+  good: 'result-win',
+  bad: 'result-loss',
+  neutral: '',
+};
+
+/**
+ * "Are old weaknesses coming back?" (decision D-067). Compares your latest analyzed
+ * games with the ones before. Practice is shown as a fact next to the numbers; it is
+ * not claimed to be the reason for a change.
+ */
+export function Recurring() {
+  const r = useLiveQuery(() => loadRecurring(), []);
+  if (!r || (!r.motifs.length && !r.spots.length)) return null;
+  const since = r.since === null ? null : new Date(r.since).toLocaleDateString();
+
+  return (
+    <>
+      <h2>Are old weaknesses coming back?</h2>
+      <p className="muted small">
+        Your last {r.recentGames} analyzed games{since && ` (since ${since})`} against the{' '}
+        {r.previousGames} before them, per 10 games. Practice counts are puzzle attempts made before
+        these games. Many things change between two sets of games, so a change here is not proof
+        that practice worked or failed.
+      </p>
+      {r.motifs.length > 0 && (
+        <div className="table-scroll">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Tactic missed</th>
+                <th scope="col">Last {r.recentGames}</th>
+                <th scope="col">{r.previousGames} before</th>
+                <th scope="col">Change</th>
+                <th scope="col">Practiced before</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.motifs.map((m) => {
+                const t = describeChange(m.comparison, false);
+                return (
+                  <tr key={m.motif}>
+                    <th scope="row">
+                      <a href={hrefFor('mistakes', filterToParams(m.filter))}>{m.label}</a>
+                    </th>
+                    <td>
+                      {m.comparison.recent ?? 'n/a'}{' '}
+                      <span className="muted small">({m.recentCount} in total)</span>
+                    </td>
+                    <td>
+                      {m.comparison.previous ?? 'n/a'}{' '}
+                      <span className="muted small">({m.previousCount} in total)</span>
+                    </td>
+                    <td>
+                      {t.change && <strong className={TONE_CLASS[t.tone]}>{t.change}.</strong>}{' '}
+                      <span className="muted small">{t.certainty}</span>
+                    </td>
+                    <td>
+                      {m.practicedBefore ? `${m.practicedBefore} attempts` : 'not yet'}
+                      {m.recentCount > 0 && (
+                        <>
+                          {' · '}
+                          <a href={hrefFor('puzzles', filterToParams({ motif: m.motif }))}>
+                            Practice
+                          </a>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {r.spots.length > 0 && (
+        <>
+          <h3>Same spot, same trouble</h3>
+          <ul>
+            {r.spots.map((s) => (
+              <li key={`${s.kind}:${s.key}`}>
+                A {s.kind === 'position' ? 'position' : 'pawn structure'} you went wrong in{' '}
+                {s.earlier} {s.earlier === 1 ? 'time' : 'times'} before gave{' '}
+                {s.recent === 1 ? 'another error' : `${s.recent} more errors`} in your recent games
+                {s.practicedBefore > 0 && ` (practiced ${s.practicedBefore} times before)`}.{' '}
+                <a
+                  href={hrefFor('mistakes', {
+                    game: s.example.slice(0, s.example.lastIndexOf(':')),
+                  })}
+                >
+                  See the recent game
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}

@@ -59,7 +59,10 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
 
   const view = useMemo(() => {
     if (!data) return null;
-    const ctx = { openingOf: (id: string) => data.opening.get(id) ?? null };
+    const ctx = {
+      openingOf: (id: string) => data.opening.get(id) ?? null,
+      timeClassOf: (id: string) => data.gameOf.get(id)?.timeClass ?? null,
+    };
     const shown = data.mistakes.filter((m) => matchesFilter(m, filter, ctx));
     const sorted = filter.gameId
       ? shown.sort((a, b) => a.ply - b.ply)
@@ -192,6 +195,9 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
               />
               Under a minute on the clock
             </label>
+            <a href={hrefFor('clock')} className="small">
+              Clock report
+            </a>
             {!isEmptyFilter(filter) && (
               <button type="button" className="nav-link" onClick={() => setFilter({})}>
                 Clear filters

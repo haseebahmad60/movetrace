@@ -18,6 +18,7 @@ export const PAGE_IDS = [
   'settings',
   'review',
   'analysis',
+  'clock',
 ] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 
