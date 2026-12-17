@@ -20,7 +20,7 @@ Do not change any of this without an entry in docs/decisions.md.
 - Web: React + Vite, chess.js, chessground, Stockfish WASM in a Web Worker, Dexie (IndexedDB)
 - API: Node.js + Fastify + Zod, PostgreSQL + Drizzle, session auth with argon2 and httpOnly cookies
 - Tests: Vitest for core and API, Playwright for a few end-to-end flows
-- CI: GitHub Actions. Hosting: Cloudflare Pages (web, with COOP/COEP headers), Render (API), Neon (Postgres)
+- CI: GitHub Actions. Hosting: Cloudflare Pages (web, with COOP/COEP headers), Vercel (API, D-031; Render was the first plan), Neon (Postgres)
 - License: GPL-3
 
 ## MVP scope

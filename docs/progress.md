@@ -4,7 +4,7 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Plan v2 is done. On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
+**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Plan v2 is done. The Dec 17 audit is on a branch, waiting for review (see below). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
 
 ## Phase gates
 
@@ -143,16 +143,41 @@ Haseeb's brief "Product Improvement & Engineering Upgrade" in four phases. He al
 - Puzzles: 24 themes with a Theme menu, longer puzzles, a hint, one retry, and a Glicko-2 puzzle rating from 1500 (D-055, learn note 27). Next: sync the puzzle rating to the account.
 - Games list shows opening and moves; Openings page has highlights, performance rating, first-error move, variations and a personal opening explorer (D-056, learn note 28).
 
+## Deep audit and hardening (Dec 17)
+
+Haseeb's brief "Deep Engineering Audit, Correctness Hardening and Learning Upgrade", with "go with the recommended options". Work is on the branch `claude/project-thread-07l9xk`, **not merged and not deployed** (a merge to main deploys to Cloudflare Pages and Vercel). Production secrets were not touched.
+
+Phase A, correctness (D-057 to D-062):
+
+- Each puzzle step is judged against its own position's eval; one length rule everywhere; mate puzzles no longer stop early.
+- Puzzle rating starts from the player's game rating; puzzle difficulty is on the same scale.
+- A puzzle attempt is one transaction: no half-saved attempts, no double-rated first attempts across tabs.
+- Reanalysis archives dropped mistakes on the server (migration 0005: `mistakes.archived_at`, `puzzle_attempts.moves`, both nullable, applied automatically on API start). History is kept; attempts on archived puzzles are refused.
+- Backups are version 2 with strict row checks; version 1 still imports.
+- Deja vu cache follows a generation counter, so it is never stale.
+
+Phase B, precision and recovery (D-061, D-063 to D-065): tactic labels need the engine line as proof (curated test positions), explanations separate facts from patterns, the review and deja vu workers recover from crashes and hangs, the CSRF check fails closed.
+
+Phase C, insight (D-066, D-067): the clock report and "Are old weaknesses coming back?".
+
+Phase D (D-068 to D-070): lazy-loaded pages (main bundle 578 to 440 kB), paged Games and Mistakes lists, puzzle queue under 1 s with 2,000 games, engine benchmark on the i5-7300U (1/2/3 workers: about 10, 15.5 and 18.3 positions/s), honest offline copy instead of a service worker.
+
+Tests: core 305, web 81 (scale test included), API 63, e2e 6 (run with `PW_CHANNEL=msedge pnpm e2e` on this laptop, because Playwright's own Chromium is not downloaded here).
+
+To finish: Haseeb reviews the branch and merges it when happy. The migration runs by itself on the next API start.
+
 ## Next
 
-Prioritized ideas after the Dec 16 brief. None are started.
+Prioritized ideas. None are started.
 
 1. **Server-side engine lines.** The best line and refutation are stored only in the browser. Sending them with the mistakes (a small migration) would let explanations work on a new device without running Stockfish again.
 2. **Opening and pattern trends over time.** Per opening, most players have too few games for an honest 10-vs-10 comparison. A Bayesian estimate or a longer window would make this possible.
 3. **Color in the mistake filter**, so the Openings links can keep "as White" or "as Black".
-4. **Code splitting.** The web bundle is over 500 kB; the Openings, Progress and Settings pages could load on demand.
-5. **Quiet-move tactics.** A pin or fork that the engine's line plays on the second move is not named yet (D-040 trade-off).
-6. **Buy me a coffee URL** in `apps/web/src/links.ts`, when Haseeb makes the page.
+4. **A real offline mode** (service worker that keeps COOP/COEP and updates cleanly, D-069).
+5. **Sync the puzzle rating** to the account (it is still local to the browser).
+6. **Puzzle ids per account.** Two Chess.com accounts of one user in the same game would share a puzzle id. Rare, but the id should include the account.
+7. **Quiet-move tactics.** A pin or fork that the engine's line plays on the second move is not named yet (D-040 trade-off).
+8. **Buy me a coffee URL** in `apps/web/src/links.ts`, when Haseeb makes the page.
 
 ## Answered
 
@@ -177,6 +202,8 @@ Prioritized ideas after the Dec 16 brief. None are started.
 ## Known limitations so far
 
 - Tactic detection proves tactics from the engine line, but only tactics that start with the line's first move.
-- Puzzles are at most 3 moves long.
+- Puzzles are at most 5 moves long (a forced mate up to 4, the length of the stored line).
+- Puzzle difficulty is an estimate from one game rating and the position, not a rating calibrated from many players.
+- Old attempts did not record hints or retries, so a rebuilt rating counts their solves as clean.
 - Analysis uses the lite Stockfish network at depth 14.
 - On a new browser, games have to be re-imported (or restored from a backup) for deja vu and the Games page. Puzzles and reviews come back from sync right away. Engine analysis is never synced; a backup carries it.

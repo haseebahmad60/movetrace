@@ -53,8 +53,8 @@ Four phases after plan v2 (D-038 to D-047, learn notes 20 to 23):
 
 ## Known limitations
 
-- Puzzles are at most 3 moves long, and promotions in puzzles always become a queen.
-- Motif detection looks one move ahead, so it misses deeper tactics and sometimes mislabels.
+- Puzzles are at most 5 moves long (a mate up to 4). Puzzle difficulty is an estimate, not calibrated from many players.
+- Tactic labels need the engine line as proof (D-065), so they rarely mislabel, but tactics that start with a quiet move are still missed.
 - Analysis uses the lite Stockfish network at depth 14. It is strong, but not as strong as a full server engine.
 - Only mistakes and progress sync. On a new device, deja vu and the Games page need a re-import.
 - The API runs as a Vercel function, so the first request on a new instance waits a second or two while it starts (D-031).
@@ -73,4 +73,5 @@ Each step builds on the one before. Read the learn note, then the files it lists
 6. **The server**: 09 (database and migrations), 10 (sessions and auth), 11 (sync).
 7. **Plan v2**: 15 (sharper training), then 16 (gamification).
 8. **Quality and shipping**: 13 (testing), 14 (deployment).
-9. **Review**: read docs/decisions.md top to bottom, then answer docs/interview-questions.md out loud without looking, and check against the code.
+9. **The Dec 17 audit**: 29 (puzzle correctness), 30 (data safety), 31 (tactics and recovery), 32 (clock report and recurring weaknesses), 33 (performance and offline). Each one starts from a real bug or gap, so read the decision first (D-057 to D-070), then the test that reproduces it.
+10. **Review**: read docs/decisions.md top to bottom, then answer docs/interview-questions.md out loud without looking, and check against the code.

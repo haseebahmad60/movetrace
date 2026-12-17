@@ -113,6 +113,9 @@ Tags are rows in a lookup table, linked to mistakes through `mistake_tags`. Migr
 **Q: Why save the review analysis in its own table?**
 It has data the normal analysis doesn't (the second-best move) and it can always be made again, so it is a cache: a separate Dexie table, gameReviews, added in version 5, not synced and not in backups.
 
+**Q: A reanalysis finds fewer mistakes than before. What happens to the old ones on the server, and why not delete them?**
+They get `archived_at` set (`apps/api/src/routes/sync.ts`, migration 0005). Deleting would cascade to their puzzle attempts, and attempt history is the user's data. Archived rows are left out of `/sync/state` and the stats SQL, and new attempts on them are refused. The migration only adds nullable columns, so it needs no default and doesn't rewrite old rows (D-060).
+
 ## API design
 
 **Q: How do you handle configuration and secrets?**
@@ -153,6 +156,12 @@ Login returns the same 401 message for unknown email and wrong password, and for
 **Q: Why does the browser call the API through the web app's own address?**
 Different sites would make the session cookie third-party: Safari blocks those, and it would need `SameSite=None`. A Cloudflare Pages Function forwards `/api/*` to the API (on Vercel since D-031), so the cookie is first-party. Decision D-018.
 
+**Q: How does the API stop cross-site request forgery?**
+SameSite cookies plus `originVerdict` in `apps/api/src/app.ts`. A request with `Sec-Fetch-Site: cross-site` is refused, an `Origin` must be on the allow list, and a request with neither is refused unless it says same-origin. The first version let a missing Origin through; that failed open, so it was changed to fail closed (D-063, `apps/api/test/csrf.test.ts`).
+
+**Q: Why validate a backup file the user made themselves?**
+Because files get edited, cut off or mixed up. `checkBackupTables` in `apps/web/src/backup-schema.ts` checks every row, ids that must agree with each other, and sizes before writing, and the whole import is one transaction, so a bad file changes nothing (D-062).
+
 ## Testing
 
 **Q: What did you test first, and why?**
@@ -185,6 +194,12 @@ Keep a Playwright trace on failure in CI (`trace: 'retain-on-failure'`), upload 
 **Q: How do you test the promotion picker end to end?**
 e2e/pages.spec.ts writes one mistake straight into IndexedDB whose answer is e7e8n, opens Puzzles, moves the pawn, checks Cancel puts it back, then picks Knight and expects 'Correct.'.
 
+**Q: How do you test something that should only happen once with two tabs open?**
+`apps/web/test/puzzles.test.ts` calls `recordAttempt` twice at the same time on the same puzzle against fake-indexeddb and checks that only one attempt is rated as first. It works because all the reads and writes are in one read-write transaction, which IndexedDB runs one at a time (D-059).
+
+**Q: How do you test tactic detection without fooling yourself?**
+With curated positive and negative positions (`packages/core/test/tactics-precision.test.ts`). Every engine line in the file is first checked as legal with chess.js. That check found several of my own test positions were illegal, which would have made the tests meaningless.
+
 ## Performance
 
 **Q: How do you keep the UI responsive during analysis?**
@@ -210,6 +225,12 @@ It asked the live engine for every position as the player stepped. Now, like Che
 
 **Q: Why parse PGN moves with a regex-based reader instead of chess.js on the Openings page?**
 The page reads every imported game. chess.js replays each move and checks legality, which is slow for hundreds of games. pgnSans in packages/core/src/opening.ts only strips headers, comments, variations, move numbers and the result. Chess.com's PGNs are already legal, so nothing is lost. Comments are removed first, so a clock like 0:00:59.9 isn't read as move 59.
+
+**Q: The puzzle page was slow with 2,000 games. How did you find and fix it?**
+A scale test (`apps/web/test/scale.test.ts`) timed every loader with 2,000 games and 10,000 mistakes. The queue took 5.5 s because it built a full puzzle (three chess.js replays) for every due mistake and then kept 300. Now it samples by weight first and builds only the picked ones, and `mateLength` is memoized: under 1 s (D-068).
+
+**Q: Do more Stockfish workers help on a 2-core, 4-thread laptop?**
+Measured with `apps/web/scripts/engine-bench.mjs`: 1 worker 10 positions/s, 2 about 15.5, 3 about 18.3. The third worker shares a physical core, so it adds less. The default is threads minus one, with a setting to change it (D-070).
 
 ## Deployment and DevOps
 
@@ -278,6 +299,9 @@ Every color is a CSS variable; `:root[data-theme='dark']` overrides them. theme.
 **Q: Accuracy fell from 89% to 81% and the app said 'no clear change'. Was it wrong?**
 Statistically no: ten games swing a lot, and the 2·SE test didn't call it. But it read as wrong. Now `describeChange` (packages/core/src/trends.ts) always shows the numbers and direction first, then the certainty in words (D-049).
 
+**Q: How do you show "time trouble causes blunders" honestly?**
+You don't claim it. The clock report (`packages/core/src/clock-report.ts`) shows errors per 100 of the player's own moves in each clock range, with sample sizes, split by time control, and says that hard positions also eat clock time. Counting only errors ("most blunders were under 10 s") has no denominator and misleads (D-066).
+
 ## Gamification
 
 **Q: How did you design the gamification data?**
@@ -322,7 +346,7 @@ A new IndexedDB version (Dexie version 5 added a table). An older tab still open
 **Q: If you started again, what would you change?**
 
 - **Multi-move puzzles from the start.** The MVP's puzzles were one move deep. Plan v2 added lines of up to 3 moves (D-027); designing the puzzle page as a state machine from day one would have made that change smaller.
-- **Stronger motif detection.** The detectors look one move ahead. Running a short engine line and checking what is actually won would label tactics more accurately.
+- **One baseline per puzzle step from the start.** The first multi-move puzzles compared every move with the first position's eval, which misjudged later moves (fixed in D-057).
 - **Sync full games, compressed.** Only mistakes and progress sync now, so on a new device deja vu needs a re-import. Storing PGNs compressed on the server would fix that at small cost.
 - **Engine settings per device.** Depth and worker count are fixed. Measuring the device for a few seconds first and picking depth from that would keep slow laptops under the time limit.
 - **E2E tests earlier.** The stale-server bug and the proxy rate-limit problem were both "between the parts" issues. Writing the end-to-end test at the start of Phase C would have found them sooner.

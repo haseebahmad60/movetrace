@@ -303,3 +303,29 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Opening explorer**: A tree of opening moves with how often each was played and how it scored. Lichess has one for all games; Movetrace's shows only yours.
 
 **Median**: The middle value after sorting. Unlike the average, one extreme value barely moves it.
+
+**Baseline (puzzle step)**: The win chance a move is compared with. In Movetrace each step of a puzzle has its own baseline: the engine's eval of that step's position (D-057).
+
+**Soft delete / archive**: Marking a row as gone (here `archived_at`) instead of deleting it, so its history and the rows that point at it stay.
+
+**Transaction**: A group of database writes that all happen or none do. In IndexedDB, read-write transactions on the same tables also run one at a time, which prevents races.
+
+**Race condition**: A bug where the result depends on which of two things happens first, like two tabs both deciding they made "the first attempt".
+
+**Generation counter**: A number that goes up every time the data changes. A cache keyed by it can never serve old results.
+
+**Denominator**: The "out of how many" in a rate. Errors per 100 moves needs the number of moves; without it a count can mislead.
+
+**Standard error**: How much an average would jump around by chance. A change bigger than twice the standard error is unlikely to be luck.
+
+**Fail closed**: When a security check is unsure, it says no. The opposite, fail open, says yes when unsure.
+
+**Sec-Fetch-Site**: A header the browser adds to every request saying whether it came from the same origin, the same site or another site. Pages can't fake it.
+
+**Code splitting / lazy loading**: Cutting the app's JavaScript into files that download only when needed, so the first page opens faster.
+
+**Hyper-threading**: Two threads on one physical CPU core. They share the core, so the second thread adds some speed, not double.
+
+**Service worker**: A script the browser keeps between visits that can answer requests from a cache. It is what lets a web app open without a connection.
+
+**Memoization**: Remembering the answer to a function call so the same question isn't worked out again.

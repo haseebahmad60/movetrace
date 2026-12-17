@@ -363,3 +363,87 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 - PGN moves are read with a small text parser (`pgnSans`) instead of chess.js, because the page reads every game.
   **Why:** The old page listed results per opening but did not say where things go wrong. The first-error move and the explorer show exactly where in the opening the player struggles.
   **Considered:** Comparing with the Lichess masters database (needs an outside API and network calls for every position; out of scope). Showing the move list of each game in the Games table (too long for a table; the review page has it).
+
+## D-057: Each puzzle step has its own baseline; one length rule
+
+**Chose:** A multi-move puzzle judges each of the player's moves against the engine's eval of _that_ step's position (after the opponent's reply), not against the first position. `stepBaseline` and `continueLine` in `packages/core/src/puzzles.ts` do this. `maxPuzzleMoves` in `puzzle-themes.ts` is the only length rule: a forced mate runs to the mate, 85%+ gets up to 5 moves, 70%+ gets 2, anything else 1. Generation, themes, difficulty, XP and achievements all read it. Each attempt saves how many moves the player actually completed (`moves`).
+**Why:** With one baseline from move 1, a good second move could be marked wrong when the reply changed the eval, and a bad one could pass. Before this, the web app also stopped mate puzzles early (it checked `ev.mate === null`, which was never true for a non-mate eval object), and XP and achievements used a different length rule than the puzzle page.
+**Considered:** Asking the engine for the best line once and requiring exactly that line (rejects good alternatives; the MVP says accept every move that keeps the result).
+
+## D-058: Puzzle rating on the player's own scale
+
+**Chose:** A new player's puzzle rating starts at the median of their last 50 game ratings (clamped 400 to 3000, RD 250), not 1500. Puzzle difficulty is estimated on the same scale: the player's rating in the game the mistake came from, plus or minus for length, quiet moves, sacrifices, subtle tactics, mate in one and plain captures. The UI calls it "estimated difficulty" and explains it in a tooltip. Ratings from before this change are kept when they already had 30+ games; younger ones are rebuilt from first attempts.
+**Why:** A 600-rated player started at 1500 and met puzzles estimated near 600, so every solve barely moved the rating and every miss crashed it. With both on one scale, the numbers mean something to the player.
+**Considered:** Lichess's crowd-calibrated puzzle ratings (we have one player per browser, so there is no crowd). Keeping 1500 and offsetting puzzles by +900 (hides the problem).
+
+## D-059: One transaction per puzzle attempt
+
+**Chose:** `recordAttempt` (apps/web/src/puzzles.ts) reads "is this the first attempt?", saves the attempt, the review schedule, the rating and the sync queue rows, and works out XP inside one Dexie read-write transaction.
+**Why:** Before, these were separate writes. A crash between them left an attempt without its schedule, and two tabs could both think they made the first attempt and rate it twice. IndexedDB runs read-write transactions on the same tables one after another, even across tabs, so one transaction fixes both.
+**Considered:** A lock with the Web Locks API (works, but a transaction is simpler and also gives all-or-nothing).
+
+## D-060: Reanalysis archives mistakes on the server instead of deleting them
+
+**Chose:** When a game is analyzed again in the browser, the sync sends `mistakesComplete: true` with its mistakes. The server marks every other active mistake of that game as archived (`mistakes.archived_at`, migration 0005) instead of deleting it. Archived mistakes and their schedules are hidden from `/sync/state` and the stats; their old attempts stay. New attempts on an archived puzzle are refused (`rejectedIds`) and dropped from the client queue.
+**Why:** A deeper analysis can find 2 mistakes where the old one found 4. Before, the server kept all 4 forever, so a new device got puzzles for mistakes that no longer exist. Deleting them would also delete their attempt history, which the brief forbids.
+**Considered:** Hard delete with cascade (loses history). Versioning every analysis (more tables than one user needs).
+
+## D-061: Deja vu cache by generation; a safer keys worker
+
+**Chose:** A generation counter goes up whenever games or mistakes change in any tab (`Dexie.on('storagemutated')`). The deja vu result is cached per generation, so it is rebuilt after an import, an analysis or a backup restore, and never served stale. The keys worker has a 30 s timeout per batch, error and bad-message handlers, one retry with a fresh worker, and a skipped batch is reported instead of being cached as empty.
+**Why:** The old cache only knew the number of games, so a reanalysis or a restored backup with the same count kept showing old patterns. A crashed worker left the page loading forever.
+**Considered:** Recomputing on every visit (slow with 2,000 games).
+
+## D-062: Strict, versioned backup files
+
+**Chose:** Backups are version 2. Version 1 files are migrated on import. Every row of every table is checked (shapes, ranges, ids that agree with each other, evals with exactly one of cp or mate, settings such as engineCores 1 to 16 and dailyGoal from the allowed list), duplicates and broken references are refused, and files over 200 MB are refused before reading. The whole import is one transaction. A game whose PGN changed drops its cached position keys and review analysis. Duplicate attempts are imported once. An imported daily goal is queued for sync.
+**Why:** A hand-edited or damaged file could put rows into the database that later crashed pages, or leave stale caches for a changed game.
+**Considered:** A schema library such as Zod in the web app (the API already uses Zod, but in the browser a plain checker keeps the bundle smaller and gives the exact messages we want).
+
+## D-063: CSRF check fails closed
+
+**Chose:** `originVerdict` in `apps/api/src/app.ts`: a request that changes state is refused when the browser says it is cross-site (`Sec-Fetch-Site: cross-site`), when its `Origin` is not on the allow list, or when it has no `Origin` and does not say it is same-origin.
+**Why:** The old check let requests without an `Origin` through. Modern browsers always send one or the other header on such requests, so refusing when both are missing blocks forged requests without breaking the app.
+**Considered:** CSRF tokens (more moving parts; SameSite cookies plus the origin check are enough here).
+
+## D-064: Game review recovers from engine crashes
+
+**Chose:** If a review engine crashes or hangs, it is replaced and the position is tried again (2 tries). Finished positions are kept, so a second attempt resumes where the first stopped. Cancel terminates every engine at once. The page shows how many engines were restarted.
+**Why:** One crashed worker used to fail the whole review and throw away minutes of work.
+**Considered:** Restarting the whole review (wastes the finished positions).
+
+## D-065: A tactic label needs the engine line as proof
+
+**Chose:** Hanging piece, fork and back-rank labels now need the engine line to show the tactic working: the forked piece is really captured later, the hanging piece is taken and the material stays won, the back-rank line ends in mate on the back rank. Without a line, "hanging piece" is used only for an undefended piece. Explanations keep engine facts ("Stockfish's reply takes the knight") apart from our reading of them ("Pattern: a fork"), under a separate heading.
+**Why:** The old checks looked at one position. They called defended pieces hanging and called double attacks forks even when the line never won anything. A curated test file (`tactics-precision.test.ts`) holds real positive and negative positions.
+**Considered:** A full static exchange evaluation (more code, and the engine line already tells us what happens).
+
+## D-066: Clock report
+
+**Chose:** A page (`#/clock`, linked from Progress and Mistakes) with errors per 100 of the player's own moves in four clock ranges (under 10 s, 10 to 30, 30 to 60, over 60), split by time control. Moves come from the `[%clk]` comments of analyzed games. Phase is shown as counts only, because only error moves have a known phase. Every rate shows its counts and is marked "small sample" under 100 moves or 5 errors. The page says plainly that low time and errors appearing together does not prove one causes the other. New filters `clock` and `timeClass` link each cell to its mistakes and puzzles.
+**Why:** "40% of my blunders were under 10 seconds" means nothing without the number of moves made under 10 seconds. Rates with real denominators are the honest version.
+**Considered:** Per-game rates (games mix all clock ranges, so the denominator is wrong). Replaying every game to get the phase of every move (slow for 2,000 games, for a small gain).
+
+## D-067: "Are old weaknesses coming back?"
+
+**Chose:** A card on Progress compares the last 20 analyzed games with the 20 before them, per tactic, using the same two-standard-error rule as the trends (D-042). It shows the direction, the sample sizes, how many puzzle attempts at that tactic were made before the recent games, and positions or pawn structures where a recent error repeats an earlier one. No XP. The card says that a change is not proof that practice worked.
+**Why:** The brief asked for this after each new analysis, without claiming training caused the change.
+**Considered:** Before/after each practice session (too few games between sessions to say anything).
+
+## D-068: Pages load on demand; long lists in pages
+
+**Chose:** Every page but the Overview is loaded with `React.lazy` on first visit. The main bundle went from 578 kB to 440 kB (182 to 141 kB gzipped). The Games and Mistakes lists show 300 rows and a "show more" button. The puzzle queue samples on weight first and builds only the picked puzzles, and `mateLength` remembers answers. With 2,000 games and 10,000 mistakes (`apps/web/test/scale.test.ts`) the queue went from about 5.5 s to under 1 s in Node.
+**Why:** A player with thousands of games waited seconds for the Puzzles page, and the Games list silently stopped at 300.
+**Considered:** A virtualized list library (another dependency; paging is enough at this size).
+
+## D-069: No service worker yet; the offline copy is honest
+
+**Chose:** No service worker. The Settings copy no longer says "the app works offline". It now says that data is saved in the browser first, so a dropped connection loses nothing, and that the page itself needs a connection to open.
+**Why:** A service worker that caches the app must also keep the COOP/COEP headers that Stockfish's threads depend on, and must update cleanly on every deploy. A broken one can keep users on an old version. Doing it right is a feature of its own; promising offline use without it was not true.
+**Considered:** vite-plugin-pwa (a new dependency, and the header and update questions remain).
+
+## D-070: Engine count benchmark
+
+**Chose:** `apps/web/scripts/engine-bench.mjs` runs the real Stockfish files in a headless browser on the same 240 positions with 1, 2 and 3 workers at depth 14. On Haseeb's laptop (Intel i5-7300U, 2 cores, 4 threads) two runs gave: 1 worker 10.0 to 10.2 positions/s, 2 workers 15.4 to 15.6, 3 workers 18.1 to 18.4. The default stays "logical cores minus one" (3 here) and the user can still change it in Settings.
+**Why:** The brief asked whether 3 workers help on a dual-core laptop. They do (about 1.8 times one worker), but less than linearly, because two of the four threads share physical cores. Going above 3 would leave no thread for the page.
+**Considered:** Defaulting to physical cores (2 here: 15% slower in this test).

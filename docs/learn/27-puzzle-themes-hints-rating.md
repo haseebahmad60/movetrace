@@ -8,7 +8,7 @@ Haseeb asked for better puzzles: more themes, longer puzzles, a hint that shows 
 - **Longer puzzles.** A forced mate runs all the way to the mate. A crushing position goes on for up to 5 moves, but stops as soon as you are 6 pawns ahead with no mate coming, because the rest is easy.
 - **Hint**: rings the piece to move.
 - **One retry**: the first wrong move puts the piece back with "Try again: one more chance". The second wrong move fails the puzzle and shows the solution with an arrow and its name ("The solution was Nf5").
-- **Puzzle rating**: starts at 1500 with a question mark while it is provisional. It changes after each new puzzle and is shown at the top of the page.
+- **Puzzle rating**: starts from your usual game rating (it started at 1500 before D-058, see note 29) with a question mark while it is provisional. It changes after each new puzzle and is shown at the top of the page.
 
 ## How it works, step by step
 
@@ -25,7 +25,7 @@ Haseeb asked for better puzzles: more themes, longer puzzles, a hint that shows 
 
 Each player has three numbers: the rating, the **rating deviation** (RD: how unsure we are) and the **volatility** (how jumpy the rating is). A new player has RD 350, so the first puzzles move the rating a lot. Every result shrinks RD, so later puzzles move it less. The expected score against a puzzle comes from the rating gap, and the change is (actual score minus expected score) times a factor that grows with RD. The volatility step is the one hard part; the code follows Glickman's paper line by line.
 
-Why 1500 and not 1000: Glicko-2 is built around 1500 as the middle, Lichess uses it, and with RD 350 a wrong start fixes itself in about 15 puzzles. Starting at 1000 would only make the first puzzles feel "too hard" for the rating.
+Why the start changed (D-058): the first version started everyone at 1500, like Lichess. But our puzzle difficulties are on the player's own game-rating scale, so a 600-rated player started 900 points above their puzzles. Now the start is the median of your last 50 game ratings, with RD 250. Learn note 29 has the details.
 
 Why only first attempts count: after you have seen the answer, a repeat solve says little about your strength. Lichess does the same.
 
