@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import type { Game } from '@movetrace/core';
 import { db } from '../src/db';
 import type { WorkerLike } from '../src/engine/engine';
-import { analyzeForReview } from '../src/engine/review';
+import { analyzeForReview, forgetUnfinishedReviews } from '../src/engine/review';
 
 /**
  * A pretend Stockfish in MultiPV 2 mode: for any position it answers with the first two
@@ -13,7 +13,15 @@ class MultiPvWorker implements WorkerLike {
   onmessage: ((e: MessageEvent) => void) | null = null;
   onerror: ((e: ErrorEvent) => void) | null = null;
   sent: string[] = [];
+  terminated = false;
+  searches = 0;
   private fen = '';
+
+  /** 'crash' or 'hang' on search number `breakOn` (1-based); 'ok' never breaks. */
+  constructor(
+    private readonly mode: 'ok' | 'crash' | 'hang' = 'ok',
+    private readonly breakOn = 1,
+  ) {}
 
   private send(data: string) {
     setTimeout(() => this.onmessage?.({ data } as MessageEvent), 1);
@@ -25,6 +33,15 @@ class MultiPvWorker implements WorkerLike {
     else if (cmd === 'isready') this.send('readyok');
     else if (cmd.startsWith('position fen ')) this.fen = cmd.slice('position fen '.length);
     else if (cmd.startsWith('go')) {
+      this.searches++;
+      if (this.mode !== 'ok' && this.searches >= this.breakOn) {
+        if (this.mode === 'crash')
+          setTimeout(
+            () => this.onerror?.({ message: 'RuntimeError: unreachable' } as ErrorEvent),
+            1,
+          );
+        return;
+      }
       const moves = new Chess(this.fen).moves({ verbose: true }).map((m) => m.lan);
       if (!moves.length) {
         this.send('info depth 0 score mate 0');
@@ -37,7 +54,22 @@ class MultiPvWorker implements WorkerLike {
     }
   }
 
-  terminate() {}
+  terminate() {
+    this.terminated = true;
+  }
+}
+
+/** Hands out workers in the given modes, then healthy ones. */
+function factory(...plan: ConstructorParameters<typeof MultiPvWorker>[]) {
+  const made: MultiPvWorker[] = [];
+  return {
+    made,
+    createWorker: () => {
+      const w = new MultiPvWorker(...(plan[made.length] ?? []));
+      made.push(w);
+      return w;
+    },
+  };
 }
 
 const GAME: Game = {
@@ -60,6 +92,7 @@ const GAME: Game = {
 
 describe('analyzeForReview', () => {
   beforeEach(async () => {
+    forgetUnfinishedReviews();
     await db.delete();
     await db.open();
   });
@@ -81,5 +114,67 @@ describe('analyzeForReview', () => {
     expect(r.positions.every((p) => p.second && p.second.uci !== p.bestUci)).toBe(true);
     expect(progress.at(-1)).toBe(4);
     expect((await db.gameReviews.get(GAME.id))?.positions).toHaveLength(4);
+  });
+
+  describe('recovery (D-064)', () => {
+    it('replaces a crashed worker, retries its position and finishes', async () => {
+      const f = factory(['crash', 2]);
+      const restarts: number[] = [];
+      const r = await analyzeForReview(GAME, (p) => restarts.push(p.restarts), {
+        engines: 1,
+        createWorker: f.createWorker,
+      });
+      expect(r.positions).toHaveLength(4);
+      expect(r.positions.every((p) => p !== undefined)).toBe(true);
+      expect(f.made).toHaveLength(2);
+      expect(f.made[0]!.terminated).toBe(true);
+      expect(restarts.at(-1)).toBe(1);
+    });
+
+    it('replaces a hung worker after the timeout', async () => {
+      const f = factory(['hang', 1]);
+      const r = await analyzeForReview(GAME, () => {}, {
+        engines: 1,
+        createWorker: f.createWorker,
+        moveTimeoutMs: 50,
+      });
+      expect(r.positions).toHaveLength(4);
+      expect(f.made).toHaveLength(2);
+    });
+
+    it('keeps finished positions when a position keeps failing, and resumes from there', async () => {
+      // Works for two positions, then every worker crashes on its first search.
+      const f = factory(['crash', 3], ['crash', 1], ['crash', 1]);
+      await expect(
+        analyzeForReview(GAME, () => {}, { engines: 1, createWorker: f.createWorker }),
+      ).rejects.toThrow(/crashed/);
+      expect(await db.gameReviews.get(GAME.id)).toBeUndefined();
+
+      // Try again: only the two missing positions are analyzed.
+      const retry = factory();
+      const progress: number[] = [];
+      const r = await analyzeForReview(GAME, (p) => progress.push(p.done), {
+        engines: 1,
+        createWorker: retry.createWorker,
+      });
+      expect(progress[0]).toBe(2);
+      expect(retry.made[0]!.searches).toBe(2);
+      expect(r.positions.every((p) => p !== undefined)).toBe(true);
+    });
+
+    it('stops every worker at once when the review is cancelled', async () => {
+      const f = factory(['hang', 1], ['hang', 1]);
+      const controller = new AbortController();
+      const run = analyzeForReview(GAME, () => {}, {
+        engines: 2,
+        createWorker: f.createWorker,
+        signal: controller.signal,
+      });
+      await new Promise((r) => setTimeout(r, 20));
+      controller.abort();
+      await expect(run).rejects.toThrow(/Stopped/);
+      expect(f.made).toHaveLength(2);
+      expect(f.made.every((w) => w.terminated)).toBe(true);
+    });
   });
 });

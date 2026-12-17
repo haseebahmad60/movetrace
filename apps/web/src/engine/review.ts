@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { pliesFromPgn, type Game, type ReviewPosition } from '@movetrace/core';
 import { db, type GameReviewAnalysis } from '../db';
 import { DEFAULT_DEPTH } from './analyze';
-import { Engine, type WorkerFactory } from './engine';
+import { Engine, EngineError, type WorkerFactory } from './engine';
 import { engineCores } from './run';
 
 /**
@@ -19,55 +19,118 @@ export const REVIEW_DEPTH = DEFAULT_DEPTH;
 export interface ReviewProgress {
   done: number;
   total: number;
+  /** How many times an engine crashed or hung and was replaced (D-064). */
+  restarts: number;
 }
 
+/** Each position is tried this many times, each time on a fresh engine after a failure. */
+export const REVIEW_TRIES = 2;
+
+/**
+ * Positions already analyzed for a game whose review did not finish, kept for this page
+ * session. "Try again" then only analyzes what is missing (D-064).
+ */
+const unfinished = new Map<string, { depth: number; positions: (ReviewPosition | undefined)[] }>();
+
+/**
+ * Analyzes every position of a game for the review, several engines sharing the work.
+ *
+ * Recovery (D-064), like the main analysis pool (D-039):
+ * - An engine that crashes or hangs on a position is replaced by a new one, and that
+ *   position is tried again. A position that fails REVIEW_TRIES times stops the review.
+ * - An engine that can't start at all (no WebAssembly) stops the review at once.
+ * - Finished positions are never thrown away: if the review stops, they are kept, and
+ *   the next try starts from where it stopped.
+ * - Cancelling (leaving the page) terminates every worker at once, mid-search too.
+ */
 export async function analyzeForReview(
   game: Game,
   onProgress: (p: ReviewProgress) => void,
-  opts: { engines?: number; createWorker?: WorkerFactory; signal?: AbortSignal } = {},
+  opts: {
+    engines?: number;
+    createWorker?: WorkerFactory;
+    signal?: AbortSignal;
+    moveTimeoutMs?: number;
+  } = {},
 ): Promise<GameReviewAnalysis> {
   const plies = pliesFromPgn(game.pgn);
   const fens = plies.length ? [...plies.map((p) => p.fenBefore), plies.at(-1)!.fenAfter] : [];
-  const positions: ReviewPosition[] = new Array(fens.length);
-  const count = Math.max(1, Math.min(opts.engines ?? (await engineCores()), fens.length));
-  const engines = Array.from(
-    { length: count },
-    () => new Engine({ multiPv: 2, createWorker: opts.createWorker }),
-  );
+  const kept = unfinished.get(game.id);
+  const positions: (ReviewPosition | undefined)[] =
+    kept && kept.depth === REVIEW_DEPTH && kept.positions.length === fens.length
+      ? kept.positions
+      : new Array(fens.length);
+  unfinished.set(game.id, { depth: REVIEW_DEPTH, positions });
+  const todo = fens.map((_, i) => i).filter((i) => !positions[i]);
+  const count = Math.max(1, Math.min(opts.engines ?? (await engineCores()), todo.length || 1));
+  const make = () =>
+    new Engine({
+      multiPv: 2,
+      createWorker: opts.createWorker,
+      ...(opts.moveTimeoutMs ? { moveTimeoutMs: opts.moveTimeoutMs } : {}),
+    });
+  const engines = Array.from({ length: count }, make);
+  const aborted = () => new DOMException('Stopped', 'AbortError');
+  // Leaving the page stops every engine now, not after its current position.
+  const stopAll = () => engines.forEach((e) => e.terminate());
+  opts.signal?.addEventListener('abort', stopAll);
+
   let next = 0;
-  let done = 0;
-  onProgress({ done, total: fens.length });
+  let done = fens.length - todo.length;
+  let restarts = 0;
+  const report = () => onProgress({ done, total: fens.length, restarts });
+  report();
 
   try {
     await Promise.all(
-      engines.map(async (engine) => {
-        while (next < fens.length) {
-          if (opts.signal?.aborted) throw new DOMException('Stopped', 'AbortError');
-          const i = next++;
-          const r = await engine.analyze(fens[i]!, REVIEW_DEPTH);
-          positions[i] = {
-            eval: r.eval,
-            bestUci: r.bestUci,
-            pv: r.pv,
-            second: r.second ?? null,
-          };
+      engines.map(async (_, slot) => {
+        while (next < todo.length) {
+          if (opts.signal?.aborted) throw aborted();
+          const i = todo[next++]!;
+          for (let attempt = 1; ; attempt++) {
+            try {
+              const r = await engines[slot]!.analyze(fens[i]!, REVIEW_DEPTH);
+              positions[i] = {
+                eval: r.eval,
+                bestUci: r.bestUci,
+                pv: r.pv,
+                second: r.second ?? null,
+              };
+              break;
+            } catch (err) {
+              if (opts.signal?.aborted) throw aborted();
+              const recoverable = err instanceof EngineError && err.recoverable;
+              if (!recoverable || attempt >= REVIEW_TRIES) throw err;
+              engines[slot]!.terminate();
+              engines[slot] = make();
+              restarts++;
+              report();
+            }
+          }
           done++;
-          onProgress({ done, total: fens.length });
+          report();
         }
       }),
     );
   } finally {
+    opts.signal?.removeEventListener('abort', stopAll);
     for (const e of engines) e.terminate();
   }
 
   const result: GameReviewAnalysis = {
     gameId: game.id,
     depth: REVIEW_DEPTH,
-    positions,
+    positions: positions as ReviewPosition[],
     createdAt: Date.now(),
   };
   await db.gameReviews.put(result);
+  unfinished.delete(game.id);
   return result;
+}
+
+/** For tests: forget unfinished reviews. */
+export function forgetUnfinishedReviews() {
+  unfinished.clear();
 }
 
 export type ReviewState =

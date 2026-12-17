@@ -108,14 +108,19 @@ function ReviewLoader({
     return (
       <section>
         <h1>Game review</h1>
-        <p className="error">Stockfish stopped before the review was done: {state.message}</p>
+        <p className="error" role="alert">
+          Stockfish stopped before the review was done: {state.message}
+        </p>
+        <p className="muted">
+          The positions already analyzed are kept. Trying again only analyzes the rest.
+        </p>
         <button type="button" onClick={onRetry}>
           Try again
         </button>
       </section>
     );
   if (state.status === 'analyzing') {
-    const { done, total } = state.progress;
+    const { done, total, restarts } = state.progress;
     return (
       <section className="review-loading" data-testid="review-progress">
         <h1>Game review</h1>
@@ -127,6 +132,12 @@ function ReviewLoader({
             it can tell great moves from good ones. This happens once; next time the review opens at
             once.
           </p>
+          {restarts > 0 && (
+            <p className="muted small" role="status" data-testid="review-restarts">
+              An engine stopped answering and was restarted
+              {restarts > 1 ? ` (${restarts} times)` : ''}. The review goes on.
+            </p>
+          )}
         </div>
       </section>
     );
