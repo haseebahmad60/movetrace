@@ -2,6 +2,12 @@ import { winPercent, forColor, toCentipawns, type Eval } from './eval';
 import { MISTAKE_DROP, moverOf, type MistakeKind } from './classify';
 import type { Mistake } from './mistakes';
 import type { Rng } from './random';
+import {
+  estimatePuzzleRating,
+  maxPuzzleMoves,
+  puzzleThemes,
+  type PuzzleTheme,
+} from './puzzle-themes';
 
 /** A puzzle is a mistake seen from the other side: find the move you should have played. */
 export interface Puzzle {
@@ -20,6 +26,10 @@ export interface Puzzle {
   moves: number;
   /** True when the mistake happened in a position or structure the player keeps reaching. */
   dejaVu: boolean;
+  /** What the puzzle is about: tactics, mate in N, phase, length (D-055). */
+  themes: PuzzleTheme[];
+  /** Estimated difficulty, on the same scale as the player's puzzle rating (D-055). */
+  rating: number;
 }
 
 /**
@@ -50,7 +60,8 @@ export function markDejaVu<T extends Pick<Puzzle, 'id' | 'weight' | 'dejaVu'>>(
   );
 }
 
-export function puzzleFromMistake(m: Mistake): Puzzle {
+export function puzzleFromMistake(m: Mistake, gameRating: number | null = null): Puzzle {
+  const themes = puzzleThemes(m);
   return {
     id: `${m.gameId}:${m.ply}`,
     gameId: m.gameId,
@@ -60,8 +71,10 @@ export function puzzleFromMistake(m: Mistake): Puzzle {
     kind: m.kind,
     weight: m.drop,
     bestWin: m.winBefore,
-    moves: puzzleLength(m.winBefore),
+    moves: maxPuzzleMoves(m),
     dejaVu: false,
+    themes,
+    rating: estimatePuzzleRating(m, themes, gameRating),
   };
 }
 

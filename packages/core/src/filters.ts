@@ -1,4 +1,5 @@
 import type { MistakeKind } from './classify';
+import { isPuzzleTheme, puzzleThemes, THEME_LABEL, type PuzzleTheme } from './puzzle-themes';
 import type { Mistake } from './mistakes';
 import { MOTIF_LABEL, MOTIFS, type Motif } from './motifs';
 import type { Phase } from './phase';
@@ -30,6 +31,8 @@ export interface MistakeFilter {
   recent?: number;
   /** Only mistakes in positions or pawn structures the player keeps reaching. */
   dejaVu?: boolean;
+  /** A puzzle theme, like mate in 2 or quiet move (D-055). */
+  theme?: PuzzleTheme;
 }
 
 /** Facts about a mistake that live outside it (its game's opening, its deja vu keys). */
@@ -53,6 +56,7 @@ export function matchesFilter(m: Mistake, f: MistakeFilter, ctx: FilterContext =
   if (f.pattern && ctx.patternKeyOf?.(m, f.pattern.kind) !== f.pattern.key) return false;
   if (f.recent && !ctx.recentGameIds?.has(m.gameId)) return false;
   if (f.dejaVu && !ctx.isDejaVu?.(m)) return false;
+  if (f.theme && !puzzleThemes(m).includes(f.theme)) return false;
   return true;
 }
 
@@ -79,6 +83,7 @@ export function filterToParams(f: MistakeFilter): Record<string, string> {
   }
   if (f.recent) out.recent = String(f.recent);
   if (f.dejaVu) out.dejavu = '1';
+  if (f.theme) out.theme = f.theme;
   return out;
 }
 
@@ -105,6 +110,8 @@ export function filterFromParams(p: { get(name: string): string | null }): Mista
   const recent = Number(p.get('recent'));
   if (Number.isInteger(recent) && recent > 0 && recent <= 1000) f.recent = recent;
   if (p.get('dejavu') === '1') f.dejaVu = true;
+  const theme = p.get('theme');
+  if (theme && isPuzzleTheme(theme)) f.theme = theme;
   return f;
 }
 
@@ -120,6 +127,7 @@ export function describeFilter(f: MistakeFilter): string {
   if (f.motif) parts.push(MOTIF_LABEL[f.motif].toLowerCase());
   if (f.timePressure) parts.push('time-pressure');
   if (f.dejaVu) parts.push('deja vu');
+  if (f.theme) parts.push(THEME_LABEL[f.theme].toLowerCase());
   let noun = f.kind ? KIND_WORDS[f.kind] : f.serious ? 'blunders and missed wins' : 'mistakes';
   if (f.pattern)
     noun = `${noun} from one deja vu ${f.pattern.kind === 'positions' ? 'position' : 'pawn structure'}`;
