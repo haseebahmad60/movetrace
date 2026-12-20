@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { BUY_ME_A_COFFEE_URL } from '../apps/web/src/links';
 
 // Quick checks that need no games: every page opens, and the support link is there.
 test('every page opens with an empty database', async ({ page }) => {
@@ -28,11 +29,20 @@ test('every page opens with an empty database', async ({ page }) => {
   await expect(main.getByText('No analyzed games with clock times yet.')).toBeVisible();
 });
 
-test('the Buy me a coffee link is in the footer and on the Settings page', async ({ page }) => {
+// The link shows only once there is a real page to send people to (D-077).
+test('the Buy me a coffee link is in the footer and on Settings, once it has a page', async ({
+  page,
+}) => {
   await page.goto('/');
-  await expect(page.getByRole('contentinfo').getByRole('link', { name: /coffee/i })).toBeVisible();
+  const footer = page.getByRole('contentinfo').getByRole('link', { name: /coffee/i });
+  const settings = page.getByRole('main').getByRole('link', { name: /coffee/i });
+  if (!BUY_ME_A_COFFEE_URL) {
+    await expect(footer).toHaveCount(0);
+    return;
+  }
+  await expect(footer).toHaveAttribute('href', BUY_ME_A_COFFEE_URL);
   await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();
-  await expect(page.getByRole('main').getByRole('link', { name: /coffee/i })).toBeVisible();
+  await expect(settings).toHaveAttribute('href', BUY_ME_A_COFFEE_URL);
 });
 
 test('a wrong password is refused', async ({ page }) => {

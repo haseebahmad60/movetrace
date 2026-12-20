@@ -355,14 +355,18 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
         </div>
       </div>
 
-      <h2>Support</h2>
-      <p>
-        Movetrace is free and open source. If it helps your chess, you can{' '}
-        <a href={BUY_ME_A_COFFEE_URL} target="_blank" rel="noreferrer">
-          buy me a coffee
-        </a>
-        .
-      </p>
+      {BUY_ME_A_COFFEE_URL && (
+        <>
+          <h2>Support</h2>
+          <p>
+            Movetrace is free and open source. If it helps your chess, you can{' '}
+            <a href={BUY_ME_A_COFFEE_URL} target="_blank" rel="noreferrer">
+              buy me a coffee
+            </a>
+            .
+          </p>
+        </>
+      )}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { defaultPoolSize } from '../engine/analyze';
-import { minutesLeft, startAnalysis, useAnalysisRun } from '../engine/run';
+import { measuredSecondsPerGame, minutesLeft, startAnalysis, useAnalysisRun } from '../engine/run';
 import { go } from '../nav';
 import type { Overview } from '../stats';
 
@@ -7,9 +7,24 @@ import type { Overview } from '../stats';
 const SECONDS_PER_GAME = 23;
 /** Analyze at most this many games per click, newest first, so the first results come fast. */
 export const BATCH = 50;
+/**
+ * The first run is short: the newest 10 games, so the first puzzles show up within a
+ * minute or two. Later runs take BATCH at a time.
+ */
+export const FIRST_BATCH = 10;
 
+/** How many games the next run should take: FIRST_BATCH until some game is analyzed. */
+export function nextBatch(analyzed: number): number {
+  return analyzed ? BATCH : FIRST_BATCH;
+}
+
+/**
+ * Minutes for this many games. It uses the speed measured on this computer in the last
+ * run (see measuredSecondsPerGame), and the benchmark guess only before any run.
+ */
 export function estimateMinutes(games: number): number {
-  return Math.max(1, Math.round((games * SECONDS_PER_GAME) / defaultPoolSize() / 60));
+  const perGame = measuredSecondsPerGame() ?? SECONDS_PER_GAME / defaultPoolSize();
+  return Math.max(1, Math.round((games * perGame) / 60));
 }
 
 /**
@@ -53,7 +68,7 @@ export function NextStep({ o }: { o: Overview }) {
     );
 
   if (o.pending.length) {
-    const batch = o.pending.slice(0, BATCH);
+    const batch = o.pending.slice(0, nextBatch(o.games - o.pending.length));
     return (
       <div className="card next-step" data-testid="next-step">
         <strong>

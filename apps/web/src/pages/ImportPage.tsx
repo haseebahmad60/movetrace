@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type FormEvent } from 'react';
 import { HttpError, type TimeClass } from '@movetrace/core';
-import { estimateMinutes } from '../components/NextStep';
+import { estimateMinutes, nextBatch } from '../components/NextStep';
 import { db } from '../db';
 import { startAnalysis } from '../engine/run';
 import { importAccount } from '../importer';
@@ -35,6 +35,8 @@ export function ImportPage() {
     const games = await db.games.orderBy('playedAt').reverse().toArray();
     return games.filter((g) => !analyzed.has(g.id));
   }, []);
+  const analyzedCount = useLiveQuery(() => db.analyses.count(), []) ?? 0;
+  const batch = pending ? Math.min(nextBatch(analyzedCount), pending.length) : 0;
 
   const problem = !classes.length
     ? 'Pick at least one time control.'
@@ -122,21 +124,24 @@ export function ImportPage() {
           {pending.length ? (
             <>
               <strong>
-                Next: analyze {pending.length > 50 ? 'your newest 50' : 'your'}{' '}
-                {Math.min(50, pending.length) === 1 ? 'game' : 'games'}.
+                Next: analyze {pending.length > batch ? `your newest ${batch}` : 'your'}{' '}
+                {batch === 1 ? 'game' : 'games'}.
               </strong>
               <p className="muted">
                 {done.added
                   ? `Your games are saved in this browser and listed on the Games page.`
                   : 'No new games this time, but some earlier ones are not analyzed yet.'}{' '}
                 Analysis finds your blunders and mistakes and turns them into puzzles. About{' '}
-                {estimateMinutes(Math.min(50, pending.length))} min.
+                {estimateMinutes(batch)} min
+                {pending.length > batch
+                  ? ', so your first puzzles are ready soon. The rest can follow from the Games page.'
+                  : '.'}
               </p>
               <div className="row">
                 <button
                   type="button"
                   onClick={() => {
-                    startAnalysis(pending.slice(0, 50));
+                    startAnalysis(pending.slice(0, batch));
                     go('games');
                   }}
                 >

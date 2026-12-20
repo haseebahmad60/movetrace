@@ -1,10 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
-import { BATCH, estimateMinutes } from '../components/NextStep';
+import { estimateMinutes, nextBatch } from '../components/NextStep';
 import { StatTiles } from '../components/StatTiles';
 import { DEFAULT_DEPTH, defaultPoolSize } from '../engine/analyze';
 import { ENGINE_NAME } from '../engine/engine';
-import { minutesLeft, startAnalysis, stopAnalysis, useAnalysisRun } from '../engine/run';
+import {
+  engineCores,
+  minutesLeft,
+  startAnalysis,
+  stopAnalysis,
+  useAnalysisRun,
+} from '../engine/run';
 import { go, hrefFor } from '../nav';
 import { loadOverview } from '../stats';
 
@@ -25,7 +31,10 @@ function accuracyClass(a: number): string {
 export function GamesPage() {
   const o = useLiveQuery(() => loadOverview(), []);
   const run = useAnalysisRun();
-  const [limit, setLimit] = useState(BATCH);
+  // The number the run will really use: the Settings choice, else one per spare core.
+  const engines = useLiveQuery(engineCores, []) ?? defaultPoolSize();
+  /** Null until the player changes it: then the default batch (10 first, then 50). */
+  const [chosen, setChosen] = useState<number | null>(null);
   // Long lists render in pages of 300 rows, so 2,000+ games stay quick to show.
   const [shown, setShown] = useState(PAGE_ROWS);
 
@@ -51,6 +60,7 @@ export function GamesPage() {
 
   const p = run.progress;
   const left = p ? minutesLeft(p) : null;
+  const limit = chosen ?? nextBatch(o.games - o.pending.length);
   const batch = Math.min(limit, o.pending.length);
 
   return (
@@ -67,8 +77,9 @@ export function GamesPage() {
                 analysis.
               </strong>{' '}
               <span className="muted">
-                Stockfish runs in {defaultPoolSize()} background workers on your computer (depth{' '}
-                {DEFAULT_DEPTH}). Keep this tab open; you can use other pages meanwhile.
+                Stockfish runs in {engines} background {engines === 1 ? 'worker' : 'workers'} on
+                your computer (depth {DEFAULT_DEPTH}). Keep this tab open; you can use other pages
+                meanwhile.
               </span>
             </p>
             <div className="row">
@@ -80,7 +91,7 @@ export function GamesPage() {
                   max={o.pending.length || 1}
                   value={limit}
                   disabled={run.running}
-                  onChange={(e) => setLimit(Math.max(1, Number(e.target.value)))}
+                  onChange={(e) => setChosen(Math.max(1, Number(e.target.value)))}
                 />
               </label>
               {run.running ? (

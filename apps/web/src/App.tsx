@@ -248,9 +248,11 @@ export function App() {
         <span>
           Movetrace is open source under GPL-3. <a href="/privacy.html">Privacy</a>
         </span>
-        <a href={BUY_ME_A_COFFEE_URL} target="_blank" rel="noreferrer">
-          Buy me a coffee
-        </a>
+        {BUY_ME_A_COFFEE_URL && (
+          <a href={BUY_ME_A_COFFEE_URL} target="_blank" rel="noreferrer">
+            Buy me a coffee
+          </a>
+        )}
       </footer>
     </div>
   );

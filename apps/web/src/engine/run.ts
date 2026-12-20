@@ -35,6 +35,8 @@ export interface RunState {
 }
 
 let state: RunState = { running: false, progress: null };
+/** Engines in the current run: the time left is measured per game across all of them. */
+let runEngines = 1;
 let abort: AbortController | null = null;
 const listeners = new Set<() => void>();
 
@@ -59,13 +61,18 @@ export function startAnalysis(games: Game[]) {
   });
   const signal = abort.signal;
   void engineCores()
-    .then((poolSize) =>
-      analyzeGames(games, {
+    .then((poolSize) => {
+      runEngines = poolSize;
+      return analyzeGames(games, {
         poolSize,
         signal,
-        onProgress: (p) => set({ running: true, progress: p }),
-      }),
-    )
+        onProgress: (p) => {
+          set({ running: true, progress: p });
+          const perGame = secondsPerGame(p, poolSize);
+          if (perGame !== null) saveSpeed(perGame);
+        },
+      });
+    })
     .catch((err: unknown) => {
       // analyzeGames reports per-game failures itself; this is for anything unexpected.
       console.error('Analysis run failed', err);
@@ -77,10 +84,42 @@ export function stopAnalysis() {
   abort?.abort();
 }
 
-/** Rough minutes left, from the average time per finished game. Null until one is done. */
-export function minutesLeft(p: AnalysisProgress): number | null {
+/**
+ * Seconds of wall-clock time per game in this run, measured from the first finished game.
+ * The engines start together, so when the first game is done every engine is about one
+ * game in: until all of them have finished one, elapsed time counts for `engines` games.
+ */
+export function secondsPerGame(p: AnalysisProgress, engines: number): number | null {
   if (!p.done) return null;
-  return Math.ceil(((p.elapsedMs / p.done) * (p.total - p.done)) / 60_000);
+  return p.elapsedMs / 1000 / Math.max(p.done, Math.min(engines, p.total));
+}
+
+/** Minutes left, from the measured speed. Null until the first game is done. */
+export function minutesLeft(p: AnalysisProgress): number | null {
+  const perGame = secondsPerGame(p, runEngines);
+  if (perGame === null) return null;
+  return Math.max(1, Math.ceil((perGame * (p.total - p.done)) / 60));
+}
+
+const SPEED_KEY = 'movetrace:secondsPerGame';
+
+/** Remembers this computer's speed, so the next estimate starts from it. */
+function saveSpeed(perGame: number) {
+  try {
+    localStorage.setItem(SPEED_KEY, String(Math.round(perGame * 10) / 10));
+  } catch {
+    // Private mode or storage full: the estimate falls back to the benchmark.
+  }
+}
+
+/** Seconds per game measured in the last run on this computer, or null before any run. */
+export function measuredSecondsPerGame(): number | null {
+  try {
+    const v = Number(localStorage.getItem(SPEED_KEY));
+    return Number.isFinite(v) && v > 0 ? v : null;
+  } catch {
+    return null;
+  }
 }
 
 export function useAnalysisRun(): RunState {

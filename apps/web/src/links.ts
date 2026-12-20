@@ -1,2 +1,5 @@
-// Placeholder until Haseeb shares his page. See docs/progress.md, open asks.
-export const BUY_ME_A_COFFEE_URL = 'https://www.buymeacoffee.com/';
+/**
+ * Haseeb's Buy me a coffee page. Empty until he makes one: the link stays hidden rather
+ * than sending people to the Buy me a coffee home page (D-077).
+ */
+export const BUY_ME_A_COFFEE_URL = '';

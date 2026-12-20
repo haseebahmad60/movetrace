@@ -186,8 +186,17 @@ button:disabled {
   color: var(--text);
 }
 
+/* Hover only underlines, so a hovered (or, on a phone, last-tapped) item never looks like
+   a second selected page. The current page alone gets the box. */
 .nav-link:hover:not(:disabled) {
-  background: var(--border);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.nav-link.active:hover:not(:disabled) {
+  background: var(--surface);
+  text-decoration: none;
 }
 
 .nav-link.active {
