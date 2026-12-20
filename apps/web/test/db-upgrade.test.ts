@@ -43,3 +43,41 @@ describe('database upgrade to version 6 (D-072)', () => {
     expect((await db.mistakes.get('chesscom:9:3'))?.clockSeconds).toBe(12);
   });
 });
+
+describe('database upgrade to version 8 (D-079)', () => {
+  it('adds line tactics to stored mistakes and queues their games for sync', async () => {
+    db.close();
+    await Dexie.delete('movetrace');
+    const old = new Dexie('movetrace');
+    old.version(7).stores(V5);
+    await old.open();
+    await old.table('games').put({ id: 'chesscom:1', pgn: '*' });
+    await old.table('mistakes').bulkPut([
+      {
+        id: 'chesscom:1:10',
+        gameId: 'chesscom:1',
+        ply: 10,
+        motifs: [],
+        fenBefore: 'r3k3/7p/8/8/8/N7/8/6K1 w - - 0 1',
+        playedUci: 'g1g2',
+        // The better line: a quiet knight move, then a fork on c7.
+        bestLine: ['a3b5', 'h7h6', 'b5c7', 'e8d7', 'c7a8'],
+      },
+      {
+        id: 'chesscom:1:12',
+        gameId: 'chesscom:1',
+        ply: 12,
+        motifs: ['hanging_piece'],
+        fenBefore: 'r3k3/7p/8/8/8/N7/8/6K1 w - - 0 1',
+        playedUci: 'g1g2',
+      },
+    ]);
+    old.close();
+
+    await db.open();
+    expect((await db.mistakes.get('chesscom:1:10'))?.motifs).toEqual(['fork']);
+    expect((await db.mistakes.get('chesscom:1:12'))?.motifs).toEqual(['hanging_piece']);
+    const queued = await db.syncQueue.toArray();
+    expect(queued.map((q) => q.payload)).toEqual([{ gameId: 'chesscom:1' }]);
+  });
+});

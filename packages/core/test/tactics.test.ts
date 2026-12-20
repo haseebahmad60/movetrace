@@ -8,7 +8,7 @@ import {
   lineMotifs,
   lineOutcome,
 } from '../src/tactics';
-import { detectMotifs } from '../src/motifs';
+import { detectMotifs, retagMotifs } from '../src/motifs';
 
 // Each position has White to move; White is the side playing the tactic.
 
@@ -133,5 +133,47 @@ describe('detectMotifs with lines', () => {
       refutationLine: ['a1e1', 'h7h6', 'f2f4', 'h6h5', 'f4e5'],
     });
     expect(m).not.toContain('pin');
+  });
+});
+
+describe('quiet first move (D-079)', () => {
+  // Na3-b5 threatens nothing yet; after ...h6, Nc7+ forks the king and the a8 rook.
+  const fen = 'r3k3/7p/8/8/8/N7/8/6K1 w - - 0 1';
+
+  it('names a fork that the line plays on its second move', () => {
+    expect(lineMotifs(fen, ['a3b5', 'h7h6', 'b5c7', 'e8d7', 'c7a8'])).toEqual(['fork']);
+  });
+
+  it('not when the forked piece is never taken', () => {
+    expect(lineMotifs(fen, ['a3b5', 'h7h6', 'b5c7', 'e8d7', 'g1g2'])).toEqual([]);
+  });
+
+  it('still finds a fork on the first move', () => {
+    const now = 'r3k3/7p/8/1N6/8/8/8/6K1 w - - 0 1';
+    expect(lineMotifs(now, ['b5c7', 'e8d7', 'c7a8'])).toEqual(['fork']);
+  });
+});
+
+describe('retagMotifs (D-079)', () => {
+  it('adds the tactic the better move had, and keeps the old labels', () => {
+    expect(
+      retagMotifs({
+        motifs: ['missed_mate'],
+        fenBefore: 'r3k3/7p/8/8/8/N7/8/6K1 w - - 0 1',
+        playedUci: 'g1g2',
+        bestLine: ['a3b5', 'h7h6', 'b5c7', 'e8d7', 'c7a8'],
+      }),
+    ).toEqual(['fork', 'missed_mate']);
+  });
+
+  it('adds nothing when a line proves nothing', () => {
+    expect(
+      retagMotifs({
+        motifs: [],
+        fenBefore: 'r3k3/7p/8/8/8/N7/8/6K1 w - - 0 1',
+        playedUci: 'g1g2',
+        bestLine: ['a3b5', 'h7h6'],
+      }),
+    ).toEqual([]);
   });
 });

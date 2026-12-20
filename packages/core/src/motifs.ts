@@ -84,15 +84,54 @@ export function detectMotifs(input: MotifInput): Motif[] {
     }
     if (isFork(afterMistake, input.refutationUci, input.mover, line)) motifs.push('fork');
     if (isBackRank(afterMistake, input)) motifs.push('back_rank');
-    // Line tactics need the whole line as proof (tactics.ts).
-    if (line) motifs.push(...lineMotifs(afterMistake, line));
   }
-  // For a missed win, the tactic the player could have played.
-  if (input.missedWin && input.bestLine?.length) {
-    for (const m of lineMotifs(input.fenBefore, input.bestLine))
-      if (!motifs.includes(m)) motifs.push(m);
+  return [...new Set([...motifs, ...linesMotifs(input)])];
+}
+
+/**
+ * The tactics in a mistake's engine lines (tactics.ts), each proven by its line:
+ * - the refutation: the tactic the opponent plays to punish the move, and
+ * - the best line: the tactic the player could have played instead (D-079; before, only
+ *   for missed wins). A best line only names a tactic that wins material or mates.
+ * Tactics may start on the line's first, second or third attacker move, so a quiet move
+ * that sets up a fork or pin is named too.
+ */
+export function linesMotifs(input: {
+  fenBefore: string;
+  playedUci: string;
+  refutationUci?: string | null;
+  refutationLine?: string[];
+  bestLine?: string[];
+}): LineMotif[] {
+  const out: LineMotif[] = [];
+  const line = input.refutationLine;
+  if (line?.length && (input.refutationUci == null || line[0] === input.refutationUci)) {
+    const chess = new Chess(input.fenBefore);
+    try {
+      playUci(chess, input.playedUci);
+      out.push(...lineMotifs(chess.fen(), line));
+    } catch {
+      // The played move doesn't fit the position: no proof, no label.
+    }
   }
-  return motifs;
+  if (input.bestLine?.length) out.push(...lineMotifs(input.fenBefore, input.bestLine));
+  return [...new Set(out)];
+}
+
+/**
+ * A stored mistake's motifs with the line tactics found again (database upgrade, D-079).
+ * Labels that need the evals (missed mate, back rank) or the first reply (hanging piece)
+ * are kept as they were; line tactics are only ever added.
+ */
+export function retagMotifs(m: {
+  motifs: Motif[];
+  fenBefore: string;
+  playedUci: string;
+  refutationLine?: string[];
+  bestLine?: string[];
+}): Motif[] {
+  const found = new Set<Motif>([...m.motifs, ...linesMotifs(m)]);
+  return MOTIFS.filter((x) => found.has(x));
 }
 
 /** The mover had a forced mate and played a move that no longer mates. */

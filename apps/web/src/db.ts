@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie';
 import {
   maxPuzzleMoves,
   readClocks,
+  retagMotifs,
   type MistakeKind,
   type Game,
   type Mistake,
@@ -176,4 +177,32 @@ db.version(7)
         a.kind ??= m.kind;
         a.length ??= maxPuzzleMoves(m);
       });
+  });
+
+// Version 8 names more tactics in mistakes already analyzed (D-079): tactics that start on
+// the line's second or third move, forks found in the line, and the tactic the better move
+// had for every mistake (not only missed wins). Labels are only added, never taken away.
+// Changed games go back in the sync queue, so the account's tactic counts match.
+db.version(8)
+  .stores({})
+  .upgrade(async (tx) => {
+    const changed = new Set<string>();
+    await tx
+      .table<StoredMistake, string>('mistakes')
+      .toCollection()
+      .modify((m) => {
+        const motifs = retagMotifs({ ...m, motifs: m.motifs ?? [] });
+        if (motifs.length === (m.motifs ?? []).length) return;
+        m.motifs = motifs;
+        changed.add(m.gameId);
+      });
+    const games = new Set(await tx.table('games').toCollection().primaryKeys());
+    const now = Date.now();
+    await tx
+      .table('syncQueue')
+      .bulkAdd(
+        [...changed]
+          .filter((id) => games.has(id))
+          .map((gameId) => ({ kind: 'game', payload: { gameId }, createdAt: now })),
+      );
   });

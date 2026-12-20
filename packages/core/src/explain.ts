@@ -193,8 +193,7 @@ export function explainMistake(
       const o = bestLine.outcome;
       const capture = new Chess(m.fenBefore).get(m.bestUci.slice(2, 4) as never);
       if (o.mate) parts.push('It leads to a forced checkmate.');
-      else if (o.swing >= 2)
-        parts.push(`Its own line wins ${points(o.swing)} of material.`);
+      else if (o.swing >= 2) parts.push(`Its own line wins ${points(o.swing)} of material.`);
       else if (capture && capture.color !== toC(mover))
         parts.push(`It takes the ${PIECE_NAME[capture.type]} on ${m.bestUci.slice(2, 4)}.`);
       for (const motif of bestLine.motifs)

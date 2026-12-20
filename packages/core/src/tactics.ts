@@ -267,16 +267,80 @@ export function isDeflection(fen: string, line: string[]): boolean {
   return works(lineOutcome(fen, line));
 }
 
+/**
+ * Fork: the attacker's first move lands a piece that attacks two or more victim pieces,
+ * each worth more than it (or the king), and later in the line the attacker captures one
+ * of them on its square, winning material or mating.
+ */
+export function isLineFork(fen: string, line: string[]): boolean {
+  if (line.length < 3) return false;
+  const chess = new Chess(fen);
+  const attacker = chess.turn();
+  const m = playUci(chess, line[0]!);
+  if (!m) return false;
+  const forker = chess.get(m.to);
+  if (!forker) return false;
+  const targets: { square: string; type: string }[] = [];
+  for (const row of chess.board())
+    for (const s of row) {
+      if (!s || s.color === attacker) continue;
+      if (s.type !== 'k' && VALUE[s.type]! <= VALUE[forker.type]!) continue;
+      if (chess.attackers(s.square, attacker).includes(m.to)) targets.push(s);
+    }
+  if (targets.length < 2) return false;
+  const o = lineOutcome(fen, line);
+  return (
+    works(o) &&
+    o.captures.some(
+      (c) => c.ply >= 2 && targets.some((t) => t.square === c.square && t.type === c.piece),
+    )
+  );
+}
+
 export type LineMotif =
-  'pin' | 'skewer' | 'discovered_attack' | 'removing_the_defender' | 'deflection';
+  'fork' | 'pin' | 'skewer' | 'discovered_attack' | 'removing_the_defender' | 'deflection';
+
+/**
+ * The attacker moves a tactic may start on, counted in plies of the line: the first move,
+ * and since D-079 the second and third. A quiet move first (a king step, a pawn push, a
+ * check that changes nothing) often sets up the fork or pin that wins.
+ */
+const START_PLIES = [0, 2, 4];
 
 /** Every line tactic found, in a fixed order. */
 export function lineMotifs(fen: string, line: string[]): LineMotif[] {
-  const out: LineMotif[] = [];
-  if (isPin(fen, line)) out.push('pin');
-  if (isSkewer(fen, line)) out.push('skewer');
-  if (isDiscoveredAttack(fen, line)) out.push('discovered_attack');
-  if (isRemovingTheDefender(fen, line)) out.push('removing_the_defender');
-  if (isDeflection(fen, line)) out.push('deflection');
-  return out;
+  const found = new Set<LineMotif>();
+  const whole = works(lineOutcome(fen, line));
+  const chess = new Chess(fen);
+  let at = 0;
+  for (const start of START_PLIES) {
+    // Walk to the position where this attempt starts.
+    for (; at < start; at++) if (!line[at] || !playUci(chess, line[at]!)) return order(found);
+    const sub = line.slice(start);
+    if (!sub.length) break;
+    const here = chess.fen();
+    // A later start counts only when the whole line wins too: the attacker must not have
+    // given material away on the moves before it.
+    if (start > 0 && !whole) break;
+    if (isLineFork(here, sub)) found.add('fork');
+    if (isPin(here, sub)) found.add('pin');
+    if (isSkewer(here, sub)) found.add('skewer');
+    if (isDiscoveredAttack(here, sub)) found.add('discovered_attack');
+    if (isRemovingTheDefender(here, sub)) found.add('removing_the_defender');
+    if (isDeflection(here, sub)) found.add('deflection');
+  }
+  return order(found);
+}
+
+const LINE_ORDER: LineMotif[] = [
+  'fork',
+  'pin',
+  'skewer',
+  'discovered_attack',
+  'removing_the_defender',
+  'deflection',
+];
+
+function order(found: Set<LineMotif>): LineMotif[] {
+  return LINE_ORDER.filter((m) => found.has(m));
 }
