@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { ProgressChip } from './components/ProgressChip';
 import { SyncChip } from './components/SyncStatus';
 import { minutesLeft, useAnalysisRun } from './engine/run';
@@ -11,6 +11,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { OverviewPage } from './pages/OverviewPage';
 
 import { useDbProblem } from './dbstatus';
+import { scopedMistakes, setScopeAccount, useScopeAccount } from './scope';
 
 /*
  * Every page but the overview loads on first visit (D-068), so the first screen does not
@@ -62,7 +63,7 @@ const LABELS: Record<Exclude<PageId, 'review' | 'analysis' | 'clock'>, string> =
 /** Puzzles waiting today, for the badge on the Puzzles tab. */
 async function puzzlesDue(now = Date.now()) {
   const [ids, reviews] = await Promise.all([
-    db.mistakes.toCollection().primaryKeys(),
+    scopedMistakes().then((ms) => ms.map((m) => m.id)),
     db.reviews.toArray(),
   ]);
   const r = new Map(reviews.map((x) => [x.puzzleId, x]));
@@ -72,11 +73,45 @@ async function puzzlesDue(now = Date.now()) {
   }).length;
 }
 
+/**
+ * Which Chess.com account the stats, puzzles and reports are about (D-078). Shown only
+ * once two or more accounts are imported.
+ */
+function AccountPicker({ account }: { account: string }) {
+  const accounts = useLiveQuery(() => db.accounts.toArray(), []);
+  const names = accounts?.map((a) => a.username.toLowerCase());
+  // A chosen account that is gone (or the only one left) would hide everything: drop it.
+  const stale =
+    names !== undefined && account !== '' && (names.length < 2 || !names.includes(account));
+  useEffect(() => {
+    if (stale) setScopeAccount('');
+  }, [stale]);
+  if (!names || names.length < 2) return null;
+  return (
+    <label className="account-picker">
+      <span className="sr-only">Show stats for</span>
+      <select
+        value={names.includes(account) ? account : ''}
+        onChange={(e) => setScopeAccount(e.target.value)}
+        data-testid="account-picker"
+      >
+        <option value="">All accounts</option>
+        {names.map((n) => (
+          <option key={n} value={n}>
+            {n}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function App() {
   const { page, params } = useRoute();
   const run = useAnalysisRun();
   const dbProblem = useDbProblem();
-  const due = useLiveQuery(() => puzzlesDue(), []);
+  const account = useScopeAccount();
+  const due = useLiveQuery(() => puzzlesDue(), [account]);
   /** On narrow screens the page list folds behind a Menu button. */
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -182,6 +217,7 @@ export function App() {
         </button>
         <ProgressChip onOpen={() => go('progress')} />
         <SyncChip />
+        <AccountPicker account={account} />
         {run.running && run.progress && (
           <button
             type="button"
@@ -239,7 +275,8 @@ export function App() {
             </button>
           </div>
         )}
-        <ErrorBoundary key={page}>
+        {/* A new account choice re-mounts the page, so every loader reads it again. */}
+        <ErrorBoundary key={`${page}:${account}`}>
           <Suspense fallback={<p className="muted">Loading...</p>}>{content}</Suspense>
         </ErrorBoundary>
       </main>

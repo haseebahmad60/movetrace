@@ -14,6 +14,7 @@ import {
 import { useSyncExternalStore } from 'react';
 import Dexie, { type ObservabilitySet } from 'dexie';
 import { db, type GameKeys, type StoredMistake } from './db';
+import { scopeAccount, scopedGames, scopedMistakes } from './scope';
 
 export type PatternKind = 'positions' | 'structures';
 
@@ -207,15 +208,16 @@ async function fillKeyCache(
  * Deja vu results are kept in memory until the games or mistakes change (the data
  * generation, D-061). Both the Deja vu page and the puzzle queue use them.
  */
-let cache: { stamp: number; data: Promise<DejaVuData> } | null = null;
+let cache: { stamp: number; account: string; data: Promise<DejaVuData> } | null = null;
 
 export async function loadDejaVu(
   onProgress?: (done: number, total: number) => void,
 ): Promise<DejaVuData> {
   const stamp = generation;
-  if (cache?.stamp !== stamp) {
+  const account = scopeAccount();
+  if (cache?.stamp !== stamp || cache.account !== account) {
     // A newer run replaces an older one; the older one stops replaying games.
-    const mine = { stamp, data: null as unknown as Promise<DejaVuData> };
+    const mine = { stamp, account, data: null as unknown as Promise<DejaVuData> };
     mine.data = compute(onProgress, () => cache === mine);
     cache = mine;
     // A failed run must not stay cached forever.
@@ -239,9 +241,9 @@ async function compute(
   // Replaced by a newer run while replaying: hand over to it rather than return old data.
   if (!stillWanted() && cache) return cache.data;
   const [games, keys, mistakes] = await Promise.all([
-    db.games.toArray(),
+    scopedGames(),
     db.gameKeys.toArray(),
-    db.mistakes.toArray(),
+    scopedMistakes(),
   ]);
   const keysOf = new Map(keys.map((k) => [k.gameId, k.keys]));
   // A position key plus " 0 1" is a full FEN again, which is all findRepeated needs.

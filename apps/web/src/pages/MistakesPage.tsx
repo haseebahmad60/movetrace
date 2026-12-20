@@ -15,8 +15,9 @@ import {
 } from '@movetrace/core';
 import { MistakeDetail } from '../components/MistakeDetail';
 import { WeakSpots } from '../components/WeakSpots';
-import { db, type StoredMistake } from '../db';
+import { type StoredMistake } from '../db';
 import { go, hrefFor, revealDetail } from '../nav';
+import { scopedGames, scopedMistakes } from '../scope';
 
 const KIND_LABEL = { blunder: 'Blunder', mistake: 'Mistake', missed_win: 'Missed win' } as const;
 const SHOWN = 300;
@@ -45,7 +46,7 @@ function moveLabel(m: StoredMistake): string {
 
 /** Mistakes plus each game's opening family (from its PGN), for the opening filter. */
 async function loadMistakes() {
-  const [mistakes, games] = await Promise.all([db.mistakes.toArray(), db.games.toArray()]);
+  const [mistakes, games] = await Promise.all([scopedMistakes(), scopedGames()]);
   const opening = new Map<string, string | null>();
   const gameOf = new Map(games.map((g) => [g.id, g]));
   for (const g of games) opening.set(g.id, openingFamily(g.pgn));

@@ -1716,3 +1716,9 @@ label.check {
 .arrow-swatch.red {
   background: #882020;
 }
+
+/* The account filter in the header (D-078). */
+.account-picker select {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.875rem;
+}

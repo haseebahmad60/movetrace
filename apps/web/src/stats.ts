@@ -13,6 +13,7 @@ import {
   type Insight,
 } from '@movetrace/core';
 import { db } from './db';
+import { scopedGames, scopedGamesNewestFirst, scopedMistakes } from './scope';
 
 export interface GameRow {
   game: Game;
@@ -52,9 +53,9 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.le
  */
 export async function loadOverview(now = Date.now()): Promise<Overview> {
   const [games, analyses, mistakes, reviews] = await Promise.all([
-    db.games.orderBy('playedAt').reverse().toArray(),
+    scopedGamesNewestFirst(),
     db.analyses.toArray(),
-    db.mistakes.toArray(),
+    scopedMistakes(),
     db.reviews.toArray(),
   ]);
   const analysisOf = new Map(analyses.map((a) => [a.gameId, a]));
@@ -114,9 +115,9 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
  */
 export async function loadGameStats(): Promise<GameStat[]> {
   const [games, analyses, mistakes] = await Promise.all([
-    db.games.toArray(),
+    scopedGames(),
     db.analyses.toArray(),
-    db.mistakes.toArray(),
+    scopedMistakes(),
   ]);
   const analysisOf = new Map(analyses.map((a) => [a.gameId, a]));
   const mistakesOf = new Map<string, typeof mistakes>();

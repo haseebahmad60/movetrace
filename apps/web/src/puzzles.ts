@@ -38,6 +38,7 @@ import { db, type StoredMistake } from './db';
 import { loadDejaVu, mistakeKey } from './dejavu';
 import { Engine } from './engine/engine';
 import { queueSync } from './sync';
+import { scopedGames, scopedMistakes } from './scope';
 
 export type PuzzleOrder = 'shuffled' | 'grouped';
 
@@ -49,9 +50,9 @@ async function puzzleContext(waitForDejaVu: boolean) {
   // vu does need it, so that waits.
   const dejaVuReady = loadDejaVu();
   const [mistakes, reviews, games, dejaVu] = await Promise.all([
-    db.mistakes.toArray(),
+    scopedMistakes(),
     db.reviews.toArray(),
-    db.games.toArray(),
+    scopedGames(),
     waitForDejaVu ? dejaVuReady : Promise.race([dejaVuReady, wait(500).then(() => null)]),
   ]);
   const analyzed = new Set(await db.analyses.toCollection().primaryKeys());
@@ -176,7 +177,7 @@ export async function sessionChoices(now = Date.now()) {
 /** How many open (not retired) puzzles each theme has, for the theme picker (D-055). */
 export async function themeCounts(): Promise<Map<PuzzleTheme, number>> {
   const [mistakes, retired] = await Promise.all([
-    db.mistakes.toArray(),
+    scopedMistakes(),
     db.reviews.filter((r) => r.retired).primaryKeys(),
   ]);
   const skip = new Set(retired);

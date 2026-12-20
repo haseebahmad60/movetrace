@@ -6,6 +6,7 @@ import {
   type Recurrence,
 } from '@movetrace/core';
 import { db } from './db';
+import { scopedGames, scopedMistakes } from './scope';
 
 /*
  * Data for the clock report (D-066) and the "are old weaknesses coming back?" card
@@ -14,16 +15,13 @@ import { db } from './db';
  */
 
 async function analyzedGames() {
-  const [ids, games] = await Promise.all([
-    db.analyses.toCollection().primaryKeys(),
-    db.games.toArray(),
-  ]);
+  const [ids, games] = await Promise.all([db.analyses.toCollection().primaryKeys(), scopedGames()]);
   const analyzed = new Set(ids);
   return games.filter((g) => analyzed.has(g.id));
 }
 
 export async function loadClockReport(): Promise<ClockReport & { analyzed: number }> {
-  const [games, mistakes] = await Promise.all([analyzedGames(), db.mistakes.toArray()]);
+  const [games, mistakes] = await Promise.all([analyzedGames(), scopedMistakes()]);
   const report = clockReport(
     games.map((g) => {
       // Per-ply readings, so a missing comment can't shift later moves (D-072).
@@ -45,7 +43,7 @@ export async function loadClockReport(): Promise<ClockReport & { analyzed: numbe
 export async function loadRecurring(): Promise<Recurrence> {
   const [games, mistakes, attempts] = await Promise.all([
     analyzedGames(),
-    db.mistakes.toArray(),
+    scopedMistakes(),
     db.attempts.toArray(),
   ]);
   return recurringWeaknesses(games, mistakes, attempts);
