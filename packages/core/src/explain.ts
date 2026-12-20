@@ -166,11 +166,11 @@ export function explainMistake(
       );
     else if (o.swing >= 1)
       sentences.push(
-        `In the engine's line (${n} half-moves) you end up ${points(o.swing)} of material worse off than after your move.`,
+        `After your ${played.san}, you end up ${points(o.swing)} of material worse off in the engine's line (${n} half-moves).`,
       );
     else
       sentences.push(
-        "The engine's line wins no material. The damage is positional (piece activity, king safety or pawns), which the numbers show but this summary can't name.",
+        `After your ${played.san}, the engine's line wins no material. The damage is positional (piece activity, king safety or pawns), which the numbers show but this summary can't name.`,
       );
     // Motifs found on the reply (hanging piece, fork) and on the whole line.
     const shown = [
@@ -187,13 +187,14 @@ export function explainMistake(
 
   // What was better.
   if (best) {
-    const parts = [`${best.san} was better.`];
+    // Named as "instead", so its line is never read as the line after the played move.
+    const parts = [`Instead, ${best.san} was better.`];
     if (bestLine) {
       const o = bestLine.outcome;
       const capture = new Chess(m.fenBefore).get(m.bestUci.slice(2, 4) as never);
       if (o.mate) parts.push('It leads to a forced checkmate.');
       else if (o.swing >= 2)
-        parts.push(`It wins ${points(o.swing)} of material in the engine's line.`);
+        parts.push(`Its own line wins ${points(o.swing)} of material.`);
       else if (capture && capture.color !== toC(mover))
         parts.push(`It takes the ${PIECE_NAME[capture.type]} on ${m.bestUci.slice(2, 4)}.`);
       for (const motif of bestLine.motifs)

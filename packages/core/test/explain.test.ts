@@ -54,6 +54,10 @@ describe('explainMistake', () => {
     });
     expect(e.sentences.join(' ')).toMatch(/wins no material/);
     expect(e.sentences.join(' ')).not.toMatch(/Hanging/);
+    // Each line says which move it follows, so "no material" after the played move is
+    // never read as being about the better move's line.
+    expect(e.sentences.join(' ')).toMatch(/After your Nd4, the engine's line wins no material/);
+    expect(e.sentences.join(' ')).toMatch(/Instead, \S+ was better/);
   });
 
   it('says plainly when the line is not stored', () => {
@@ -77,7 +81,7 @@ describe('explainMistake', () => {
       refutationLine: ['h7h6'],
     });
     expect(e.sentences[0]).toMatch(/winning position \(90% winning chance\)/);
-    expect(e.sentences.join(' ')).toMatch(/Be4\+ was better\. It wins 5 points/);
+    expect(e.sentences.join(' ')).toMatch(/Instead, Be4\+ was better\. Its own line wins 5 points/);
     expect(e.patterns.join(' ')).toMatch(/uses a skewer/);
   });
 

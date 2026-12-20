@@ -1679,3 +1679,31 @@ label.check {
 .nowrap {
   white-space: nowrap;
 }
+
+/* Which arrow is which on a reviewed error (green: better move, red: the punishing answer). */
+.arrow-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.arrow-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.arrow-swatch {
+  display: inline-block;
+  width: 1.1rem;
+  height: 0.3rem;
+  border-radius: 2px;
+}
+
+.arrow-swatch.green {
+  background: #15781b;
+}
+
+.arrow-swatch.red {
+  background: #882020;
+}

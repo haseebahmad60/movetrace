@@ -4,6 +4,7 @@ import {
   aboutOpponent,
   ERROR_LABELS,
   explainMistake,
+  lineSteps,
   lineToSan,
   MOTIF_LABEL,
   MOVE_LABEL_TEXT,
@@ -219,11 +220,7 @@ function Review({
                 fen={fen}
                 orientation={you}
                 lastMove={move?.uci ?? null}
-                arrows={
-                  move && ERROR_LABELS.includes(move.label) && move.bestUci
-                    ? [{ uci: move.bestUci, brush: 'green' as const }]
-                    : []
-                }
+                arrows={move && ERROR_LABELS.includes(move.label) ? errorArrows(move) : []}
                 label={move ? `After ${move.moveLabel} ${move.san}` : 'Starting position'}
               />
             </div>
@@ -654,6 +651,7 @@ function MoveNote({
               <li key={s}>{s}</li>
             ))}
           </ul>
+          <ArrowKey move={move} />
           {move.bestLine.length > 0 && (
             <p className="small">
               Better was:{' '}
@@ -663,6 +661,40 @@ function MoveNote({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * The arrows on an error: green for the better move (from the position before it), red
+ * for the opponent's best answer to the move played (from the position on the board).
+ */
+function errorArrows(move: ReviewedMove): { uci: string; brush: 'green' | 'red' }[] {
+  return [
+    ...(move.bestUci && move.bestUci !== move.uci
+      ? [{ uci: move.bestUci, brush: 'green' as const }]
+      : []),
+    ...(move.replyLine[0] ? [{ uci: move.replyLine[0], brush: 'red' as const }] : []),
+  ];
+}
+
+/** Says which arrow is which, with the move each one shows. */
+function ArrowKey({ move }: { move: ReviewedMove }) {
+  const arrows = errorArrows(move);
+  if (!arrows.length) return null;
+  const afterFen = lineSteps(move.fenBefore, [move.uci])[0]?.fen;
+  const san = (fen: string | undefined, uci: string) =>
+    (fen && lineSteps(fen, [uci])[0]?.san) ?? uci;
+  return (
+    <p className="small arrow-key" data-testid="arrow-key">
+      {arrows.map((a) => (
+        <span key={a.brush} className="arrow-key-item">
+          <span className={`arrow-swatch ${a.brush}`} aria-hidden="true" />
+          {a.brush === 'green'
+            ? `Green arrow: the better move, ${san(move.fenBefore, a.uci)}`
+            : `Red arrow: the best answer to ${move.san}, ${san(afterFen, a.uci)}`}
+        </span>
+      ))}
+    </p>
   );
 }
 
