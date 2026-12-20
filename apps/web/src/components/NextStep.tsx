@@ -1,5 +1,7 @@
 import { defaultPoolSize } from '../engine/analyze';
 import { measuredSecondsPerGame, minutesLeft, startAnalysis, useAnalysisRun } from '../engine/run';
+import { useState } from 'react';
+import { importSample } from '../importer';
 import { go } from '../nav';
 import type { Overview } from '../stats';
 
@@ -61,9 +63,12 @@ export function NextStep({ o }: { o: Overview }) {
           Then Movetrace analyzes them and turns your mistakes into puzzles. Nothing to install, no
           account needed.
         </p>
-        <button type="button" onClick={() => go('import')}>
-          Import games
-        </button>
+        <div className="row">
+          <button type="button" onClick={() => go('import')}>
+            Import games
+          </button>
+          <SampleButton />
+        </div>
       </div>
     );
 
@@ -116,5 +121,39 @@ export function NextStep({ o }: { o: Overview }) {
         Import new games
       </button>
     </div>
+  );
+}
+
+/**
+ * "Try it with sample games": loads a month of real games that ship with the app and
+ * starts the analysis, so nobody needs a Chess.com username to see it work.
+ */
+export function SampleButton() {
+  const [state, setState] = useState<'idle' | 'loading' | string>('idle');
+  return (
+    <>
+      <button
+        type="button"
+        className="secondary"
+        data-testid="try-sample"
+        disabled={state === 'loading'}
+        onClick={() => {
+          setState('loading');
+          importSample()
+            .then((games) => {
+              startAnalysis(games);
+              go('games');
+            })
+            .catch((err: unknown) => setState(err instanceof Error ? err.message : String(err)));
+        }}
+      >
+        {state === 'loading' ? 'Loading sample games...' : 'Try it with sample games'}
+      </button>
+      {state !== 'idle' && state !== 'loading' && (
+        <p className="result-loss" role="alert">
+          {state}
+        </p>
+      )}
+    </>
   );
 }

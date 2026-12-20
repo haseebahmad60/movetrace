@@ -1,4 +1,11 @@
-import { importChessCom, PoliteFetcher, type TimeClass } from '@movetrace/core';
+import {
+  fromChessCom,
+  importChessCom,
+  PoliteFetcher,
+  type ChessComGame,
+  type Game,
+  type TimeClass,
+} from '@movetrace/core';
 import { db } from './db';
 
 /** One fetcher for the whole app, so every import shares the same request queue. */
@@ -43,4 +50,29 @@ export async function importAccount(
     lastImportedAt: Date.now(),
   });
   return added;
+}
+
+/** The account the sample games belong to: a month of the developer's own games. */
+export const SAMPLE_ACCOUNT = 'haseebatchess';
+
+/**
+ * Loads a month of real games (opponents anonymized) that ship with the app, so anyone can
+ * see the whole flow without a Chess.com username. They are saved like imported games of
+ * SAMPLE_ACCOUNT, and can be removed on Settings like any other data. Returns the games.
+ */
+export async function importSample(): Promise<Game[]> {
+  const res = await fetch('/sample/games.json');
+  if (!res.ok) throw new Error(`The sample games could not be loaded (${res.status}).`);
+  const month = (await res.json()) as { games: ChessComGame[] };
+  const games = month.games
+    .map((g) => fromChessCom(g, SAMPLE_ACCOUNT))
+    .filter((g): g is Game => g !== null);
+  await db.games.bulkPut(games);
+  await db.accounts.put({
+    id: `chesscom:${SAMPLE_ACCOUNT}`,
+    platform: 'chesscom',
+    username: SAMPLE_ACCOUNT,
+    lastImportedAt: Date.now(),
+  });
+  return games.sort((a, b) => b.playedAt - a.playedAt);
 }

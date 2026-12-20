@@ -179,6 +179,24 @@ Haseeb's brief "Final Correctness Audit and Data Integrity Pass", done one issue
 - Learn note 34, glossary (+5), interview questions (+3).
 - Tests: core 342, web 115, API 65, e2e 7.
 
+## Live-test fixes (Dec 20)
+
+Haseeb tested the live site on a laptop window and a phone with games from two accounts and sent 12 items. All are on the branch `claude/live-test-fixes`, which starts from `claude/data-integrity-pass` (still not merged). Nothing was deployed.
+
+- Boards fit the window height; tables scroll in their own box; Mistakes and Openings tables use the full width (D-080).
+- Puzzles: prompt above the board on phones, filters fold away, no slide-in, the opponent's last move is played first (D-080).
+- Typed moves under every playable board (D-080).
+- Review lines say which move they follow; green and red arrows with a key (D-080).
+- Import: newest 10 games first, measured time estimate, "1 background worker" (D-080).
+- Account filter in the header (D-078).
+- More tactics named (D-079); database version 8.
+- Meta and preview tags, robots.txt, sitemap, sample games button, README GIF (D-080).
+- Buy me a coffee link hidden until there is a page (D-077). Hover never looks like a second selected menu item.
+- Learn note 35, glossary (+4), interview questions (+2).
+- Tests: core 347, web 122, API 65, e2e 8.
+
+Free custom-domain options for item 11: `is-a.dev` (free subdomain, request by pull request on GitHub) or `js.org` (free for JavaScript projects, also by pull request). Both point a CNAME at the `pages.dev` address. A domain of your own (about $10 a year) needs Haseeb's go.
+
 ## Next
 
 Prioritized ideas. None are started.
@@ -189,7 +207,7 @@ Prioritized ideas. None are started.
 4. **A real offline mode** (service worker that keeps COOP/COEP and updates cleanly, D-069).
 5. **Sync the puzzle rating** to the account (it is still local to the browser).
 6. **Puzzle ids per account.** Two Chess.com accounts of one user in the same game would share a puzzle id. Rare, but the id should include the account.
-7. **Quiet-move tactics.** A pin or fork that the engine's line plays on the second move is not named yet (D-040 trade-off).
+7. **More tactic names.** Quiet first moves are done (D-079). "Double attack" and "trapped piece" would need new tags on the server.
 8. **Buy me a coffee URL** in `apps/web/src/links.ts`, when Haseeb makes the page.
 
 ## Answered
@@ -214,7 +232,7 @@ Prioritized ideas. None are started.
 
 ## Known limitations so far
 
-- Tactic detection proves tactics from the engine line, but only tactics that start with the line's first move.
+- Tactic detection proves tactics from the engine line; a tactic may start on the line's first, second or third attacker move (D-079).
 - Puzzles are at most 5 moves long (a forced mate up to 4, the length of the stored line).
 - Puzzle difficulty is an estimate from one game rating and the position, not a rating calibrated from many players.
 - Old attempts did not record hints or retries, so a rebuilt rating counts their solves as clean. Attempts since D-074 record them.

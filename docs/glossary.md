@@ -339,3 +339,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **COALESCE**: An SQL function that returns its first argument that is not NULL. `coalesce(kind, excluded.kind)` keeps a stored value and fills it only when empty.
 
 **Rating migration**: Moving a rating made under old rules onto the current scale, once, and keeping the old value for reference (D-075).
+
+**Containing block**: The box an absolutely positioned element is placed against: its nearest ancestor with a `position` other than `static`. If that ancestor is outside a scroll box, the element can stick out of it.
+
+**overflow: clip**: Hides content that sticks out, like `hidden`, but doesn't make a scroll container, so `position: sticky` inside keeps working.
+
+**Open Graph tags**: `<meta property="og:...">` tags that tell LinkedIn, Slack or WhatsApp what title, text and picture to show when someone pastes a link.
+
+**Quiet move**: A move that captures nothing and gives no check, but sets up a threat for the next move.

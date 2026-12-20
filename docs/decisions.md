@@ -483,3 +483,35 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 **Chose:** The Dec 17 docs named the benchmark laptop an Intel i5-7300U. Haseeb's ThinkPad T470 has an i5-7200U, so D-070, progress.md and learn note 33 now say "ThinkPad T470, i5-7200U". The numbers are unchanged: they were measured once, on that laptop, and are not re-run or adjusted. `engine-bench.mjs` now prints the CPU model (`os.cpus()`) next to the core count, so a future result carries the name of the machine it came from. The Phase B gate (12.6 minutes for 100 games) only recorded "4-core laptop" at the time; it is left as recorded.
 **Why:** The script printed only the logical core count, so the model was typed by hand and got the wrong number. Both chips are 2-core, 4-thread Kaby Lake parts, which is why the mistake was easy to make. Results from different machines must not be mixed.
 **Considered:** Re-running the benchmark here (a cloud container is a different machine; its numbers would not describe the laptop).
+
+## D-077: The Buy me a coffee link is hidden until it has a page
+
+**Chose:** `BUY_ME_A_COFFEE_URL` in `apps/web/src/links.ts` is empty, and the footer and Settings show the link only when it is set. The Playwright test checks the link's address once it is set, and checks that it is absent until then.
+**Why:** The placeholder sent people to Buy me a coffee's home page, which looks like a broken link to a visitor (found in Haseeb's live test, Dec 20).
+**Considered:** Keeping the placeholder (misleading). Guessing a page name (could point at a stranger's page).
+
+## D-078: An account filter in the header
+
+**Chose:** With two or more Chess.com accounts imported, the header shows a select: "All accounts" or one account. The choice is kept in `localStorage` and read by `apps/web/src/scope.ts` (`scopedGames`, `scopedMistakes`). Every loader that feeds stats, weak spots, puzzles, the puzzle badge, the clock report, recurring weaknesses, openings, deja vu and "Are you improving?" uses them. Changing the account re-mounts the page (the error boundary's key includes it), so every loader runs again. XP, level, streak and the puzzle rating stay for the whole player. A mistake restored from the server without its game has no known account, so it shows only under "All accounts".
+**Why:** With two accounts (Haseeb's and Hikaru's in the live test), every number mixed both players, which made weak spots and trends meaningless.
+**Considered:** A filter per page (more clicks, easy to forget on one page). Passing the account through every `useLiveQuery` dependency list (many edits; re-mounting gives the same result with one).
+
+## D-079: More tactics named: quiet first moves, forks in lines, and the better move's tactic
+
+**Chose:** `lineMotifs` (packages/core/src/tactics.ts) now tries each tactic starting on the attacker's first, second and third move of the engine line, not only the first. A later start counts only when the whole line still wins material or mates, so a line that gave material away first can't borrow a tactic from later. A new detector, `isLineFork`, finds forks anywhere in a line with the same proof rule as the other tactics (a forked piece is taken on its square and the line wins). `detectMotifs` now adds the tactic in the best line for every mistake, not only missed wins: "you missed a pin" is a tactical weakness too. Database version 8 adds the new labels to stored mistakes (labels are only added) and queues their games for sync.
+**Why:** In the live test most mistakes had no tactic name, so "Tactical weakness" had nothing to train and weak spots fell back to general advice. The quiet-move case was already on the known-limitations list.
+**Considered:** New motif names such as "double attack" or "trapped piece" (they need a server migration for the tag list; a next step). Looser rules without proof (D-065 chose fewer, correct labels). Measured on the 7 mistakes of the sample month, nothing changed: the 3 unlabeled ones are positional (an endgame pawn lost, a bad trade), which is what the explanation already says.
+
+## D-080: Layout and input fixes from the Dec 20 live test
+
+**Chose:**
+
+- Boards on the review, analysis and puzzle pages fit the window's height: `Board` measures the room left under its top edge, minus whatever sits under it in its column (`data-board-column`), and sets `--fit-h` as the frame's `max-width`. Phones (under 768px wide) are left to the width.
+- Tables scroll in their own box: `.table-scroll` is `position: relative`, so the screen-reader caption (absolutely placed) no longer widens the page, and `.main` clips any sideways overflow. Mistakes and Openings tables use the full width; the chosen row's detail opens above the table and scrolls into view.
+- Puzzles: "Find the best move" sits above the board on phones, the filters fold behind a button, the board starts on the position (no slide-in from the start position), and the opponent's last move is played on the board first (`openingMove` in puzzles.ts).
+- Every board you can move on has a box to type a move (`parseTypedMove` in promotion.ts reads "e4", "Nf3", "nf3", "O-O", "e8=Q" or "g1f3").
+- Review: each line says which move it is about ("After your c5, ...", "Instead, Bxg5 was better. Its own line wins ..."), and the board draws the better move in green and the punishing answer in red, with a key.
+- Import: the first run takes the newest 10 games (`FIRST_BATCH`), later runs 50. The time estimate uses the speed measured in the last run on this computer (`localStorage`), and during a run, wall-clock time divided by max(games done, engines).
+- Sharing: meta description, Open Graph and Twitter tags with a 1200x630 screenshot (`public/og.png`), a real `robots.txt` and `sitemap.xml` (Pages served the app for unknown paths), and a "Try it with sample games" button that loads the developer's month of games shipped in `public/sample/games.json`.
+  **Why:** Haseeb's live test on a laptop window and a phone (Dec 20).
+  **Considered:** A custom domain. A `.pages.dev` address is free; a domain of your own costs money each year, so it waits for Haseeb. Free options are listed in progress.md.

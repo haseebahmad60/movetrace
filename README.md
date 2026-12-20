@@ -4,13 +4,15 @@
 
 A chess training web app. It imports your Chess.com games, analyzes them with Stockfish in your browser, finds your blunders, mistakes and missed wins, and trains you on the mistakes you keep repeating. Its "deja vu" view shows the positions and pawn structures you reach again and again, and how you score in them.
 
-Status: live at https://movetrace-54w.pages.dev. See [docs/progress.md](docs/progress.md) for what's done and what's next.
+![Movetrace: sample games analyzed, a puzzle solved by typing the move, and a game review with its arrows](docs/demo.gif)
+
+Status: live at https://movetrace-54w.pages.dev. No Chess.com account needed to try it: press **Try it with sample games** on the first page. See [docs/progress.md](docs/progress.md) for what's done and what's next.
 
 ## What it does
 
 1. **Import** games from one or more Chess.com accounts, filtered by time control and date. Requests go one at a time, so Chess.com's rate limits are respected.
 2. **Analyze** every position with Stockfish (compiled to WebAssembly) in a pool of Web Workers, on your own device. A move is a mistake when it drops your win chance by 20 points, a blunder at 30, and a missed win when you throw away a winning position. Positions that are already decided are skipped.
-3. **Explain** each mistake with the engine's own line: what the reply wins, what the better move does, replayable move by move. Tactics (hanging piece, fork, missed mate, back rank, pin, skewer, discovered attack, removing the defender, deflection) are named only when the line proves them. Every mistake is also tagged with the game phase and your clock time.
+3. **Explain** each mistake with the engine's own line: what the reply wins, what the better move does, replayable move by move. Tactics (hanging piece, fork, missed mate, back rank, pin, skewer, discovered attack, removing the defender, deflection) are named only when the line proves them, also when a quiet move sets them up. Every mistake is also tagged with the game phase and your clock time.
 4. **Puzzles** are made from your own mistakes, weighted by how bad they were. Shuffled (never two from the same game within 10 puzzles) or grouped by game. Puzzles from winning positions continue with the engine replying: a forced mate runs to the mate, a crushing position goes up to 5 moves, a good one 2 (one length rule, D-057). Each move is judged against the position it was played in. Mistakes in positions you keep reaching come up twice as often. Spaced repetition brings each one back after 1 day, 3 days, then longer, and retires it after 4 solves in a row. Any move that keeps the result is accepted, not only the engine's first choice.
 5. **Deja vu** lists positions and pawn structures you have reached in 3 or more games, with your score in them, how many of those games went wrong there, and the same wrong move if you keep repeating it. One click practices that position.
    **Openings** shows your results, accuracy and missed tactics per opening (names from Chess.com).

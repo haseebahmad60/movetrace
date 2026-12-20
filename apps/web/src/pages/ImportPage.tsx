@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState, type FormEvent } from 'react';
 import { HttpError, type TimeClass } from '@movetrace/core';
-import { estimateMinutes, nextBatch } from '../components/NextStep';
+import { estimateMinutes, nextBatch, SampleButton } from '../components/NextStep';
 import { db } from '../db';
 import { startAnalysis } from '../engine/run';
 import { importAccount } from '../importer';
@@ -161,9 +161,15 @@ export function ImportPage() {
 
       <h2>Accounts</h2>
       {!accounts?.length ? (
-        <p className="muted">
-          No accounts yet. Type your Chess.com username above. You can add more than one account.
-        </p>
+        <>
+          <p className="muted">
+            No accounts yet. Type your Chess.com username above. You can add more than one account.
+            No Chess.com account? Try it with a month of the developer&apos;s games.
+          </p>
+          <div className="row">
+            <SampleButton />
+          </div>
+        </>
       ) : (
         <ul className="list">
           {accounts.map((a) => (

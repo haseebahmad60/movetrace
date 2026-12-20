@@ -350,6 +350,12 @@ Every attempt stores the facts its XP needs (kind, length, help, difficulty) whe
 **Q: How would you change a rating formula for existing users?**
 Migrate once and keep the old value. Movetrace replays each puzzle's first attempt with the new difficulty model when at least 80% of those puzzles are still known; otherwise it keeps the old number with a wide deviation so new results correct it quickly. The result is saved with a `migration` record, so reloads don't recompute it (D-075).
 
+**Q: Your page scrolled sideways although the table was in an overflow box. Why?**
+An absolutely positioned screen-reader caption inside the table was placed against an ancestor outside the box, so it stuck out of the page. `position: relative` on the box made the box its containing block. I found it with a script that listed every element past the right edge whose ancestors don't clip it (D-080, learn note 35).
+
+**Q: How do you add a filter that affects many pages without editing every query hook?**
+Put the choice in one module that every loader reads (scope.ts), and re-mount the page when it changes by putting it in a React `key`. The trade-off is that the page's own state resets, which is fine for a rare action like switching accounts (D-078).
+
 ## What would you do differently
 
 **Q: If you started again, what would you change?**
