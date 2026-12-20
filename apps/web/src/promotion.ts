@@ -20,3 +20,43 @@ export function isPromotion(fen: string, from: string, to: string): boolean {
 export function promotionUci(from: string, to: string, piece: PromotionLetter): string {
   return from + to + piece;
 }
+
+/**
+ * Reads a move typed by the player (for keyboard and screen-reader users) and returns it
+ * in UCI, or null when it isn't a legal move here. Takes chess notation ("e4", "Nf3",
+ * "exd5", "O-O", "e8=Q"), also in lower case ("nf3"), or squares ("g1f3", "g1-f3").
+ * A promotion with no piece named becomes a queen.
+ */
+export function parseTypedMove(fen: string, typed: string): string | null {
+  const text = typed
+    .trim()
+    .replace(/[!?+#]+$/, '')
+    .replace(/0/g, 'O');
+  if (!text) return null;
+  const squares = /^([a-h][1-8])\s*[-x]?\s*([a-h][1-8])=?([qrbn])?$/i.exec(text);
+  // "b" alone could be the b-pawn or a bishop: try the text as typed first.
+  const tries = squares
+    ? [
+        {
+          from: squares[1]!.toLowerCase(),
+          to: squares[2]!.toLowerCase(),
+          promotion: squares[3]?.toLowerCase() ?? 'q',
+        },
+      ]
+    : [
+        text,
+        text[0]!.toUpperCase() + text.slice(1),
+        text.toUpperCase().replace(/X/g, 'x'),
+        `${text}=Q`,
+      ];
+  for (const t of tries) {
+    const chess = new Chess(fen);
+    try {
+      const m = typeof t === 'string' ? chess.move(t, { strict: false }) : chess.move(t);
+      return m.from + m.to + (m.promotion ?? '');
+    } catch {
+      // Not legal in this form; try the next.
+    }
+  }
+  return null;
+}

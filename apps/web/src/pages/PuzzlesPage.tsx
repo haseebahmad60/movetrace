@@ -26,6 +26,7 @@ import {
   isCorrect,
   loadPuzzleQueue,
   loadPuzzleRating,
+  openingMove,
   themeCounts,
   nextStep,
   play,
@@ -58,6 +59,9 @@ export interface PuzzlesPageProps {
 
 const NO_FILTER: MistakeFilter = {};
 
+/** How long the position before the opponent's last move shows before it is played. */
+const INTRO_MS = 500;
+
 export function PuzzlesPage({
   filter = NO_FILTER,
   onClearFilter,
@@ -80,6 +84,18 @@ export function PuzzlesPage({
   /** The last move on the board, to highlight: the player's or the engine's reply. */
   const [lastMove, setLastMove] = useState<string | null>(null);
   const [gameUrl, setGameUrl] = useState<string | null>(null);
+  /**
+   * The opponent's move that led to the puzzle. The board starts before it, plays it
+   * (playing: true), then the player moves. Its id says which puzzle it belongs to: the
+   * board waits for it, so a new puzzle never slides in from the wrong position.
+   */
+  const [intro, setIntro] = useState<{
+    id: string;
+    move: { fenBefore: string; uci: string } | null;
+    playing: boolean;
+  } | null>(null);
+  /** On a phone the filters fold away, so the puzzle comes first. */
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [xp, setXp] = useState<number | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
   /** Wrong moves so far in this puzzle. One is forgiven; two fail it. */
@@ -129,7 +145,24 @@ export function PuzzlesPage({
 
   useEffect(() => {
     if (!puzzle) return;
-    void db.games.get(puzzle.gameId).then((g) => setGameUrl(g?.url ?? null));
+    let cancelled = false;
+    let timer = 0;
+    void db.games.get(puzzle.gameId).then((g) => {
+      if (cancelled) return;
+      setGameUrl(g?.url ?? null);
+      const move = g ? openingMove(g.pgn, puzzle) : null;
+      setIntro({ id: puzzle.id, move, playing: move !== null });
+      // Show the position before the opponent's move for a moment, then play it.
+      if (move)
+        timer = window.setTimeout(
+          () => !cancelled && setIntro({ id: puzzle.id, move, playing: false }),
+          INTRO_MS,
+        );
+    });
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [puzzle]);
 
   const finish = useCallback(
@@ -247,6 +280,8 @@ export function PuzzlesPage({
   if (!queue) return <p className="muted">Loading puzzles...</p>;
 
   const side = puzzle && (puzzle.fen.split(' ')[1] === 'b' ? 'black' : 'white');
+  const ready = intro !== null && intro.id === puzzle?.id;
+  const introPlaying = ready && intro.playing;
 
   return (
     <section>
@@ -273,39 +308,53 @@ export function PuzzlesPage({
         <SessionEnd session={session} summary={summary} />
       ) : (
         <>
-          <div className="row">
-            {!session && (
+          <div className="row puzzle-bar">
+            <button
+              type="button"
+              className="secondary small-button filters-toggle"
+              aria-expanded={filtersOpen}
+              aria-controls="puzzle-filters"
+              onClick={() => setFiltersOpen((o) => !o)}
+            >
+              {filtersOpen ? 'Hide filters' : 'Filters'}
+            </button>
+            <div
+              id="puzzle-filters"
+              className={filtersOpen ? 'row puzzle-filters open' : 'row puzzle-filters'}
+            >
+              {!session && (
+                <label>
+                  Theme
+                  <select
+                    data-testid="theme-picker"
+                    value={filter.theme ?? ''}
+                    onChange={(e) =>
+                      go(
+                        'puzzles',
+                        filterToParams({
+                          ...filter,
+                          theme: (e.target.value || undefined) as PuzzleTheme | undefined,
+                        }),
+                      )
+                    }
+                  >
+                    <option value="">All themes</option>
+                    {PUZZLE_THEMES.filter((t) => counts?.get(t) || filter.theme === t).map((t) => (
+                      <option key={t} value={t}>
+                        {THEME_LABEL[t]} ({counts?.get(t) ?? 0})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label>
-                Theme
-                <select
-                  data-testid="theme-picker"
-                  value={filter.theme ?? ''}
-                  onChange={(e) =>
-                    go(
-                      'puzzles',
-                      filterToParams({
-                        ...filter,
-                        theme: (e.target.value || undefined) as PuzzleTheme | undefined,
-                      }),
-                    )
-                  }
-                >
-                  <option value="">All themes</option>
-                  {PUZZLE_THEMES.filter((t) => counts?.get(t) || filter.theme === t).map((t) => (
-                    <option key={t} value={t}>
-                      {THEME_LABEL[t]} ({counts?.get(t) ?? 0})
-                    </option>
-                  ))}
+                Order
+                <select value={order} onChange={(e) => setOrder(e.target.value as PuzzleOrder)}>
+                  <option value="shuffled">Shuffled</option>
+                  <option value="grouped">Grouped by game</option>
                 </select>
               </label>
-            )}
-            <label>
-              Order
-              <select value={order} onChange={(e) => setOrder(e.target.value as PuzzleOrder)}>
-                <option value="shuffled">Shuffled</option>
-                <option value="grouped">Grouped by game</option>
-              </select>
-            </label>
+            </div>
             <span className="muted">
               {queue.length ? `Puzzle ${Math.min(index + 1, queue.length)} of ${queue.length}` : ''}
             </span>
@@ -329,18 +378,9 @@ export function PuzzlesPage({
               data-testid="puzzle"
               data-fen={step.fen}
               data-best={step.bestUci}
-              data-status={status}
+              data-status={introPlaying ? 'intro' : status}
             >
-              <Board
-                key={puzzle.id}
-                fen={boardFen(step)}
-                orientation={side!}
-                onMove={status === 'solving' ? onMove : undefined}
-                arrow={status === 'failed' ? step.bestUci : null}
-                lastMove={status === 'failed' ? null : lastMove}
-                hint={status === 'solving' ? hint : null}
-              />
-              <div className="puzzle-side">
+              <div className="puzzle-prompt">
                 <p>
                   <span className={`kind-${puzzle.kind}`}>{KIND_LABEL[puzzle.kind]}.</span>
                   {puzzle.dejaVu && (
@@ -359,6 +399,31 @@ export function PuzzlesPage({
                     </span>
                   )}
                 </p>
+              </div>
+              {ready ? (
+                <Board
+                  key={puzzle.id}
+                  fitHeight
+                  fen={introPlaying ? intro.move!.fenBefore : boardFen(step)}
+                  orientation={side!}
+                  onMove={status === 'solving' && !introPlaying ? onMove : undefined}
+                  arrow={status === 'failed' ? step.bestUci : null}
+                  lastMove={
+                    status === 'failed' || introPlaying
+                      ? null
+                      : (lastMove ?? (moveNo === 1 ? (intro.move?.uci ?? null) : null))
+                  }
+                  hint={status === 'solving' ? hint : null}
+                  label={
+                    intro.move && moveNo === 1
+                      ? `Puzzle position. Your opponent just played ${sanOf(intro.move.fenBefore, intro.move.uci)}.`
+                      : undefined
+                  }
+                />
+              ) : (
+                <div className="board-frame board-placeholder" aria-hidden="true" />
+              )}
+              <div className="puzzle-side">
                 {engineError && <p className="error">{engineError}</p>}
                 {status === 'solving' && tryAgain && (
                   <p className="result-draw" data-testid="try-again">

@@ -17,7 +17,7 @@ import {
 } from '@movetrace/core';
 import { Board } from '../components/Board';
 import { ENGINE_NAME } from '../engine/engine';
-import { hrefFor } from '../nav';
+import { hrefFor, revealDetail } from '../nav';
 import { loadGameStats } from '../stats';
 
 const RELIABILITY: Record<OpeningRow['reliability'], string> = {
@@ -117,7 +117,10 @@ export function OpeningsPage() {
                         type="button"
                         className="row-button"
                         aria-pressed={rowId(r) === selectedId}
-                        onClick={() => setSelectedId(rowId(r))}
+                        onClick={() => {
+                          setSelectedId(rowId(r));
+                          revealDetail('opening-detail');
+                        }}
                       >
                         {r.opening}
                       </button>{' '}

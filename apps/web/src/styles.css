@@ -128,6 +128,8 @@ a:hover {
   max-width: 64rem;
   margin: 0 auto;
   padding: 3rem 1.5rem;
+  /* Nothing on a page may make the whole page scroll sideways; tables scroll in their own box. */
+  overflow-x: clip;
 }
 
 .muted {
@@ -313,12 +315,73 @@ select {
   color: var(--text);
 }
 
+/* Board on the left; the prompt and the controls on its right. On a phone the prompt
+   ("Find the best move") goes above the board and the controls below it. */
 .puzzle {
-  display: flex;
-  gap: 1.5rem;
-  align-items: flex-start;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(14rem, 1fr);
+  grid-template-areas:
+    'board prompt'
+    'board side';
+  grid-template-rows: auto 1fr;
+  column-gap: 1.5rem;
+  align-items: start;
   margin-top: 1rem;
+}
+
+.puzzle > .board-frame {
+  grid-area: board;
+  /* A set width: in an auto grid column a percentage would shrink to the typing box. */
+  width: min(480px, calc(100vw - 3rem));
+}
+
+.puzzle-prompt {
+  grid-area: prompt;
+}
+
+.puzzle-prompt p:first-child {
+  margin-top: 0;
+}
+
+.puzzle > .puzzle-side {
+  grid-area: side;
+}
+
+.board-placeholder {
+  aspect-ratio: 1;
+}
+
+.filters-toggle {
+  display: none;
+}
+
+.puzzle-filters {
+  margin: 0;
+}
+
+@media (max-width: 44rem) {
+  .puzzle {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'prompt' 'board' 'side';
+    grid-template-rows: auto;
+  }
+
+  .puzzle-prompt p {
+    margin: 0 0 0.35rem;
+  }
+
+  .filters-toggle {
+    display: inline-block;
+  }
+
+  .puzzle-filters:not(.open) {
+    display: none;
+  }
+
+  .puzzle-filters.open {
+    flex-basis: 100%;
+    order: 1;
+  }
 }
 
 .puzzle > .table {
@@ -666,20 +729,25 @@ label.check {
   padding-bottom: 0.45rem;
 }
 
+/* The table gets the full width; the chosen row's detail sits above it. */
 .mistakes-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   align-items: start;
 }
 
 .mistakes-layout > .mistake-detail,
-.mistakes-layout > .mistake-hint {
-  position: sticky;
-  top: 1rem;
+.mistakes-layout > .mistake-hint,
+.mistakes-layout > [data-testid='opening-detail'] {
+  order: -1;
+  scroll-margin-top: 1rem;
 }
 
+/* A wide table scrolls inside its own box, never the page. position: relative keeps
+   absolutely placed children (a screen-reader caption) inside the box too. */
 .table-scroll {
+  position: relative;
   overflow-x: auto;
   max-width: 100%;
 }
@@ -787,18 +855,6 @@ label.check {
 
 .weak-spots p {
   margin: 0 0 0.35rem;
-}
-
-@media (max-width: 52rem) {
-  .mistakes-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .mistakes-layout > .mistake-detail,
-  .mistakes-layout > .mistake-hint {
-    position: static;
-    order: -1;
-  }
 }
 
 /* Phase 3: trends, openings, training sessions. */

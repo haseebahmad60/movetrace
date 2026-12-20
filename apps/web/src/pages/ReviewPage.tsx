@@ -210,7 +210,7 @@ function Review({
     <section className="review-page" data-testid="review">
       <Stepper at={at} setAt={setAt} last={last} enabled={view === 'moves'}>
         <div className="review-stage">
-          <div className="review-board-col">
+          <div className="review-board-col" data-board-column>
             {strip(them)}
             <div className="engine-board bar-left">
               <EvalBar value={evalNow} fen={fen} orientation={you} />

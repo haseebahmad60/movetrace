@@ -16,7 +16,7 @@ import {
 import { MistakeDetail } from '../components/MistakeDetail';
 import { WeakSpots } from '../components/WeakSpots';
 import { db, type StoredMistake } from '../db';
-import { go, hrefFor } from '../nav';
+import { go, hrefFor, revealDetail } from '../nav';
 
 const KIND_LABEL = { blunder: 'Blunder', mistake: 'Mistake', missed_win: 'Missed win' } as const;
 const SHOWN = 300;
@@ -257,7 +257,10 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
                             type="button"
                             className="row-button"
                             aria-pressed={selected?.id === m.id}
-                            onClick={() => setSelectedId(m.id)}
+                            onClick={() => {
+                              setSelectedId(m.id);
+                              revealDetail('mistake-detail');
+                            }}
                           >
                             {KIND_LABEL[m.kind]}
                           </button>

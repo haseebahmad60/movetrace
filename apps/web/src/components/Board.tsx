@@ -3,7 +3,7 @@ import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import { Chess, SQUARES } from 'chess.js';
 import { useEffect, useRef, useState } from 'react';
-import { isPromotion, PROMOTION_PIECES, promotionUci } from '../promotion';
+import { isPromotion, parseTypedMove, PROMOTION_PIECES, promotionUci } from '../promotion';
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
@@ -25,6 +25,13 @@ export interface BoardProps {
   label?: string;
   /** "large" fills the space it is given, up to the window height (review and analysis). */
   size?: 'normal' | 'large';
+  /** Shrinks the board so it fits the window's height (always on for "large"). */
+  fitHeight?: boolean;
+  /**
+   * The box to type a move in, under a board you can play on. A page that puts the board
+   * beside an eval bar turns it off here and places <MoveInput> itself.
+   */
+  moveInput?: boolean;
 }
 
 /** Legal destinations for every piece, in the Map form chessground wants. */
@@ -57,9 +64,14 @@ export function Board({
   lastMove,
   label,
   size = 'normal',
+  fitHeight = size === 'large',
+  moveInput = true,
 }: BoardProps) {
   const el = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
+  /** The first position and side, so a new board starts on them instead of sliding in. */
+  const first = useRef({ fen, orientation });
   /** A pawn move to the last rank, waiting for the player to pick a piece (D-048). */
   const [promotion, setPromotion] = useState<{ fen: string; from: string; to: string } | null>(
     null,
@@ -69,6 +81,8 @@ export function Board({
     const node = el.current;
     if (!node) return;
     api.current = Chessground(node, {
+      fen: first.current.fen,
+      orientation: first.current.orientation,
       premovable: { enabled: false },
       drawable: { enabled: false, visible: true },
       animation: { duration: 150 },
@@ -120,6 +134,39 @@ export function Board({
     });
   }, [fen, orientation, onMove, arrow, arrows, lastMove, hint]);
 
+  // A large board fits the window's height too, so the last rank and whatever sits under
+  // the board (player name, engine line, buttons) stay on screen on a laptop.
+  useEffect(() => {
+    if (!fitHeight) return;
+    const node = frame.current;
+    const board = el.current;
+    if (!node || !board) return;
+    // Whatever sits under the board in its column (a name, the engine line, buttons)
+    // must fit too. Without a marked column, it is what sits under it in the frame.
+    const column = node.parentElement?.closest<HTMLElement>('[data-board-column]') ?? node;
+    const fit = () => {
+      // On a phone the page scrolls anyway, and the width is what limits the board.
+      if (window.innerWidth < 768) {
+        node.style.removeProperty('--fit-h');
+        return;
+      }
+      const box = board.getBoundingClientRect();
+      const below = column.getBoundingClientRect().bottom - box.bottom;
+      const top = box.top + window.scrollY;
+      const room = window.innerHeight - top - below - 16;
+      node.style.setProperty('--fit-h', `${Math.max(256, Math.floor(room))}px`);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    // Text under the board can wrap or appear later (the engine line), so measure again.
+    const watch = new ResizeObserver(fit);
+    watch.observe(column);
+    return () => {
+      window.removeEventListener('resize', fit);
+      watch.disconnect();
+    };
+  }, [fitHeight]);
+
   // Only for the position it was made in: a new position drops a stale picker.
   const picking = promotion && promotion.fen === fen && onMove ? promotion : null;
   const color = fen.split(' ')[1] === 'b' ? 'black' : 'white';
@@ -136,7 +183,10 @@ export function Board({
   }
 
   return (
-    <div className={size === 'large' ? 'board-frame large' : 'board-frame'}>
+    <div
+      ref={frame}
+      className={`board-frame${size === 'large' ? ' large' : ''}${fitHeight ? ' fit' : ''}`}
+    >
       <div
         className="board-wrap"
         ref={el}
@@ -144,6 +194,7 @@ export function Board({
         role={onMove ? 'region' : 'img'}
         aria-label={label ?? `Chess board, position ${fen}`}
       />
+      {onMove && moveInput && <MoveInput fen={fen} onMove={onMove} />}
       {picking && (
         <div
           className="promotion"
@@ -176,5 +227,54 @@ export function Board({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * A text box to type a move ("e4", "Nf3"), so the board works without a mouse and with a
+ * screen reader. Every board you can move on has one.
+ */
+export function MoveInput({ fen, onMove }: { fen: string; onMove: (uci: string) => void }) {
+  const [text, setText] = useState('');
+  /** The error belongs to the position it was made in; a new position clears it. */
+  const [error, setError] = useState<{ fen: string; text: string } | null>(null);
+  const shown = error && error.fen === fen ? error.text : null;
+  return (
+    <form
+      className="move-input"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const uci = parseTypedMove(fen, text);
+        if (!uci) {
+          setError({ fen, text: `${text.trim() || 'That'} is not a legal move here.` });
+          return;
+        }
+        setText('');
+        setError(null);
+        onMove(uci);
+      }}
+    >
+      <label>
+        <span className="muted small">Type a move</span>
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="e4 or Nf3"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          aria-invalid={shown ? true : undefined}
+          aria-describedby={shown ? 'move-input-error' : undefined}
+        />
+      </label>
+      <button type="submit" className="secondary small-button">
+        Play
+      </button>
+      {shown && (
+        <span id="move-input-error" className="error small" role="alert">
+          {shown}
+        </span>
+      )}
+    </form>
   );
 }

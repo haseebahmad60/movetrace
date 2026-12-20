@@ -23,6 +23,8 @@ import {
   rate,
   migrateOldRating,
   onCurrentScale,
+  pliesFromPgn,
+  positionKey,
   startRating,
   type FirstAttempt,
   type PuzzleTheme,
@@ -211,6 +213,22 @@ export function play(fen: string, uci: string): Chess {
   const chess = new Chess(fen);
   chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
   return chess;
+}
+
+/**
+ * The opponent's move that led to a puzzle's position, so the board can play it first
+ * and the player sees what just happened. Null when the game has no such move (the
+ * puzzle starts on move one) or the PGN doesn't lead to the puzzle's position.
+ */
+export function openingMove(pgn: string, p: Puzzle): { fenBefore: string; uci: string } | null {
+  if (p.ply < 1) return null;
+  try {
+    const prev = pliesFromPgn(pgn)[p.ply - 1];
+    if (!prev || positionKey(prev.fenAfter) !== positionKey(p.fen)) return null;
+    return { fenBefore: prev.fenBefore, uci: prev.uci };
+  } catch {
+    return null;
+  }
 }
 
 /**

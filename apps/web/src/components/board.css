@@ -31,6 +31,11 @@ cg-board square.current-premove {
   height: 100%;
 }
 
+/* --fit-h is set by Board.tsx: the height left in the window, so the board never runs off it. */
+.board-frame.fit {
+  max-width: var(--fit-h, none);
+}
+
 /* Promotion picker (D-048): over the board, the four pieces as chessground draws them. */
 .board-frame {
   position: relative;
@@ -177,4 +182,29 @@ cg-board square.current-premove {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
+}
+
+/* Typed moves under a board you can play on. */
+.move-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.move-input label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.move-input input {
+  width: 7rem;
+  padding: 0.2rem 0.4rem;
+}
+
+.move-input .error {
+  margin: 0;
+  flex-basis: 100%;
 }

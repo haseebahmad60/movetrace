@@ -57,3 +57,15 @@ export function useRoute(): Route {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
   return parseHash(hash);
 }
+
+/**
+ * Scrolls a detail panel into view after a click on a table row. The panel sits above
+ * the table, so on a long table it would otherwise open out of sight.
+ */
+export function revealDetail(testId: string) {
+  requestAnimationFrame(() =>
+    document
+      .querySelector(`[data-testid="${testId}"]`)
+      ?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
+  );
+}

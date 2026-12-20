@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useMemo, useState, type KeyboardEvent } from 'react';
 import { lineSteps, lineToSan, pliesFromPgn, type GamePly } from '@movetrace/core';
-import { Board } from '../components/Board';
+import { Board, MoveInput } from '../components/Board';
 import { EngineView } from '../components/EngineView';
 import { db } from '../db';
 import { hrefFor } from '../nav';
@@ -95,17 +95,19 @@ function FreeBoard({
         <span className="muted">{title}</span>
       </div>
       <div className="review-layout" tabIndex={0} onKeyDown={onKey}>
-        <div className="review-board">
+        <div className="review-board" data-board-column>
           <EngineView fen={fen} orientation={orientation}>
             <Board
               size="large"
               fen={fen}
               orientation={orientation}
               onMove={onMove}
+              moveInput={false}
               lastMove={lastMove}
               label="Analysis board. Move pieces for either side."
             />
           </EngineView>
+          <MoveInput fen={fen} onMove={onMove} />
           <div className="row replay-controls">
             <button
               type="button"
