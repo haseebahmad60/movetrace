@@ -365,6 +365,15 @@ The mistake was found at depth 14 and answers are checked at depth 12, and 3 of 
 **Q: What is wrong with "most of your errors happen in the middlegame"?**
 It has no denominator. A longer phase collects more errors even if you play it well. Movetrace divides by the moves you made in each phase, and names a phase only when its rate is 1.25 times the rest (`weakestPhase`, D-085).
 
+**Q: How does the review explain a move without an AI model?**
+It makes the move on a board and asks questions with yes or no answers: is a piece attacked now that wasn't before, was this piece in danger, does it take back (`moveFacts` in packages/core/src/move-facts.ts). Then it adds what the engine's numbers show, such as the gap to the second-best move. Each sentence can be checked, and it runs in the browser for free. The cost is that it can't talk about plans.
+
+**Q: Tell me about a bug that your tests didn't catch.**
+The app said "3 points of material worse off" for an even trade. The count started after the played move, so the captured piece was missing. A test even had the wrong number in it. I found it by printing the comments of every move in four real games. The fix counts from before the move (`lineBalance` in packages/core/src/balance.ts, D-090).
+
+**Q: The user can skip a question while the engine is still thinking. How do you handle the late answer?**
+`useLearn` keeps a counter in a ref. Each new question or answer raises it. When the engine replies, the hook compares the number it started with, and drops the answer if it differs.
+
 ## What would you do differently
 
 **Q: If you started again, what would you change?**

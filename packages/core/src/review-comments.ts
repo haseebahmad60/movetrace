@@ -1,0 +1,138 @@
+import type { Color } from './eval';
+import { explainMistake, lineSteps, type PreviousMove } from './explain';
+import { factsText, moveFacts } from './move-facts';
+import { clockText, type MoveTime } from './move-times';
+import { aboutOpponent, ERROR_LABELS, type GameReview, type ReviewedMove } from './review';
+
+/*
+ * The coach's note for every move of a review (D-091). Most moves in a game are fine, and
+ * the old note said "A decent move" for all of them. Now it says what the move does, what
+ * it answers, and what the better move would have done. Same rule as the mistake
+ * explanations: only what the board and the engine's numbers show.
+ */
+
+/** Below this gap the better move isn't worth reading about. */
+const WORTH_NAMING = 3;
+/** With this much win chance on either side, a small slip changes nothing. */
+const SETTLED = 93;
+
+export interface CommentNames {
+  you: Color;
+  names: Record<Color, string>;
+}
+
+export interface MoveComment {
+  sentences: string[];
+  /** Pattern names, kept apart from the facts (D-065). Errors only. */
+  patterns: string[];
+}
+
+function previousOf(review: GameReview, ply: number): (PreviousMove & ReviewedMove) | null {
+  return review.moves[ply - 1] ?? null;
+}
+
+function sanOf(fen: string, uci: string): string {
+  return lineSteps(fen, [uci])[0]?.san ?? uci;
+}
+
+export function commentOnMove(
+  review: GameReview,
+  ply: number,
+  who: CommentNames,
+  time: MoveTime | null = null,
+): MoveComment {
+  const move = review.moves[ply]!;
+  const mine = move.color === who.you;
+  return ERROR_LABELS.includes(move.label)
+    ? onError(review, move, mine, who.names[move.color], time)
+    : { sentences: onGoodMove(review, move, mine, who.names[move.color]), patterns: [] };
+}
+
+function onError(
+  review: GameReview,
+  move: ReviewedMove,
+  mine: boolean,
+  name: string,
+  time: MoveTime | null,
+): MoveComment {
+  if (!move.bestUci) return { sentences: [], patterns: [] };
+  const e = explainMistake(
+    {
+      fenBefore: move.fenBefore,
+      playedUci: move.uci,
+      bestUci: move.bestUci,
+      winBefore: move.winBefore,
+      winAfter: move.winAfter,
+      kind: move.label === 'inaccuracy' ? 'mistake' : (move.label as 'mistake'),
+      motifs: [],
+      clockSeconds: null,
+      bestLine: move.bestLine,
+      refutationLine: move.replyLine,
+    },
+    previousOf(review, move.ply),
+  );
+  const sentences = [...e.sentences];
+  const spent = time?.spent ?? null;
+  const left = time?.left ?? null;
+  if (mine && spent !== null && left !== null) {
+    if (left < 30) sentences.push(`You had ${clockText(left)} left on the clock.`);
+    else if (spent <= 3 && left > 60 && move.ply > 9)
+      sentences.push(
+        `You played it in ${Math.max(1, Math.round(spent))} ${Math.round(spent) <= 1 ? 'second' : 'seconds'} with ${clockText(left)} left. There was time to check.`,
+      );
+  }
+  const told = (list: string[]) => (mine ? list : list.map((s) => aboutOpponent(s, name)));
+  return { sentences: told(sentences), patterns: told(e.patterns) };
+}
+
+function onGoodMove(review: GameReview, move: ReviewedMove, mine: boolean, name: string): string[] {
+  const out: string[] = [];
+  const you = mine ? 'you' : name;
+  const previous = previousOf(review, move.ply);
+  const facts = moveFacts(move.fenBefore, move.uci, {
+    previousUci: previous?.uci,
+    previousCaptured: previous?.captured,
+  });
+  if (facts.length) out.push(`${move.san} ${factsText(facts)}.`);
+
+  if (move.label === 'book') {
+    if (review.opening?.ply === move.ply) out.push(`Last book move: ${review.opening.name}.`);
+    return out.length ? out : ['A known opening move.'];
+  }
+  if (move.label === 'forced') return ['The only legal move.', ...out];
+
+  // Finding the answer to the other player's error is the most useful thing to say.
+  const punishes =
+    !!previous && ERROR_LABELS.includes(previous.label) && previous.drop - move.drop >= 10;
+  if (punishes)
+    out.push(
+      `It answers the mistake ${previous.moveLabel} ${previous.san}: ${you} ${mine ? 'go' : 'goes'} from ${Math.round(100 - previous.winBefore)}% to ${Math.round(move.winAfter)}%.`,
+    );
+
+  if (move.label === 'brilliant')
+    out.push('It gives up a piece, and the engine agrees that it works.');
+  if ((move.label === 'brilliant' || move.label === 'great') && move.second)
+    out.push(
+      `It is the only good move: the next best, ${sanOf(move.fenBefore, move.second.uci)}, leaves ${mine ? 'you' : 'them'} at ${Math.round(move.second.win)}% instead of ${Math.round(move.winAfter)}%.`,
+    );
+
+  const settled = move.winAfter >= SETTLED || move.winBefore <= 100 - SETTLED;
+  if (move.bestUci && move.bestUci !== move.uci && !settled && move.drop >= WORTH_NAMING) {
+    const better = moveFacts(move.fenBefore, move.bestUci, {
+      previousUci: previous?.uci,
+      previousCaptured: previous?.captured,
+    }).filter((f) => !facts.includes(f));
+    out.push(
+      `${sanOf(move.fenBefore, move.bestUci)} was ${Math.round(move.drop)} points better${better.length ? `: it ${factsText(better)}` : ''}.`,
+    );
+  }
+  if (!out.length) {
+    if (move.winAfter >= SETTLED)
+      out.push(`${mine ? 'You are' : `${name} is`} winning. Any safe move does it.`);
+    else if (move.winBefore <= 100 - SETTLED)
+      out.push('The position is lost, so the choice matters little.');
+    else if (move.label === 'best') out.push("Stockfish's first choice.");
+    else out.push('A quiet move that changes little.');
+  }
+  return out;
+}

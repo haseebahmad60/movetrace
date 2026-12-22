@@ -211,6 +211,19 @@ Haseeb asked for a full analysis, ideas from open-source apps, and better existi
 - Tests: core 364, web 129, API 65, e2e 9.
 - Not tested: a live import from Chess.com (the cloud machine can't reach it).
 
+## Better game review (Dec 22)
+
+Haseeb said the game review needs a lot of work. An earlier pass the same day had found nothing wrong with it, so this one read the comment of every move in the four sample games and compared the page with Lichess, Chess.com and Chessiro.
+
+- Wrong material claims fixed: an even trade was called "3 points worse off". Also fixed on the Mistakes page and in puzzles (D-090).
+- Every move has a real comment (D-091). Before, 311 of 352 were one of three fixed sentences.
+- Story of the game, accuracy per phase, time per move with a chart, clocks beside the names (D-092).
+- Book moves and opening names (D-093).
+- Learn from your mistakes, inside the review (D-094).
+- Both engine lines play on the board, "Next key move", marks on the board, flip board, a move list that follows (D-095).
+- Learn note 38, glossary (+4), interview questions (+3). No database, API or backup change.
+- Not done: the Mistakes page and puzzles don't know the move before a mistake, so taking back can still read as winning a piece there. Trying your own moves in the review still means opening the analysis board.
+
 ## Next
 
 From docs/improvement-report.md, in order: mark puzzles where nearly any safe move works, errors by time spent on the move, "Saved" next to "Converted". Older ideas, none started:

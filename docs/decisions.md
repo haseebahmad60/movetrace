@@ -547,3 +547,40 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 **Why:** Counting errors points at the phase that lasts longest. Lichess Insights divides by moves for the same reason.
 **Considered:** Rates inside each clock range on the clock report (most cells would hold too few moves). Comparing with other players of the same rating, as Lichess's Tutor does (we don't have their games).
 **Trade-off:** When no phase stands out, no phase is named, so some players will see one weak spot fewer.
+
+## D-090: Material is counted from before the played move, and named as pieces
+
+**Chose:** `lineBalance` in `packages/core/src/balance.ts` plays the engine's line from the position before the mistake. It counts what each side takes, cancels equal pieces, and stops before a last capture that can still be answered. In a game review it also knows which piece was taken on the move before. The text says "you lose a rook for a bishop (2 points of material)".
+**Why:** The count started after the played move, so what that move took was left out. In the four sample games, Bxf6 followed by Bxf6 was described as "3 points of material worse off", and it is an even trade. The same sentences are on the Mistakes page and in puzzles, so those are fixed too.
+**Considered:** Changing `lineOutcome`, which the tactic detectors use. They need the attacker's gain from one position, which is a different question, so they keep it.
+**Trade-off:** The Mistakes page and puzzles don't know the move before the mistake. There, taking back a piece can still read as winning it.
+
+## D-091: Every move in a review gets a comment about what it does
+
+**Chose:** `moveFacts` reads what a move does from the board: takes back, attacks a loose or bigger piece, protects, castles, develops. `commentOnMove` adds what the numbers show: it answers the opponent's error, it is the only good move, or a named move was better and what that one does.
+**Why:** In the four sample games 311 of 352 comments were one of three fixed sentences ("A decent move", "Almost as good as the best move", "The engine agrees"). Players complain about the same thing in Chess.com's coach.
+**Considered:** Text written by an AI model (rejected in D-040: it can't be checked). Naming plans such as "improves the bishop" (a guess, so left out).
+
+## D-092: The review starts with a story, phases and time
+
+**Chose:** `reviewStory` tells the game in a few sentences in game order: the opening, your most expensive move, chances you didn't take, when it was decided, how it ended. The table has accuracy per phase and time per move. A chart shows the time spent on each move, with errors in red.
+**Why:** A table of counts doesn't say what happened. One sample game was drawn by repetition with a 98% winning chance for the player, and the old review never mentioned it.
+**Considered:** An estimated rating for the game, as Chess.com shows. One game says too little, and we have no data to fit it on.
+
+## D-093: Book moves come from the Lichess opening names list
+
+**Chose:** `apps/web/src/data/opening-names.json`, 3,865 positions built from [chess-openings](https://github.com/lichess-org/chess-openings) (CC0) by `apps/web/scripts/build-openings.mjs`. Every move up to the last named position is "Book". An error in a named line stays an error, so the review and the Mistakes page agree. The file is about 60 kB compressed and loads only with the review.
+**Why:** 1. c4 got "A decent move. 1. d4 was a little better."
+**Considered:** The Lichess opening explorer over the network (needs a service for every position, D-056).
+
+## D-094: "Learn from your mistakes" in the review
+
+**Chose:** Each of your errors, inaccuracies too, comes back as a question on the review's board. `judgeMove` checks the answer with a stricter rule than puzzles (`goodAnswer`: lose less than 10 points). There is a hint, the answer, skip, and a result list. It changes no puzzle rating or schedule.
+**Why:** Finding the move yourself teaches more than reading it. Lichess has the same idea. We looked at how it behaves and wrote our own code.
+**Considered:** Logging the attempts as puzzle attempts. You have just seen the game, so a solve says little about next week, and it would move the schedule.
+
+## D-095: Engine lines play on the review's own board
+
+**Chose:** Both lines of an error are buttons. A click, or the arrow keys, shows the position on the main board, and Escape goes back. The move played has its mark on its square. "Next key move" jumps between errors, great moves and the end of the known opening. The step buttons sit above the comment so they don't move, and the move list follows the current move.
+**Why:** The better line was plain text. With 100 half-moves in a game, stepping through all of them to find five errors is slow, and the move list stayed at move 1.
+**Considered:** Sending the player to the analysis board for lines (they lose their place in the review).

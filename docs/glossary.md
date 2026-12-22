@@ -357,3 +357,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **FSRS**: A newer spaced-repetition method used by Anki. It estimates how well you remember each card from your past reviews and the time between them.
 
 **MultiPV**: A Stockfish setting that returns the best few moves instead of only the best one.
+
+**Book move**: An opening move that leads to a known, named position. No engine judgment is needed for it.
+
+**Material balance**: What each side has won and lost in pieces. A knight for a bishop is even, a rook for a bishop is 2 points.
+
+**Recapture**: Taking back on the square where your piece was just taken.
+
+**Key move**: In the review, a move worth stopping at: an error, a great move, or the end of the known opening.
