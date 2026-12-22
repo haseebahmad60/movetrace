@@ -356,6 +356,15 @@ An absolutely positioned screen-reader caption inside the table was placed again
 **Q: How do you add a filter that affects many pages without editing every query hook?**
 Put the choice in one module that every loader reads (scope.ts), and re-mount the page when it changes by putting it in a React `key`. The trade-off is that the page's own state resets, which is fine for a rare action like switching accounts (D-078).
 
+**Q: Every unit test passed, but spaced repetition didn't work. How?**
+The schedule set the right dates and the shuffle was fair. But the queue mixed due reviews with hundreds of new puzzles and picked by severity, so with 541 mistakes only 0.4 of 15 due reviews came up in the next 15 puzzles. I found it by simulating a session. The fix keeps two lists and mixes them 3 to 1 (`mixReviewsAndNew`), and the test checks what the player sees: 9 due reviews in the first 12 puzzles (D-081).
+
+**Q: Why refuse a move by rule when you have an engine to judge it?**
+The mistake was found at depth 14 and answers are checked at depth 12, and 3 of 88 real mistakes passed the shallower check. The app already knows that move was wrong, so it uses that instead of asking again with less information (D-083).
+
+**Q: What is wrong with "most of your errors happen in the middlegame"?**
+It has no denominator. A longer phase collects more errors even if you play it well. Movetrace divides by the moves you made in each phase, and names a phase only when its rate is 1.25 times the rest (`weakestPhase`, D-085).
+
 ## What would you do differently
 
 **Q: If you started again, what would you change?**

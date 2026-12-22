@@ -293,7 +293,7 @@ export function firstStep(p: Puzzle): LineStep {
 }
 
 /** The verdict on one move: correct, or wrong with the reasons in plain sentences. */
-export type Verdict = { correct: true } | { correct: false; why: string[] };
+export type Verdict = { correct: true } | { correct: false; inGame: boolean; why: string[] };
 
 /**
  * Is this move a correct answer at this step? The engine's best move always is, and so is
@@ -318,7 +318,7 @@ export async function judgeMove(step: LineStep, uci: string): Promise<Verdict> {
     winAfter: winFor(moveEval, moverOf(step.ply)),
     inGame,
   });
-  return { correct: false, why };
+  return { correct: false, inGame, why };
 }
 
 /**

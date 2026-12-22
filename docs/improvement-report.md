@@ -1,10 +1,10 @@
 # Improvement report (Dec 22, 2026)
 
-An analysis of Movetrace as it is on the branch `claude/live-test-fixes`, a study of the source code of six open-source chess and memory projects, and a ranked list of what to improve. The build status is at the end.
+An analysis of Movetrace as it is on the branch `claude/live-test-fixes`, a study of the source code of six open-source chess and memory projects, and a ranked list of what to improve. Items 1 to 5 were built the same day; see the end.
 
 ## Main findings
 
-1. **Spaced repetition does not work for a player with a backlog.** The daily queue draws never-seen puzzles and due reviews from one pool, weighted only by how bad the mistake was. With 541 mistakes, a simulation of 15 due reviews shows 0.4 of them in the next 15 puzzles. The rest wait for weeks.
+1. **Spaced repetition does not work for a player with a backlog.** The daily queue draws never-seen puzzles and due reviews from one pool, weighted only by how bad the mistake was. With 541 mistakes, a simulation of 15 due reviews shows 0.4 of them in the next 15 puzzles. The rest stay in the pile.
 2. **A puzzle never says why.** A wrong move gets "Not that move". A failed puzzle shows an arrow. The app already has a good explanation with a replay on the Mistakes page, but the Puzzles page doesn't show it or link to it.
 3. **Four solves in four minutes retire a puzzle.** Practicing a weak spot includes puzzles that are not due, and each solve moves them a step closer to retirement.
 4. **The original mistake can be marked correct.** Games are analyzed at depth 14 and answers are checked at depth 12. In a test on 88 real mistakes, 3 of the game moves passed as correct answers.
@@ -78,3 +78,15 @@ Ranked by learning value for the effort.
 - **Masters opening database.** Needs an outside service for every position (rejected in D-056).
 - **AI-written explanations.** Can't be checked against the position (rejected in D-040).
 - **Comparing you with players of your rating.** Lichess has millions of games for that. We have one player per browser.
+
+## Built on Dec 22
+
+| #   | Before                                                      | After                                                     | Decision |
+| --- | ----------------------------------------------------------- | --------------------------------------------------------- | -------- |
+| 1   | 0.4 of 15 due reviews in the next 15 puzzles (541 mistakes) | 12 of the next 15 puzzles are reviews                     | D-081    |
+| 2   | "Not that move" and an arrow                                | The reply, what it wins, then both lines to click through | D-084    |
+| 3   | 4 solves in 4 minutes retire a puzzle                       | They count as one                                         | D-082    |
+| 4   | 3 of 88 game moves accepted                                 | Always refused                                            | D-083    |
+| 5   | Phase with the most errors                                  | Phase with the highest rate, if one stands out            | D-085    |
+
+The two small phone problems from the table above are fixed too. Items 6 to 10 are not started. Item 6 comes next: it needs a second engine line for each mistake, saved in the browser and in backups.

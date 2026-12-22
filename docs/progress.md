@@ -197,9 +197,23 @@ Haseeb tested the live site on a laptop window and a phone with games from two a
 
 Free custom-domain options for item 11: `is-a.dev` (free subdomain, request by pull request on GitHub) or `js.org` (free for JavaScript projects, also by pull request). Both point a CNAME at the `pages.dev` address. A domain of your own (about $10 a year) needs Haseeb's go.
 
+## Open-source study and puzzle feedback (Dec 22)
+
+Haseeb asked for a full analysis, ideas from open-source apps, and better existing features. The findings, the projects studied and 10 ranked recommendations are in docs/improvement-report.md. The first five are built on the branch `claude/project-thread-ik8jsr`, which starts from `claude/live-test-fixes` (still not merged). Nothing was deployed. No database version, API or backup change.
+
+- Due reviews come before new puzzles (D-081).
+- Practice before the review date doesn't retire a puzzle (D-082).
+- The game move is never accepted as the answer (D-083).
+- Wrong moves get a reason, finished puzzles an explanation on the same board (D-084).
+- Weak spots compare phases by errors per 100 moves (D-085).
+- Small fixes: letters under the board line up with their squares, opening names and the note under the Games table on phones, "1 puzzle".
+- Learn note 36, glossary (+5), interview questions (+3).
+- Tests: core 364, web 129, API 65, e2e 9.
+- Not tested: a live import from Chess.com (the cloud machine can't reach it).
+
 ## Next
 
-Prioritized ideas. None are started.
+From docs/improvement-report.md, in order: mark puzzles where nearly any safe move works, errors by time spent on the move, "Saved" next to "Converted". Older ideas, none started:
 
 1. **Server-side engine lines.** The best line and refutation are stored only in the browser. Sending them with the mistakes (a small migration) would let explanations work on a new device without running Stockfish again.
 2. **Opening and pattern trends over time.** Per opening, most players have too few games for an honest 10-vs-10 comparison. A Bayesian estimate or a longer window would make this possible.

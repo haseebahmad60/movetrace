@@ -7,7 +7,7 @@ Every mistake from your games becomes a puzzle: the position before your bad mov
 ## How it works, step by step
 
 1. **Making puzzles.** `puzzleFromMistake()` copies the position, the engine's best move, the kind, the `weight` (how much win chance the real move lost) and `bestWin` (your win chance with the best move).
-2. **What's due.** `loadPuzzleQueue()` in `apps/web/src/puzzles.ts` takes every puzzle that has never been tried, plus every one whose review is due and not retired.
+2. **What's due.** `loadPuzzleQueue()` in `apps/web/src/puzzles.ts` takes every puzzle that has never been tried, plus every one whose review is due and not retired. Since D-081 the due ones come first, with a new one in every fourth place (learn note 36).
 3. **Ordering.** Two choices:
    - `shuffledOrder()`: random, but heavier mistakes are more likely to come first, and two puzzles from the same game are never within 10 of each other. It builds the list one pick at a time: drop puzzles whose game was used in the last 10 picks, then pick at random with chance proportional to weight. A look-ahead step places games that still have many puzzles left first, so they can't pile up at the end.
    - `groupedByGame()`: all puzzles of a game together, in move order, worst game first. Good for reviewing one game like a lesson.

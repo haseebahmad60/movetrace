@@ -515,3 +515,35 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 - Sharing: meta description, Open Graph and Twitter tags with a 1200x630 screenshot (`public/og.png`), a real `robots.txt` and `sitemap.xml` (Pages served the app for unknown paths), and a "Try it with sample games" button that loads the developer's month of games shipped in `public/sample/games.json`.
   **Why:** Haseeb's live test on a laptop window and a phone (Dec 20).
   **Considered:** A custom domain. A `.pages.dev` address is free; a domain of your own costs money each year, so it waits for Haseeb. Free options are listed in progress.md.
+
+## D-081: Due reviews come before new puzzles
+
+**Chose:** The daily queue is built from two lists: reviews whose date has come (most overdue kept when there are too many) and puzzles never tried (picked by weight, as before). `mixReviewsAndNew` in `packages/core/src/puzzles.ts` puts reviews first with a new puzzle in every fourth place, and keeps two puzzles of one game 10 apart across both lists. In "Grouped by game" order the reviews come first, then the new ones. Practice sets add puzzles that are not due yet only at the end. The Overview and the Daily review card show both counts.
+**Why:** Reviews and new puzzles shared one pool, picked by how bad the mistake was. With 541 mistakes and 15 due reviews, 0.4 of the reviews showed up in the next 15 puzzles in a simulation. So the schedule existed, but the player almost never saw it work. Now 12 of those 15 places are reviews. En Croissant and Chess Self-Coach also keep the two apart.
+**Considered:** Only reviews until they run out (after a few days off, no puzzle from recent games would appear). A daily limit on new puzzles, like Anki (one more setting, and the player can stop when they want).
+
+## D-082: Solving a puzzle before its review date doesn't move its schedule
+
+**Chose:** `review()` returns the same state for a solve before `dueAt`. The attempt is still logged and earns XP. A miss always counts. After a puzzle the page says when it comes back.
+**Why:** Practicing a weak spot includes puzzles that are not due. Each solve counted as a full review, so four solves in four minutes retired a puzzle. FSRS makes the time since the last review part of its formula for the same reason: a repeat after minutes says little about next week.
+**Considered:** Part credit for early solves, as FSRS gives (needs a memory model; our schedule has four steps). Leaving puzzles that are not due out of practice sets (D-041 lets you practice a weak spot any time, and that is useful).
+**Trade-off:** A puzzle already retired by quick repeats stays retired. Changing it back would rewrite the player's history.
+
+## D-083: The move played in the game is never a correct answer
+
+**Chose:** The first step of a puzzle carries the game move (`mistakeUci`), and `judgeMove` refuses it whatever the engine says.
+**Why:** Games are analyzed at depth 14, answers are checked at depth 12. In a test on 88 real mistakes, 3 game moves passed at depth 12. Being told "Correct" for the mistake you are training on is the worst answer the app can give. Lichess also fails the game move without asking the engine.
+**Considered:** Checking answers at depth 14 (slower on every move, and two searches can still disagree).
+
+## D-084: A wrong move gets a reason, and a finished puzzle gets an explanation
+
+**Chose:** After a wrong move the page says what the opponent answers, what it takes, the material lost and the change in win chance. The text never names the solution, because one more try is allowed. It uses the search that already checked the move, so it costs no extra time. When the puzzle ends, `PuzzleExplanation` shows the same sentences as the Mistakes page and both lines. Each move is a button that shows its position on the puzzle's own board. If a move was right but not the engine's first choice, the page names that choice.
+**Why:** The page said "Not that move" and drew an arrow. The explanation existed (D-040), but only on another page with no link to it.
+**Considered:** Putting the Mistakes page's replay under the puzzle (a second board on the page). Playing the reply on the board by itself (the player has to find the way back before trying again).
+
+## D-085: Weak spots compare phases by rate
+
+**Chose:** `mistakeInsights` takes the number of moves the player made in each phase. A phase is a weak spot when its blunders and missed wins per 100 moves are at least 1.25 times the rate in the rest of the game, with 3 or more examples and 50 or more moves. The moves are counted from the position keys that the analysis already saves, so no game is replayed. Mistakes without their games (synced to a new device) still use the old count, worded as a count.
+**Why:** Counting errors points at the phase that lasts longest. Lichess Insights divides by moves for the same reason.
+**Considered:** Rates inside each clock range on the clock report (most cells would hold too few moves). Comparing with other players of the same rating, as Lichess's Tutor does (we don't have their games).
+**Trade-off:** When no phase stands out, no phase is named, so some players will see one weak spot fewer.

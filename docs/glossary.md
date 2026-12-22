@@ -347,3 +347,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Open Graph tags**: `<meta property="og:...">` tags that tell LinkedIn, Slack or WhatsApp what title, text and picture to show when someone pastes a link.
 
 **Quiet move**: A move that captures nothing and gives no check, but sets up a threat for the next move.
+
+**Backlog**: Work that has piled up. Here, the puzzles never tried yet.
+
+**Rate and denominator**: A rate is a count divided by how often it could have happened, like errors per 100 moves. The number you divide by is the denominator (D-085).
+
+**Early review**: Solving a puzzle before its review date. It is logged but doesn't change the schedule (D-082).
+
+**FSRS**: A newer spaced-repetition method used by Anki. It estimates how well you remember each card from your past reviews and the time between them.
+
+**MultiPV**: A Stockfish setting that returns the best few moves instead of only the best one.

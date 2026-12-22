@@ -86,7 +86,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await main.getByLabel('Kind').selectOption('blunder');
   await expect(page).toHaveURL(/type=blunder/);
   await main.getByRole('button', { name: /^Practice these \d+$/ }).click();
-  await expect(main.getByText(/^Practicing blunders: \d+ puzzles\./)).toBeVisible();
+  await expect(main.getByText(/^Practicing blunders: \d+ puzzles?\./)).toBeVisible();
 
   // Mistakes were found and turned into puzzles.
   await nav.getByRole('button', { name: 'Puzzles' }).click();

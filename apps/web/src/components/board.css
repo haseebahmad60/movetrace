@@ -208,3 +208,14 @@ cg-board square.current-premove {
   margin: 0;
   flex-basis: 100%;
 }
+
+/* chessground shifts the file letters 24px right, made for a big board. On ours that put
+   each letter on the next square and the last one outside the board. */
+.cg-wrap coords.files {
+  left: 0;
+  text-align: right;
+}
+
+.cg-wrap coords.files coord {
+  padding-right: 3px;
+}

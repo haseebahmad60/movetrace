@@ -105,7 +105,11 @@ export function PuzzlesPage({
   /** The square of the piece to move, once the player asks for a hint. */
   const [hint, setHint] = useState<string | null>(null);
   /** The last wrong move and what the engine found against it (D-084). */
-  const [refused, setRefused] = useState<{ san: string; why: string[] } | null>(null);
+  const [refused, setRefused] = useState<{
+    san: string;
+    inGame: boolean;
+    why: string[];
+  } | null>(null);
   /** After the puzzle: a move of the explanation's lines, shown on the board. */
   const [shown, setShown] = useState<ShownMove | null>(null);
   /** What happens to the puzzle's schedule, said once it ends. */
@@ -216,7 +220,7 @@ export function PuzzlesPage({
       try {
         const verdict = await judgeMove(step, uci);
         if (!verdict.correct) {
-          setRefused({ san: sanOf(step.fen, uci), why: verdict.why });
+          setRefused({ san: sanOf(step.fen, uci), inGame: verdict.inGame, why: verdict.why });
           if (wrong === 0) {
             // One more chance: put the piece back and say so.
             setWrong(1);
@@ -312,7 +316,8 @@ export function PuzzlesPage({
         </p>
       ) : focus ? (
         <p className="card">
-          Practicing {describeFilter(filter)}: {queue.length} puzzles.{' '}
+          Practicing {describeFilter(filter)}: {queue.length}{' '}
+          {queue.length === 1 ? 'puzzle' : 'puzzles'}.{' '}
           <button type="button" className="nav-link" onClick={onClearFilter}>
             Back to all puzzles
           </button>
@@ -472,7 +477,10 @@ export function PuzzlesPage({
                       Puzzle failed. The solution was {sanOf(step.fen, step.bestUci)}: the arrow
                       shows it.
                     </p>
-                    {refused && <Reasons why={[`You tried ${refused.san}.`, ...refused.why]} />}
+                    {/* The game move is explained in full below. */}
+                    {refused && !refused.inGame && (
+                      <Reasons why={[`You tried ${refused.san}.`, ...refused.why]} />
+                    )}
                   </>
                 )}
                 {(status === 'solved' || status === 'failed') && schedule && (

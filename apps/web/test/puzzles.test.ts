@@ -173,6 +173,7 @@ describe('judgeMove never accepts the game move, and says why a move is wrong (D
     const v = await judgeMove(firstStep(puzzleFromMistake(mistake())), 'e1f2');
     expect(v).toEqual({
       correct: false,
+      inGame: false,
       why: ["Black's best answer is Ke7.", 'Your winning chance goes from 75% to 32%.'],
     });
   });
