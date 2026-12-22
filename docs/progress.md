@@ -4,7 +4,7 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Plan v2 is done. The Dec 17 audit is live (see below). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
+**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Plan v2 is done. The Dec 17 audit is live (see below). So are the data integrity pass, the live-test fixes and the puzzle feedback work: all three were merged into main and deployed on Dec 22 after Haseeb said yes (pull request 1). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
 
 ## Phase gates
 
@@ -168,7 +168,7 @@ The migration runs by itself when a new API instance starts.
 
 ## Data integrity pass (Dec 17, second brief)
 
-Haseeb's brief "Final Correctness Audit and Data Integrity Pass", done one issue at a time on the branch `claude/data-integrity-pass`. Each bug was reproduced with a failing test first. Nothing was deployed and no production setting was touched.
+Haseeb's brief "Final Correctness Audit and Data Integrity Pass", done one issue at a time on the branch `claude/data-integrity-pass`. Each bug was reproduced with a failing test first. Live since Dec 22. No production setting was touched.
 
 - Backup replace kept old analysis and mistakes next to a new PGN. Now a game's analysis and mistakes are replaced as a unit; "add" skips a changed game's derived rows; attempts stay; a review goes only if its puzzle id now means another position; the server is told to archive the old mistakes (D-071).
 - Clock report: readings could shift onto the wrong move after a missing `[%clk]` comment. New `readClocks` keeps one slot per ply and refuses to guess; errors and moves come from the same readings; database version 6 recomputes stored clocks (D-072).
@@ -181,7 +181,7 @@ Haseeb's brief "Final Correctness Audit and Data Integrity Pass", done one issue
 
 ## Live-test fixes (Dec 20)
 
-Haseeb tested the live site on a laptop window and a phone with games from two accounts and sent 12 items. All are on the branch `claude/live-test-fixes`, which starts from `claude/data-integrity-pass` (still not merged). Nothing was deployed.
+Haseeb tested the live site on a laptop window and a phone with games from two accounts and sent 12 items. All are on the branch `claude/live-test-fixes`, which starts from `claude/data-integrity-pass`. Live since Dec 22.
 
 - Boards fit the window height; tables scroll in their own box; Mistakes and Openings tables use the full width (D-080).
 - Puzzles: prompt above the board on phones, filters fold away, no slide-in, the opponent's last move is played first (D-080).
@@ -199,7 +199,9 @@ Free custom-domain options for item 11: `is-a.dev` (free subdomain, request by p
 
 ## Open-source study and puzzle feedback (Dec 22)
 
-Haseeb asked for a full analysis, ideas from open-source apps, and better existing features. The findings, the projects studied and 10 ranked recommendations are in docs/improvement-report.md. The first five are built on the branch `claude/project-thread-ik8jsr`, which starts from `claude/live-test-fixes` (still not merged). Nothing was deployed. No database version, API or backup change.
+Haseeb asked for a full analysis, ideas from open-source apps, and better existing features. The findings, the projects studied and 10 ranked recommendations are in docs/improvement-report.md. The first five are built on the branch `claude/project-thread-ik8jsr`, which starts from `claude/live-test-fixes`. Live since Dec 22. No database version, API or backup change.
+
+Checked after the deploy: the API answers `/health`, the four new columns are in the production database with all 18 old attempts still there, and the live site loads on desktop and phone sizes with no errors. The sample games were imported and analyzed there, and gave 7 puzzles. Not checked: a real Chess.com import, because the cloud machine can't reach Chess.com.
 
 - Due reviews come before new puzzles (D-081).
 - Practice before the review date doesn't retire a puzzle (D-082).
