@@ -244,6 +244,17 @@ From docs/improvement-report.md, in order: mark puzzles where nearly any safe mo
 - Hosting: free `pages.dev` address; Neon dev branch for local API work (D-008).
 - Accounts: Haseeb created Cloudflare and Render and connected them to Claude; Neon was in progress (Dec 15). Another thread is setting up Neon and Render.
 
+## Progress page with insights (Dec 22)
+
+Haseeb said the page doesn't look good, 10 games is too few, and asked for something like Lichess's Chess Insights and Tutor. Branch `claude/project-thread-9w3xk7`.
+
+- Trends compare 20 games with 20, with an early look from 20 games, and 50 or 100 when there are enough (D-110).
+- New Opponents view: you against the opponents you met, from analyses already saved (D-111).
+- New Explore view: 5 measures, 11 splits, 10 ready questions (D-112).
+- The page is split into Trends, Opponents, Explore and Practice. No database change and no new engine work.
+- Learn note 40, glossary (+5), interview questions (+2).
+- Not built: a comparison with all players of your rating (no honest free data for Chess.com games), and filters inside Explore.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

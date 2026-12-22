@@ -1,11 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import { positionKey, structureKey, type Game } from '@movetrace/core';
+import { insight, peerReport, positionKey, structureKey, type Game } from '@movetrace/core';
 import { db, type GameAnalysis, type StoredMistake } from '../src/db';
 import { loadClockReport, loadRecurring } from '../src/reports';
+import { loadGameFacts } from '../src/facts';
 import { loadOverview, loadGameStats } from '../src/stats';
 import { loadPuzzleQueue, sessionChoices, themeCounts } from '../src/puzzles';
-import { setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
+import { loadDejaVu, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
 import { replayKeys } from '../src/keys';
 
 /** Deja vu replays games in a worker; here it runs in-process. */
@@ -148,6 +149,18 @@ describe(`with ${GAMES} analyzed games`, () => {
     const again = await timed('loadPuzzleQueue (again)', () => loadPuzzleQueue('shuffled'));
     expect(first.length).toBeGreaterThan(0);
     expect(again.length).toBe(first.length);
+  }, 60_000);
+
+  it('reads the facts of every move, and only once', async () => {
+    // This saves every game's position keys, as the page does when some are missing.
+    await loadDejaVu();
+    const first = await timed('loadGameFacts (first)', () => loadGameFacts());
+    expect(first).toMatchObject({ unreadable: 0, missingKeys: 0 });
+    expect(first.games).toHaveLength(GAMES);
+    const again = await timed('loadGameFacts (again)', () => loadGameFacts());
+    expect(again.games[0]).toBe(first.games[0]);
+    await timed('peerReport', async () => peerReport(first.games));
+    await timed('insight', async () => insight(first.games, 'errors', 'piece'));
   }, 60_000);
 
   it('counts puzzle themes and training sessions', async () => {

@@ -142,11 +142,19 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(main.getByTestId('xp-gain')).toHaveText(/^\+\d+ XP$/);
   await expect(page.getByTestId('progress-chip')).toContainText('1/5 today');
   await nav.getByRole('button', { name: 'Progress' }).click();
+  await main.getByRole('link', { name: 'Practice', exact: true }).click();
   await expect(main.getByTestId('today')).toHaveText('1 / 5');
   await expect(main.getByText('First step')).toBeVisible();
 
-  // Trends are honest about sample size: 4 games are not enough for a comparison.
-  await expect(main.getByTestId('improvement')).toContainText('A fair comparison needs 20');
+  // Every view is honest about sample size: 4 games are not enough for a comparison.
+  await main.getByRole('link', { name: 'Trends' }).click();
+  await expect(main.getByTestId('improvement')).toContainText('A comparison starts at 20 games');
+  await main.getByRole('link', { name: 'Opponents' }).click();
+  await expect(main.getByTestId('peers')).toContainText('It needs 20 analyzed');
+  await main.getByRole('link', { name: 'Explore' }).click();
+  await main.getByRole('button', { name: 'Do I err more when low on time?' }).click();
+  await expect(main.getByRole('heading', { name: /^Errors per 100 moves by/ })).toBeVisible();
+  await expect(main.getByTestId('finding')).toContainText('Too few games');
 
   // The opening report lists the openings; one click shows its details and links.
   await nav.getByRole('button', { name: 'Openings' }).click();

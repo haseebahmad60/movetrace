@@ -1,6 +1,6 @@
 import type { Color } from './eval';
 import type { GameResult, TimeClass } from './game';
-import { MOTIFS, type Motif } from './motifs';
+import type { Motif } from './motifs';
 
 /*
  * Is the player getting better? (decision D-042)
@@ -51,7 +51,18 @@ export interface Comparison {
   verdict: Verdict;
 }
 
-export const WINDOW = 10;
+/** Games on each side of the comparison (D-110). It was 10, which swings too much. */
+export const WINDOW = 20;
+/** The windows the player can pick, when there are enough games for both sides. */
+export const WINDOWS = [20, 50, 100] as const;
+/** With fewer than two full windows, two halves of at least this many games still compare. */
+export const MIN_WINDOW = 10;
+
+/** The window for `games` analyzed games: the wanted one, half of what there is, or 0. */
+export function windowFor(games: number, wanted: number = WINDOW): number {
+  const window = Math.min(wanted, Math.floor(games / 2));
+  return window >= MIN_WINDOW ? window : 0;
+}
 
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 function variance(xs: number[]): number {
@@ -70,7 +81,7 @@ export function compare(
   recent: number[],
   previous: number[],
   higherIsBetter: boolean,
-  minN = WINDOW,
+  minN = MIN_WINDOW,
 ): Comparison {
   const out: Comparison = {
     recent: recent.length ? round1(mean(recent)) : null,
@@ -90,7 +101,7 @@ export function compare(
 }
 
 /** The depth most of the analyzed games used; comparisons keep only those games. */
-export function mainDepth(games: GameStat[]): number | null {
+export function mainDepth(games: readonly { depth: number | null }[]): number | null {
   const counts = new Map<number, number>();
   for (const g of games) if (g.depth !== null) counts.set(g.depth, (counts.get(g.depth) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
@@ -98,12 +109,14 @@ export function mainDepth(games: GameStat[]): number | null {
 
 const points = (r: GameResult) => (r === 'win' ? 100 : r === 'draw' ? 50 : 0);
 
-export interface MotifTrend {
-  motif: Motif;
-  /** Times per 10 games, recent and previous. */
-  recentPer10: number;
-  previousPer10: number;
-  comparison: Comparison;
+/** One game on the charts, with the average of the games up to and including it. */
+export interface TrendPoint {
+  playedAt: number;
+  accuracy: number;
+  blunders: number;
+  /** Null for the first games, until a full average fits. */
+  averageAccuracy: number | null;
+  averageBlunders: number | null;
 }
 
 export interface ImprovementReport {
@@ -111,99 +124,90 @@ export interface ImprovementReport {
   depth: number | null;
   /** Analyzed games of this time control at that depth. */
   games: number;
+  /** Games on each side of the comparison. 0: too few games to compare. */
+  window: number;
+  /** Games in each moving average of `series`. */
+  rolling: number;
   /** Analyzed at another depth, left out of the comparisons. */
   otherDepth: number;
   accuracy: Comparison;
   blundersPerGame: Comparison;
   errorsPerGame: Comparison;
   score: Comparison;
-  /** The last WINDOW games against every game before them. */
+  /** The last `window` games against every game before them. */
   accuracyVsHistory: Comparison;
-  /** Motifs seen at least 3 times, oldest data excluded. Lower is better. */
-  motifs: MotifTrend[];
-  /** Blocks of WINDOW games, oldest first, for the charts. */
-  series: { from: number; to: number; accuracy: number; blundersPerGame: number }[];
+  /** Every game, oldest first, for the charts. */
+  series: TrendPoint[];
 }
+
+/** The moving average for players with too few games to compare. */
+const ROLLING_MIN = 5;
 
 /**
  * The improvement report for one time control. `games` can be every game; the function
- * keeps the analyzed games of `timeClass` at the most common depth, newest first.
+ * keeps the analyzed games of `timeClass` at the most common depth, newest first. `wanted`
+ * is the window to use when there are enough games for it (see windowFor).
  */
 export function improvementReport(
   all: GameStat[],
   timeClass: TimeClass,
-  window = WINDOW,
+  wanted: number = WINDOW,
 ): ImprovementReport {
   const analyzed = all.filter((g) => g.timeClass === timeClass && g.accuracy !== null);
   const depth = mainDepth(analyzed);
   const games = analyzed.filter((g) => g.depth === depth).sort((a, b) => b.playedAt - a.playedAt);
-  const recent = games.slice(0, window);
-  const previous = games.slice(window, window * 2);
-  const older = games.slice(window);
+  const window = windowFor(games.length, wanted);
+  // Too few games to compare: "recent" is all of them, and there is nothing before.
+  const recent = games.slice(0, window || games.length);
+  const previous = games.slice(recent.length, window * 2);
+  const older = games.slice(recent.length);
 
   const pick = (list: GameStat[], f: (g: GameStat) => number) => list.map(f);
-  const motifs: MotifTrend[] = [];
-  for (const motif of MOTIFS) {
-    const per = (g: GameStat) => g.motifs.filter((m) => m === motif).length;
-    const total = [...recent, ...previous].reduce((s, g) => s + per(g), 0);
-    if (total < 3) continue;
-    const comparison = compare(pick(recent, per), pick(previous, per), false, window);
-    motifs.push({
-      motif,
-      recentPer10: recent.length ? round1((comparison.recent ?? 0) * 10) : 0,
-      previousPer10: previous.length ? round1((comparison.previous ?? 0) * 10) : 0,
-      comparison,
-    });
-  }
-
   const chronological = [...games].reverse();
-  const series: ImprovementReport['series'] = [];
-  for (let i = 0; i + window <= chronological.length; i += window) {
-    const block = chronological.slice(i, i + window);
-    series.push({
-      from: block[0]!.playedAt,
-      to: block.at(-1)!.playedAt,
-      accuracy: round1(mean(block.map((g) => g.accuracy!))),
-      blundersPerGame: round1(mean(block.map((g) => g.blunders))),
-    });
-  }
+  const rolling = Math.min(window || ROLLING_MIN, WINDOW);
+  const series: TrendPoint[] = chronological.map((g, i) => {
+    const block = i + 1 >= rolling ? chronological.slice(i + 1 - rolling, i + 1) : null;
+    return {
+      playedAt: g.playedAt,
+      accuracy: g.accuracy!,
+      blunders: g.blunders,
+      averageAccuracy: block && round1(mean(block.map((x) => x.accuracy!))),
+      averageBlunders: block && round1(mean(block.map((x) => x.blunders))),
+    };
+  });
 
   return {
     timeClass,
     depth,
     games: games.length,
+    window,
+    rolling,
     otherDepth: analyzed.length - games.length,
     accuracy: compare(
       pick(recent, (g) => g.accuracy!),
       pick(previous, (g) => g.accuracy!),
       true,
-      window,
     ),
     blundersPerGame: compare(
       pick(recent, (g) => g.blunders),
       pick(previous, (g) => g.blunders),
       false,
-      window,
     ),
     errorsPerGame: compare(
       pick(recent, (g) => g.errors),
       pick(previous, (g) => g.errors),
       false,
-      window,
     ),
     score: compare(
       pick(recent, (g) => points(g.result)),
       pick(previous, (g) => points(g.result)),
       true,
-      window,
     ),
     accuracyVsHistory: compare(
       pick(recent, (g) => g.accuracy!),
       pick(older, (g) => g.accuracy!),
       true,
-      window,
     ),
-    motifs,
     series,
   };
 }

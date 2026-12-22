@@ -361,3 +361,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **High-water mark**: The point up to which work is known to be complete. `importedUntil` is one: every game before it is imported, so the next import starts there (D-087).
 
 **Idempotent**: Doing it twice gives the same result as doing it once. Reading a month again is safe because known game ids are skipped.
+
+**Moving average**: The average of the last N games, worked out again after every game. It smooths out single good and bad games.
+
+**Standard error**: How much an average would jump around by chance if you played the same number of games again. A difference much bigger than it is probably real.
+
+**Clustered data**: Data where some points belong together, like all moves of one game. They are not independent, so the spread is measured between games.
+
+**Peer comparison**: Comparing a player with others of about the same level. Here the others are the opponents in the same games (D-111).
+
+**Conversion**: Winning a game after reaching a winning position.
