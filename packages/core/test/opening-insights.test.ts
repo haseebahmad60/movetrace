@@ -4,7 +4,6 @@ import {
   moveCount,
   openingHighlights,
   openingReport,
-  openingTree,
   openingVariation,
   performanceRating,
   pgnSans,
@@ -59,34 +58,6 @@ describe('reading PGN moves', () => {
   it('names the variation without move numbers', () => {
     expect(openingVariation(PGN)).toBe('Sicilian Defense Najdorf Variation');
     expect(openingVariation('[ECO "B90"]')).toBeNull();
-  });
-});
-
-describe('openingTree', () => {
-  const games = [
-    game({ sans: ['e4', 'c5', 'Nf3'], result: 'win' }),
-    game({ sans: ['e4', 'c5', 'Nc3'], result: 'loss' }),
-    game({ sans: ['e4', 'e5', 'Nf3'], result: 'draw' }),
-    game({ sans: ['d4', 'd5'], result: 'win' }),
-    game({ sans: ['e4', 'c5'], color: 'black', result: 'loss' }),
-  ];
-
-  it('counts your next moves with their score, most played first', () => {
-    const root = openingTree(games, 'white', []);
-    expect(root.map((m) => [m.san, m.games, m.scorePct, m.yours])).toEqual([
-      ['e4', 3, 50, true],
-      ['d4', 1, 100, true],
-    ]);
-    const reply = openingTree(games, 'white', ['e4']);
-    expect(reply.map((m) => [m.san, m.games, m.yours])).toEqual([
-      ['c5', 2, false],
-      ['e5', 1, false],
-    ]);
-    expect(openingTree(games, 'white', ['e4', 'c5']).map((m) => m.san)).toEqual(['Nc3', 'Nf3']);
-  });
-
-  it('as Black, your first move is the second ply', () => {
-    expect(openingTree(games, 'black', ['e4'])[0]).toMatchObject({ san: 'c5', yours: true });
   });
 });
 

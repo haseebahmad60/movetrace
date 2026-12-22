@@ -211,6 +211,16 @@ Haseeb asked for a full analysis, ideas from open-source apps, and better existi
 - Tests: core 364, web 129, API 65, e2e 9.
 - Not tested: a live import from Chess.com (the cloud machine can't reach it).
 
+## Opening explorer and insights (Dec 22)
+
+Haseeb asked for useful opening insights and an explorer as good as Lichess's. Learn note 39.
+
+- Openings has three views: Insights, Explorer, All openings (D-100).
+- Insights: opening mistakes you repeat, lines that go badly or well, your repertoire.
+- Explorer: play any move, see your games, Lichess players near your level and masters. The last two need a free Lichess login (D-101).
+- No database version, API or backup change.
+- Tests use a fake Lichess. See the pull request for what was checked against the real one.
+
 ## Next
 
 From docs/improvement-report.md, in order: mark puzzles where nearly any safe move works, errors by time spent on the move, "Saved" next to "Converted". Older ideas, none started:

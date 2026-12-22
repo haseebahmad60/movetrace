@@ -357,3 +357,15 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **FSRS**: A newer spaced-repetition method used by Anki. It estimates how well you remember each card from your past reviews and the time between them.
 
 **MultiPV**: A Stockfish setting that returns the best few moves instead of only the best one.
+
+**Transposition**: Reaching the same position through a different order of moves (D-100).
+
+**Repertoire**: The openings a player chooses to play as White and as Black.
+
+**Shrinkage**: Pulling a score from a small sample toward the usual average, so a few games can't look like a strong pattern (D-100).
+
+**OAuth**: A way to let an app use your account on another site without giving it your password. You approve it on that site, and the app gets a token.
+
+**PKCE**: An addition to OAuth for apps without a server. The app sends the hash of a secret first and the secret itself later, so a stolen code can't be used (D-101).
+
+**Bearer token**: A string sent in the `Authorization` header. Whoever holds it is treated as logged in, so it must stay private.

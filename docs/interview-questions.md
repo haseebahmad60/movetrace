@@ -365,6 +365,15 @@ The mistake was found at depth 14 and answers are checked at depth 12, and 3 of 
 **Q: What is wrong with "most of your errors happen in the middlegame"?**
 It has no denominator. A longer phase collects more errors even if you play it well. Movetrace divides by the moves you made in each phase, and names a phase only when its rate is 1.25 times the rest (`weakestPhase`, D-085).
 
+**Q: How do you log in to another service from an app that can't keep a secret?**
+OAuth with PKCE. The browser makes a random verifier, sends only its SHA-256 hash, and shows the verifier when it swaps the code for a token. `state` is checked too, so a forged return link is ignored. Movetrace asks Lichess for no permissions at all (`startLichessLogin` and `finishLichessLogin`, D-101).
+
+**Q: How do you respect an API that allows one request at a time?**
+Chain the requests on one promise, drop the ones nobody waits for with an `AbortSignal`, wait 300 ms before asking, and cache answers by address. After a 429 the client sends nothing for a minute (`fetchReference`, D-101).
+
+**Q: A player lost all 4 games in one line and scored 14% in 14 games in another. Which is the bigger problem?**
+The second. Four games can be bad luck. Movetrace adds four "usual" games to each line before comparing, then ranks by gap times games (`openingLines`, D-100).
+
 ## What would you do differently
 
 **Q: If you started again, what would you change?**

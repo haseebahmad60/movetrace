@@ -4,12 +4,9 @@ import type { GameStat } from './trends';
 
 /*
  * Opening insights (decision D-056), ideas from Lichess's opening explorer ("my games")
- * and its Insights page: a move tree of your own games, a performance rating per opening,
- * where in the opening your first error comes, and which variations go well or badly.
+ * and its Insights page: a performance rating per opening, where in the opening your first
+ * error comes, and which variations go well or badly.
  */
-
-/** How deep the move tree goes: 12 moves each. */
-export const OPENING_PLIES = 24;
 
 /** A first error before this move counts as "early", still in the opening. */
 export const EARLY_MOVE = 15;
@@ -33,30 +30,6 @@ export function tally(games: Pick<GameStat, 'result'>[]): Tally {
     losses: games.length - wins - draws,
     scorePct: games.length ? Math.round(((wins + draws / 2) / games.length) * 100) : 0,
   };
-}
-
-export interface TreeMove extends Tally {
-  san: string;
-  /** True when it is the player's own move (not the opponent's). */
-  yours: boolean;
-}
-
-/**
- * The next moves after `path` (SAN moves from the start) in the player's games with
- * `color`, most played first. Like Lichess's explorer, but only your games.
- */
-export function openingTree(games: GameStat[], color: Color, path: string[]): TreeMove[] {
-  const next = new Map<string, GameStat[]>();
-  for (const g of games) {
-    if (g.color !== color || !g.sans || g.sans.length <= path.length) continue;
-    if (!path.every((san, i) => g.sans![i] === san)) continue;
-    const san = g.sans[path.length]!;
-    next.set(san, [...(next.get(san) ?? []), g]);
-  }
-  const yours = (path.length % 2 === 0) === (color === 'white');
-  return [...next]
-    .map(([san, list]) => ({ san, yours, ...tally(list) }))
-    .sort((a, b) => b.games - a.games || a.san.localeCompare(b.san));
 }
 
 /**

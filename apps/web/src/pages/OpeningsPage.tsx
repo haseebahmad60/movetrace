@@ -1,23 +1,30 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState } from 'react';
-import { Chess } from 'chess.js';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  bookExit,
   EARLY_MOVE,
   filterToParams,
   MOTIF_LABEL,
+  openingExit,
   openingHighlights,
   openingReport,
-  openingTree,
   variations,
   type GameStat,
+  type OpeningBook,
+  type OpeningExit,
+  type OpeningGame,
   type OpeningHighlight,
   type Color,
   type OpeningRow,
   type TimeClass,
 } from '@movetrace/core';
-import { Board } from '../components/Board';
+import { OpeningExplorer } from '../components/OpeningExplorer';
+import { OpeningInsights } from '../components/OpeningInsights';
+import { ScoreBar } from '../components/ScoreBar';
+import { fillKeyCache, useDataGeneration } from '../dejavu';
 import { ENGINE_NAME } from '../engine/engine';
 import { hrefFor, revealDetail } from '../nav';
+import { loadOpeningBook, loadOpeningGames } from '../openings';
 import { loadGameStats } from '../stats';
 
 const RELIABILITY: Record<OpeningRow['reliability'], string> = {
@@ -28,141 +35,258 @@ const RELIABILITY: Record<OpeningRow['reliability'], string> = {
 
 const rowId = (r: OpeningRow) => `${r.color}|${r.opening}`;
 
+const VIEWS = [
+  { id: 'insights', label: 'Insights' },
+  { id: 'explorer', label: 'Explorer' },
+  { id: 'all', label: 'All openings' },
+] as const;
+type View = (typeof VIEWS)[number]['id'];
+
+const TIME_CLASSES: readonly TimeClass[] = ['bullet', 'blitz', 'rapid', 'daily'];
+const BOTH: Color[] = ['white', 'black'];
+const ONE: Record<Color, Color[]> = { white: ['white'], black: ['black'] };
+
 /**
- * The opening report (decision D-043): what you play, how it goes, and where the mistakes
- * are. Opening names come from Chess.com's own link in each PGN; nothing is guessed.
+ * Openings in three views (decision D-100): what to fix (Insights), a board to look around
+ * (Explorer) and the report per opening (All openings, D-043). The view, the filters and
+ * the explorer's line are in the address, so an insight can link straight to its position.
+ * Opening names per game come from Chess.com's own link in each PGN; nothing is guessed.
  */
-export function OpeningsPage() {
-  const stats = useLiveQuery(() => loadGameStats(), []);
-  const [color, setColor] = useState<Color | ''>('');
-  const [timeClass, setTimeClass] = useState<TimeClass | ''>('');
+export function OpeningsPage({ params }: { params: URLSearchParams }) {
+  const generation = useDataGeneration();
+  const [reading, setReading] = useState(true);
+  const [book, setBook] = useState<OpeningBook>({});
+  // Newly imported games have no position keys yet. Filling them writes to the database,
+  // which a live query may not do, so it runs here; the query below then sees them.
+  useEffect(() => {
+    let wanted = true;
+    fillKeyCache(undefined, () => wanted)
+      .catch((err: unknown) => console.warn('Openings: positions could not be read', err))
+      .finally(() => wanted && setReading(false));
+    return () => {
+      wanted = false;
+    };
+  }, [generation]);
+  useEffect(() => void loadOpeningBook().then(setBook), []);
+  const data = useLiveQuery(() => Promise.all([loadGameStats(), loadOpeningGames()]), []);
+  const view: View = VIEWS.find((v) => v.id === params.get('view'))?.id ?? 'insights';
+  const colorParam = params.get('color');
+  const color: Color | '' = colorParam === 'white' || colorParam === 'black' ? colorParam : '';
+  const timeClass: TimeClass | '' = TIME_CLASSES.find((t) => t === params.get('tc')) ?? '';
+  const line = params.get('line') ?? '';
+
+  if (!data || reading) return <p className="muted">Reading your games...</p>;
+  const [stats, games] = data;
+  return <Openings {...{ stats, games, book, view, color, timeClass, line }} />;
+}
+
+function Openings({
+  stats,
+  games: allGames,
+  book,
+  view,
+  color,
+  timeClass,
+  line,
+}: {
+  stats: GameStat[];
+  games: OpeningGame[];
+  book: OpeningBook;
+  view: View;
+  color: Color | '';
+  timeClass: TimeClass | '';
+  line: string;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  /** The address of this page with something changed. Empty values are left out. */
+  function hrefWith(change: Record<string, string>): string {
+    const all: Record<string, string> = { view, color, tc: timeClass, line, ...change };
+    return hrefFor('openings', Object.fromEntries(Object.entries(all).filter(([, v]) => v)));
+  }
+  // Filters replace the address, so Back leaves the page instead of undoing each filter.
+  const setParam = (change: Record<string, string>) => window.location.replace(hrefWith(change));
 
   // The table and the highlights use the same filters, so every highlight is a row
   // shown below and clicking it opens that row's details (D-073).
   const { rows, highlights } = useMemo(() => {
-    if (!stats) return { rows: [], highlights: [] };
     const opts = { color: color || undefined, timeClass: timeClass || undefined };
     return { rows: openingReport(stats, opts), highlights: openingHighlights(stats, opts) };
   }, [stats, color, timeClass]);
+  const games = useMemo(
+    () => allGames.filter((g) => !timeClass || g.timeClass === timeClass),
+    [allGames, timeClass],
+  );
 
-  if (!stats) return <p className="muted">Loading...</p>;
   const named = stats.filter((g) => g.opening).length;
   const selected = rows.find((r) => rowId(r) === selectedId) ?? null;
 
   return (
     <section>
-      <h1>Openings</h1>
-      <p className="muted">
-        Your openings by how often you play them, with your results and your mistakes in each.
-        Opening names come from Chess.com. Accuracy and errors count only analyzed games (
-        {ENGINE_NAME}).
-      </p>
-      <div className="filters">
-        <label>
-          Playing as
-          <select value={color} onChange={(e) => setColor(e.target.value as Color | '')}>
-            <option value="">White and Black</option>
-            <option value="white">White</option>
-            <option value="black">Black</option>
-          </select>
-        </label>
-        <label>
-          Time control
-          <select
-            value={timeClass}
-            onChange={(e) => setTimeClass(e.target.value as TimeClass | '')}
-          >
-            <option value="">All</option>
-            <option value="bullet">Bullet</option>
-            <option value="blitz">Blitz</option>
-            <option value="rapid">Rapid</option>
-            <option value="daily">Daily</option>
-          </select>
-        </label>
-        <p className="muted small">
-          {named} of {stats.length} games have an opening name.
-        </p>
+      <div className="openings-top">
+        <h1>Openings</h1>
+        <nav className="replay-tabs view-tabs" aria-label="Openings views">
+          {VIEWS.map((v) => (
+            <a
+              key={v.id}
+              href={hrefWith({ view: v.id, line: '' })}
+              className={`tab${v.id === view ? ' active' : ''}`}
+              aria-current={v.id === view ? 'page' : undefined}
+            >
+              {v.label}
+            </a>
+          ))}
+        </nav>
+        <div className="filters">
+          <label>
+            Playing as
+            <select
+              // The explorer is about one side at a time.
+              value={view === 'explorer' ? color || 'white' : color}
+              onChange={(e) => setParam({ color: e.target.value })}
+            >
+              {view !== 'explorer' && <option value="">White and Black</option>}
+              <option value="white">White</option>
+              <option value="black">Black</option>
+            </select>
+          </label>
+          <label>
+            Time control
+            <select value={timeClass} onChange={(e) => setParam({ tc: e.target.value })}>
+              <option value="">All</option>
+              <option value="bullet">Bullet</option>
+              <option value="blitz">Blitz</option>
+              <option value="rapid">Rapid</option>
+              <option value="daily">Daily</option>
+            </select>
+          </label>
+        </div>
       </div>
 
-      {highlights.length > 0 && <Highlights items={highlights} onPick={setSelectedId} />}
-
-      {!rows.length ? (
+      {!stats.length ? (
         <div className="card">
-          <p>No games match.</p>
+          <p>Import some games to see your openings.</p>
           <a href={hrefFor('import')}>Import games</a>
         </div>
+      ) : view === 'explorer' ? (
+        <OpeningExplorer
+          key={line}
+          games={games}
+          color={color || 'white'}
+          timeClass={timeClass || null}
+          initialLine={line ? line.split(',') : []}
+          book={book}
+        />
+      ) : view === 'insights' ? (
+        <OpeningInsights
+          games={games}
+          colors={color ? ONE[color] : BOTH}
+          analyzing={games.filter((g) => !g.win && (!color || g.color === color)).length}
+        />
       ) : (
-        <div className="mistakes-layout">
-          <div className="table-scroll">
-            <table className="table" data-testid="openings">
-              <thead>
-                <tr>
-                  <th scope="col">Opening</th>
-                  <th scope="col">Games</th>
-                  <th scope="col">Won / drawn / lost</th>
-                  <th scope="col">Score</th>
-                  <th scope="col" title="The rating your results in it were worth">
-                    Performance
-                  </th>
-                  <th scope="col">Accuracy</th>
-                  <th scope="col">Errors / game</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={rowId(r)} className={rowId(r) === selectedId ? 'selected-row' : ''}>
-                    <td>
-                      <button
-                        type="button"
-                        className="row-button"
-                        aria-pressed={rowId(r) === selectedId}
-                        onClick={() => {
-                          setSelectedId(rowId(r));
-                          revealDetail('opening-detail');
-                        }}
-                      >
-                        {r.opening}
-                      </button>{' '}
-                      <span className="muted small nowrap">as {r.color}</span>
-                    </td>
-                    <td>{r.games}</td>
-                    <td>
-                      <ScoreBar wins={r.wins} draws={r.draws} losses={r.losses} />
-                    </td>
-                    <td className={r.scorePct < 40 ? 'result-loss' : ''}>{r.scorePct}%</td>
-                    <td>{r.performance ?? ''}</td>
-                    <td>{r.accuracy === null ? '' : `${r.accuracy}%`}</td>
-                    <td>{r.errorsPerGame ?? ''}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {selected && (
-            <OpeningDetail
-              row={selected}
-              games={stats.filter(
-                (g) =>
-                  g.opening === selected.opening &&
-                  g.color === selected.color &&
-                  (!timeClass || g.timeClass === timeClass),
-              )}
-            />
-          )}
-        </div>
-      )}
+        <>
+          <p className="muted small">
+            Your openings by how often you play them. {named} of {stats.length} games have an
+            opening name from Chess.com. Accuracy and errors count only analyzed games (
+            {ENGINE_NAME}).
+          </p>
+          {highlights.length > 0 && <Highlights items={highlights} onPick={setSelectedId} />}
 
-      <Explorer
-        games={stats.filter((g) => !timeClass || g.timeClass === timeClass)}
-        color={color || 'white'}
-        onColor={setColor}
-      />
+          {!rows.length ? (
+            <div className="card">
+              <p>No games match.</p>
+              <a href={hrefFor('import')}>Import games</a>
+            </div>
+          ) : (
+            <div className="mistakes-layout">
+              <div className="table-scroll">
+                <table className="table" data-testid="openings">
+                  <thead>
+                    <tr>
+                      <th scope="col">Opening</th>
+                      <th scope="col">Games</th>
+                      <th scope="col">Won / drawn / lost</th>
+                      <th scope="col">Score</th>
+                      <th scope="col" title="The rating your results in it were worth">
+                        Performance
+                      </th>
+                      <th scope="col">Accuracy</th>
+                      <th scope="col">Errors / game</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={rowId(r)} className={rowId(r) === selectedId ? 'selected-row' : ''}>
+                        <td>
+                          <button
+                            type="button"
+                            className="row-button"
+                            aria-pressed={rowId(r) === selectedId}
+                            onClick={() => {
+                              setSelectedId(rowId(r));
+                              revealDetail('opening-detail');
+                            }}
+                          >
+                            {r.opening}
+                          </button>{' '}
+                          <span className="muted small nowrap">as {r.color}</span>
+                        </td>
+                        <td>{r.games}</td>
+                        <td>
+                          <ScoreBar wins={r.wins} draws={r.draws} losses={r.losses} />
+                        </td>
+                        <td className={r.scorePct < 40 ? 'result-loss' : ''}>{r.scorePct}%</td>
+                        <td>{r.performance ?? ''}</td>
+                        <td>{r.accuracy === null ? '' : `${r.accuracy}%`}</td>
+                        <td>{r.errorsPerGame ?? ''}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {selected && (
+                <OpeningDetail
+                  row={selected}
+                  played={games.filter(
+                    (g) => g.opening === selected.opening && g.color === selected.color,
+                  )}
+                  book={book}
+                  games={stats.filter(
+                    (g) =>
+                      g.opening === selected.opening &&
+                      g.color === selected.color &&
+                      (!timeClass || g.timeClass === timeClass),
+                  )}
+                />
+              )}
+            </div>
+          )}
+        </>
+      )}
     </section>
   );
 }
 
-function OpeningDetail({ row, games }: { row: OpeningRow; games: GameStat[] }) {
+const EXIT_TEXT: Record<NonNullable<OpeningExit['verdict']>, string> = {
+  opening: 'You are already worse when the opening ends, so the opening itself needs work.',
+  later: 'You come out of the opening fine and lose the points later in the game.',
+  good: 'You come out well and turn it into points.',
+};
+
+function OpeningDetail({
+  row,
+  games,
+  played,
+  book,
+}: {
+  row: OpeningRow;
+  games: GameStat[];
+  /** The same games, with their moves and positions. */
+  played: OpeningGame[];
+  book: OpeningBook;
+}) {
+  const exit = openingExit(played);
+  const left = bookExit(played, book);
   const params = filterToParams({ opening: row.opening });
   const vars = variations(games).slice(0, 5);
   const fe = row.firstErrors;
@@ -199,6 +323,19 @@ function OpeningDetail({ row, games }: { row: OpeningRow; games: GameStat[] }) {
               opening.
             </>
           )}
+        </p>
+      )}
+      {exit && (
+        <p data-testid="opening-exit">
+          After 12 moves you have a <strong>{exit.winPct}%</strong> chance of winning on average (
+          {exit.games} games), and you score {exit.scorePct}% in those games.
+          {exit.verdict && ` ${EXIT_TEXT[exit.verdict]}`}
+        </p>
+      )}
+      {left && left.games >= 3 && (
+        <p>
+          Your games leave the named opening lines around move {left.medianMove}. You were the first
+          to leave in {left.youFirstPct}% of them.
         </p>
       )}
       {vars.length > 1 && (
@@ -278,141 +415,5 @@ function Highlights({
         </button>
       ))}
     </div>
-  );
-}
-
-/**
- * Your own opening explorer (D-056), like Lichess's "my games" tab: from the start, the
- * moves played in your games with how often and how well. Click a move to go deeper.
- */
-function Explorer({
-  games,
-  color,
-  onColor,
-}: {
-  games: GameStat[];
-  color: 'white' | 'black';
-  onColor: (c: 'white' | 'black') => void;
-}) {
-  const [path, setPath] = useState<string[]>([]);
-  const moves = useMemo(() => openingTree(games, color, path), [games, color, path]);
-  const fen = useMemo(() => {
-    const chess = new Chess();
-    for (const san of path) chess.move(san);
-    return chess.fen();
-  }, [path]);
-  const moveLabel = (i: number) => (i % 2 === 0 ? `${i / 2 + 1}. ` : '');
-  return (
-    <section className="explorer" data-testid="explorer">
-      <h2>Your opening explorer</h2>
-      <p className="muted small">
-        The moves in your games as {color}, with how often each was played and how you scored. Click
-        a move to follow it.
-      </p>
-      <div className="row">
-        <label>
-          Playing as
-          <select
-            value={color}
-            onChange={(e) => {
-              setPath([]);
-              onColor(e.target.value as 'white' | 'black');
-            }}
-          >
-            <option value="white">White</option>
-            <option value="black">Black</option>
-          </select>
-        </label>
-        <button
-          type="button"
-          className="secondary"
-          disabled={!path.length}
-          onClick={() => setPath([])}
-        >
-          Start position
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          disabled={!path.length}
-          onClick={() => setPath(path.slice(0, -1))}
-        >
-          Back one move
-        </button>
-      </div>
-      <p className="explorer-path" data-testid="explorer-path">
-        {path.length ? (
-          path.map((san, i) => (
-            <button
-              type="button"
-              key={i}
-              className="nav-link"
-              onClick={() => setPath(path.slice(0, i + 1))}
-            >
-              {moveLabel(i)}
-              {san}
-            </button>
-          ))
-        ) : (
-          <span className="muted">Start position</span>
-        )}
-      </p>
-      <div className="explorer-body">
-        <Board fen={fen} orientation={color} label="Opening explorer position" />
-        {moves.length ? (
-          <table className="table" data-testid="explorer-moves">
-            <thead>
-              <tr>
-                <th scope="col">Move</th>
-                <th scope="col">Games</th>
-                <th scope="col">Won / drawn / lost</th>
-                <th scope="col">Score</th>
-              </tr>
-            </thead>
-            <tbody>
-              {moves.map((m) => (
-                <tr key={m.san}>
-                  <td>
-                    <button
-                      type="button"
-                      className="row-button"
-                      onClick={() => setPath([...path, m.san])}
-                    >
-                      {m.san}
-                    </button>{' '}
-                    {!m.yours && <span className="muted small">opponent</span>}
-                  </td>
-                  <td>{m.games}</td>
-                  <td>
-                    <ScoreBar wins={m.wins} draws={m.draws} losses={m.losses} />
-                  </td>
-                  <td className={m.games >= 3 && m.scorePct < 40 ? 'result-loss' : ''}>
-                    {m.scorePct}%
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className="muted">No games go further from here.</p>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/** Wins, draws and losses as one bar, like the explorer bars on Lichess. */
-function ScoreBar({ wins, draws, losses }: { wins: number; draws: number; losses: number }) {
-  const n = wins + draws + losses || 1;
-  return (
-    <span
-      className="score-bar"
-      title={`${wins} won, ${draws} drawn, ${losses} lost`}
-      aria-label={`${wins} won, ${draws} drawn, ${losses} lost`}
-    >
-      <span className="score-win" style={{ width: `${(wins / n) * 100}%` }} />
-      <span className="score-draw" style={{ width: `${(draws / n) * 100}%` }} />
-      <span className="score-loss" style={{ width: `${(losses / n) * 100}%` }} />
-    </span>
   );
 }

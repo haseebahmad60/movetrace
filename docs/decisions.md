@@ -547,3 +547,18 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 **Why:** Counting errors points at the phase that lasts longest. Lichess Insights divides by moves for the same reason.
 **Considered:** Rates inside each clock range on the clock report (most cells would hold too few moves). Comparing with other players of the same rating, as Lichess's Tutor does (we don't have their games).
 **Trade-off:** When no phase stands out, no phase is named, so some players will see one weak spot fewer.
+
+## D-100: Opening insights and an explorer indexed by position
+
+**Chose:** The Openings page has three views: Insights, Explorer and All openings. Games are indexed by position (`buildExplorer`), so different move orders meet. Insights show moves you repeat that cost at least 5 points of win chance (`openingLeaks`), the opponent's lines that score well below or above your usual result (`openingLines`), and your repertoire. The opening detail adds your win chance after 12 moves next to your score, which separates "bad opening" from "lost later". The old move tree (`openingTree`, D-056) is removed.
+**Why:** Haseeb asked for useful insights. The old page listed results per opening but never said what to change. The mistake list starts at a 20-point drop, so a smaller error repeated in ten games was invisible.
+**Considered:** Raw scores for the lines (0 out of 4 would always win; scores are pulled toward your usual score by four games instead). A repertoire trainer (a new feature; later). Storing the index in the database (it is rebuilt from cached position keys each time the page loads its games).
+**Trade-off:** The engine's numbers at depth 14 are rough in the opening. A gambit can show up as a costly move.
+
+## D-101: Lichess's explorer through the player's own login
+
+**Chose:** The explorer's "Lichess players" and "Masters" tabs ask `explorer.lichess.org` from the browser with a token from the player's own Lichess account (OAuth with PKCE, client id `movetrace`, no permissions). The token stays in `localStorage` and is sent only to Lichess. Requests go one at a time, are cached in memory, and stop for a minute after a 429. Without a login, your own games, the opening names and the engine still work. This replaces the part of D-056 that rejected outside data.
+**Why:** Lichess's API reference (version 2.0.190, read Dec 22, 2026) requires a login for the explorer and asks for one request at a time. It allows unregistered apps to use PKCE, and its terms allow use in your own applications. It is free.
+**Considered:** One token of ours behind our API (all users would share one rate limit). Building our own database from Lichess's monthly dumps (far beyond the free tiers). Copying their code (AGPL; ours is written from the API docs).
+**Data:** Opening names come from lichess-org/chess-openings, which is public domain (CC0). `apps/web/scripts/build-openings.mjs` builds the file.
+**Trade-off:** The player needs a Lichess account for two of the three tabs. The rating groups are only roughly matched, because Lichess and Chess.com ratings differ.

@@ -150,12 +150,15 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
 
   // The opening report lists the openings; one click shows its details and links.
   await nav.getByRole('button', { name: 'Openings' }).click();
+  await main.getByRole('link', { name: 'All openings' }).click();
   await main.getByTestId('openings').getByRole('button').first().click();
   await expect(main.getByTestId('opening-detail')).toContainText(/games?: \d+ won/);
   // The explorer: follow the most played first move; the path shows it.
+  await main.getByRole('link', { name: 'Explorer', exact: true }).click();
   const explorer = main.getByTestId('explorer');
+  await expect(explorer).toBeVisible();
   if (!(await explorer.getByTestId('explorer-moves').count()))
-    await explorer.getByLabel('Playing as').selectOption('black');
+    await main.getByLabel('Playing as').selectOption('black');
   await explorer.getByTestId('explorer-moves').getByRole('button').first().click();
   await expect(explorer.getByTestId('explorer-path')).toContainText('1.');
 

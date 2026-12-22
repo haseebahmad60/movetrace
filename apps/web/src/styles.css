@@ -1662,28 +1662,140 @@ label.check {
   border-color: var(--accent);
 }
 
-.explorer {
-  margin-top: 2rem;
-}
-
 .explorer-path {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem;
-  min-height: 1.5rem;
+  gap: 0.1rem;
+  min-height: 1.75rem;
+  margin: 0.5rem 0;
 }
 
-.explorer-body {
+.explorer-path .nav-link {
+  padding: 0.1rem 0.35rem;
+}
+
+.explorer-path .nav-link.current {
+  background: var(--accent-soft);
+  border-color: var(--accent-soft-border);
+  font-weight: 600;
+}
+
+.explorer-name {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.explorer .table {
+  margin: 0.75rem 0;
+}
+
+.games-here {
+  list-style: none;
+  padding: 0;
+  margin: 0.25rem 0 1rem;
   display: grid;
-  grid-template-columns: minmax(16rem, 22rem) 1fr;
-  gap: 1.5rem;
+  gap: 0.35rem;
+}
+
+/* Title, views and filters share a row where they fit, which leaves more height for the board. */
+.openings-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.openings-top h1,
+.openings-top .filters {
+  margin: 0;
+}
+
+.rating-pick {
+  display: block;
+  margin: 0.75rem 0;
+}
+
+.rating-pick select {
+  display: inline-block;
+  width: auto;
+}
+
+a.tab {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  text-decoration: none;
+}
+
+/* Opening insights (D-100). */
+.opening-insights {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.opening-insights .card {
+  margin: 0;
+}
+
+.insight-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: 1rem;
   align-items: start;
 }
 
-@media (max-width: 48rem) {
-  .explorer-body {
-    grid-template-columns: 1fr;
-  }
+.opening-insights h2 {
+  margin-top: 0;
+  font-size: 1.15rem;
+}
+
+.opening-insights h3 {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.leak-list,
+.line-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.leak-list li,
+.line-list li {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.leak-list p {
+  margin: 0.15rem 0;
+}
+
+.leak-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+}
+
+.leak-cost {
+  margin-left: auto;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.leak-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.line-score {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
 }
 
 .score-bar {
