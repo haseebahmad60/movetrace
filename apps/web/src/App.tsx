@@ -5,7 +5,7 @@ import { SyncChip } from './components/SyncStatus';
 import { minutesLeft, useAnalysisRun } from './engine/run';
 import { BUY_ME_A_COFFEE_URL } from './links';
 import { go, useRoute, type PageId } from './nav';
-import { filterFromParams, filterToParams, isSessionId } from '@movetrace/core';
+import { countWaiting, filterFromParams, filterToParams, isSessionId } from '@movetrace/core';
 import { db } from './db';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OverviewPage } from './pages/OverviewPage';
@@ -66,11 +66,8 @@ async function puzzlesDue(now = Date.now()) {
     scopedMistakes().then((ms) => ms.map((m) => m.id)),
     db.reviews.toArray(),
   ]);
-  const r = new Map(reviews.map((x) => [x.puzzleId, x]));
-  return ids.filter((id) => {
-    const x = r.get(String(id));
-    return !x || (!x.retired && x.dueAt <= now);
-  }).length;
+  const w = countWaiting(ids, new Map(reviews.map((x) => [x.puzzleId, x])), now);
+  return w.due + w.fresh;
 }
 
 /**

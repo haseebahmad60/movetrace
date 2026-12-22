@@ -64,6 +64,52 @@ export function review(state: ReviewState, solved: boolean, now: number): Review
   };
 }
 
+/**
+ * Where a puzzle stands on its schedule (D-081):
+ * - new: never tried,
+ * - due: tried before, and its review date has come,
+ * - early: tried before, and not due yet,
+ * - retired: solved RETIRE_AFTER times in a row.
+ */
+export type PuzzleStage = 'new' | 'due' | 'early' | 'retired';
+
+export function puzzleStage(
+  state: Pick<ReviewState, 'retired' | 'dueAt'> | undefined,
+  now: number,
+): PuzzleStage {
+  if (!state) return 'new';
+  if (state.retired) return 'retired';
+  return state.dueAt <= now ? 'due' : 'early';
+}
+
+/** Puzzles waiting now: reviews whose date has come, and puzzles never tried. */
+export interface Waiting {
+  due: number;
+  fresh: number;
+}
+
+export function countWaiting(
+  puzzleIds: readonly string[],
+  reviews: ReadonlyMap<string, ReviewState>,
+  now: number,
+): Waiting {
+  const out: Waiting = { due: 0, fresh: 0 };
+  for (const id of puzzleIds) {
+    const stage = puzzleStage(reviews.get(id), now);
+    if (stage === 'due') out.due++;
+    else if (stage === 'new') out.fresh++;
+  }
+  return out;
+}
+
+/** "3 reviews due and 12 new puzzles", leaving out whichever is zero. */
+export function describeWaiting({ due, fresh }: Waiting): string {
+  const parts: string[] = [];
+  if (due) parts.push(`${due} ${due === 1 ? 'review' : 'reviews'} due`);
+  if (fresh) parts.push(`${fresh} new ${fresh === 1 ? 'puzzle' : 'puzzles'}`);
+  return parts.join(' and ') || 'nothing waiting';
+}
+
 /** Puzzles to show now: not retired and due. Most overdue first. */
 export function duePuzzles(states: ReviewState[], now: number): ReviewState[] {
   return states.filter((s) => !s.retired && s.dueAt <= now).sort((a, b) => a.dueAt - b.dueAt);

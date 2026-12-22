@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { puzzleFromMistake, type Game } from '@movetrace/core';
+import { newReviewState, puzzleFromMistake, type Game } from '@movetrace/core';
 import { db, type StoredMistake } from '../src/db';
 import { Engine, type WorkerLike } from '../src/engine/engine';
 import {
   firstStep,
   isCorrect,
+  loadPuzzleQueue,
   loadPuzzleRating,
   migratePuzzleRating,
   nextStep,
@@ -332,5 +333,58 @@ describe('moving old puzzle ratings to the current scale (D-075)', () => {
     const res = await recordAttempt(p, true, 5);
     expect(res.rating!.before.migration).toMatchObject({ method: 'replayed' });
     expect((await saved()).migration).toMatchObject({ method: 'replayed' });
+  });
+});
+
+describe('the daily queue puts due reviews first (D-081)', () => {
+  const NOW = 1_800_000_000_000;
+  const DAY = 86_400_000;
+
+  /** 400 puzzles from 400 games; the first `reviewed` were tried before. */
+  async function seed(reviewed: number, dueAt: number) {
+    await db.mistakes.bulkAdd(
+      Array.from({ length: 400 }, (_, i) =>
+        // Reviews are the mildest mistakes, so weight alone would hide them.
+        mistake({
+          id: `chesscom:${i}:30`,
+          gameId: `chesscom:${i}`,
+          drop: i < reviewed ? 20 : 60,
+        }),
+      ),
+    );
+    await db.reviews.bulkAdd(
+      Array.from({ length: reviewed }, (_, i) => ({
+        ...newReviewState(`chesscom:${i}:30`, NOW - DAY),
+        dueAt,
+      })),
+    );
+  }
+  const isReview = (id: string, reviewed: number) => Number(id.split(':')[1]) < reviewed;
+
+  it('shows 9 due reviews within the first 12 puzzles of a 400-puzzle backlog', async () => {
+    await seed(9, NOW - 1);
+    const q = await loadPuzzleQueue('shuffled', {}, { now: NOW });
+    expect(q).toHaveLength(300);
+    expect(q.slice(0, 12).filter((p) => isReview(p.id, 9))).toHaveLength(9);
+    // Grouped by game: the reviews come first too.
+    const g = await loadPuzzleQueue('grouped', {}, { now: NOW });
+    expect(g.slice(0, 9).every((p) => isReview(p.id, 9))).toBe(true);
+  });
+
+  it('leaves out puzzles that are not due yet, except as extra practice at the end', async () => {
+    await seed(5, NOW + DAY);
+    const daily = await loadPuzzleQueue('shuffled', {}, { now: NOW });
+    expect(daily.some((p) => isReview(p.id, 5))).toBe(false);
+
+    await db.mistakes.bulkDelete(Array.from({ length: 390 }, (_, i) => `chesscom:${i + 10}:30`));
+    const practice = await loadPuzzleQueue('shuffled', { phase: 'endgame' }, { now: NOW });
+    expect(practice).toHaveLength(10);
+    expect(practice.slice(0, 5).some((p) => isReview(p.id, 5))).toBe(false);
+    const worst = await loadPuzzleQueue(
+      'shuffled',
+      { phase: 'endgame' },
+      { now: NOW, worstFirst: true, limit: 5 },
+    );
+    expect(worst.some((p) => isReview(p.id, 5))).toBe(false);
   });
 });

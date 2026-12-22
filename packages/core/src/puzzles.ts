@@ -133,6 +133,43 @@ export function shuffledOrder<T extends Pick<Puzzle, 'gameId' | 'weight'>>(
   return out;
 }
 
+/** While reviews last, every NEW_EVERY-th puzzle of the daily queue is a new one (D-081). */
+export const NEW_EVERY = 4;
+
+/**
+ * Puts due reviews in front of new puzzles, with a new one in every NEW_EVERY-th place, so
+ * a big backlog of new puzzles can't bury the reviews and a pile of reviews can't stop
+ * new ones (D-081). Both lists keep their own order. When one runs out, the other goes on.
+ *
+ * Each place takes the first puzzle whose game is not among the last `gap` games, from the
+ * list whose turn it is, else from the other list. If every game is recent, the first
+ * puzzle of the list whose turn it is goes in anyway.
+ */
+export function mixReviewsAndNew<T extends { gameId: string }>(
+  reviews: readonly T[],
+  fresh: readonly T[],
+  gap = 10,
+): T[] {
+  const lists: [T[], T[]] = [[...reviews], [...fresh]];
+  const out: T[] = [];
+  while (lists[0].length || lists[1].length) {
+    const turn = (out.length + 1) % NEW_EVERY === 0 ? 1 : 0;
+    const order = turn ? [lists[1], lists[0]] : [lists[0], lists[1]].filter((l) => l.length > 0);
+    const recent = new Set(out.slice(-gap).map((p) => p.gameId));
+    let from = order[0]!;
+    let at = 0;
+    for (const list of order) {
+      const i = list.findIndex((p) => !recent.has(p.gameId));
+      if (i < 0) continue;
+      from = list;
+      at = i;
+      break;
+    }
+    out.push(from.splice(at, 1)[0]!);
+  }
+  return out;
+}
+
 /**
  * A random sample of n items, heavier ones more likely (Efraimidis and Spirakis: each item
  * gets the key u^(1/weight) and the n largest keys win). One pass and a sort, so it's fast

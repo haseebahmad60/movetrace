@@ -1,3 +1,4 @@
+import { describeWaiting } from '@movetrace/core';
 import { defaultPoolSize } from '../engine/analyze';
 import { measuredSecondsPerGame, minutesLeft, startAnalysis, useAnalysisRun } from '../engine/run';
 import { useState } from 'react';
@@ -97,14 +98,16 @@ export function NextStep({ o }: { o: Overview }) {
     );
   }
 
-  if (o.puzzlesDue)
+  if (o.waiting.due + o.waiting.fresh)
     return (
       <div className="card next-step" data-testid="next-step">
         <strong>
-          Step 3 of 3: train. {o.puzzlesDue} {o.puzzlesDue === 1 ? 'puzzle' : 'puzzles'} from your
-          own mistakes {o.puzzlesDue === 1 ? 'is' : 'are'} ready.
+          Step 3 of 3: train on your own mistakes. Waiting: {describeWaiting(o.waiting)}.
         </strong>
-        <p className="muted">Each one is a position where you went wrong. Find the better move.</p>
+        <p className="muted">
+          Each one is a position where you went wrong. Find the better move.
+          {o.waiting.due > 0 && ' Reviews come first, so you see the ones you missed again.'}
+        </p>
         <button type="button" onClick={() => go('puzzles')}>
           Start training
         </button>

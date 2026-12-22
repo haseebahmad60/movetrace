@@ -1,5 +1,6 @@
 import {
   conversion,
+  countWaiting,
   gameAccuracy,
   mistakeInsights,
   openingFamily,
@@ -11,6 +12,7 @@ import {
   type GameStat,
   type Game,
   type Insight,
+  type Waiting,
 } from '@movetrace/core';
 import { db } from './db';
 import { scopedGames, scopedGamesNewestFirst, scopedMistakes } from './scope';
@@ -37,7 +39,8 @@ export interface Overview {
   scorePct: number | null;
   blundersPerGame: number | null;
   mistakesTotal: number;
-  puzzlesDue: number;
+  /** Reviews that are due, and puzzles never tried (D-081). */
+  waiting: Waiting;
   /** Analyzed games where you were winning at some point, and how many you won. */
   conversion: Conversion;
   insights: Insight[];
@@ -80,10 +83,11 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
   const done = rows.filter((r) => r.accuracy !== null);
   const points = games.map((g) => (g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0));
   const reviewed = new Map(reviews.map((r) => [r.puzzleId, r]));
-  const puzzlesDue = mistakes.filter((m) => {
-    const r = reviewed.get(m.id);
-    return !r || (!r.retired && r.dueAt <= now);
-  }).length;
+  const waiting = countWaiting(
+    mistakes.map((m) => m.id),
+    reviewed,
+    now,
+  );
 
   const scoreAvg = avg(points);
   const accAvg = avg(done.map((r) => r.accuracy!));
@@ -97,7 +101,7 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
       ? Math.round((done.reduce((s, r) => s + r.blunders, 0) / done.length) * 10) / 10
       : null,
     mistakesTotal: mistakes.length,
-    puzzlesDue,
+    waiting,
     conversion: conversion(
       games.flatMap((g) => {
         const a = analysisOf.get(g.id);

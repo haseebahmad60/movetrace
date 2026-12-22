@@ -18,6 +18,9 @@ import {
   attemptMoves,
   attemptXp,
   continueLine,
+  countWaiting,
+  mixReviewsAndNew,
+  puzzleStage,
   puzzleThemes,
   puzzleScore,
   rate,
@@ -100,13 +103,10 @@ async function puzzleContext(waitForDejaVu: boolean) {
 
 type PuzzleContext = Awaited<ReturnType<typeof puzzleContext>>;
 
-/** The mistakes a filter picks. An empty filter means the due queue. */
+/** The mistakes a filter picks. An empty filter means the daily queue: due or new. */
 function choose(c: PuzzleContext, filter: MistakeFilter, now: number): StoredMistake[] {
   if (isEmptyFilter(filter))
-    return c.mistakes.filter((m) => {
-      const r = c.reviews.get(m.id);
-      return !r || (!r.retired && r.dueAt <= now);
-    });
+    return c.mistakes.filter((m) => ['due', 'new'].includes(puzzleStage(c.reviews.get(m.id), now)));
   const ctx = c.ctx(filter);
   const matching = c.mistakes.filter((m) => matchesFilter(m, filter, ctx));
   const open = matching.filter((m) => !c.reviews.get(m.id)?.retired);
@@ -122,11 +122,11 @@ export interface QueueOptions {
 }
 
 /**
- * Puzzles to do now: never seen, or due for review and not retired.
+ * Puzzles to do now: reviews that are due first, with new puzzles mixed in (D-081).
  * Mistakes from repeated positions or structures are marked and weighted up (D-028).
  * With a filter (a weak spot, a tactic, a deja vu pattern, one game), only those puzzles,
- * due or not, so they can be practiced any time. Retired ones join only if nothing else
- * matches (decision D-041).
+ * due or not, so they can be practiced any time; those not due yet come last. Retired ones
+ * join only if nothing else matches (decision D-041).
  */
 export async function loadPuzzleQueue(
   order: PuzzleOrder,
@@ -134,24 +134,51 @@ export async function loadPuzzleQueue(
   opts: QueueOptions = {},
 ): Promise<Puzzle[]> {
   const c = await puzzleContext(!!filter.pattern || !!filter.dejaVu);
-  const chosen = choose(c, filter, opts.now ?? Date.now());
+  const now = opts.now ?? Date.now();
+  const chosen = choose(c, filter, now);
   // Pick first on weight alone, then build only the picked puzzles: building one reads the
   // position with chess.js, which for 10,000 due mistakes took seconds (Phase D scale test).
   const light = markDejaVu(
-    chosen.map((m) => ({ id: m.id, gameId: m.gameId, weight: m.drop, dejaVu: false, m })),
+    chosen.map((m) => ({
+      id: m.id,
+      gameId: m.gameId,
+      ply: m.ply,
+      weight: m.drop,
+      dejaVu: false,
+      m,
+    })),
     c.isDejaVu,
   );
+  const limit = opts.limit ?? SESSION_SIZE;
+  const stage = (x: (typeof light)[number]) => puzzleStage(c.reviews.get(x.id), now);
+  const reviews = light.filter((x) => stage(x) === 'due');
+  const fresh = light.filter((x) => stage(x) === 'new');
+  // Tried before and not due yet, or retired: only extra practice, so they come last.
+  const extra = light.filter((x) => ['early', 'retired'].includes(stage(x)));
   const build = (picked: typeof light) =>
     picked.map((x) => ({
       ...puzzleFromMistake(x.m, c.ratingOf.get(x.m.gameId) ?? null, c.usual),
       weight: x.weight,
       dejaVu: x.dejaVu,
     }));
-  if (opts.worstFirst) return build(light.sort((a, b) => b.weight - a.weight).slice(0, opts.limit));
-  // A big backlog (thousands of due puzzles) is cut to one session's worth, picked by
-  // weight, so serious mistakes still come first. The rest stay due for next time.
-  const session = build(sampleWeighted(light, opts.limit ?? SESSION_SIZE, Math.random));
-  return order === 'shuffled' ? shuffledOrder(session, Math.random) : groupedByGame(session);
+  if (opts.worstFirst) {
+    const byWeight = (list: typeof light) => list.sort((a, b) => b.weight - a.weight);
+    return build([...byWeight([...reviews, ...fresh]), ...byWeight(extra)].slice(0, limit));
+  }
+  // A big backlog is cut to one session's worth: the most overdue reviews, and new
+  // puzzles picked by weight, so serious mistakes come first. The rest wait for next time.
+  const dueAt = (x: (typeof light)[number]) => c.reviews.get(x.id)!.dueAt;
+  const overdue = reviews.sort((a, b) => dueAt(a) - dueAt(b)).slice(0, limit);
+  const arrange = (list: typeof light) =>
+    order === 'shuffled' ? shuffledOrder(list, Math.random) : groupedByGame(list);
+  const first = arrange(overdue);
+  const second = arrange(sampleWeighted(fresh, limit, Math.random));
+  // Grouped order keeps each game's puzzles together, so it can't mix the two lists.
+  const main = (
+    order === 'shuffled' ? mixReviewsAndNew(first, second) : [...first, ...second]
+  ).slice(0, limit);
+  const rest = arrange(sampleWeighted(extra, limit - main.length, Math.random));
+  return build([...main, ...rest]);
 }
 
 /**
@@ -171,7 +198,12 @@ export async function sessionChoices(now = Date.now()) {
     const n = choose(c, filter ?? {}, now).length;
     counts[s.id] = s.id === 'daily' ? n : Math.min(n, SESSION_LENGTH);
   }
-  return { counts, topMotif: top };
+  const daily = countWaiting(
+    c.mistakes.map((m) => m.id),
+    c.reviews,
+    now,
+  );
+  return { counts, topMotif: top, daily };
 }
 
 /** How many open (not retired) puzzles each theme has, for the theme picker (D-055). */

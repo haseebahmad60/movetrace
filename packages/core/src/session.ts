@@ -22,7 +22,7 @@ export const SESSIONS: readonly SessionDef[] = [
   {
     id: 'daily',
     title: 'Daily review',
-    description: 'Puzzles due today on your spaced-repetition schedule.',
+    description: 'Reviews whose date has come, with new puzzles mixed in.',
   },
   {
     id: 'tactics',
@@ -137,7 +137,7 @@ export interface Recommendation {
 /**
  * What to train next, from what just happened:
  * 1. A tactic you missed twice or more in this session: drill that tactic.
- * 2. Otherwise, puzzles due today (unless this was the daily review).
+ * 2. Otherwise, the daily review (unless this was the daily review).
  * 3. Otherwise, the session with the most puzzles available that you didn't just do.
  * Null when there's nothing left to suggest.
  */
@@ -158,7 +158,7 @@ export function recommendNext(
     return {
       session: 'daily',
       filter: null,
-      reason: `${available.daily} puzzles are due today.`,
+      reason: `Daily review: ${available.daily} ${available.daily === 1 ? 'puzzle' : 'puzzles'} waiting.`,
     };
   }
   const options = SESSIONS.filter((s) => s.id !== current && s.id !== 'daily')

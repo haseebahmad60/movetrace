@@ -16,7 +16,7 @@ export function StatTiles({ o }: { o: Overview }) {
         ? `won ${o.conversion.won} of ${o.conversion.winning} winning positions`
         : 'winning positions you went on to win',
     ],
-    ['Puzzles due', `${o.puzzlesDue}`, 'from your own mistakes'],
+    ['Reviews due', `${o.waiting.due}`, `and ${o.waiting.fresh} new puzzles`],
   ];
   return (
     <div className="tiles" data-testid="stat-tiles">

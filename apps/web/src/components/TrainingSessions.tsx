@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import {
+  describeWaiting,
   filterToParams,
   MOTIF_LABEL,
   recommendNext,
@@ -38,7 +39,9 @@ export function SessionPicker() {
               ? 'Counting...'
               : n === 0
                 ? 'Nothing to train yet'
-                : `${top ? `${MOTIF_LABEL[top]}: ` : ''}${n} ${n === 1 ? 'puzzle' : 'puzzles'}`;
+                : s.id === 'daily'
+                  ? describeWaiting(choices!.daily)
+                  : `${top ? `${MOTIF_LABEL[top]}: ` : ''}${n} ${n === 1 ? 'puzzle' : 'puzzles'}`;
           return (
             <li key={s.id}>
               <button
@@ -108,7 +111,7 @@ export function SessionEnd({ session, summary }: { session: SessionId; summary: 
             </p>
           )}
           <p className="muted small">
-            Every puzzle's review date was updated, so the ones you missed come back sooner.
+            The ones you missed come back first the next time you train.
           </p>
         </>
       )}

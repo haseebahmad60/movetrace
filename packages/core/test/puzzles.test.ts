@@ -3,6 +3,8 @@ import { winPercent } from '../src/eval';
 import {
   DEJA_VU_BOOST,
   groupedByGame,
+  mixReviewsAndNew,
+  NEW_EVERY,
   sampleWeighted,
   keepsResult,
   markDejaVu,
@@ -267,5 +269,39 @@ describe('sampleWeighted', () => {
     expect(out).toHaveLength(50);
     expect(new Set(out.map((p) => p.id)).size).toBe(50);
     expect(out.filter((p) => p.id < 10).length).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('mixReviewsAndNew (D-081)', () => {
+  const list = (kind: string, n: number) =>
+    Array.from({ length: n }, (_, i) => ({ id: `${kind}${i}`, gameId: `${kind}-game${i}` }));
+  const kinds = (out: { id: string }[]) => out.map((p) => p.id[0]).join('');
+
+  it('puts reviews first, with a new puzzle in every fourth place', () => {
+    const out = mixReviewsAndNew(list('r', 6), list('n', 500));
+    expect(NEW_EVERY).toBe(4);
+    expect(kinds(out.slice(0, 10))).toBe('rrrnrrrnnn');
+    expect(out).toHaveLength(506);
+  });
+
+  it('goes on with one list when the other is empty', () => {
+    expect(kinds(mixReviewsAndNew(list('r', 5), []))).toBe('rrrrr');
+    expect(kinds(mixReviewsAndNew([], list('n', 5)))).toBe('nnnnn');
+    expect(mixReviewsAndNew([], [])).toEqual([]);
+  });
+
+  it('keeps two puzzles of one game apart, across both lists', () => {
+    const reviews = [{ id: 'r0', gameId: 'a' }, { id: 'r1', gameId: 'a' }, ...list('r', 12)];
+    const fresh = [{ id: 'n0', gameId: 'a' }, ...list('n', 12)];
+    const at = mixReviewsAndNew(reviews, fresh).flatMap((p, i) => (p.gameId === 'a' ? [i] : []));
+    expect(at).toHaveLength(3);
+    expect(at[1]! - at[0]!).toBeGreaterThan(10);
+    expect(at[2]! - at[1]!).toBeGreaterThan(10);
+  });
+
+  it('still returns every puzzle once when they all come from one game', () => {
+    const one = (k: string, n: number) => list(k, n).map((p) => ({ ...p, gameId: 'g' }));
+    const out = mixReviewsAndNew(one('r', 5), one('n', 5));
+    expect(new Set(out.map((p) => p.id)).size).toBe(10);
   });
 });
