@@ -154,8 +154,10 @@ export function GamesPage() {
       <div className="table-scroll">
         <table className="table">
           <caption className="muted small table-caption">
-            Accuracy and errors come from {ENGINE_NAME} at depth {DEFAULT_DEPTH}, run in your
-            browser. Chess.com uses a different engine and formula, so its numbers will differ.
+            <span>
+              Accuracy and errors come from {ENGINE_NAME} at depth {DEFAULT_DEPTH}, run in your
+              browser. Chess.com uses a different engine and formula, so its numbers will differ.
+            </span>
           </caption>
           <thead>
             <tr>

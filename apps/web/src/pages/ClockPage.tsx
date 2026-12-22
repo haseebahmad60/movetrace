@@ -143,8 +143,8 @@ export function ClockPage() {
 
           <h2>By phase</h2>
           <p className="muted small">
-            Counts only. We do not know the phase of every move you made, only of the moves that
-            went wrong, so there is no fair rate here.
+            Counts only, not rates: split by both time and phase, most ranges hold too few moves to
+            compare. Your weak spots on the Overview compare the phases by errors per 100 moves.
           </p>
           <div className="table-scroll">
             <table className="table">

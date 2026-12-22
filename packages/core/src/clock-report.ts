@@ -2,7 +2,7 @@ import { moverOf, type MistakeKind } from './classify';
 import type { Color } from './eval';
 import type { ClockProblem, TimeClass } from './game';
 import type { Mistake } from './mistakes';
-import type { Phase } from './phase';
+import { PHASES, type Phase } from './phase';
 
 /*
  * The clock report (decision D-066): how often the player goes wrong with how much time
@@ -99,7 +99,6 @@ export interface ClockReport {
 }
 
 const TIME_CLASSES: readonly TimeClass[] = ['bullet', 'blitz', 'rapid', 'daily'];
-const PHASES: readonly Phase[] = ['opening', 'middlegame', 'endgame'];
 
 function emptyCell(): ClockCell {
   return {

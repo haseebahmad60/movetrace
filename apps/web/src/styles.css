@@ -765,6 +765,7 @@ label.check {
   background: transparent;
   border: none;
   padding: 0;
+  text-align: left;
   color: inherit;
   font-weight: 600;
   text-decoration: underline;
@@ -1010,6 +1011,16 @@ label.check {
   caption-side: bottom;
   text-align: left;
   padding-top: 0.5rem;
+}
+
+/* On a phone the table is wider than the screen; its note stays inside the screen. */
+@media (max-width: 44rem) {
+  .table-caption > span {
+    position: sticky;
+    left: 0;
+    display: block;
+    max-width: calc(100vw - 2.5rem);
+  }
 }
 
 .dejavu-table {

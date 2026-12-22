@@ -2,7 +2,7 @@ import type { MistakeKind } from './classify';
 import { isPuzzleTheme, puzzleThemes, THEME_LABEL, type PuzzleTheme } from './puzzle-themes';
 import type { Mistake } from './mistakes';
 import { MOTIF_LABEL, MOTIFS, type Motif } from './motifs';
-import type { Phase } from './phase';
+import { PHASES, type Phase } from './phase';
 import { CLOCK_BUCKETS, clockBucket, isClockBucket, type ClockBucket } from './clock-report';
 import type { TimeClass } from './game';
 
@@ -73,7 +73,6 @@ export function isEmptyFilter(f: MistakeFilter): boolean {
   return Object.values(f).every((v) => v === undefined || v === false);
 }
 
-const PHASES: readonly Phase[] = ['opening', 'middlegame', 'endgame'];
 const KINDS: readonly MistakeKind[] = ['blunder', 'mistake', 'missed_win'];
 const TIME_CLASSES: readonly TimeClass[] = ['bullet', 'blitz', 'rapid', 'daily'];
 

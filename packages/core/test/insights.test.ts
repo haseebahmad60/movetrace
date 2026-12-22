@@ -90,3 +90,42 @@ describe('mistakeInsights', () => {
     expect(rankScore(50, 40, 3)).toBe(4);
   });
 });
+
+describe('the weakest phase by rate (D-085)', () => {
+  const many = (n: number, phase: Mistake['phase'], over: Partial<Mistake> = {}) =>
+    Array.from({ length: n }, () => mistake({ kind: 'blunder', phase, ...over }));
+  const games = (moves: Record<Mistake['phase'], number>) => ({ gameIds: new Set(['g']), moves });
+  const phaseOf = (list: Mistake[], m?: Parameters<typeof mistakeInsights>[1]) =>
+    mistakeInsights(list, m).find((i) => i.id.startsWith('phase:'));
+
+  it('picks the phase with the highest rate, not the longest one', () => {
+    // More errors in the middlegame, but the endgame has a sixth of the moves.
+    const list = [...many(12, 'middlegame'), ...many(6, 'endgame')];
+    expect(phaseOf(list)?.id).toBe('phase:middlegame');
+    const i = phaseOf(list, games({ opening: 400, middlegame: 600, endgame: 100 }))!;
+    expect(i.id).toBe('phase:endgame');
+    expect(i.text).toBe(
+      'You go wrong most often in the endgame: 6.0 blunders and missed wins per 100 of your moves, against 1.2 in the rest of the game (6 of 18).',
+    );
+    expect(i.filter).toEqual({ phase: 'endgame', serious: true });
+  });
+
+  it('says nothing when no phase stands out', () => {
+    const list = [...many(5, 'opening'), ...many(5, 'middlegame'), ...many(5, 'endgame')];
+    expect(phaseOf(list, games({ opening: 100, middlegame: 100, endgame: 100 }))).toBeUndefined();
+  });
+
+  it('ignores a phase with too few moves, and mistakes from games not counted', () => {
+    const list = [...many(5, 'middlegame'), ...many(3, 'endgame')];
+    expect(phaseOf(list, games({ opening: 200, middlegame: 100, endgame: 49 }))?.id).toBe(
+      'phase:middlegame',
+    );
+    const other = many(9, 'endgame', { gameId: 'not counted' });
+    expect(
+      phaseOf(
+        [...other, ...many(5, 'middlegame')],
+        games({ opening: 200, middlegame: 100, endgame: 100 }),
+      ),
+    ).toMatchObject({ id: 'phase:middlegame', total: 5 });
+  });
+});

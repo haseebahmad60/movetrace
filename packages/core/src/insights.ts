@@ -2,7 +2,7 @@ import type { MistakeKind } from './classify';
 import { TIME_TROUBLE_SECONDS, type MistakeFilter } from './filters';
 import type { Mistake } from './mistakes';
 import { MOTIF_LABEL, MOTIFS, type Motif } from './motifs';
-import type { Phase } from './phase';
+import { PHASES, type Phase } from './phase';
 
 /** How much to trust a number, from how many mistakes it rests on. */
 export type Reliability = 'low' | 'medium' | 'high';
@@ -31,6 +31,17 @@ export interface Insight {
 export const MIN_MISTAKES = 5;
 /** A single weakness needs at least this many examples. */
 export const MIN_EXAMPLES = 3;
+
+/** A phase needs this many of the player's moves before its error rate is compared. */
+export const MIN_PHASE_MOVES = 50;
+/** A phase is a weak spot when its error rate is this many times the rate elsewhere. */
+export const PHASE_RATIO = 1.25;
+
+/** The player's moves per phase, in the games they were counted in (countPhaseMoves). */
+export interface PhaseMoves {
+  gameIds: ReadonlySet<string>;
+  moves: Record<Phase, number>;
+}
 
 const PHASE_NAME: Record<Phase, string> = {
   opening: 'the opening',
@@ -93,19 +104,55 @@ const KIND_TEXT: Record<Exclude<MistakeKind, 'mistake'>, [string, string]> = {
 };
 
 /**
+ * The phase where the player goes wrong most often for the number of moves they make in
+ * it (D-085). Counting errors alone points at whichever phase lasts longest. Null when no
+ * phase stands out: its rate must be PHASE_RATIO times the rate in the rest of the game.
+ */
+function weakestPhase(serious: Mistake[], { gameIds, moves }: PhaseMoves): Insight | null {
+  // Errors and moves must come from the same games.
+  const counted = serious.filter((m) => gameIds.has(m.gameId));
+  const allMoves = PHASES.reduce((s, p) => s + moves[p], 0);
+  const per100 = (errors: number, n: number) => (n ? (errors / n) * 100 : 0);
+  const rows = PHASES.map((phase) => {
+    const matching = counted.filter((m) => m.phase === phase);
+    return {
+      phase,
+      matching,
+      rate: per100(matching.length, moves[phase]),
+      elsewhere: per100(counted.length - matching.length, allMoves - moves[phase]),
+    };
+  })
+    .filter((r) => r.matching.length >= MIN_EXAMPLES && moves[r.phase] >= MIN_PHASE_MOVES)
+    .sort((a, b) => b.rate - a.rate);
+  const top = rows[0];
+  if (!top || top.rate < top.elsewhere * PHASE_RATIO) return null;
+  return make(
+    `phase:${top.phase}`,
+    (n) =>
+      `You go wrong most often in ${PHASE_NAME[top.phase]}: ${top.rate.toFixed(1)} blunders and missed wins per 100 of your moves, against ${top.elsewhere.toFixed(1)} in the rest of the game (${n} of ${counted.length}).`,
+    top.matching,
+    counted.length,
+    { phase: top.phase, serious: true },
+    `Practice ${top.phase} errors`,
+  );
+}
+
+/**
  * Turns a list of mistakes into the player's weak spots, each with its sample size and a
  * filter to practice exactly those mistakes. Every number is counted from the list.
  *
  * Step by step:
  * 1. Fewer than MIN_MISTAKES mistakes: say nothing (too little data to be honest).
  * 2. Each motif with MIN_EXAMPLES or more mistakes.
- * 3. The phase with the most blunders and missed wins.
+ * 3. The phase with the most blunders and missed wins per 100 of the player's moves, when
+ *    it is clearly above the rest of the game (D-085). Without move counts (mistakes
+ *    synced from another device), the phase with the most of them.
  * 4. Time pressure, when a quarter or more of the mistakes with a known clock had under
  *    a minute left.
  * 5. Blunders and missed wins as groups of their own.
  * Then rank by rankScore, best first.
  */
-export function mistakeInsights(mistakes: Mistake[]): Insight[] {
+export function mistakeInsights(mistakes: Mistake[], phaseMoves?: PhaseMoves): Insight[] {
   if (mistakes.length < MIN_MISTAKES) return [];
   const total = mistakes.length;
   const out: Insight[] = [];
@@ -130,7 +177,10 @@ export function mistakeInsights(mistakes: Mistake[]): Insight[] {
   }
 
   const serious = mistakes.filter((m) => m.kind !== 'mistake');
-  if (serious.length >= MIN_EXAMPLES) {
+  if (phaseMoves?.gameIds.size) {
+    const weakest = weakestPhase(serious, phaseMoves);
+    if (weakest) out.push(weakest);
+  } else if (serious.length >= MIN_EXAMPLES) {
     const byPhase = new Map<Phase, Mistake[]>();
     for (const m of serious) byPhase.set(m.phase, [...(byPhase.get(m.phase) ?? []), m]);
     const [phase, matching] = [...byPhase].sort((a, b) => b[1].length - a[1].length)[0]!;
