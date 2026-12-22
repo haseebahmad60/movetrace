@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { explainMistake, lineSteps } from '../src/explain';
+import { explainMistake, lineSteps, explainWrongMove } from '../src/explain';
 
 describe('lineSteps', () => {
   it('gives SAN, the position after, and move labels', () => {
@@ -99,5 +99,42 @@ describe('explainMistake', () => {
     });
     expect(e.sentences).toContain('The best answer is the check Re1#.');
     expect(e.sentences.join(' ')).toMatch(/ends in checkmate after 1 move\./);
+  });
+});
+
+describe('explainWrongMove (D-084)', () => {
+  // White queen on d1, black rook on d8 defended by nothing that matters here.
+  const FEN = '3rk3/8/8/8/8/8/3P4/3QK3 w - - 0 1';
+  const base = { fen: FEN, winBefore: 80, winAfter: 20, inGame: false };
+
+  it('says what the reply takes, the material and the win chance, never the answer', () => {
+    const out = explainWrongMove({
+      ...base,
+      fen: '3rk3/8/8/3p4/8/8/8/3QK3 w - - 0 1',
+      uci: 'd1d5',
+      line: ['d8d5'],
+    });
+    expect(out).toEqual([
+      'The best answer is Rxd5, taking your queen on d5, which nothing defended.',
+      "You end up 9 points of material worse off in the engine's line.",
+      'Your winning chance goes from 80% to 20%.',
+    ]);
+  });
+
+  it('names the game move, and gives no numbers for it', () => {
+    const out = explainWrongMove({ ...base, uci: 'd2d4', line: ['e8e7'], inGame: true });
+    expect(out).toEqual(['d4 is the move you played in the game.', "Black's best answer is Ke7."]);
+  });
+
+  it('handles stalemate, an empty line and an illegal move', () => {
+    const stale = explainWrongMove({
+      ...base,
+      fen: '7k/8/5K2/6Q1/8/8/8/8 w - - 0 1',
+      uci: 'g5g6',
+      line: [],
+    });
+    expect(stale).toEqual(['Qg6 is stalemate, so the game is a draw.']);
+    expect(explainWrongMove({ ...base, uci: 'd2d4', line: [], winAfter: 80 })).toEqual([]);
+    expect(explainWrongMove({ ...base, uci: 'd2d7', line: [] })).toEqual([]);
   });
 });

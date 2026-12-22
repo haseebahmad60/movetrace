@@ -4,7 +4,7 @@ import { db, type StoredMistake } from '../src/db';
 import { Engine, type WorkerLike } from '../src/engine/engine';
 import {
   firstStep,
-  isCorrect,
+  judgeMove,
   loadPuzzleQueue,
   loadPuzzleRating,
   migratePuzzleRating,
@@ -94,7 +94,7 @@ beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()));
 });
 
-describe('isCorrect and nextStep judge each step against its own baseline (D-057)', () => {
+describe('judgeMove and nextStep judge each step against its own baseline (D-057)', () => {
   it('a later step uses the eval after the reply, not the first position', async () => {
     const p = puzzleFromMistake(mistake({ winBefore: 90 }));
     const step1 = firstStep(p);
@@ -123,19 +123,77 @@ describe('isCorrect and nextStep judge each step against its own baseline (D-057
     expect(step2.bestUci).toBe('b1b8');
     expect(step2.expectedWin).toBeCloseTo(59.2, 0);
 
-    expect(await isCorrect(step2, 'b1b8')).toBe(true);
+    expect((await judgeMove(step2, 'b1b8')).correct).toBe(true);
     expect(good.isCheckmate()).toBe(true);
     // +0.8 keeps this step's result. Against the first position's 90% it was failed.
-    expect(await isCorrect(step2, 'b1b7')).toBe(true);
-    expect(await isCorrect({ ...step2, expectedWin: step1.expectedWin }, 'b1b7')).toBe(false);
+    expect((await judgeMove(step2, 'b1b7')).correct).toBe(true);
+    expect((await judgeMove({ ...step2, expectedWin: step1.expectedWin }, 'b1b7')).correct).toBe(
+      false,
+    );
     // -1.5 (about 36%) loses 23 points from this step's 59%: genuinely losing, rejected.
-    expect(await isCorrect(step2, 'a7a1')).toBe(false);
+    expect((await judgeMove(step2, 'a7a1')).correct).toBe(false);
   });
 
   it('stops a line once the puzzle moves are done, without asking the engine', async () => {
     const p = puzzleFromMistake(mistake({ winBefore: 60 }));
     expect(p.moves).toBe(1);
     expect(await nextStep(firstStep(p), 'a2a7', 1, p.moves)).toBeNull();
+  });
+});
+
+describe('judgeMove never accepts the game move, and says why a move is wrong (D-083, D-084)', () => {
+  const after = (uci: string) => key(play(START, uci).fen());
+  const useTable = (rows: [string, { cp: number; best: string }][]) =>
+    setPuzzleEngine(new Engine({ createWorker: () => new ScriptedWorker(new Map(rows)) }));
+
+  it('refuses the mistake itself, even when a shallow check thinks it is fine', async () => {
+    // Black sees -300, so the game move still looks winning here.
+    useTable([
+      [after('e1d2'), { cp: -300, best: 'e8e7' }],
+      [after('e1f2'), { cp: -300, best: 'e8e7' }],
+    ]);
+    const step = firstStep(puzzleFromMistake(mistake()));
+    const v = await judgeMove(step, 'e1d2');
+    expect(v.correct).toBe(false);
+    expect(v).toMatchObject({
+      why: ['Kd2 is the move you played in the game.', "Black's best answer is Ke7."],
+    });
+    // Another move with the same eval is right.
+    expect(await judgeMove(step, 'e1f2')).toEqual({ correct: true });
+  });
+
+  it('on a later step the same move is judged on its merits', async () => {
+    useTable([[after('e1d2'), { cp: -300, best: 'e8e7' }]]);
+    const step = { ...firstStep(puzzleFromMistake(mistake())), mistakeUci: undefined };
+    expect(await judgeMove(step, 'e1d2')).toEqual({ correct: true });
+  });
+
+  it('gives the reply and the win chance for another wrong move', async () => {
+    useTable([[after('e1f2'), { cp: 200, best: 'e8e7' }]]);
+    const v = await judgeMove(firstStep(puzzleFromMistake(mistake())), 'e1f2');
+    expect(v).toEqual({
+      correct: false,
+      why: ["Black's best answer is Ke7.", 'Your winning chance goes from 75% to 32%.'],
+    });
+  });
+});
+
+describe('practice before the review date (D-082)', () => {
+  it('logs the attempt but leaves the schedule and its sync alone', async () => {
+    const p = puzzleFromMistake(mistake());
+    const first = await recordAttempt(p, true, 5);
+    expect(first.early).toBe(false);
+    const saved = await db.reviews.get(p.id);
+    for (let i = 0; i < 3; i++) expect((await recordAttempt(p, true, 5)).early).toBe(true);
+    expect(await db.reviews.get(p.id)).toEqual(saved);
+    expect(saved!.retired).toBe(false);
+    expect(await db.attempts.count()).toBe(4);
+    const kinds = (await db.syncQueue.toArray()).map((i) => i.kind);
+    expect(kinds.filter((k) => k === 'review')).toHaveLength(1);
+    expect(kinds.filter((k) => k === 'attempt')).toHaveLength(4);
+    // A miss counts whenever it happens.
+    const miss = await recordAttempt(p, false, 5);
+    expect(miss).toMatchObject({ early: false, review: { successStreak: 0 } });
   });
 });
 

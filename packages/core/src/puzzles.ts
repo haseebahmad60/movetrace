@@ -18,6 +18,8 @@ export interface Puzzle {
   ply: number;
   fen: string;
   solutionUci: string;
+  /** The move played in the game: the mistake. Never a correct answer (D-083). */
+  playedUci: string;
   kind: MistakeKind;
   /** How much win chance the real move lost. Bigger means the puzzle shows up more. */
   weight: number;
@@ -68,6 +70,7 @@ export function puzzleFromMistake(
     ply: m.ply,
     fen: m.fenBefore,
     solutionUci: m.bestUci,
+    playedUci: m.playedUci,
     kind: m.kind,
     weight: m.drop,
     bestWin: m.winBefore,
@@ -154,7 +157,7 @@ export function mixReviewsAndNew<T extends { gameId: string }>(
   const out: T[] = [];
   while (lists[0].length || lists[1].length) {
     const turn = (out.length + 1) % NEW_EVERY === 0 ? 1 : 0;
-    const order = turn ? [lists[1], lists[0]] : [lists[0], lists[1]].filter((l) => l.length > 0);
+    const order = (turn ? [lists[1], lists[0]] : lists).filter((l) => l.length > 0);
     const recent = new Set(out.slice(-gap).map((p) => p.gameId));
     let from = order[0]!;
     let at = 0;

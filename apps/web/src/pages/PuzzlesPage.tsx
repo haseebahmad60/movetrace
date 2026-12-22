@@ -8,6 +8,7 @@ import {
   THEME_LABEL,
   type PuzzleTheme,
   type Rating,
+  type ReviewState,
   isEmptyFilter,
   SESSION_LENGTH,
   SESSIONS,
@@ -18,12 +19,13 @@ import {
   type SessionResult,
 } from '@movetrace/core';
 import { Board } from '../components/Board';
+import { PuzzleExplanation, type ShownMove } from '../components/PuzzleExplanation';
 import { SessionEnd, SessionPicker } from '../components/TrainingSessions';
 import { db } from '../db';
 import { go } from '../nav';
 import {
   firstStep,
-  isCorrect,
+  judgeMove,
   loadPuzzleQueue,
   loadPuzzleRating,
   openingMove,
@@ -102,7 +104,12 @@ export function PuzzlesPage({
   const [wrong, setWrong] = useState(0);
   /** The square of the piece to move, once the player asks for a hint. */
   const [hint, setHint] = useState<string | null>(null);
-  const [tryAgain, setTryAgain] = useState(false);
+  /** The last wrong move and what the engine found against it (D-084). */
+  const [refused, setRefused] = useState<{ san: string; why: string[] } | null>(null);
+  /** After the puzzle: a move of the explanation's lines, shown on the board. */
+  const [shown, setShown] = useState<ShownMove | null>(null);
+  /** What happens to the puzzle's schedule, said once it ends. */
+  const [schedule, setSchedule] = useState<string | null>(null);
   const [ratingChange, setRatingChange] = useState<{ before: Rating; after: Rating } | null>(null);
   const rating = useLiveQuery(loadPuzzleRating, []);
   const counts = useLiveQuery(themeCounts, []);
@@ -133,7 +140,8 @@ export function PuzzlesPage({
       setPlayed(null);
       setLastMove(null);
       setWrong(0);
-      setTryAgain(false);
+      setRefused(null);
+      setShown(null);
       setHint(null);
       setRatingChange(null);
       started.current = Date.now();
@@ -176,6 +184,7 @@ export function PuzzlesPage({
       );
       setXp(result.xp);
       setRatingChange(result.rating);
+      setSchedule(describeSchedule(result.review, result.early));
       setStatus(solved ? 'solved' : 'failed');
       if (session) {
         const m = await db.mistakes.get(p.id);
@@ -205,11 +214,12 @@ export function PuzzlesPage({
       let next: Awaited<ReturnType<typeof nextStep>>;
       const usedHelp = wrong > 0 || hint !== null;
       try {
-        if (!(await isCorrect(step, uci))) {
+        const verdict = await judgeMove(step, uci);
+        if (!verdict.correct) {
+          setRefused({ san: sanOf(step.fen, uci), why: verdict.why });
           if (wrong === 0) {
             // One more chance: put the piece back and say so.
             setWrong(1);
-            setTryAgain(true);
             setPlayed(null);
             setLastMove(null);
             setStatus('solving');
@@ -217,7 +227,7 @@ export function PuzzlesPage({
           }
           return finish(puzzle, false, true, moveNo - 1);
         }
-        setTryAgain(false);
+        setRefused(null);
         if (moveNo >= puzzle.moves) return finish(puzzle, true, usedHelp, moveNo);
         setStatus('replying');
         next = await nextStep(step, uci, moveNo, puzzle.moves);
@@ -246,7 +256,9 @@ export function PuzzlesPage({
   useEffect(() => {
     if (status !== 'solved' && status !== 'failed') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'n' || e.key === 'N' || e.key === 'Enter') nextPuzzle();
+      // Enter on a button or link (a move of the explanation) presses that instead.
+      const onControl = e.target instanceof Element && e.target.closest('button, a, select');
+      if (e.key === 'n' || e.key === 'N' || (e.key === 'Enter' && !onControl)) nextPuzzle();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -262,7 +274,8 @@ export function PuzzlesPage({
     setPlayed(null);
     setLastMove(null);
     setWrong(0);
-    setTryAgain(false);
+    setRefused(null);
+    setShown(null);
     setHint(null);
     setRatingChange(null);
     started.current = Date.now();
@@ -273,6 +286,7 @@ export function PuzzlesPage({
    * the position after it. After a wrong move we stay on the step and draw the best move.
    */
   function boardFen(s: LineStep): string {
+    if (shown) return shown.fen;
     if (status === 'failed' || status === 'solving' || !played) return s.fen;
     return play(s.fen, played).fen();
   }
@@ -366,7 +380,7 @@ export function PuzzlesPage({
               <p>{focus ? 'That was the last one.' : 'No puzzles due right now.'}</p>
               <p className="muted">
                 Puzzles come from mistakes in your analyzed games. Solved puzzles come back after 1
-                day, 3 days, then longer, and retire after 4 solves in a row.
+                day, 3 days, then longer, and retire after 4 reviews solved in a row.
               </p>
               <button type="button" className="secondary" onClick={() => go('overview')}>
                 What should I do next?
@@ -407,11 +421,13 @@ export function PuzzlesPage({
                   fen={introPlaying ? intro.move!.fenBefore : boardFen(step)}
                   orientation={side!}
                   onMove={status === 'solving' && !introPlaying ? onMove : undefined}
-                  arrow={status === 'failed' ? step.bestUci : null}
+                  arrow={status === 'failed' && !shown ? step.bestUci : null}
                   lastMove={
-                    status === 'failed' || introPlaying
-                      ? null
-                      : (lastMove ?? (moveNo === 1 ? (intro.move?.uci ?? null) : null))
+                    shown
+                      ? shown.uci
+                      : status === 'failed' || introPlaying
+                        ? null
+                        : (lastMove ?? (moveNo === 1 ? (intro.move?.uci ?? null) : null))
                   }
                   hint={status === 'solving' ? hint : null}
                   label={
@@ -425,27 +441,44 @@ export function PuzzlesPage({
               )}
               <div className="puzzle-side">
                 {engineError && <p className="error">{engineError}</p>}
-                {status === 'solving' && tryAgain && (
-                  <p className="result-draw" data-testid="try-again">
-                    Not that move. Try again: one more chance.
-                  </p>
+                {status === 'solving' && refused && (
+                  <div data-testid="try-again" role="status">
+                    <p className="result-draw">Not {refused.san}. Try again: one more chance.</p>
+                    <Reasons why={refused.why} />
+                  </div>
                 )}
                 {status === 'checking' && <p className="muted">Checking your move...</p>}
                 {status === 'replying' && <p className="muted">Good. Your opponent replies...</p>}
-                {status === 'solved' && <p className="result-win">Correct.</p>}
+                {status === 'solved' && (
+                  <p>
+                    <span className="result-win">Correct.</span>
+                    {played && played !== step.bestUci && (
+                      <span className="muted" data-testid="also-good">
+                        {' '}
+                        {sanOf(step.fen, played)} keeps the result. Stockfish&apos;s first choice
+                        was {sanOf(step.fen, step.bestUci)}.
+                      </span>
+                    )}
+                  </p>
+                )}
                 {(status === 'solved' || status === 'failed') && xp !== null && (
                   <p className="xp-gain" data-testid="xp-gain">
                     +{xp} XP
                   </p>
                 )}
                 {status === 'failed' && (
-                  <p className="result-loss" data-testid="puzzle-failed">
-                    Puzzle failed. The solution was {sanOf(step.fen, step.bestUci)}: the arrow shows
-                    it.
-                  </p>
+                  <>
+                    <p className="result-loss" data-testid="puzzle-failed">
+                      Puzzle failed. The solution was {sanOf(step.fen, step.bestUci)}: the arrow
+                      shows it.
+                    </p>
+                    {refused && <Reasons why={[`You tried ${refused.san}.`, ...refused.why]} />}
+                  </>
                 )}
-                {(status === 'solved' || status === 'failed') && (
-                  <PuzzleFacts puzzle={puzzle} change={ratingChange} />
+                {(status === 'solved' || status === 'failed') && schedule && (
+                  <p className="muted small" data-testid="schedule">
+                    {schedule}
+                  </p>
                 )}
                 {(status === 'solved' || status === 'failed') && (
                   <p>
@@ -454,6 +487,17 @@ export function PuzzlesPage({
                     </button>{' '}
                     <span className="muted small">or press N</span>
                   </p>
+                )}
+                {(status === 'solved' || status === 'failed') && (
+                  <>
+                    <PuzzleExplanation
+                      key={puzzle.id}
+                      puzzleId={puzzle.id}
+                      shown={shown}
+                      onShow={setShown}
+                    />
+                    <PuzzleFacts puzzle={puzzle} change={ratingChange} />
+                  </>
                 )}
                 {status === 'solving' && (
                   <div className="row">
@@ -501,6 +545,24 @@ export function PuzzlesPage({
       {!sessionDef && !focus && <SessionPicker />}
     </section>
   );
+}
+
+/** Short reasons under a wrong move. */
+function Reasons({ why }: { why: string[] }) {
+  if (!why.length) return null;
+  return <p className="small">{why.join(' ')}</p>;
+}
+
+/** When the puzzle comes back, in one sentence. */
+function describeSchedule(r: ReviewState, early: boolean): string {
+  const on = new Date(r.dueAt).toLocaleDateString();
+  if (r.retired)
+    return early
+      ? 'Extra practice: this one is already retired.'
+      : `Solved ${r.successStreak} reviews in a row, so this one is retired.`;
+  if (early) return `Extra practice: its next review is still on ${on}.`;
+  if (r.intervalDays) return `It comes back on ${on}.`;
+  return 'It comes back first the next time you train.';
 }
 
 /** The move in SAN ("Nf5"), for the "the solution was" line. */

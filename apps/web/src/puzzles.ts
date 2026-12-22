@@ -18,6 +18,9 @@ import {
   attemptMoves,
   attemptXp,
   continueLine,
+  explainWrongMove,
+  moverOf,
+  winFor,
   countWaiting,
   mixReviewsAndNew,
   puzzleStage,
@@ -268,8 +271,10 @@ export function openingMove(pgn: string, p: Puzzle): { fenBefore: string; uci: s
  * One step of a puzzle line: the position, whose move it is (as a ply, for keepsResult),
  * the engine's best move there, and the baseline the player's move is judged against:
  * the mover's win chance with that best move, at this step (D-057).
+ * `mistakeUci` is the move the player made in the game, on the first step only.
  */
 export interface LineStep {
+  mistakeUci?: string;
   fen: string;
   ply: number;
   bestUci: string;
@@ -278,21 +283,42 @@ export interface LineStep {
 
 /** The first step of a puzzle: the mistake's position, judged against its winBefore. */
 export function firstStep(p: Puzzle): LineStep {
-  return { fen: p.fen, ply: p.ply, bestUci: p.solutionUci, expectedWin: p.bestWin };
+  return {
+    fen: p.fen,
+    ply: p.ply,
+    bestUci: p.solutionUci,
+    expectedWin: p.bestWin,
+    mistakeUci: p.playedUci,
+  };
 }
+
+/** The verdict on one move: correct, or wrong with the reasons in plain sentences. */
+export type Verdict = { correct: true } | { correct: false; why: string[] };
 
 /**
  * Is this move a correct answer at this step? The engine's best move always is, and so is
  * any checkmate. Any other move is checked with the engine: correct if it keeps the result
  * (see keepsResult in core), measured against this step's own baseline, not the first
  * position's (D-057).
+ * The move played in the game is never correct (D-083). This check runs at a lower depth
+ * than the analysis, and at that depth some real mistakes look just good enough to pass.
  */
-export async function isCorrect(step: LineStep, uci: string): Promise<boolean> {
-  if (uci === step.bestUci) return true;
+export async function judgeMove(step: LineStep, uci: string): Promise<Verdict> {
+  if (uci === step.bestUci) return { correct: true };
   const chess = play(step.fen, uci);
-  if (chess.isCheckmate()) return true;
-  const { eval: moveEval } = await puzzleEngine().analyze(chess.fen(), CHECK_DEPTH);
-  return keepsResult(step.ply, step.expectedWin, moveEval);
+  if (chess.isCheckmate()) return { correct: true };
+  const inGame = uci === step.mistakeUci;
+  const { eval: moveEval, pv } = await puzzleEngine().analyze(chess.fen(), CHECK_DEPTH);
+  if (!inGame && keepsResult(step.ply, step.expectedWin, moveEval)) return { correct: true };
+  const why = explainWrongMove({
+    fen: step.fen,
+    uci,
+    line: pv,
+    winBefore: step.expectedWin,
+    winAfter: winFor(moveEval, moverOf(step.ply)),
+    inGame,
+  });
+  return { correct: false, why };
 }
 
 /**
@@ -416,7 +442,7 @@ async function firstAttempts(start: Rating): Promise<FirstAttempt[]> {
  * `usedHelp` means a hint or the second try. Such a solve still counts as solved, but the
  * review schedule treats it as a miss, so the puzzle comes back soon (D-055).
  * `movesDone` is how many of the player's moves were correct.
- * Returns the new review state, the XP, and the rating before and after (null if unrated).
+ * Returns the review state, whether this was extra practice before its date, the XP, and the rating before and after (null if unrated).
  */
 export async function recordAttempt(
   puzzle: Puzzle,
@@ -458,10 +484,13 @@ export async function recordAttempt(
     );
 
     await db.attempts.add(attempt);
-    await db.reviews.put(next);
+    // Extra practice before the review date leaves the schedule alone (D-082). Saving it
+    // again would only give it a newer time, and it could then beat another device's.
+    const early = next === current;
+    if (!early) await db.reviews.put(next);
     if (after) await db.settings.put({ key: RATING_KEY, value: after });
     await queueSync('attempt', attempt);
-    await queueSync('review', next);
-    return { review: next, xp, rating: after ? { before, after } : null };
+    if (!early) await queueSync('review', next);
+    return { review: next, early, xp, rating: after ? { before, after } : null };
   });
 }

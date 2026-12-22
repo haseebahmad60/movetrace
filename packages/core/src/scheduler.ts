@@ -8,6 +8,9 @@
  * - Failed: the streak resets, the puzzle comes back in 10 minutes,
  *   and `ease` shrinks, so it spreads out more slowly next time.
  * - After RETIRE_AFTER solves in a row, the puzzle retires. You've learned it.
+ * - Solved before its review date (extra practice on a weak spot): nothing changes. A
+ *   solve minutes after the last one shows you still remember it, not that you learned it,
+ *   so it can't move the puzzle toward retirement (D-082). A miss always counts.
  */
 export interface ReviewState {
   puzzleId: string;
@@ -37,6 +40,9 @@ export function newReviewState(puzzleId: string, now: number): ReviewState {
 }
 
 export function review(state: ReviewState, solved: boolean, now: number): ReviewState {
+  // The same object comes back, so the caller can tell that nothing changed.
+  if (solved && now < state.dueAt) return state;
+
   if (!solved) {
     return {
       ...state,

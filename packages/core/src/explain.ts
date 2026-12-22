@@ -106,7 +106,61 @@ function points(n: number): string {
   return `${n} ${n === 1 ? 'point' : 'points'}`;
 }
 
-const opposite = (c: Color): Color => (c === 'white' ? 'black' : 'white');
+/** The opponent's best answer to a move, and what it takes. Read from the board only. */
+function describeReply(played: MoveStep, reply: MoveStep): string {
+  const mine = toC(played.color);
+  const square = reply.uci.slice(2, 4) as never;
+  const after = new Chess(played.fen);
+  const victim = after.get(square);
+  if (victim && victim.color === mine) {
+    const defended = after.attackers(square, mine).length > 0;
+    return `The best answer is ${reply.san}, taking your ${PIECE_NAME[victim.type]} on ${reply.uci.slice(2, 4)}${defended ? '' : ', which nothing defended'}.`;
+  }
+  if (reply.san.endsWith('+') || reply.san.endsWith('#'))
+    return `The best answer is the check ${reply.san}.`;
+  return `${reply.color === 'white' ? 'White' : 'Black'}'s best answer is ${reply.san}.`;
+}
+
+/** A wrong answer to a puzzle, with what the engine found after it. */
+export interface WrongMove {
+  /** The position before the move, and the move. */
+  fen: string;
+  uci: string;
+  /** The engine's line from the position after the move, starting with the reply. */
+  line: string[];
+  /** The mover's win chance (0-100) with the best move, and after this one. */
+  winBefore: number;
+  winAfter: number;
+  /** True when this is the mistake from the game itself. */
+  inGame: boolean;
+}
+
+/**
+ * Why a puzzle answer is wrong, in short sentences: facts from the engine's line only, as
+ * in explainMistake. It never names the right move, because the player may still have
+ * another try (D-084).
+ */
+export function explainWrongMove(w: WrongMove): string[] {
+  const played = lineSteps(w.fen, [w.uci])[0];
+  if (!played) return [];
+  const out: string[] = [];
+  if (w.inGame) out.push(`${played.san} is the move you played in the game.`);
+  const after = new Chess(played.fen);
+  if (after.isStalemate()) return [...out, `${played.san} is stalemate, so the game is a draw.`];
+  const refutation = report(played.fen, w.line);
+  if (refutation) {
+    out.push(describeReply(played, refutation.steps[0]!));
+    const { mate, swing } = refutation.outcome;
+    if (mate) out.push("The engine's line ends in checkmate.");
+    else if (swing >= 1)
+      out.push(`You end up ${points(swing)} of material worse off in the engine's line.`);
+  }
+  const before = Math.round(w.winBefore);
+  const now = Math.round(w.winAfter);
+  // The game move was judged at a different depth, so its numbers wait for the explanation.
+  if (!w.inGame && now < before) out.push(`Your winning chance goes from ${before}% to ${now}%.`);
+  return out;
+}
 
 export function explainMistake(
   m: Pick<
@@ -124,7 +178,6 @@ export function explainMistake(
   >,
 ): Explanation {
   const mover: Color = m.fenBefore.split(' ')[1] === 'b' ? 'black' : 'white';
-  const opponent = opposite(mover);
   const played = lineSteps(m.fenBefore, [m.playedUci])[0] ?? null;
   const best = lineSteps(m.fenBefore, [m.bestUci])[0] ?? null;
   const refutation = played ? report(played.fen, m.refutationLine) : null;
@@ -145,19 +198,7 @@ export function explainMistake(
 
   // What the opponent does about it.
   if (played && refutation) {
-    const reply = refutation.steps[0]!;
-    const after = new Chess(played.fen);
-    const victim = after.get(reply.uci.slice(2, 4) as never);
-    if (victim && victim.color === toC(mover)) {
-      const defended = after.attackers(reply.uci.slice(2, 4) as never, toC(mover)).length > 0;
-      sentences.push(
-        `The best answer is ${reply.san}, taking your ${PIECE_NAME[victim.type]} on ${reply.uci.slice(2, 4)}${defended ? '' : ', which nothing defended'}.`,
-      );
-    } else if (reply.san.endsWith('+') || reply.san.endsWith('#')) {
-      sentences.push(`The best answer is the check ${reply.san}.`);
-    } else {
-      sentences.push(`${opponent === 'white' ? 'White' : 'Black'}'s best answer is ${reply.san}.`);
-    }
+    sentences.push(describeReply(played, refutation.steps[0]!));
     const o = refutation.outcome;
     const n = refutation.steps.length;
     if (o.mate)

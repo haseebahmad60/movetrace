@@ -55,12 +55,36 @@ describe('review', () => {
 
   it('a failure in between restarts the count to retirement', () => {
     let s = newReviewState('p', T0);
-    s = review(s, true, T0);
-    s = review(s, true, T0);
-    s = review(s, false, T0);
-    s = review(s, true, T0);
+    s = review(s, true, s.dueAt);
+    s = review(s, true, s.dueAt);
+    s = review(s, false, s.dueAt);
+    s = review(s, true, s.dueAt);
     expect(s.successStreak).toBe(1);
     expect(s.retired).toBe(false);
+  });
+});
+
+describe('practice before the review date (D-082)', () => {
+  it('four solves within four minutes count once, and do not retire the puzzle', () => {
+    let s = newReviewState('p', T0);
+    for (let i = 0; i < 4; i++) s = review(s, true, T0 + i * 60_000);
+    expect(s.successStreak).toBe(1);
+    expect(s.retired).toBe(false);
+    expect(s.dueAt).toBe(T0 + DAY);
+  });
+
+  it('an early solve returns the same state; on the exact due time it counts', () => {
+    const s = review(newReviewState('p', T0), true, T0);
+    expect(review(s, true, s.dueAt - 1)).toBe(s);
+    expect(review(s, true, s.dueAt).successStreak).toBe(2);
+  });
+
+  it('an early miss still resets the puzzle, also a retired one', () => {
+    const s = review(newReviewState('p', T0), true, T0);
+    expect(review(s, false, T0 + 1000)).toMatchObject({ successStreak: 0, intervalDays: 0 });
+    const retired = { ...s, retired: true, successStreak: RETIRE_AFTER };
+    expect(review(retired, true, T0 + 1000)).toBe(retired);
+    expect(review(retired, false, T0 + 1000).retired).toBe(false);
   });
 });
 
