@@ -163,7 +163,8 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
     <section>
       <h1>Deja vu</h1>
       <p className="muted">
-        Positions and pawn structures you reach again and again, and how you score in them.
+        Positions and pawn structures you reach again and again, and how you score in them. Endgames
+        you were already clearly losing are left out.
       </p>
       <div className="row">
         {(['positions', 'structures'] as Tab[]).map((t) => (

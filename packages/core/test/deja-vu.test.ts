@@ -3,6 +3,7 @@ import { pliesFromPgn } from '../src/game';
 import { positionKey } from '../src/position-key';
 import {
   filterGames,
+  lostEndgamePlies,
   repeatedPositions,
   repeatedStructures,
   type DejaVuGame,
@@ -98,5 +99,47 @@ describe('filterGames', () => {
     expect(ids({ since: 2000 })).toEqual(['c']);
     expect(ids({ opening: 'Italian Game' })).toEqual(['a', 'b']);
     expect(ids({ result: 'win', color: 'white' })).toEqual(['a', 'c']);
+  });
+});
+
+describe('lostEndgamePlies (D-086)', () => {
+  // White has a rook less, in an endgame and with every other piece still on the board.
+  const ENDGAME = '4k3/5ppp/8/8/8/8/r4PPP/6K1 w - - 0 1';
+  const EVEN = '4k3/r4ppp/8/8/8/8/R4PPP/6K1 w - - 0 1';
+  const OPENING = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBN1 w - - 0 1';
+
+  it('uses the engine score when there is one', () => {
+    const lost = (cp: number, color: 'white' | 'black') =>
+      [...lostEndgamePlies([EVEN], color, [{ cp }])].length;
+    expect(lost(-400, 'white')).toBe(1);
+    expect(lost(-400, 'black')).toBe(0);
+    expect(lost(400, 'black')).toBe(1);
+    expect(lost(-150, 'white')).toBe(0);
+    expect([...lostEndgamePlies([EVEN], 'white', [{ mate: -5 }])]).toEqual([0]);
+  });
+
+  it('counts material when the game is not analyzed or already over', () => {
+    expect([...lostEndgamePlies([ENDGAME, EVEN], 'white')]).toEqual([0]);
+    expect([...lostEndgamePlies([ENDGAME], 'black')]).toEqual([]);
+    expect([...lostEndgamePlies([ENDGAME], 'white', [{ mate: 0 }])]).toEqual([0]);
+  });
+
+  it('keeps lost positions before the endgame: that is a trap worth seeing', () => {
+    expect([...lostEndgamePlies([OPENING], 'white', [{ cp: -900 }])]).toEqual([]);
+  });
+
+  it('leaves the lost games out of a pattern, and a pattern out when too few remain', () => {
+    const lostPlies = new Set([0]);
+    const g = (id: string, lost: boolean): DejaVuGame => ({
+      id,
+      color: 'white',
+      result: 'loss',
+      fens: [EVEN],
+      ...(lost ? { lostPlies } : {}),
+    });
+    const opts = { minPly: 0, minGames: 3 };
+    const four = [g('a', false), g('b', false), g('c', false), g('d', true)];
+    expect(repeatedStructures(four, [], opts)[0]!.gameIds).toEqual(['a', 'b', 'c']);
+    expect(repeatedPositions(four.slice(1), [], opts)).toEqual([]);
   });
 });

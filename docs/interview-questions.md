@@ -365,6 +365,9 @@ The mistake was found at depth 14 and answers are checked at depth 12, and 3 of 
 **Q: What is wrong with "most of your errors happen in the middlegame"?**
 It has no denominator. A longer phase collects more errors even if you play it well. Movetrace divides by the moves you made in each phase, and names a phase only when its rate is 1.25 times the rest (`weakestPhase`, D-085).
 
+**Q: How do you fetch only new data without missing any?**
+Keep a high-water mark and move it only when an import finishes. Movetrace saves `importedUntil` per time control. The newest stored game is a bad mark: months arrive newest first, so an import that stops halfway would hide the hole behind it. It also starts a little early and skips known ids, because Chess.com publishes some games late (`importNewest` in importer.ts, D-087).
+
 **Q: How does the review explain a move without an AI model?**
 It makes the move on a board and asks questions with yes or no answers: is a piece attacked now that wasn't before, was this piece in danger, does it take back (`moveFacts` in packages/core/src/move-facts.ts). Then it adds what the engine's numbers show, such as the gap to the second-best move. Each sentence can be checked, and it runs in the browser for free. The cost is that it can't talk about plans.
 

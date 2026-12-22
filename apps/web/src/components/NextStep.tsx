@@ -118,11 +118,9 @@ export function NextStep({ o }: { o: Overview }) {
     <div className="card next-step" data-testid="next-step">
       <strong>All caught up.</strong>
       <p className="muted">
-        Play some games, then import them here. Puzzles you solved come back on a schedule.
+        Play some games, then add them with &quot;Import newest games&quot; above. Puzzles you
+        solved come back on a schedule.
       </p>
-      <button type="button" onClick={() => go('import')}>
-        Import new games
-      </button>
     </div>
   );
 }

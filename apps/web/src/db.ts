@@ -9,6 +9,7 @@ import {
   type PositionAnalysis,
   type ReviewPosition,
   type ReviewState,
+  type TimeClass,
 } from '@movetrace/core';
 
 /** A Chess.com account the user imports from. */
@@ -17,7 +18,16 @@ export interface Account {
   id: string;
   platform: 'chesscom';
   username: string;
+  /** When an import last finished. Null when none has. */
   lastImportedAt: number | null;
+  /**
+   * Per time control: every game up to this moment is imported (D-087). "Import newest
+   * games" starts here. Missing on accounts from before Dec 22, 2026; the newest stored
+   * game stands in (see coveredUntil in importer.ts).
+   */
+  importedUntil?: Partial<Record<TimeClass, number>>;
+  /** Only the sample games were loaded, so this is not the visitor's own account. */
+  sample?: boolean;
 }
 
 /** Engine output for every position of one game. Heavy, so it lives only in the browser. */

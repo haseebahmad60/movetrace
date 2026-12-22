@@ -211,6 +211,18 @@ Haseeb asked for a full analysis, ideas from open-source apps, and better existi
 - Tests: core 364, web 129, API 65, e2e 9.
 - Not tested: a live import from Chess.com (the cloud machine can't reach it).
 
+## Import newest and all games, deja vu without lost endgames (Dec 22)
+
+Haseeb asked for these four. Branch `claude/project-thread-kkzz6u`, from main.
+
+- "Import newest games" on the Import, Games and Overview pages (D-087).
+- "Import all games": a tick in the form and a button per account (D-087).
+- The username is remembered (D-087).
+- Deja vu leaves out endgames already lost (D-086).
+- Learn note 37, glossary (+2), interview questions (+1). Tests: core 368, web 140, API 65, e2e 10.
+- No new database version, no API change.
+- Not tested: a live import from Chess.com (the cloud machine can't reach it).
+
 ## Better game review (Dec 22)
 
 Haseeb said the game review needs a lot of work. An earlier pass the same day had found nothing wrong with it, so this one read the comment of every move in the four sample games and compared the page with Lichess, Chess.com and Chessiro.
@@ -221,7 +233,7 @@ Haseeb said the game review needs a lot of work. An earlier pass the same day ha
 - Book moves and opening names (D-093).
 - Learn from your mistakes, inside the review (D-094).
 - Both engine lines play on the board, "Next key move", marks on the board, flip board, a move list that follows (D-095).
-- Learn note 38, glossary (+4), interview questions (+3). No database, API or backup change.
+- Learn note 38, glossary (+4), interview questions (+3). Tests: core 396, web 141, API 65, e2e 11. No database, API or backup change.
 - Not done: the Mistakes page and puzzles don't know the move before a mistake, so taking back can still read as winning a piece there. Trying your own moves in the review still means opening the analysis board.
 
 ## Next

@@ -2,7 +2,7 @@
 
 ## What it does
 
-You type a Chess.com username, pick time controls and dates, and the app downloads those games straight into your browser's database. You can add several accounts. Pressing "Import new games" later only adds games you don't have yet.
+You type a Chess.com username, pick time controls and dates, and the app downloads those games straight into your browser's database. You can add several accounts. Pressing "Import newest games" later only adds games you don't have yet (note 37).
 
 ## How it works, step by step
 
