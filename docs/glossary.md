@@ -357,3 +357,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **FSRS**: A newer spaced-repetition method used by Anki. It estimates how well you remember each card from your past reviews and the time between them.
 
 **MultiPV**: A Stockfish setting that returns the best few moves instead of only the best one.
+
+**High-water mark**: The point up to which work is known to be complete. `importedUntil` is one: every game before it is imported, so the next import starts there (D-087).
+
+**Idempotent**: Doing it twice gives the same result as doing it once. Reading a month again is safe because known game ids are skipped.

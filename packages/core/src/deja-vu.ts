@@ -1,5 +1,6 @@
-import type { Color } from './eval';
+import { forColor, toCentipawns, winPercent, type Color, type Eval } from './eval';
 import type { GameResult, TimeClass } from './game';
+import { gamePhase } from './phase';
 import { positionKey } from './position-key';
 import { structureKey } from './structure-key';
 
@@ -14,6 +15,53 @@ export interface DejaVuGame {
   timeClass?: TimeClass;
   playedAt?: number;
   opening?: string | null;
+  /** Plies left out of the patterns: endgames already lost (see lostEndgamePlies). */
+  lostPlies?: ReadonlySet<number>;
+}
+
+/** Under this chance of winning (about 3 pawns down), an endgame counts as lost. */
+export const LOST_WIN_PERCENT = 25;
+/** Without an engine score: this many points of material down counts as lost. */
+export const LOST_MATERIAL = 3;
+
+const PIECE_VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+
+/** Material on the board from one side's view: your points minus the opponent's. */
+function materialFor(fen: string, color: Color): number {
+  let white = 0;
+  for (const ch of fen.split(' ')[0] ?? '') {
+    const value = PIECE_VALUE[ch.toLowerCase()] ?? 0;
+    white += ch === ch.toLowerCase() ? -value : value;
+  }
+  return color === 'white' ? white : -white;
+}
+
+/**
+ * The plies of one game where the player was in an endgame that was already lost (D-086).
+ * They teach nothing about the pattern: the game was decided earlier. Lost positions in
+ * the opening and middlegame stay, because walking into the same trap again and again is
+ * exactly what deja vu is for.
+ *
+ * `evals` are the engine's scores per ply. A game that isn't analyzed has none, so the
+ * material count decides instead.
+ */
+export function lostEndgamePlies(
+  fens: readonly string[],
+  color: Color,
+  evals?: readonly (Eval | undefined)[],
+): Set<number> {
+  const lost = new Set<number>();
+  fens.forEach((fen, ply) => {
+    if (gamePhase(fen, ply) !== 'endgame') return;
+    const e = evals?.[ply];
+    // Mate 0 means the game is over here; it has no side, so use the material.
+    const isLost =
+      e && e.mate !== 0
+        ? winPercent(forColor(toCentipawns(e), color)) < LOST_WIN_PERCENT
+        : materialFor(fen, color) <= -LOST_MATERIAL;
+    if (isLost) lost.add(ply);
+  });
+  return lost;
 }
 
 /** What the Deja vu page can narrow down to. Missing fields mean "any". */
@@ -76,7 +124,7 @@ export const STRUCTURE_DEFAULTS: DejaVuOptions = { minPly: 20, minGames: 3 };
  * Keys are prefixed with the player's color ("white|..."), and `mistakeKeys` must use
  * the same form (see `dejaVuKey`).
  *
- * 1. For each game, collect the set of keys seen from `minPly` on. A Set, so a position
+ * 1. For each game, collect the set of keys seen from `minPly` on, without lost endgames. A Set, so a position
  *    that repeats inside one game counts once for that game.
  * 2. Count games per key in a Map: key -> games list. One pass over all positions,
  *    so it's O(total plies), fast even for thousands of games.
@@ -94,7 +142,7 @@ export function findRepeated(
   for (const game of games) {
     const seen = new Set<string>();
     game.fens.forEach((fen, ply) => {
-      if (ply < opts.minPly) return;
+      if (ply < opts.minPly || game.lostPlies?.has(ply)) return;
       const key = dejaVuKey(game.color, keyOf(fen));
       if (seen.has(key)) return;
       seen.add(key);

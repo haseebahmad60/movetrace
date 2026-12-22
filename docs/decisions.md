@@ -547,3 +547,18 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 **Why:** Counting errors points at the phase that lasts longest. Lichess Insights divides by moves for the same reason.
 **Considered:** Rates inside each clock range on the clock report (most cells would hold too few moves). Comparing with other players of the same rating, as Lichess's Tutor does (we don't have their games).
 **Trade-off:** When no phase stands out, no phase is named, so some players will see one weak spot fewer.
+
+## D-086: Deja vu leaves out endgames that were already lost
+
+**Chose:** A position doesn't count for a pattern when it is an endgame and the player's chance of winning is under 25% (about 3 pawns down). `lostEndgamePlies` in `packages/core/src/deja-vu.ts` uses the saved engine scores. A game that isn't analyzed has none, so there it counts material: 3 points down or more. The rule applies to each game on its own, so a pawn structure stays if enough other games reached it with a real game still to play. The puzzle queue uses the same patterns, so its deja vu boost follows.
+**Why:** Haseeb saw late endgames he was clearly losing. The game was decided earlier, so they say nothing about the pattern.
+**Considered:** Leaving out every lost position (falling into the same opening trap again and again is what the page is for). Leaving out every endgame (an even rook ending is worth studying). Leaving out won endgames too (not winning them is a real weakness).
+**Trade-off:** The "games" count of a pattern no longer includes games that got there only when lost. The page says so at the top.
+
+## D-087: Import newest games, import all games, and a remembered username
+
+**Chose:** "Import newest games" is on the Import, Games and Overview pages. It takes the time controls imported before and asks only for the months since the last import. "Import all games" takes every time control and every month; it is a tick in the form and a button beside each account. The username field starts with the account imported last. The running import lives outside the pages (`import-run.ts`), like the analysis run.
+Each account keeps `importedUntil`: per time control, the moment up to which everything is imported. No new database version, because Dexie needs one only for new indexes.
+**Why:** "Import new games" existed at the bottom of the Import page, but it used the form's ticks (only rapid at first), so new blitz games were skipped without a word. It also downloaded every month again. The username had to be typed each time.
+**Considered:** Starting from the newest stored game. Months arrive newest first, so an import that stops halfway would leave a hole that is never filled. Starting from the exact time of the last import: Chess.com publishes games with a delay, so a late one would be missed. That's why it reads the whole month again and skips known games. Importing by itself when the app opens (requests nobody asked for; easy to add later).
+**Trade-off:** The sample games' account is marked `sample` and never fills the username field. Sample accounts loaded before this change have no mark.

@@ -10,8 +10,9 @@ It finds the positions and pawn structures you reach in game after game, and sho
 2. **Per game, a Set.** `findRepeated()` walks each game's positions from `minPly` on (10 for positions, 20 for structures, because the first moves repeat in every game). It puts each key in a Set, so a position repeated inside one game counts once for that game.
 3. **One Map for everything.** For every key in the set, add the game to `Map<key, games[]>`. One pass over all positions: O(total positions). 2,000 games x 80 positions is 160,000 Map updates, which takes well under a second.
 4. **Split by color.** Keys are prefixed with your color (`white|...`). Reaching a position as White and as Black are different experiences.
-5. **Filter and score.** Keep keys seen in 3+ games. Count wins, draws and losses (results are already from your side), compute the score, and count your mistakes with the same key.
-6. **Show it.** The Deja vu page builds the game list from Dexie (replaying each PGN with chess.js), runs both searches, and shows the top 50. Clicking a row draws the position from your side.
+5. **Leave out lost endgames.** A position in an endgame you were already losing doesn't count for that game (note 37, D-086).
+6. **Filter and score.** Keep keys seen in 3+ games. Count wins, draws and losses (results are already from your side), compute the score, and count your mistakes with the same key.
+7. **Show it.** The Deja vu page builds the game list from Dexie (replaying each PGN with chess.js), runs both searches, and shows the top 50. Clicking a row draws the position from your side.
 
 The server has a second, SQL version for mistakes only: `GET /api/stats/repeated-mistakes` (see note 09 and decision D-021).
 
