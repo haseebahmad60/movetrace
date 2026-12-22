@@ -70,7 +70,7 @@ Two conditions. Geometry: after the attacker's first move, a bishop, rook or que
 Ranking multiplies the share by the average cost (win chance lost) and by min(1, examples / 15). Three of four is 75% but rests on four mistakes; thirty of seventy-five is 40% and much better evidence. Each line also shows its sample size and a reliability label. `rankScore` in `packages/core/src/insights.ts`.
 
 **Q: How do you decide whether a player is improving?**
-`compare` in packages/core/src/trends.ts. Last 10 games against the 10 before, one time control, one engine depth. 'Better' only if the difference is more than twice the standard error of the difference; below 10 games on either side it says 'not enough games'. This stops random swings from being reported as progress.
+`compare` in packages/core/src/trends.ts. Last 20 games against the 20 before (two halves when there are 20 to 39 games, D-110), one time control, one engine depth. 'Better' only if the difference is more than twice the standard error of the difference; below 10 games on either side it says 'not enough games'. This stops random swings from being reported as progress.
 
 **Q: Why do you only compare games analyzed at the same depth?**
 Accuracy comes from engine evaluations, and a deeper search finds more errors. Mixing depths would change the number without the player changing. `mainDepth` picks the most common depth and the report says how many games it left out.
@@ -376,6 +376,12 @@ The app said "3 points of material worse off" for an even trade. The count start
 
 **Q: The user can skip a question while the engine is still thinking. How do you handle the late answer?**
 `useLearn` keeps a counter in a ref. Each new question or answer raises it. When the engine replies, the hook compares the number it started with, and drops the answer if it differs.
+
+**Q: How do you compare a player with others when you have no other users?**
+Every analyzed game already has a second player of about the same rating, and the engine scored their moves too. `peerReport` keeps games within 100 rating points and measures both sides with one rule, one engine depth and one time control. The limit is that it covers the people you met, not everyone at your rating, and the page says that (D-111).
+
+**Q: You have 4,000 moves. Why not treat them as 4,000 samples?**
+Moves of one game share that game's good or bad day, so they are clustered. `compareRatios` gives each game one number and measures the spread between games. In a test with no real difference, the naive way calls more than half of the results clear; this way under 4% (D-112).
 
 ## What would you do differently
 

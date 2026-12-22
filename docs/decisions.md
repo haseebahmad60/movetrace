@@ -599,3 +599,23 @@ Each account keeps `importedUntil`: per time control, the moment up to which eve
 **Chose:** Both lines of an error are buttons. A click, or the arrow keys, shows the position on the main board, and Escape goes back. The move played has its mark on its square. "Next key move" jumps between errors, great moves and the end of the known opening. The step buttons sit above the comment so they don't move, and the move list follows the current move.
 **Why:** The better line was plain text. With 100 half-moves in a game, stepping through all of them to find five errors is slow, and the move list stayed at move 1.
 **Considered:** Sending the player to the analysis board for lines (they lose their place in the review).
+
+## D-110: Trends compare 20 games with 20, and Progress has four views
+
+**Chose:** `WINDOW` in `packages/core/src/trends.ts` is 20 instead of 10. With 40 or more analyzed games in a time control, the last 20 are compared with the 20 before. With 80 or 200 games the player can also pick 50 or 100. With 20 to 39 games the list is split into two halves, and the page says it is an early look. Below 20 there is no comparison, only averages and how many more games to analyze. The charts show one dot per game and a moving average. The page has four views in the address (`?view=`): Trends, Opponents, Explore and Practice. A tile gets a color only when its change is clear. "Are old weaknesses coming back?" already used 20 games; its numbers are now per 20 games too.
+**Why:** Haseeb asked for at least 20. The typical chance swing of an average shrinks with the square root of the number of games, so 20 games swing about 30% less than 10. The old page was one long column of tables, and red text on a 0.2 point change looked like bad news.
+**Considered:** Requiring 40 games (a new user would see nothing for weeks). The tactics list on the trend card (removed: the weaknesses card shows the same numbers with practice counts).
+**Not changed:** The first analysis run still takes the newest 10 games (D-080). That is about seeing puzzles within minutes, not about trends.
+
+## D-111: Your opponents are the peers
+
+**Chose:** The Opponents view compares the player with the opponents they met, in the same games, when the ratings were within 100 points. The engine already scored every position, so `gameFacts` (`packages/core/src/game-facts.ts`) judges both players' moves by one rule. Rows: accuracy (whole game and per phase), errors per 100 moves, chances taken, winning positions won, clock left. It needs 20 such games.
+**Why:** Lichess's Tutor compares a player with a pool of players of about the same rating. We have no such pool. Lichess publishes free monthly game files, but they are Lichess games with Lichess ratings and Lichess's own analysis, so putting them next to Chess.com games at our depth would mix three differences into one number. The opponents are real, free, of about the same rating, and measured by the same engine at the same depth and time control.
+**Considered:** Published averages by rating (the ones we found use another site, engine or accuracy formula). Asking users to share their stats with the server (needs consent and many users first).
+**Trade-off:** It says how you do against the people you met, not against everyone at your rating. The page says so.
+
+## D-112: Explore: one measure, split one way
+
+**Chose:** Five measures (accuracy per move, errors per 100 moves, chances taken, seconds per move, score) and eleven ways to split them (phase, piece, time left, time spent, color, opponent strength, castling, ending, result, time of day, month). Ten ready questions pick a pair. The idea comes from Lichess's Chess Insights; the code is our own (theirs is AGPL). Each value is a ratio, and its spread is measured between games (`compareRatios`). A group stands out only beyond 2.5 standard errors with 10 games and 50 moves.
+**Why:** All moves of a game share that game's good or bad day. Counting 800 moves as 800 independent facts would call most random differences clear; a test shows it. The bar is 2.5 instead of 2 because many groups are compared at once.
+**Considered:** Filters on top of the split, as Lichess has (most cells would hold too few moves for one player). Storing the facts in the database (they are read in under a second for hundreds of games and kept in memory).

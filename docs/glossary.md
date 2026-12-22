@@ -369,3 +369,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Recapture**: Taking back on the square where your piece was just taken.
 
 **Key move**: In the review, a move worth stopping at: an error, a great move, or the end of the known opening.
+
+**Moving average**: The average of the last N games, worked out again after every game. It smooths out single good and bad games.
+
+**Standard error**: How much an average would jump around by chance if you played the same number of games again. A difference much bigger than it is probably real.
+
+**Clustered data**: Data where some points belong together, like all moves of one game. They are not independent, so the spread is measured between games.
+
+**Peer comparison**: Comparing a player with others of about the same level. Here the others are the opponents in the same games (D-111).
+
+**Conversion**: Winning a game after reaching a winning position.
