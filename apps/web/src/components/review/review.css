@@ -1,0 +1,288 @@
+/* Game review: story, learn mode, lines on the board (D-091 to D-095). */
+.lbl-book {
+  color: var(--muted);
+}
+
+.icon-book {
+  background: #8a6a45;
+}
+
+.review-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.review-panel > * {
+  flex: none;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.review-panel-head h1 {
+  font-size: 1.25rem;
+}
+
+.flip-button {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.review-story {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.review-story li + li {
+  margin-top: 0.25rem;
+}
+
+.review-panel .big-button {
+  margin: 0;
+}
+
+.big-secondary {
+  width: 100%;
+  padding: 0.6rem;
+}
+
+/* The step buttons stay at the top, so they don't move when the note gets longer. */
+.review-buttons {
+  display: flex;
+  gap: 0.5rem;
+  position: sticky;
+  top: -1rem;
+  z-index: 1;
+  padding: 0.25rem 0;
+  background: var(--surface);
+}
+
+.review-controls {
+  display: flex;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.review-controls button {
+  padding: 0.5rem 0.7rem;
+}
+
+.review-buttons > button {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.review-panel .move-note p {
+  margin: 0 0 0.5rem;
+}
+
+.review-panel .move-note > :last-child,
+.review-panel .review-lines > :last-child {
+  margin-bottom: 0;
+}
+
+.move-note .why {
+  margin: 0 0 0.5rem;
+  padding-left: 1.1rem;
+}
+
+.move-note .why li + li {
+  margin-top: 0.2rem;
+}
+
+.move-note-time {
+  margin-left: 0.5rem;
+}
+
+.review-lines .line-title {
+  margin: 0.35rem 0 0.15rem;
+  font-weight: 600;
+}
+
+.review-lines .move-list {
+  margin: 0 0 0.4rem;
+}
+
+/* The move list takes what is left of the panel and scrolls inside it. */
+.review-panel .review-moves {
+  position: relative;
+  flex: 1 0 9rem;
+  max-height: 16rem;
+  margin: 0;
+}
+
+.review-panel .eval-graph {
+  margin: 0;
+}
+
+.time-graph {
+  margin-top: 0.35rem;
+  background: var(--bg);
+}
+
+.eval-graph.small svg.time-graph {
+  height: 2.5rem;
+}
+
+.time-you {
+  fill: var(--accent);
+}
+
+.time-them {
+  fill: var(--muted);
+}
+
+.time-error {
+  fill: var(--danger);
+}
+
+.time-now {
+  fill: var(--accent);
+  opacity: 0.25;
+}
+
+.eval-graph figcaption {
+  margin-top: 0.25rem;
+}
+
+.player-numbers {
+  display: inline-flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.player-clock {
+  padding: 0.1rem 0.5rem;
+  border-radius: 6px;
+  background: var(--border);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.first-count > * {
+  border-top: 1px solid var(--border);
+}
+
+.count-button {
+  padding: 0.1rem 0.6rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.count-button.lbl-good,
+.count-button.lbl-book,
+.count-button.lbl-forced {
+  color: var(--muted);
+}
+
+.count-button:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.review-panel .key-moments h2 {
+  margin: 0 0 0.35rem;
+}
+
+.key-moments ol,
+.learn-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.key-moment {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.4rem 0.35rem;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.key-moment:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
+.key-moment-cost {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.learn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.learn > * {
+  margin: 0;
+}
+
+.learn progress {
+  width: 100%;
+}
+
+.learn h2 {
+  font-size: 1.15rem;
+}
+
+.review-panel-head > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.key-moment > strong {
+  white-space: nowrap;
+}
+
+/* A long player name is cut before the clock and accuracy are pushed off the screen. */
+.player-strip > * {
+  flex: none;
+}
+
+.player-strip > strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 44rem) {
+  .review-board-col,
+  .review-panel {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .review-buttons {
+    flex-wrap: wrap;
+  }
+
+  .review-controls {
+    flex: 1 0 100%;
+  }
+
+  .review-controls button {
+    flex: 1;
+  }
+
+  .player-strip {
+    gap: 0.35rem;
+  }
+
+  .player-strip > strong + .muted {
+    display: none;
+  }
+}

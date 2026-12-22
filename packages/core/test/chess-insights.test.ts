@@ -8,7 +8,7 @@ import {
   peerReport,
   type Part,
 } from '../src/chess-insights';
-import type { GameFacts, MoveFact } from '../src/move-facts';
+import type { GameFacts, MoveFact } from '../src/game-facts';
 import { seededRng } from '../src/random';
 
 const move = (over: Partial<MoveFact> = {}): MoveFact => ({

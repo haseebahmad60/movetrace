@@ -13,7 +13,7 @@ The Progress page has four views.
 
 ## How it works, step by step
 
-**1. Facts (`gameFacts` in packages/core/src/move-facts.ts)**
+**1. Facts (`gameFacts` in packages/core/src/game-facts.ts)**
 
 1. The analysis saved an engine score for every position. So the moves of both players can be judged. Before this we only looked at yours.
 2. For each move it notes: whose move, phase, piece, accuracy, was it an error, clock left, seconds spent.
@@ -40,7 +40,7 @@ The facts of a game stay in memory. When one more game is analyzed, only that ga
 ## Files to read, in order
 
 1. `packages/core/src/trends.ts`: `windowFor`, then `improvementReport`.
-2. `packages/core/src/move-facts.ts`, then `move-facts.test.ts`.
+2. `packages/core/src/game-facts.ts`, then `game-facts.test.ts`.
 3. `compareRatios`, `insight` and `peerReport` in `chess-insights.ts`, then its test.
 4. `apps/web/src/facts.ts`, then `ProgressPage.tsx`.
 5. `PeerComparison.tsx`, `InsightExplorer.tsx`, `TrendChart.tsx`.

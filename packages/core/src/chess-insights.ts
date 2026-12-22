@@ -1,10 +1,10 @@
 import { CLOCK_BUCKETS, clockBucket } from './clock-report';
 import type { GameResult } from './game';
-import { PIECES, type GameFacts, type MoveFact } from './move-facts';
+import { PIECES, type GameFacts, type MoveFact } from './game-facts';
 import { PHASES } from './phase';
 
 /*
- * Two reports built from the same facts (move-facts.ts):
+ * Two reports built from the same facts (game-facts.ts):
  *
  * - `insight`: one measure split into groups, like "accuracy by game phase". The idea
  *   comes from Lichess's Chess Insights (decision D-112).

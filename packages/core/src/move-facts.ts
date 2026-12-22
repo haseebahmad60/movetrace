@@ -1,220 +1,158 @@
-import { moveAccuracy } from './accuracy';
-import { classifyMove, moverOf } from './classify';
-import { reachedWinning } from './conversion';
-import { toCentipawns, winPercent, type Color, type Eval } from './eval';
-import { readClocks, type Game, type GameResult, type TimeClass } from './game';
-import type { PositionAnalysis } from './mistakes';
-import { pgnSans } from './opening';
-import { gamePhase, type Phase } from './phase';
+import { Chess, type Square } from 'chess.js';
+import { gamePhase } from './phase';
+import { pieceName } from './balance';
+import { playUci, VALUE } from './tactics';
 
 /*
- * One analyzed game, reduced to facts about each move of BOTH players (decision D-111).
- *
- * The engine already scored every position of the game, so the opponent's moves can be
- * judged exactly like the player's. That gives the "you against your opponents"
- * comparison real data without asking any server for other people's games.
+ * What a move does, read from the board (decision D-091): takes back, attacks a rook,
+ * develops a knight, castles. The review shows these for every move, so a good move gets
+ * more than "a decent move". Everything here can be checked by looking at the position.
+ * Nothing says a move is good or bad; the engine's numbers do that.
  */
 
-export type Piece = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king';
-export const PIECES: readonly Piece[] = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
-
-export interface MoveFact {
-  /** True for the player's move, false for the opponent's. */
-  mine: boolean;
-  phase: Phase;
-  piece: Piece;
-  /** 0 to 100, by Lichess's per-move formula (accuracy.ts). */
-  accuracy: number;
-  /** A blunder, mistake or missed win by the same rule as the Mistakes page. */
-  error: boolean;
-  /**
-   * Set when the move before was the other side's error: did this move keep what the
-   * error gave away? Null when there was nothing to punish.
-   */
-  tookChance: boolean | null;
-  /** Seconds left on the mover's clock after the move, null when unknown. */
-  clock: number | null;
-  /** That clock as a share (0 to 100) of the starting time. */
-  clockShare: number | null;
-  /** Seconds spent on the move, null when unknown. */
-  spent: number | null;
-}
-
-export type Ending = 'checkmate' | 'resignation' | 'time' | 'abandoned' | 'draw';
-export type Castling = 'kingside' | 'queenside' | 'none';
-
-export interface GameFacts {
-  id: string;
-  playedAt: number;
-  timeClass: TimeClass;
-  depth: number;
-  color: Color;
-  result: GameResult;
-  playerRating: number | null;
-  opponentRating: number | null;
-  ending: Ending | null;
-  castling: Castling;
-  /** Did each side have a winning position (80% win chance) at any point? */
-  iWasWinning: boolean;
-  theyWereWinning: boolean;
-  moves: MoveFact[];
-}
-
-/** A reply that gives back less than this much win chance still counts as taking a chance. */
-export const CHANCE_KEPT_DROP = 10;
-
-const SAN = /^([KQRBN])?([a-h])?([1-8])?x?([a-h][1-8])(?:=([QRBN]))?[+#]?/;
-const PIECE_OF: Record<string, Piece> = {
-  P: 'pawn',
-  N: 'knight',
-  B: 'bishop',
-  R: 'rook',
-  Q: 'queen',
-  K: 'king',
+const HOME: Record<string, string[]> = {
+  wn: ['b1', 'g1'],
+  wb: ['c1', 'f1'],
+  bn: ['b8', 'g8'],
+  bb: ['c8', 'f8'],
 };
+const CENTER = ['d4', 'e4', 'd5', 'e5'];
 
-export function pieceOfSan(san: string): Piece {
-  if (san.startsWith('O-O')) return 'king';
-  return PIECE_OF[SAN.exec(san)?.[1] ?? 'P']!;
+/** Can the other side win material by taking this piece? Counts the cheapest attacker only. */
+function enPrise(chess: Chess, square: Square): boolean {
+  const piece = chess.get(square);
+  if (!piece) return false;
+  const attackers = chess.attackers(square, piece.color === 'w' ? 'b' : 'w');
+  if (!attackers.length) return false;
+  const cheapest = Math.min(...attackers.map((s) => VALUE[chess.get(s)!.type]!));
+  return cheapest < VALUE[piece.type]! || !chess.isAttacked(square, piece.color);
 }
 
-/** The letter on one square of a FEN or position key ("N", "p"), or null when empty. */
-function pieceAt(fen: string, square: string): string | null {
-  const row = fen.split(' ')[0]!.split('/')[8 - Number(square[1])] ?? '';
-  let file = square.charCodeAt(0) - 97;
-  for (const ch of row) {
-    const empty = Number(ch);
-    if (empty) {
-      if (file < empty) return null;
-      file -= empty;
-    } else if (file === 0) return ch;
-    else file--;
-  }
-  return null;
+function pieces(chess: Chess, color: 'w' | 'b') {
+  return chess
+    .board()
+    .flat()
+    .filter((p) => !!p && p.color === color && p.type !== 'k') as {
+    square: Square;
+    type: string;
+    color: 'w' | 'b';
+  }[];
 }
 
-/**
- * Is `san` the same move as the engine's `uci` in this position? No replay is needed:
- * SAN names the piece and the target, and adds the from-square's file or rank whenever
- * two pieces could go there. So if those parts agree with a legal move, it is that move.
- */
-export function isSameMove(san: string, uci: string, fen: string): boolean {
-  const from = uci.slice(0, 2);
-  const to = uci.slice(2, 4);
-  const mover = pieceAt(fen, from)?.toUpperCase();
-  if (san.startsWith('O-O')) {
-    const target = san.startsWith('O-O-O') ? 'c' : 'g';
-    return mover === 'K' && from[0] === 'e' && to === `${target}${from[1]}`;
-  }
-  const m = SAN.exec(san);
-  if (!m) return false;
-  const [, piece = 'P', file, rank, target, promotion] = m;
-  if (piece !== mover || target !== to) return false;
-  if (file && file !== from[0]) return false;
-  if (rank && rank !== from[1]) return false;
-  // A pawn that doesn't capture stays on its file; SAN leaves the file out.
-  if (piece === 'P' && !file && from[0] !== to[0]) return false;
-  return (promotion?.toLowerCase() ?? '') === (uci[4] ?? '');
-}
-
-/** How the game ended, from Chess.com's Termination tag ("X won on time"). */
-export function gameEnding(pgn: string, result: GameResult): Ending | null {
-  if (result === 'draw') return 'draw';
-  const text = /\[Termination "([^"]*)"\]/.exec(pgn)?.[1];
-  // The tag starts with a username, so only the words after "won" count.
-  const how = / won (.*)$/.exec(text ?? '')?.[1];
-  if (!how) return null;
-  if (how.includes('checkmate')) return 'checkmate';
-  if (how.includes('resignation')) return 'resignation';
-  if (how.includes('abandoned')) return 'abandoned';
-  if (how.includes('time')) return 'time';
-  return null;
-}
-
-/** Starting seconds and increment of "600" or "180+2". Null for daily games ("1/86400"). */
-export function parseTimeControl(tc: string): { initial: number; increment: number } | null {
-  const m = /^(\d+)(?:\+(\d+))?$/.exec(tc);
-  return m && Number(m[1]) > 0 ? { initial: Number(m[1]), increment: Number(m[2] ?? 0) } : null;
-}
-
-function whiteWin(e: Eval, ply: number): number {
-  // Mate 0: the side to move is checkmated. White moves on even plies.
-  if (e.mate === 0) return ply % 2 === 0 ? 0 : 100;
-  return winPercent(toCentipawns(e));
-}
-
-/**
- * Reads the facts of one game. `keys` are the position keys before every ply (saved by
- * the analysis). Returns null when the moves, the positions and the keys don't line up,
- * because then a number could be put on the wrong move.
- */
-export function gameFacts(
-  game: Game,
-  analysis: { depth: number; positions: PositionAnalysis[] },
-  keys: readonly string[],
-): GameFacts | null {
-  const { positions } = analysis;
-  const sans = pgnSans(game.pgn);
-  if (!sans.length || positions.length !== sans.length + 1 || keys.length !== sans.length)
-    return null;
-
-  const read = readClocks(game.pgn);
-  const clocks = !read.problem && read.byPly.length === sans.length ? read.byPly : [];
-  const tc = parseTimeControl(game.timeControl);
-  const wins = positions.map((p, ply) => whiteWin(p.eval, ply));
-
-  const moves: MoveFact[] = [];
-  let previousWasError = false;
-  sans.forEach((san, ply) => {
-    const mover = moverOf(ply);
-    const before = mover === 'white' ? wins[ply]! : 100 - wins[ply]!;
-    const after = mover === 'white' ? wins[ply + 1]! : 100 - wins[ply + 1]!;
-    const best = positions[ply]!.bestUci;
-    const error =
-      best !== null &&
-      classifyMove({
-        ply,
-        evalBefore: positions[ply]!.eval,
-        evalAfter: positions[ply + 1]!.eval,
-        playedUci: isSameMove(san, best, keys[ply]!) ? best : 'other',
-        bestUci: best,
-      }) !== null;
-    const clock = clocks[ply] ?? null;
-    const last = ply < 2 ? (tc?.initial ?? null) : (clocks[ply - 2] ?? null);
-    moves.push({
-      mine: mover === game.color,
-      phase: gamePhase(keys[ply]!, ply),
-      piece: pieceOfSan(san),
-      accuracy: moveAccuracy(before, after),
-      error,
-      tookChance: previousWasError ? before - after < CHANCE_KEPT_DROP : null,
-      clock: tc ? clock : null,
-      clockShare: tc && clock !== null ? Math.min(100, (clock / tc.initial) * 100) : null,
-      // The clock after a move already has the increment added.
-      spent:
-        tc && clock !== null && last !== null ? Math.max(0, last + tc.increment - clock) : null,
-    });
-    previousWasError = error;
+/** No enemy pawn can stop or take this pawn on its way. */
+export function isPassedPawn(chess: Chess, square: Square): boolean {
+  const pawn = chess.get(square);
+  if (pawn?.type !== 'p') return false;
+  const file = square.charCodeAt(0);
+  const rank = Number(square[1]);
+  return !pieces(chess, pawn.color === 'w' ? 'b' : 'w').some((p) => {
+    if (p.type !== 'p' || Math.abs(p.square.charCodeAt(0) - file) > 1) return false;
+    const r = Number(p.square[1]);
+    return pawn.color === 'w' ? r > rank : r < rank;
   });
+}
 
-  const mySans = sans.filter((_, ply) => moverOf(ply) === game.color);
-  return {
-    id: game.id,
-    playedAt: game.playedAt,
-    timeClass: game.timeClass,
-    depth: analysis.depth,
-    color: game.color,
-    result: game.result,
-    playerRating: game.playerRating,
-    opponentRating: game.opponentRating,
-    ending: gameEnding(game.pgn, game.result),
-    castling: mySans.some((s) => s.startsWith('O-O-O'))
-      ? 'queenside'
-      : mySans.some((s) => s.startsWith('O-O'))
-        ? 'kingside'
-        : 'none',
-    iWasWinning: reachedWinning(positions, game.color),
-    theyWereWinning: reachedWinning(positions, game.color === 'white' ? 'black' : 'white'),
-    moves,
-  };
+const and = (xs: string[]) =>
+  xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
+
+/**
+ * At most `max` facts about a move, most important first, each as a verb phrase that
+ * follows the move's name: "takes back on d5", "attacks the queen on b6".
+ * `previousUci` and the piece it captured tell taking back from winning a piece.
+ */
+export function moveFacts(
+  fen: string,
+  uci: string,
+  opts: { previousUci?: string | null; previousCaptured?: string | null; max?: number } = {},
+): string[] {
+  const before = new Chess(fen);
+  const inCheck = before.inCheck();
+  const from = uci.slice(0, 2) as Square;
+  const to = uci.slice(2, 4) as Square;
+  const wasEnPrise = enPrise(before, from);
+  const me = before.turn();
+  const them = me === 'w' ? 'b' : 'w';
+  const targetFree = !!before.get(to) && !before.isAttacked(to, them);
+  const chess = new Chess(fen);
+  const m = playUci(chess, uci);
+  if (!m) return [];
+  if (chess.isCheckmate()) return ['is checkmate'];
+  const facts: string[] = [];
+  const piece = chess.get(to)!;
+  const value = VALUE[piece.type]!;
+  const safe = !enPrise(chess, to);
+  const ply = (before.moveNumber() - 1) * 2 + (me === 'w' ? 0 : 1);
+  const phase = gamePhase(fen, ply);
+
+  if (chess.isStalemate()) return ['is stalemate'];
+  if (m.promotion) facts.push(`promotes to a ${pieceName(m.promotion)}`);
+  if (m.captured) {
+    const name = pieceName(m.captured);
+    const before = opts.previousUci?.slice(2, 4) === to ? opts.previousCaptured : null;
+    if (before && VALUE[m.captured]! <= VALUE[before]!) facts.push(`takes back on ${to}`);
+    else if (targetFree) facts.push(`takes the undefended ${name} on ${to}`);
+    else facts.push(`takes the ${name} on ${to}`);
+  }
+  if (m.san.startsWith('O-O')) facts.push('gets the king to safety by castling');
+  if (inCheck && !m.captured) facts.push('gets out of check');
+  if (chess.inCheck()) facts.push('gives check');
+
+  // New threats by the moved piece, only when it can't simply be taken.
+  if (safe) {
+    const targets = pieces(chess, them)
+      .filter((t) => chess.attackers(t.square, me).includes(to))
+      .filter((t) => {
+        // The same attack before the move is not news.
+        const old = before.attackers(t.square, me).includes(from);
+        if (old) return false;
+        return VALUE[t.type]! > value || !chess.isAttacked(t.square, them);
+      })
+      .sort((a, b) => VALUE[b.type]! - VALUE[a.type]!)
+      .slice(0, 2);
+    // A loose pawn next to a bigger target is noise.
+    const main = targets.filter((t, i) => i === 0 || t.type !== 'p');
+    if (main.length)
+      facts.push(`attacks ${and(main.map((t) => `the ${pieceName(t.type)} on ${t.square}`))}`);
+  }
+  if (wasEnPrise && safe && !m.captured && piece.type !== 'p' && piece.type !== 'k')
+    facts.push(`moves the ${pieceName(piece.type)} out of danger`);
+
+  // An own piece that could be taken for free, and now has a defender.
+  const saved = pieces(chess, me).find(
+    (p) =>
+      p.square !== to &&
+      chess.attackers(p.square, me).includes(to) &&
+      enPrise(before, p.square) &&
+      !enPrise(chess, p.square),
+  );
+  if (saved) facts.push(`protects the ${pieceName(saved.type)} on ${saved.square}`);
+
+  if (HOME[me + piece.type]?.includes(from) && phase === 'opening' && !m.captured)
+    facts.push(`develops the ${pieceName(piece.type)}`);
+  if (piece.type === 'p' && phase === 'opening' && CENTER.includes(to) && !m.captured)
+    facts.push('takes space in the center');
+  if (
+    piece.type === 'p' &&
+    phase === 'endgame' &&
+    !m.captured &&
+    !m.promotion &&
+    isPassedPawn(chess, to)
+  )
+    facts.push('pushes the passed pawn');
+  if (piece.type === 'r' && from[0] !== to[0] && !m.captured) {
+    const pawns = [...pieces(chess, 'w'), ...pieces(chess, 'b')].filter((p) => p.type === 'p');
+    if (!pawns.some((p) => p.square[0] === to[0]))
+      facts.push(`puts the rook on the open ${to[0]}-file`);
+  }
+  if (piece.type === 'k' && phase === 'endgame' && !m.captured && !inCheck) {
+    const far = (s: string) =>
+      Math.max(Math.abs(s.charCodeAt(0) - 100.5), Math.abs(Number(s[1]) - 4.5));
+    if (far(to) <= 1.5 && far(to) < far(from)) facts.push('brings the king toward the center');
+  }
+  return facts.slice(0, opts.max ?? 2);
+}
+
+/** "attacks the rook on e2 and gives check" */
+export function factsText(facts: string[]): string {
+  return and(facts);
 }

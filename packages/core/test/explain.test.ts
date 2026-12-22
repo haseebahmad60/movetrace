@@ -39,7 +39,7 @@ describe('explainMistake', () => {
     expect(e.sentences).toContain(
       'The best answer is Qxd4+, taking your knight on d4, which nothing defended.',
     );
-    expect(e.sentences.join(' ')).toMatch(/3 points of material worse off/);
+    expect(e.sentences.join(' ')).toMatch(/you lose a knight \(3 points of material\)/);
     // Pattern names are kept apart from the facts (D-065).
     expect(e.sentences.join(' ')).not.toMatch(/Hanging piece/);
     expect(e.patterns.join(' ')).toMatch(/Hanging piece/);
@@ -52,11 +52,11 @@ describe('explainMistake', () => {
       motifs: [],
       refutationLine: ['d8d7', 'g1g2'],
     });
-    expect(e.sentences.join(' ')).toMatch(/wins no material/);
+    expect(e.sentences.join(' ')).toMatch(/loses no material/);
     expect(e.sentences.join(' ')).not.toMatch(/Hanging/);
     // Each line says which move it follows, so "no material" after the played move is
     // never read as being about the better move's line.
-    expect(e.sentences.join(' ')).toMatch(/After your Nd4, the engine's line wins no material/);
+    expect(e.sentences.join(' ')).toMatch(/Nd4 loses no material in the engine's line/);
     expect(e.sentences.join(' ')).toMatch(/Instead, \S+ was better/);
   });
 
@@ -81,7 +81,9 @@ describe('explainMistake', () => {
       refutationLine: ['h7h6'],
     });
     expect(e.sentences[0]).toMatch(/winning position \(90% winning chance\)/);
-    expect(e.sentences.join(' ')).toMatch(/Instead, Be4\+ was better\. Its own line wins 5 points/);
+    expect(e.sentences.join(' ')).toMatch(
+      /Instead, Be4\+ was better: it gives check\. Its own line wins a rook\./,
+    );
     expect(e.patterns.join(' ')).toMatch(/uses a skewer/);
   });
 
@@ -102,6 +104,47 @@ describe('explainMistake', () => {
   });
 });
 
+describe('trades are not losses (D-090)', () => {
+  const base = {
+    winBefore: 63,
+    winAfter: 49,
+    kind: 'mistake' as const,
+    motifs: [],
+    clockSeconds: null,
+  };
+
+  it('counts what the played move captured', () => {
+    // The bishop takes a knight and the g-pawn takes back: even, not "3 points worse off".
+    const e = explainMistake({
+      ...base,
+      fenBefore: '4k3/6p1/5n2/6B1/8/8/8/4K3 w - - 0 1',
+      playedUci: 'g5f6',
+      bestUci: 'e1e2',
+      refutationLine: ['g7f6', 'e1e2'],
+      bestLine: ['e1e2', 'e8e7'],
+    });
+    const text = e.sentences.join(' ');
+    expect(text).toMatch(/gxf6, taking back on f6/);
+    expect(text).toMatch(/Bxf6\+? loses no material/);
+    expect(text).not.toMatch(/you lose/);
+  });
+
+  it('does not call taking back a win when the game shows it is one', () => {
+    const m = {
+      ...base,
+      fenBefore: '4k3/5p2/4B3/8/8/8/8/4K3 b - - 0 1',
+      playedUci: 'e8e7',
+      bestUci: 'f7e6',
+      refutationLine: ['e6f7'],
+      bestLine: ['f7e6', 'e1e2'],
+    };
+    expect(explainMistake(m).sentences.join(' ')).toMatch(/Its own line wins a bishop/);
+    const known = explainMistake(m, { uci: 'c4e6', captured: 'b' }).sentences.join(' ');
+    expect(known).toMatch(/fxe6 was better: it takes back on e6\./);
+    expect(known).not.toMatch(/wins a bishop/);
+  });
+});
+
 describe('explainWrongMove (D-084)', () => {
   // White queen on d1, black rook on d8 defended by nothing that matters here.
   const FEN = '3rk3/8/8/8/8/8/3P4/3QK3 w - - 0 1';
@@ -116,7 +159,7 @@ describe('explainWrongMove (D-084)', () => {
     });
     expect(out).toEqual([
       'The best answer is Rxd5, taking your queen on d5, which nothing defended.',
-      "You end up 9 points of material worse off in the engine's line.",
+      "In the engine's line you lose a queen for a pawn (8 points of material).",
       'Your winning chance goes from 80% to 20%.',
     ]);
   });
