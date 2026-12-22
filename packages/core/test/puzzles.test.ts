@@ -13,6 +13,7 @@ import {
   stepBaseline,
   shuffledOrder,
   type Puzzle,
+  goodAnswer,
 } from '../src/puzzles';
 import { seededRng } from '../src/random';
 
@@ -303,5 +304,15 @@ describe('mixReviewsAndNew (D-081)', () => {
     const one = (k: string, n: number) => list(k, n).map((p) => ({ ...p, gameId: 'g' }));
     const out = mixReviewsAndNew(one('r', 5), one('n', 5));
     expect(new Set(out.map((p) => p.id)).size).toBe(10);
+  });
+});
+
+describe('goodAnswer (D-094)', () => {
+  it('accepts a loss smaller than an inaccuracy and nothing worse', () => {
+    // 50% before. White is to move on even plies.
+    expect(goodAnswer(0, 50, { cp: -50 })).toBe(true);
+    expect(goodAnswer(0, 50, { cp: -150 })).toBe(false);
+    expect(goodAnswer(1, 50, { cp: 150 })).toBe(false);
+    expect(goodAnswer(1, 50, { mate: 0 })).toBe(true);
   });
 });

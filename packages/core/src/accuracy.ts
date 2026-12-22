@@ -1,6 +1,7 @@
 import { toCentipawns, winPercent } from './eval';
 import type { Color } from './eval';
 import type { PositionAnalysis } from './mistakes';
+import { PHASES, type Phase } from './phase';
 
 /**
  * Accuracy: how close a player's moves were to the engine's, as one number from 0 to 100.
@@ -50,9 +51,20 @@ function standardDeviation(xs: number[]): number {
  *    which matches how a blunder feels.
  */
 export function gameAccuracy(positions: PositionAnalysis[], color: Color): number | null {
+  return average(weightedMoves(positions, color));
+}
+
+interface WeightedMove {
+  ply: number;
+  accuracy: number;
+  weight: number;
+}
+
+/** Steps 1 to 3: each move of one color with its accuracy and its weight. */
+function weightedMoves(positions: PositionAnalysis[], color: Color): WeightedMove[] {
   const wins = whiteWins(positions);
   const n = wins.length;
-  if (n < 2) return null;
+  if (n < 2) return [];
 
   const size = clamp(Math.floor((n - 1) / 10), 2, 8);
   const windows: number[][] = [];
@@ -61,20 +73,48 @@ export function gameAccuracy(positions: PositionAnalysis[], color: Color): numbe
   else for (let i = 0; i + size <= n; i++) windows.push(wins.slice(i, i + size));
   const weights = windows.map((w) => clamp(standardDeviation(w), 0.5, 12));
 
-  const accs: number[] = [];
-  const ws: number[] = [];
+  const out: WeightedMove[] = [];
   for (let i = 0; i < n - 1; i++) {
     const mover: Color = i % 2 === 0 ? 'white' : 'black';
     if (mover !== color) continue;
     const before = mover === 'white' ? wins[i]! : 100 - wins[i]!;
     const after = mover === 'white' ? wins[i + 1]! : 100 - wins[i + 1]!;
-    accs.push(moveAccuracy(before, after));
-    ws.push(weights[i] ?? weights[weights.length - 1]!);
+    out.push({
+      ply: i,
+      accuracy: moveAccuracy(before, after),
+      weight: weights[i] ?? weights[weights.length - 1]!,
+    });
   }
-  if (!accs.length) return null;
+  return out;
+}
 
-  const weighted = accs.reduce((s, a, i) => s + a * ws[i]!, 0) / ws.reduce((s, w) => s + w, 0);
+/** Step 4: the average of the weighted mean and the harmonic mean. Null without moves. */
+function average(moves: WeightedMove[]): number | null {
+  if (!moves.length) return null;
+  const weighted =
+    moves.reduce((s, m) => s + m.accuracy * m.weight, 0) / moves.reduce((s, m) => s + m.weight, 0);
   // Lichess counts an accuracy below 1 as 1 here, so one 0 doesn't make the mean 0.
-  const harmonic = accs.length / accs.reduce((s, a) => s + 1 / Math.max(1, a), 0);
+  const harmonic = moves.length / moves.reduce((s, m) => s + 1 / Math.max(1, m.accuracy), 0);
   return Math.round(((weighted + harmonic) / 2) * 10) / 10;
+}
+
+/** Fewer moves than this in a phase say too little to give a number. */
+export const MIN_ACCURACY_MOVES = 3;
+
+/**
+ * The same accuracy for each phase of one game (D-092), from the player's moves in that
+ * phase. Null when they made fewer than MIN_ACCURACY_MOVES there.
+ */
+export function phaseAccuracy(
+  positions: PositionAnalysis[],
+  color: Color,
+  phaseOf: (ply: number) => Phase,
+): Record<Phase, number | null> {
+  const moves = weightedMoves(positions, color);
+  return Object.fromEntries(
+    PHASES.map((p) => {
+      const mine = moves.filter((m) => phaseOf(m.ply) === p);
+      return [p, mine.length < MIN_ACCURACY_MOVES ? null : average(mine)];
+    }),
+  ) as Record<Phase, number | null>;
 }

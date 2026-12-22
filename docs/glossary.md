@@ -361,3 +361,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **High-water mark**: The point up to which work is known to be complete. `importedUntil` is one: every game before it is imported, so the next import starts there (D-087).
 
 **Idempotent**: Doing it twice gives the same result as doing it once. Reading a month again is safe because known game ids are skipped.
+
+**Book move**: An opening move that leads to a known, named position. No engine judgment is needed for it.
+
+**Material balance**: What each side has won and lost in pieces. A knight for a bishop is even, a rook for a bishop is 2 points.
+
+**Recapture**: Taking back on the square where your piece was just taken.
+
+**Key move**: In the review, a move worth stopping at: an error, a great move, or the end of the known opening.

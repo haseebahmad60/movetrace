@@ -21,6 +21,8 @@ export interface BoardProps {
   lastMove?: string | null;
   /** A square to ring, as a hint ("e2"): the piece to move (puzzles, D-055). */
   hint?: string | null;
+  /** A mark in the corner of a square, like "??" on the move just played (D-095). */
+  badge?: { square: string; text: string; fill: string } | null;
   /** Read by screen readers, since the board itself is a picture. */
   label?: string;
   /** "large" fills the space it is given, up to the window height (review and analysis). */
@@ -61,6 +63,7 @@ export function Board({
   arrow,
   arrows,
   hint,
+  badge,
   lastMove,
   label,
   size = 'normal',
@@ -129,10 +132,13 @@ export function Board({
           })),
           // A shape with no destination is drawn as a ring around the square.
           ...(hint ? [{ orig: hint as Key, brush: 'green' }] : []),
+          ...(badge
+            ? [{ orig: badge.square as Key, label: { text: badge.text, fill: badge.fill } }]
+            : []),
         ],
       },
     });
-  }, [fen, orientation, onMove, arrow, arrows, lastMove, hint]);
+  }, [fen, orientation, onMove, arrow, arrows, lastMove, hint, badge]);
 
   // A large board fits the window's height too, so the last rank and whatever sits under
   // the board (player name, engine line, buttons) stay on screen on a laptop.
