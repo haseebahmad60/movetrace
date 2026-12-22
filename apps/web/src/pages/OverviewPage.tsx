@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { TrendTeaser } from '../components/Improvement';
+import { ImportNewest } from '../components/ImportNewest';
 import { NextStep } from '../components/NextStep';
 import { StatTiles } from '../components/StatTiles';
 import { WeakSpots } from '../components/WeakSpots';
@@ -13,7 +14,10 @@ export function OverviewPage() {
 
   return (
     <section>
-      <h1>Overview</h1>
+      <div className="title-row">
+        <h1>Overview</h1>
+        {o.games > 0 && <ImportNewest />}
+      </div>
       <NextStep o={o} />
       {o.games === 0 && (
         <div className="card">

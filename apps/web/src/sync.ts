@@ -484,7 +484,7 @@ interface ServerState {
  * Pulls the user's saved progress from the server into this browser. Used after
  * logging in on a new device, or after clearing the browser. Local data wins where both
  * exist; the server only fills gaps. Game PGNs are not on the server (the plan keeps
- * them in the browser), so the accounts are restored and "Import new games" fetches them.
+ * them in the browser), so the accounts are restored and "Import newest games" fetches them.
  */
 export async function pullState(): Promise<{
   mistakes: number;

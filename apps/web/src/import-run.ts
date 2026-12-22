@@ -1,0 +1,93 @@
+import { useSyncExternalStore } from 'react';
+import { HttpError } from '@movetrace/core';
+import { importAccount, importNewest, type ImportRequest } from './importer';
+
+/*
+ * The import that is running, kept outside any page like the analysis run (D-087). Several
+ * pages can start one, and leaving the page must not hide it or let a second one start.
+ */
+export interface ImportState {
+  running: boolean;
+  /** What is happening, or how the last import ended. */
+  message: string | null;
+  failed: boolean;
+  /** Games added by the last import. Null while one runs, or when it failed. */
+  added: number | null;
+}
+
+let state: ImportState = { running: false, message: null, failed: false, added: null };
+const listeners = new Set<() => void>();
+
+function set(next: ImportState) {
+  state = next;
+  listeners.forEach((l) => l());
+}
+
+export function useImportRun(): ImportState {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => {
+        listeners.delete(l);
+      };
+    },
+    () => state,
+  );
+}
+
+/** Forgets how the last import ended, so an old message doesn't greet the next visit. */
+export function clearImportResult() {
+  if (!state.running && state.message !== null)
+    set({ running: false, message: null, failed: false, added: null });
+}
+
+const games = (n: number) => `${n} new ${n === 1 ? 'game' : 'games'}`;
+
+/** Plain-language import errors (Nielsen heuristic 9): what went wrong and what to do. */
+function importError(err: unknown, name: string): string {
+  if (err instanceof HttpError && err.status === 404)
+    return `Chess.com has no player called "${name}". Check the spelling.`;
+  if (err instanceof HttpError && err.status === 429)
+    return 'Chess.com asked us to slow down. Wait a minute, then try again.';
+  if (err instanceof TypeError)
+    return 'Could not reach Chess.com. Check your internet connection and try again.';
+  return `Import failed: ${err instanceof Error ? err.message : String(err)}`;
+}
+
+type Progress = (doneMonths: number, totalMonths: number, added: number) => void;
+
+/** Runs one import per name, one after another. Does nothing while another import runs. */
+async function run(names: string[], importOne: (name: string, on: Progress) => Promise<number>) {
+  if (state.running || !names.length) return;
+  let added = 0;
+  let current = names[0]!;
+  const say = (message: string) => set({ running: true, message, failed: false, added: null });
+  try {
+    for (const name of names) {
+      current = name;
+      say(`Importing ${name}...`);
+      added += await importOne(name, (d, t, n) =>
+        say(`Importing ${name}: month ${d} of ${t}, ${games(n)}`),
+      );
+    }
+    const message = added
+      ? `Done. ${games(added)} from ${names.join(', ')}.`
+      : 'No new games. Chess.com can take some hours to publish a game you just played.';
+    set({ running: false, message, failed: false, added });
+  } catch (err) {
+    set({ running: false, message: importError(err, current), failed: true, added: null });
+  }
+}
+
+export function startImport(req: ImportRequest) {
+  return run([req.username], (_name, on) => importAccount(req, on));
+}
+
+/** Every game of an account: all time controls, any date. */
+export function startImportAll(username: string) {
+  return startImport({ username, timeClasses: [] });
+}
+
+export function startImportNewest(usernames: string[]) {
+  return run(usernames, importNewest);
+}
