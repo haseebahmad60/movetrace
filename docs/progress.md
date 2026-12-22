@@ -211,6 +211,18 @@ Haseeb asked for a full analysis, ideas from open-source apps, and better existi
 - Tests: core 364, web 129, API 65, e2e 9.
 - Not tested: a live import from Chess.com (the cloud machine can't reach it).
 
+## Import newest and all games, deja vu without lost endgames (Dec 22)
+
+Haseeb asked for these four. Branch `claude/project-thread-kkzz6u`, from main.
+
+- "Import newest games" on the Import, Games and Overview pages (D-087).
+- "Import all games": a tick in the form and a button per account (D-087).
+- The username is remembered (D-087).
+- Deja vu leaves out endgames already lost (D-086).
+- Learn note 37, glossary (+2), interview questions (+1). Tests: core 368, web 140, API 65, e2e 10.
+- No new database version, no API change.
+- Not tested: a live import from Chess.com (the cloud machine can't reach it).
+
 ## Opening explorer and insights (Dec 22)
 
 Haseeb asked for useful opening insights and an explorer as good as Lichess's. Learn note 39.

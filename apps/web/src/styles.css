@@ -1861,3 +1861,28 @@ a.tab {
   padding: 0.25rem 0.5rem;
   font-size: 0.875rem;
 }
+
+/* A page title with one action beside it (D-087). */
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.title-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.title-action p {
+  margin: 0;
+}
+
+.account-row {
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}

@@ -105,6 +105,15 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
     platform: optional(oneOf(['chesscom'])),
     username: string(50),
     lastImportedAt: nullable(MILLIS),
+    importedUntil: optional((v) => {
+      if (!isObj(v)) return 'should be a list of dates per time control';
+      for (const at of Object.values(v)) {
+        const why = MILLIS(at);
+        if (why) return why;
+      }
+      return null;
+    }),
+    sample: optional(oneOf([true, false])),
   },
   games: {
     id: string(60),

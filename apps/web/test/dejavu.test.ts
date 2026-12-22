@@ -104,6 +104,26 @@ afterEach(() => {
 });
 
 describe('deja vu cache invalidation (D-061)', () => {
+  it('leaves lost endgames out once an analysis says so (D-086)', async () => {
+    restore = workers().restore;
+    // A rook ending with even material.
+    const pgn = `[SetUp "1"]\n[FEN "4k3/r4ppp/8/8/8/8/R4PPP/6K1 w - - 0 1"]\n\n1. Kf1 Ke7 *`;
+    await db.games.put(game('1', pgn));
+    expect((await loadDejaVu()).games[0]!.lostPlies!.size).toBe(0);
+    await db.analyses.put({
+      gameId: 'chesscom:1',
+      depth: 14,
+      positions: [
+        { eval: { cp: -100 }, bestUci: null },
+        { eval: { cp: -600 }, bestUci: null },
+        { eval: { cp: -600 }, bestUci: null },
+      ],
+      analyzedAt: 1,
+      ms: 1,
+    });
+    expect([...(await loadDejaVu()).games[0]!.lostPlies!]).toEqual([1]);
+  });
+
   it('notices a game whose PGN changed while the game count stayed the same', async () => {
     restore = workers().restore;
     await db.games.bulkPut([game('1'), game('2')]);

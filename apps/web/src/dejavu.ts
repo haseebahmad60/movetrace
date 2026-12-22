@@ -1,6 +1,8 @@
 import {
   dejaVuKey,
   filterGames,
+  gamePhase,
+  lostEndgamePlies,
   openingFamily,
   patternMistakes,
   POSITION_DEFAULTS,
@@ -41,14 +43,14 @@ export interface DejaVuData {
 // Knowing when the data changed (D-061).
 
 /**
- * Goes up every time the games or mistakes tables change, in this tab or another one.
+ * Goes up every time the games, mistakes or analyses tables change, in this tab or another one.
  * Dexie's "storagemutated" event reports every committed write, with the tables it
  * touched, also from other tabs. Counting rows (the old check) missed a game whose PGN
  * changed or a reanalysis that found the same number of different mistakes.
  */
 let generation = 0;
 const generationListeners = new Set<() => void>();
-const WATCHED = /^idb:\/\/movetrace\/(games|mistakes)\//;
+const WATCHED = /^idb:\/\/movetrace\/(games|mistakes|analyses)\//;
 
 Dexie.on('storagemutated', (parts: ObservabilitySet) => {
   if (!Object.keys(parts).some((k) => WATCHED.test(k))) return;
@@ -233,6 +235,28 @@ export function resetDejaVuCache() {
   cache = null;
 }
 
+/**
+ * Finds each game's lost endgame positions, which deja vu leaves out (D-086). Engine
+ * scores are read only for games that reach an endgame, 200 at a time, because an
+ * analysis is the biggest thing in the database.
+ */
+async function markLostEndgames(games: DejaVuGame[]) {
+  const withEndgame = games.filter((g) =>
+    g.fens.some((fen, ply) => gamePhase(fen, ply) === 'endgame'),
+  );
+  for (let i = 0; i < withEndgame.length; i += 200) {
+    const part = withEndgame.slice(i, i + 200);
+    const analyses = await db.analyses.bulkGet(part.map((g) => g.id));
+    part.forEach((g, n) => {
+      g.lostPlies = lostEndgamePlies(
+        g.fens,
+        g.color,
+        analyses[n]?.positions.map((p) => p.eval),
+      );
+    });
+  }
+}
+
 async function compute(
   onProgress: ((done: number, total: number) => void) | undefined,
   stillWanted: () => boolean,
@@ -256,6 +280,7 @@ async function compute(
     playedAt: g.playedAt,
     opening: openingFamily(g.pgn),
   }));
+  await markLostEndgames(list);
   const colorOf = new Map(list.map((g) => [g.id, g.color]));
   const mistakeKeys = mistakes.map((m) => ({
     gameId: m.gameId,

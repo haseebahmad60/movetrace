@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { estimateMinutes, nextBatch } from '../components/NextStep';
+import { ImportNewest } from '../components/ImportNewest';
 import { StatTiles } from '../components/StatTiles';
 import { DEFAULT_DEPTH, defaultPoolSize } from '../engine/analyze';
 import { ENGINE_NAME } from '../engine/engine';
@@ -65,7 +66,10 @@ export function GamesPage() {
 
   return (
     <section>
-      <h1>Games</h1>
+      <div className="title-row">
+        <h1>Games</h1>
+        <ImportNewest />
+      </div>
       <StatTiles o={o} />
 
       <div className="card">
@@ -115,8 +119,7 @@ export function GamesPage() {
         ) : (
           <p>
             All {o.games} games are analyzed.{' '}
-            <a href={hrefFor('puzzles')}>Train on your mistakes</a> or{' '}
-            <a href={hrefFor('import')}>import newer games</a>.
+            <a href={hrefFor('puzzles')}>Train on your mistakes</a>.
           </p>
         )}
         {p && (

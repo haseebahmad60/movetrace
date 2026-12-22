@@ -1,35 +1,38 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState, type FormEvent } from 'react';
-import { HttpError, type TimeClass } from '@movetrace/core';
+import { useEffect, useState, type FormEvent } from 'react';
+import type { TimeClass } from '@movetrace/core';
 import { estimateMinutes, nextBatch, SampleButton } from '../components/NextStep';
 import { db } from '../db';
 import { startAnalysis } from '../engine/run';
-import { importAccount } from '../importer';
+import {
+  clearImportResult,
+  startImport,
+  startImportAll,
+  startImportNewest,
+  useImportRun,
+} from '../import-run';
+import { ownAccounts } from '../importer';
 import { go, hrefFor } from '../nav';
-
-/** Plain-language import errors (Nielsen heuristic 9): what went wrong and what to do. */
-function importError(err: unknown, name: string): string {
-  if (err instanceof HttpError && err.status === 404)
-    return `Chess.com has no player called "${name}". Check the spelling.`;
-  if (err instanceof HttpError && err.status === 429)
-    return 'Chess.com asked us to slow down. Wait a minute, then try again.';
-  if (err instanceof TypeError)
-    return 'Could not reach Chess.com. Check your internet connection and try again.';
-  return `Import failed: ${err instanceof Error ? err.message : String(err)}`;
-}
 
 const TIME_CLASSES: TimeClass[] = ['bullet', 'blitz', 'rapid', 'daily'];
 
 export function ImportPage() {
   const accounts = useLiveQuery(() => db.accounts.toArray(), []);
-  const [username, setUsername] = useState('');
+  const gameCounts = useLiveQuery(async () => {
+    const names = (await db.accounts.toArray()).map((a) => a.username);
+    const counts = await Promise.all(names.map((n) => db.games.where('account').equals(n).count()));
+    return new Map(names.map((n, i) => [n, counts[i]!]));
+  }, []);
+  /** Null until the player types: then the account they imported last. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const remembered = useLiveQuery(() => ownAccounts().then((a) => a[0]?.username ?? ''), []);
+  const username = typed ?? remembered ?? '';
+  const [everything, setEverything] = useState(false);
   const [classes, setClasses] = useState<TimeClass[]>(['rapid']);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [status, setStatus] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  /** Set after a successful import: how many games came in, for the next-step card. */
-  const [done, setDone] = useState<{ name: string; added: number } | null>(null);
+  const { running: busy, message, failed, added } = useImportRun();
+  useEffect(() => clearImportResult, []);
   const pending = useLiveQuery(async () => {
     const analyzed = new Set(await db.analyses.toCollection().primaryKeys());
     const games = await db.games.orderBy('playedAt').reverse().toArray();
@@ -38,38 +41,26 @@ export function ImportPage() {
   const analyzedCount = useLiveQuery(() => db.analyses.count(), []) ?? 0;
   const batch = pending ? Math.min(nextBatch(analyzedCount), pending.length) : 0;
 
-  const problem = !classes.length
-    ? 'Pick at least one time control.'
-    : from && to && from > to
-      ? 'The "From" date is after the "To" date.'
-      : null;
-
-  async function run(name: string) {
-    setBusy(true);
-    setDone(null);
-    setStatus(`Importing ${name}...`);
-    try {
-      const added = await importAccount(
-        {
-          username: name,
-          timeClasses: classes,
-          from: from ? new Date(from) : undefined,
-          to: to ? new Date(`${to}T23:59:59Z`) : undefined,
-        },
-        (d, t, n) => setStatus(`Importing ${name}: month ${d} of ${t}, ${n} new games`),
-      );
-      setStatus(`Done. ${added} new games from ${name}.`);
-      setDone({ name, added });
-    } catch (err) {
-      setStatus(importError(err, name));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const problem = everything
+    ? null
+    : !classes.length
+      ? 'Pick at least one time control.'
+      : from && to && from > to
+        ? 'The "From" date is after the "To" date.'
+        : null;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (username.trim() && !problem) void run(username.trim());
+    const name = username.trim();
+    if (!name || problem) return;
+    if (everything) void startImportAll(name);
+    else
+      void startImport({
+        username: name,
+        timeClasses: classes,
+        from: from ? new Date(from) : undefined,
+        to: to ? new Date(`${to}T23:59:59Z`) : undefined,
+      });
   }
 
   function toggle(c: TimeClass) {
@@ -84,42 +75,59 @@ export function ImportPage() {
         respect Chess.com's rate limits.
       </p>
 
-      <form className="card form" onSubmit={onSubmit}>
-        <label>
-          Chess.com username
-          <input
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="username"
-            autoComplete="off"
-          />
-        </label>
-        <fieldset>
-          <legend>Time controls</legend>
-          {TIME_CLASSES.map((c) => (
-            <label key={c} className="inline">
-              <input type="checkbox" checked={classes.includes(c)} onChange={() => toggle(c)} /> {c}
-            </label>
-          ))}
-        </fieldset>
-        <div className="row">
-          <label>
-            From
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-          </label>
-          <label>
-            To
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-          </label>
+      {accounts && accounts.length > 0 && (
+        <div className="card" data-testid="accounts">
+          <h2>Your accounts</h2>
+          <ul className="list">
+            {accounts.map((a) => (
+              <li key={a.id} className="account-row">
+                <span>
+                  {a.username}
+                  <span className="muted">
+                    {' '}
+                    · {gameCounts?.get(a.username) ?? 0} games ·{' '}
+                    {a.lastImportedAt
+                      ? `last import ${new Date(a.lastImportedAt).toLocaleString()}`
+                      : gameCounts?.get(a.username)
+                        ? 'the last import stopped early, "Import newest games" gets the rest'
+                        : 'not imported in this browser yet'}
+                  </span>
+                </span>
+                <span className="row">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void startImportNewest([a.username])}
+                  >
+                    Import newest games
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => void startImportAll(a.username)}
+                  >
+                    Import all games
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">
+            Newest adds what you played since the last import, in the time controls you imported
+            before. All adds every game on Chess.com: bullet, blitz, rapid and daily.
+          </p>
         </div>
-        {problem && <p className="result-loss">{problem}</p>}
-        <button type="submit" disabled={busy || !username.trim() || problem !== null}>
-          {busy ? 'Importing...' : 'Import'}
-        </button>
-        {status && <p role="status">{status}</p>}
-      </form>
+      )}
 
-      {done && pending && (
+      {/* Above the form, so it is in view for the account buttons and on a phone too. */}
+      {message && (
+        <p role="status" className={failed ? 'result-loss' : undefined}>
+          {message}
+        </p>
+      )}
+
+      {added !== null && pending && (
         <div className="card next-step" data-testid="import-next">
           {pending.length ? (
             <>
@@ -128,7 +136,7 @@ export function ImportPage() {
                 {batch === 1 ? 'game' : 'games'}.
               </strong>
               <p className="muted">
-                {done.added
+                {added
                   ? `Your games are saved in this browser and listed on the Games page.`
                   : 'No new games this time, but some earlier ones are not analyzed yet.'}{' '}
                 Analysis finds your blunders and mistakes and turns them into puzzles. About{' '}
@@ -152,42 +160,75 @@ export function ImportPage() {
             </>
           ) : (
             <p>
-              {done.added ? 'All your games are analyzed.' : 'No new games since your last import.'}{' '}
+              {added ? 'All your games are analyzed.' : 'No new games since your last import.'}{' '}
               <a href={hrefFor('puzzles')}>Train on your mistakes</a>.
             </p>
           )}
         </div>
       )}
 
-      <h2>Accounts</h2>
-      {!accounts?.length ? (
+      <form className="card form" onSubmit={onSubmit}>
+        <label>
+          Chess.com username
+          <input
+            value={username}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder="username"
+            autoComplete="off"
+          />
+        </label>
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={everything}
+            onChange={(e) => setEverything(e.target.checked)}
+          />{' '}
+          Import all my games (every time control, any date)
+        </label>
+        <fieldset disabled={everything}>
+          <legend>Time controls</legend>
+          {TIME_CLASSES.map((c) => (
+            <label key={c} className="inline">
+              <input type="checkbox" checked={classes.includes(c)} onChange={() => toggle(c)} /> {c}
+            </label>
+          ))}
+        </fieldset>
+        <div className="row">
+          <label>
+            From
+            <input
+              type="date"
+              disabled={everything}
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+          </label>
+          <label>
+            To
+            <input
+              type="date"
+              disabled={everything}
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </label>
+        </div>
+        {problem && <p className="result-loss">{problem}</p>}
+        <button type="submit" disabled={busy || !username.trim() || problem !== null}>
+          {busy ? 'Importing...' : everything ? 'Import all games' : 'Import'}
+        </button>
+      </form>
+
+      {accounts && !accounts.length && (
         <>
           <p className="muted">
-            No accounts yet. Type your Chess.com username above. You can add more than one account.
-            No Chess.com account? Try it with a month of the developer&apos;s games.
+            You can add more than one account. No Chess.com account? Try it with a month of the
+            developer&apos;s games.
           </p>
           <div className="row">
             <SampleButton />
           </div>
         </>
-      ) : (
-        <ul className="list">
-          {accounts.map((a) => (
-            <li key={a.id}>
-              <span>
-                {a.username}
-                <span className="muted">
-                  {' '}
-                  · last import{' '}
-                  {a.lastImportedAt ? new Date(a.lastImportedAt).toLocaleString() : 'never'}
-                </span>
-              </span>
-              <button type="button" disabled={busy} onClick={() => void run(a.username)}>
-                Import new games
-              </button>
-            </li>
-          ))}
-        </ul>
       )}
     </section>
   );
