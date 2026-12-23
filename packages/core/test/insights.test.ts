@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { GameFacts, MoveFact } from '../src/game-facts';
 import { mistakeInsights, rankScore, reliabilityOf } from '../src/insights';
 import type { Mistake } from '../src/mistakes';
 
@@ -28,31 +29,9 @@ describe('mistakeInsights', () => {
     expect(mistakeInsights([mistake({}), mistake({})])).toEqual([]);
   });
 
-  it('finds the phase where serious errors cluster, with the sample size', () => {
-    const list = [
-      mistake({ kind: 'blunder', phase: 'endgame' }),
-      mistake({ kind: 'blunder', phase: 'endgame' }),
-      mistake({ kind: 'missed_win', phase: 'endgame' }),
-      mistake({ kind: 'blunder', phase: 'opening' }),
-      mistake({}),
-    ];
-    const phase = mistakeInsights(list).find((i) => i.id === 'phase:endgame')!;
-    expect(phase.text).toBe('3 of your 4 blunders and missed wins (75%) happen in the endgame.');
-    expect(phase.filter).toEqual({ phase: 'endgame', serious: true });
-    expect(phase.practiceLabel).toBe('Practice endgame errors');
-  });
-
-  it('reports time trouble only when it is common', () => {
-    const fast = Array.from({ length: 4 }, () => mistake({ clockSeconds: 20 }));
-    const slow = Array.from({ length: 4 }, () => mistake({ clockSeconds: 300 }));
-    const time = mistakeInsights([...fast, ...slow]).find((i) => i.id === 'time')!;
-    expect(time.text).toBe(
-      '4 of your 8 timed mistakes (50%) came with under a minute on your clock.',
-    );
-    expect(time.filter).toEqual({ timePressure: true });
-
-    const calm = [mistake({ clockSeconds: 20 }), ...slow, ...slow];
-    expect(mistakeInsights(calm).some((i) => i.id === 'time')).toBe(false);
+  it('does not list how many mistakes are blunders: everyone has some', () => {
+    const list = Array.from({ length: 20 }, () => mistake({ kind: 'blunder' }));
+    expect(mistakeInsights(list)).toEqual([]);
   });
 
   it('gives each motif with 3+ examples a line and a practice filter', () => {
@@ -91,41 +70,103 @@ describe('mistakeInsights', () => {
   });
 });
 
-describe('the weakest phase by rate (D-085)', () => {
-  const many = (n: number, phase: Mistake['phase'], over: Partial<Mistake> = {}) =>
-    Array.from({ length: n }, () => mistake({ kind: 'blunder', phase, ...over }));
-  const games = (moves: Record<Mistake['phase'], number>) => ({ gameIds: new Set(['g']), moves });
-  const phaseOf = (list: Mistake[], m?: Parameters<typeof mistakeInsights>[1]) =>
-    mistakeInsights(list, m).find((i) => i.id.startsWith('phase:'));
+/** `n` moves of one side, of which the first `errors` are serious errors. */
+function moves(n: number, errors: number, over: Partial<MoveFact>): MoveFact[] {
+  return Array.from({ length: n }, (_, i) => ({
+    mine: true,
+    phase: 'middlegame' as const,
+    piece: 'pawn' as const,
+    accuracy: 90,
+    error: i < errors,
+    serious: i < errors,
+    tookChance: null,
+    gotAway: null,
+    winBefore: 50,
+    material: 0,
+    queens: true,
+    clock: 300,
+    clockShare: null,
+    spent: null,
+    ...over,
+  }));
+}
 
-  it('picks the phase with the highest rate, not the longest one', () => {
-    // More errors in the middlegame, but the endgame has a sixth of the moves.
-    const list = [...many(12, 'middlegame'), ...many(6, 'endgame')];
-    expect(phaseOf(list)?.id).toBe('phase:middlegame');
-    const i = phaseOf(list, games({ opening: 400, middlegame: 600, endgame: 100 }))!;
-    expect(i.id).toBe('phase:endgame');
-    expect(i.text).toBe(
-      'You go wrong most often in the endgame: 6.0 blunders and missed wins per 100 of your moves, against 1.2 in the rest of the game (6 of 18).',
-    );
-    expect(i.filter).toEqual({ phase: 'endgame', serious: true });
+/** Twenty games with the same moves, against an opponent of the same rating. */
+function games(list: MoveFact[], over: Partial<GameFacts> = {}): GameFacts[] {
+  return Array.from({ length: 20 }, (_, i) => ({
+    id: `g${i}`,
+    playedAt: i,
+    timeClass: 'rapid',
+    depth: 12,
+    color: 'white',
+    result: 'win',
+    playerRating: 1500,
+    opponentRating: 1500,
+    ending: null,
+    castling: 'none',
+    opponentCastling: 'none',
+    opening: null,
+    iWasWinning: false,
+    theyWereWinning: false,
+    moves: list,
+    ...over,
+  }));
+}
+
+describe('weak phases against the opponents (D-191)', () => {
+  const list = Array.from({ length: 20 }, () => mistake({ kind: 'blunder', phase: 'endgame' }));
+  const endgame = (mine: number, theirs: number) => [
+    ...moves(20, mine, { phase: 'endgame' }),
+    ...moves(20, theirs, { phase: 'endgame', mine: false }),
+  ];
+
+  it('names a phase where the player errs more than their opponents', () => {
+    const [i] = mistakeInsights(list, games(endgame(2, 1)));
+    expect(i).toMatchObject({
+      id: 'phase:endgame',
+      text: 'You go wrong more often than your opponents in the endgame: 10.0 blunders and missed wins per 100 moves, against their 5.0.',
+      filter: { phase: 'endgame', serious: true },
+      practiceLabel: 'Practice endgame errors',
+      count: 20,
+    });
   });
 
-  it('says nothing when no phase stands out', () => {
-    const list = [...many(5, 'opening'), ...many(5, 'middlegame'), ...many(5, 'endgame')];
-    expect(phaseOf(list, games({ opening: 100, middlegame: 100, endgame: 100 }))).toBeUndefined();
+  it('says nothing when the opponents err as often or more', () => {
+    expect(mistakeInsights(list, games(endgame(1, 1)))).toEqual([]);
+    expect(mistakeInsights(list, games(endgame(1, 2)))).toEqual([]);
   });
 
-  it('ignores a phase with too few moves, and mistakes from games not counted', () => {
-    const list = [...many(5, 'middlegame'), ...many(3, 'endgame')];
-    expect(phaseOf(list, games({ opening: 200, middlegame: 100, endgame: 49 }))?.id).toBe(
-      'phase:middlegame',
-    );
-    const other = many(9, 'endgame', { gameId: 'not counted' });
-    expect(
-      phaseOf(
-        [...other, ...many(5, 'middlegame')],
-        games({ opening: 200, middlegame: 100, endgame: 100 }),
-      ),
-    ).toMatchObject({ id: 'phase:middlegame', total: 5 });
+  it('says nothing without games to compare with, or against much stronger opponents', () => {
+    expect(mistakeInsights(list)).toEqual([]);
+    expect(mistakeInsights(list, games(endgame(2, 1), { opponentRating: 1900 }))).toEqual([]);
+  });
+
+  it('needs enough moves on both sides', () => {
+    const few = games(endgame(2, 1)).slice(0, 2);
+    expect(mistakeInsights(list, few)).toEqual([]);
+  });
+});
+
+describe('time pressure against the same player with more time (D-191)', () => {
+  const list = Array.from({ length: 10 }, () => mistake({ clockSeconds: 20 }));
+
+  it('speaks up when a low clock really costs more', () => {
+    const facts = games([...moves(20, 1, { clock: 300 }), ...moves(10, 2, { clock: 20 })]);
+    expect(mistakeInsights(list, facts)).toMatchObject([
+      {
+        id: 'time',
+        text: 'With under a minute on your clock you make 20.0 errors per 100 moves, against 5.0 with more time.',
+        filter: { timePressure: true },
+      },
+    ]);
+  });
+
+  it('says nothing when the clock makes no difference', () => {
+    const facts = games([...moves(20, 2, { clock: 300 }), ...moves(10, 1, { clock: 20 })]);
+    expect(mistakeInsights(list, facts)).toEqual([]);
+  });
+
+  it('says nothing about one-minute games, where every move is under a minute', () => {
+    expect(mistakeInsights(list, games(moves(30, 5, { clock: 20 })))).toEqual([]);
   });
 });

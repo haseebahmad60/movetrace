@@ -52,10 +52,10 @@ A simplified SM-2 (`packages/core/src/scheduler.ts`). Success: interval goes 1 d
 One pass over all positions with a hash map from key to games (`findRepeated` in `packages/core/src/deja-vu.ts`). A Set per game makes a position count once per game. That's O(total positions) instead of comparing positions pairwise (O(n²)). Keys are the FEN without move counters, or only the pawns for structures, prefixed with the player's color.
 
 **Q: How do you accept alternative puzzle answers?**
-`keepsResult` in `packages/core/src/puzzles.ts`: the engine evaluates the player's move. It's accepted if the expected result (win, draw or loss, from win percentage) is the same or better than with the best move, and the move doesn't itself lose 20+ points. The second rule stops the original mistake from slipping through.
+`keepsResult` in `packages/core/src/puzzles.ts`: the engine evaluates the player's move. It's accepted if it loses less than 10 points of win chance (`goodAnswer`, D-190). A move that keeps the result (`keepsResult`: same win, draw or loss, less than 20 points) but loses more is "playable": the piece goes back and nothing is counted. The move from the game is always wrong.
 
 **Q: How do multi-move puzzles decide when a move is right?**
-The length comes from the engine's stored line (`maxPuzzleMoves`, D-170): to the mate, or to the move that wins material the line never gives back. While the player follows the line, the opponent's replies come from it. At each step the engine's move is accepted at once. Any other move is analyzed at depth 12 and accepted if `keepsResult` says it keeps the result, measured against that step's own baseline (D-057). After such a move Stockfish plays the replies. `nextStep` in `apps/web/src/puzzles.ts`.
+The length comes from the engine's stored line (`maxPuzzleMoves`, D-170): to the mate, or to the move that wins material the line never gives back. While the player follows the line, the opponent's replies come from it. At each step the engine's move is accepted at once. Any other move is analyzed at depth 16 and accepted if it loses less than 10 points (`goodAnswer`, D-190), measured against that step's own baseline (D-057). After such a move Stockfish plays the replies. `nextStep` in `apps/web/src/puzzles.ts`.
 
 **Q: Users said long puzzles stopped after one move. How did you find the cause?**
 I measured before changing the rule: 202 real mistakes, replayed with the old code. 22 of 86 longer puzzles ended after the first move because the position already counted as won, and 39 puzzles ended after one move although their line needed more. So the fix was to read the length from the line, not to raise a limit. D-170.
@@ -363,10 +363,10 @@ Put the choice in one module that every loader reads (scope.ts), and re-mount th
 The schedule set the right dates and the shuffle was fair. But the queue mixed due reviews with hundreds of new puzzles and picked by severity, so with 541 mistakes only 0.4 of 15 due reviews came up in the next 15 puzzles. I found it by simulating a session. The fix keeps two lists and mixes them 3 to 1 (`mixReviewsAndNew`), and the test checks what the player sees: 9 due reviews in the first 12 puzzles (D-081).
 
 **Q: Why refuse a move by rule when you have an engine to judge it?**
-The mistake was found at depth 14 and answers are checked at depth 12, and 3 of 88 real mistakes passed the shallower check. The app already knows that move was wrong, so it uses that instead of asking again with less information (D-083).
+The mistake was found at depth 14 and answers were checked at depth 12 then (16 now), and 3 of 88 real mistakes passed the shallower check. The app already knows that move was wrong, so it uses that instead of asking again with less information (D-083).
 
 **Q: What is wrong with "most of your errors happen in the middlegame"?**
-It has no denominator. A longer phase collects more errors even if you play it well. Movetrace divides by the moves you made in each phase, and names a phase only when its rate is 1.25 times the rest (`weakestPhase`, D-085).
+It has no denominator and nothing to compare with. A longer phase collects more errors, so we count per 100 moves. But nearly everyone errs most in the middlegame, so we also compare with the opponents in the same games, and speak only when the difference is clear (`weakPhases`, D-191).
 
 **Q: How do you fetch only new data without missing any?**
 Keep a high-water mark and move it only when an import finishes. Movetrace saves `importedUntil` per time control. The newest stored game is a bad mark: months arrive newest first, so an import that stops halfway would hide the hole behind it. It also starts a little early and skips known ids, because Chess.com publishes some games late (`importNewest` in importer.ts, D-087).
@@ -431,3 +431,15 @@ We compare the line after the played move with the better line and name a loss o
 
 **Q: How do you handle an engine answer that arrives too late?**
 `usePlayOut` keeps a counter in a ref. Every move, take back or stop raises it. When an answer arrives, it is used only if the counter still has the value it had when the question was sent.
+
+**Q: How did you check that your puzzles judge moves fairly?**
+With a stronger judge. We took 437 other moves from 158 real puzzles and had the full Stockfish score them at depth 18. The old rule accepted 27 moves that lose 20 points or more, the new one accepts 1 (D-190). It is one player's games, so it is evidence, not proof for everyone.
+
+**Q: A user has your site open while you deploy. What happens?**
+The next page they open may need a file that no longer exists. `update.ts` catches the failed load and reloads once. A time in `sessionStorage` prevents a loop, and it never reloads while games are being analyzed (D-195).
+
+**Q: A page took 3.7 seconds to load. How did you find out why?**
+By profiling, not guessing. The header's level chip replayed every puzzle to learn its length. The answer was already saved with each attempt, so the lookup is now only for old attempts (D-193).
+
+**Q: What should happen to sessions when a password changes?**
+All others must end, because the old password may have leaked. `deleteOtherSessions` in `apps/api/src/auth.ts` keeps only the current one (D-197). That works because sessions are rows in the database. With plain JWTs you would need a block list.

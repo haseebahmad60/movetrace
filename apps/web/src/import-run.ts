@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { HttpError } from '@movetrace/core';
 import { db } from './db';
+import { keepStorage } from './storage';
 import { saveLatestImport } from './latest-import';
-import { importAccount, importNewest, type ImportRequest } from './importer';
+import { importAccount, importNewest, TIME_CLASSES, type ImportRequest } from './importer';
 
 /*
  * The import that is running, kept outside any page like the analysis run (D-087). Several
@@ -56,10 +57,29 @@ function importError(err: unknown, name: string): string {
   return `Import failed: ${err instanceof Error ? err.message : String(err)}`;
 }
 
+const doneMessage = (added: number, who: string) => `Done. ${games(added)} from ${who}.`;
+const NOTHING_NEW =
+  'No new games. Chess.com can take some hours to publish a game you just played.';
+
+/**
+ * How an import from the form ended. When some time controls were left out and nothing came,
+ * it says so: a blitz player who only ticked rapid must hear why (D-196).
+ */
+export function importMessage(added: number, req: ImportRequest): string {
+  if (added) return doneMessage(added, req.username);
+  if (!req.timeClasses.length || req.timeClasses.length === TIME_CLASSES.length) return NOTHING_NEW;
+  const when = req.from || req.to ? ' in these dates' : '';
+  return `No new ${req.timeClasses.join(' or ')} games from ${req.username}${when}. Tick more time controls to look for other games.`;
+}
+
 type Progress = (doneMonths: number, totalMonths: number, added: number) => void;
 
 /** Runs one import per name, one after another. Does nothing while another import runs. */
-async function run(names: string[], importOne: (name: string, on: Progress) => Promise<number>) {
+async function run(
+  names: string[],
+  importOne: (name: string, on: Progress) => Promise<number>,
+  done: (added: number) => string,
+) {
   if (state.running || !names.length) return;
   let added = 0;
   let current = names[0]!;
@@ -74,10 +94,8 @@ async function run(names: string[], importOne: (name: string, on: Progress) => P
         say(`Importing ${name}: month ${d} of ${t}, ${games(n)}`),
       );
     }
-    const message = added
-      ? `Done. ${games(added)} from ${names.join(', ')}.`
-      : 'No new games. Chess.com can take some hours to publish a game you just played.';
-    set({ running: false, message, failed: false, added });
+    set({ running: false, message: done(added), failed: false, added });
+    if (added) void keepStorage();
   } catch (err) {
     set({ running: false, message: importError(err, current), failed: true, added: null });
   } finally {
@@ -87,7 +105,11 @@ async function run(names: string[], importOne: (name: string, on: Progress) => P
 }
 
 export function startImport(req: ImportRequest) {
-  return run([req.username], (_name, on) => importAccount(req, on));
+  return run(
+    [req.username],
+    (_name, on) => importAccount(req, on),
+    (added) => importMessage(added, req),
+  );
 }
 
 /** Every game of an account: all time controls, any date. */
@@ -96,5 +118,7 @@ export function startImportAll(username: string) {
 }
 
 export function startImportNewest(usernames: string[]) {
-  return run(usernames, importNewest);
+  return run(usernames, importNewest, (added) =>
+    added ? doneMessage(added, usernames.join(', ')) : NOTHING_NEW,
+  );
 }

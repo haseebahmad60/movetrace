@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
-import { and, eq, gt, lt } from 'drizzle-orm';
+import { and, eq, gt, lt, ne } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db/client';
 import { sessions, users } from './db/schema';
@@ -41,6 +41,13 @@ export async function createSession(db: Db, userId: string, days: number) {
 
 export async function deleteSession(db: Db, token: string) {
   await db.delete(sessions).where(eq(sessions.id, sessionIdFromToken(token)));
+}
+
+/** Signs the user out everywhere but in the browser that holds `keepToken`. */
+export async function deleteOtherSessions(db: Db, userId: string, keepToken: string) {
+  await db
+    .delete(sessions)
+    .where(and(eq(sessions.userId, userId), ne(sessions.id, sessionIdFromToken(keepToken))));
 }
 
 export async function userForToken(db: Db, token: string) {

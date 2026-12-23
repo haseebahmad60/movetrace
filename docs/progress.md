@@ -339,9 +339,19 @@ Haseeb's report: some moves in the review get a wrong explanation, and mistakes 
 - Learn note 49, glossary (+2), interview questions (+2). No database version and no API change.
 - Not done: tactic labels already saved on old mistakes are not recalculated, so an old "deflection" badge can stay.
 
+## Critical review (Dec 23)
+
+Haseeb asked for a thorough critical analysis with improvements. Findings, numbers and the next ideas are in docs/critical-review.md. Branch `claude/project-thread-bbmc0a`, waits for his go.
+
+- Built: one rule for a right puzzle answer (D-190), weak spots against opponents (D-191), training first on the home page (D-192), fast page loads (D-193), lasting storage (D-194), recovery after an update (D-195), clearer import (D-196), new password ends other sessions (D-197), darker gold text.
+- No database version change here or on the server.
+- After the deploy: check that `/assets/nope.js` answers 404 on the live site.
+- Next: compare tactics with opponents.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.
+2. **One real Chess.com import and one "Connect Lichess" login.** Neither can be tested without a real account.
 
 (The hosting asks are done: the web app is on Cloudflare Pages and the API on Vercel, D-031.)
 

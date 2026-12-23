@@ -380,7 +380,7 @@ export function ratioWithError(parts: readonly Part[]): { value: number; se: num
   return d.a === null || d.se === null ? null : { value: d.a, se: d.se };
 }
 
-const isClear = (d: { diff: number | null; se: number | null }) =>
+export const isClear = (d: { diff: number | null; se: number | null }) =>
   d.diff !== null && d.se !== null && d.diff !== 0 && Math.abs(d.diff) > CLEAR_SE * d.se;
 
 export interface InsightGroup {
@@ -650,7 +650,7 @@ function sidePart(
 }
 
 /** Games between players of about the same rating. */
-const evenGames = (all: readonly GameFacts[]) =>
+export const evenGames = (all: readonly GameFacts[]) =>
   all.filter(
     (g) =>
       g.playerRating !== null &&

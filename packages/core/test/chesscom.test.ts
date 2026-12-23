@@ -52,6 +52,13 @@ describe('fromChessCom', () => {
     expect(fromChessCom(games[0]!, 'HaseebAtChess')).not.toBeNull();
   });
 
+  it('skips a game that ended before the first move (D-196)', () => {
+    const headers = games[0]!.pgn!.split('\n\n')[0]!;
+    expect(fromChessCom({ ...games[0]!, pgn: `${headers}\n\n1-0\n` }, ME)).toBeNull();
+    const oneMove = `${headers}\n\n1. e4 {[%clk 0:09:59]} 1-0\n`;
+    expect(fromChessCom({ ...games[0]!, pgn: oneMove }, ME)).not.toBeNull();
+  });
+
   it('skips variants and games without the player', () => {
     expect(fromChessCom({ ...games[0]!, rules: 'chess960' }, ME)).toBeNull();
     expect(fromChessCom(games[0]!, 'someone_else')).toBeNull();

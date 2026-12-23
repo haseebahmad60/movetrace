@@ -1,4 +1,4 @@
-import { filterToParams, type Insight } from '@movetrace/core';
+import { filterToParams, MIN_MISTAKES, type Insight } from '@movetrace/core';
 import { go } from '../nav';
 
 const RELIABILITY: Record<Insight['reliability'], string> = {
@@ -11,8 +11,33 @@ const RELIABILITY: Record<Insight['reliability'], string> = {
  * The player's weak spots, most important first, each with its sample size and a button
  * that opens a puzzle session with exactly those mistakes (decision D-041).
  */
-export function WeakSpots({ insights, limit = 5 }: { insights: Insight[]; limit?: number }) {
-  if (!insights.length) return null;
+export function WeakSpots({
+  insights,
+  mistakes,
+  limit = 5,
+}: {
+  insights: Insight[];
+  /** All the player's mistakes: with enough of them, "nothing stands out" is news too. */
+  mistakes: number;
+  limit?: number;
+}) {
+  if (!insights.length)
+    return mistakes < MIN_MISTAKES ? null : (
+      <div className="card" data-testid="no-insights">
+        <h2>Your weak spots</h2>
+        <p>
+          Nothing stands out: no phase or tactic costs you clearly more than the rest. Your most
+          expensive mistakes are the best place to start.
+        </p>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => go('puzzles', { session: 'blunders' })}
+        >
+          Practice your worst blunders
+        </button>
+      </div>
+    );
   return (
     <div className="card" data-testid="insights">
       <h2>Your weak spots</h2>
@@ -38,6 +63,8 @@ export function WeakSpots({ insights, limit = 5 }: { insights: Insight[]; limit?
       </ol>
       <p className="muted small">
         Ranked by how often it happens, how much it costs and how many examples back it up.
+        {insights.some((i) => i.id.startsWith('motif:')) &&
+          ' Tactics count only your own mistakes. Your opponents may make them just as often.'}
       </p>
     </div>
   );

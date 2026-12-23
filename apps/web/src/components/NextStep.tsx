@@ -73,7 +73,11 @@ export function NextStep({ o }: { o: Overview }) {
       </div>
     );
 
-  if (o.pending.length) {
+  const waiting = o.waiting.due + o.waiting.fresh > 0;
+
+  // Puzzles first: a player with years of games would otherwise be told to analyze for
+  // weeks and never to train (D-192).
+  if (o.pending.length && !waiting) {
     const batch = o.pending.slice(0, nextBatch(o.games - o.pending.length));
     return (
       <div className="card next-step" data-testid="next-step">
@@ -98,7 +102,8 @@ export function NextStep({ o }: { o: Overview }) {
     );
   }
 
-  if (o.waiting.due + o.waiting.fresh)
+  if (waiting) {
+    const batch = o.pending.slice(0, BATCH);
     return (
       <div className="card next-step" data-testid="next-step">
         <strong>
@@ -108,11 +113,34 @@ export function NextStep({ o }: { o: Overview }) {
           Each one is a position where you went wrong. Find the better move.
           {o.waiting.due > 0 && ' Reviews come first, so you see the ones you missed again.'}
         </p>
-        <button type="button" onClick={() => go('puzzles')}>
-          Start training
-        </button>
+        <div className="row">
+          <button type="button" onClick={() => go('puzzles')}>
+            Start training
+          </button>
+          {batch.length > 0 && (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                startAnalysis(batch);
+                go('games');
+              }}
+            >
+              Analyze {batch.length === 1 ? 'the newest game' : `the newest ${batch.length} games`}
+            </button>
+          )}
+        </div>
+        {batch.length > 0 && (
+          <p className="muted small">
+            {o.pending.length} {o.pending.length === 1 ? 'game is' : 'games are'} not analyzed yet.
+            {batch.length > 1 && ` The newest ${batch.length} take`}
+            {batch.length === 1 && ' It takes'} about {estimateMinutes(batch.length)} min on this
+            computer.
+          </p>
+        )}
       </div>
     );
+  }
 
   return (
     <div className="card next-step" data-testid="next-step">

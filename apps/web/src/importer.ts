@@ -18,7 +18,7 @@ export interface ImportRequest {
   to?: Date;
 }
 
-const TIME_CLASSES: readonly TimeClass[] = ['bullet', 'blitz', 'rapid', 'daily'];
+export const TIME_CLASSES: readonly TimeClass[] = ['bullet', 'blitz', 'rapid', 'daily'];
 
 type Covered = Partial<Record<TimeClass, number>>;
 

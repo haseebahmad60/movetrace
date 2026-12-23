@@ -10,6 +10,8 @@ import { stampAttempts } from '../attempt-stamps';
 import { queueSync } from '../sync';
 import { Engine, EngineError } from './engine';
 
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
 /** Search depth per position. Chosen by the Phase B benchmark (docs/decisions.md D-013). */
 export const DEFAULT_DEPTH = 14;
 
@@ -26,12 +28,12 @@ export function defaultPoolSize(): number {
 export async function analyzeGame(engine: Engine, game: Game, depth: number): Promise<number> {
   const start = performance.now();
   const plies = pliesFromPgn(game.pgn);
-  const fens = [...plies.map((p) => p.fenBefore), plies.at(-1)?.fenAfter ?? null];
+  // A game without moves (imported before D-196) still has one position: the start.
+  const fens = [...plies.map((p) => p.fenBefore), plies.at(-1)?.fenAfter ?? START_FEN];
 
   await engine.newGame();
   const positions: PositionAnalysis[] = [];
   for (const fen of fens) {
-    if (!fen) continue;
     positions.push(await engine.analyze(fen, depth));
   }
 

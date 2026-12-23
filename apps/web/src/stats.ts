@@ -1,6 +1,5 @@
 import {
   conversion,
-  countPhaseMoves,
   countWaiting,
   gameAccuracy,
   mistakeInsights,
@@ -10,12 +9,11 @@ import {
   type Conversion,
   type GameStat,
   type Game,
-  PHASES,
-  type PhaseMoves,
   type Insight,
   type Waiting,
 } from '@movetrace/core';
 import { db } from './db';
+import { loadGameFacts } from './facts';
 import { scopedGames, scopedGamesNewestFirst, scopedMistakes } from './scope';
 
 export interface GameRow {
@@ -48,31 +46,6 @@ export interface Overview {
   rows: GameRow[];
 }
 
-/**
- * The player's moves per phase over the chosen account's analyzed games, for the weak
- * spots (D-085). Reads the position keys the analysis saved. A game whose keys are missing
- * (just restored from a backup) is left out, and so are its mistakes.
- */
-export async function loadPhaseMoves(): Promise<PhaseMoves> {
-  const [games, analyzed, keys] = await Promise.all([
-    scopedGames(),
-    db.analyses.toCollection().primaryKeys(),
-    db.gameKeys.toArray(),
-  ]);
-  const done = new Set<string>(analyzed);
-  const keysOf = new Map(keys.map((k) => [k.gameId, k.keys]));
-  const gameIds = new Set<string>();
-  const moves: PhaseMoves['moves'] = { opening: 0, middlegame: 0, endgame: 0 };
-  for (const g of games) {
-    const list = keysOf.get(g.id);
-    if (!done.has(g.id) || !list?.length) continue;
-    gameIds.add(g.id);
-    const n = countPhaseMoves(list, g.color);
-    for (const p of PHASES) moves[p] += n[p];
-  }
-  return { gameIds, moves };
-}
-
 const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
 
 /**
@@ -81,12 +54,12 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.le
  * milliseconds for hundreds of games), so it never goes stale.
  */
 export async function loadOverview(now = Date.now()): Promise<Overview> {
-  const [games, analyses, mistakes, reviews, phaseMoves] = await Promise.all([
+  const [games, analyses, mistakes, reviews, facts] = await Promise.all([
     scopedGamesNewestFirst(),
     db.analyses.toArray(),
     scopedMistakes(),
     db.reviews.toArray(),
-    loadPhaseMoves(),
+    loadGameFacts(),
   ]);
   const analysisOf = new Map(analyses.map((a) => [a.gameId, a]));
   const counts = new Map<string, { blunders: number; mistakes: number }>();
@@ -120,7 +93,8 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
   const accAvg = avg(done.map((r) => r.accuracy!));
   return {
     games: games.length,
-    analyzed: done.length,
+    // Not `done`: a game without moves is analyzed too, but has no accuracy.
+    analyzed: games.filter((g) => analysisOf.has(g.id)).length,
     pending: games.filter((g) => !analysisOf.has(g.id)),
     accuracy: accAvg === null ? null : Math.round(accAvg * 10) / 10,
     scorePct: scoreAvg === null ? null : Math.round(scoreAvg * 100),
@@ -135,7 +109,7 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
         return a ? [{ positions: a.positions, color: g.color, result: g.result }] : [];
       }),
     ),
-    insights: mistakeInsights(mistakes, phaseMoves),
+    insights: mistakeInsights(mistakes, facts.games),
     rows,
   };
 }

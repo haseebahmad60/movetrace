@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
   createSession,
+  deleteOtherSessions,
   deleteSession,
   dummyPasswordHash,
   hashPassword,
@@ -118,6 +119,8 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
         .update(users)
         .set({ passwordHash: await hashPassword(body.next) })
         .where(eq(users.id, req.user!.id));
+      // Whoever knew the old password may be signed in somewhere: end those sessions (D-197).
+      await deleteOtherSessions(db, req.user!.id, req.cookies[SESSION_COOKIE] ?? '');
       return reply.code(204).send();
     },
   );

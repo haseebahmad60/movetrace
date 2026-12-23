@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { goodAnswer, type ReviewedMove } from '@movetrace/core';
+import { type ReviewedMove } from '@movetrace/core';
 import { judgeMove } from '../../puzzles';
 
 export type LearnStatus = 'find' | 'checking' | 'wrong' | 'solved' | 'shown';
@@ -63,7 +63,6 @@ export function useLearn(errors: ReviewedMove[]) {
             mistakeUci: move.uci,
           },
           uci,
-          goodAnswer,
         );
         if (run.current !== mine) return;
         if (verdict.correct) {

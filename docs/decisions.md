@@ -730,3 +730,52 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** "Try a better move" on every error in the review, the opponent's too, and on an opened mistake. The board goes back to the position before it. Your move is judged like in "Learn from your mistakes" (`goodAnswer`), then the engine plays its reply, also after a bad move. You can take back or play on. On the Mistakes page, moving a piece on the first position starts it as well. The live engine pauses meanwhile. Nothing is saved and no puzzle changes.
 **Why:** Haseeb wrote that mistakes aren't playable. The boards there only showed positions. The one place to try a move was "Learn from your mistakes", behind the summary, and it never moved back.
 **Considered:** A link to the analysis board (it doesn't judge or answer, and you lose your place). Making every review position playable (the board after an error has the other side to move, so a piece you grab would often not move).
+
+## D-190: A puzzle answer must be about as good as the best move
+
+**Chose:** One rule everywhere: a right answer loses less than 10 points of win chance (`goodAnswer`). Before, puzzles used the looser `keepsResult` (same result, less than 20 points), while the review and the drills already used 10. A move that keeps the result but loses more is now "playable, but there is a better move". It goes back, does not count as a miss, and does not use up the second try. Answers are checked at depth 16 instead of 12.
+**Why:** We took 158 real mistakes from one player and checked 437 other moves with the full Stockfish at depth 18. The old check accepted 307 of them. Of those, 27 lost 20 points or more and 68 lost 10 to 20. It also refused 9 good ones. The new check accepts 241: 1 loses 20 or more, 25 lose 10 to 20, and no good move is refused.
+**Considered:** Only the first choice of the engine, like Lichess (it refuses good moves). The 10-point rule at depth 12 (4 bad and 37 weak moves still pass). A limit of 15 points (more weak moves pass).
+**Trade-off:** This narrows the MVP rule "accept every move that keeps the result". A check of another move takes about 0.3 seconds on the test computer instead of 0.04, and longer on a slow laptop. The engine's own move is still accepted at once.
+
+## D-191: Weak spots are compared with something
+
+**Chose:** A phase is a weak spot only when you make clearly more serious errors per 100 moves in it than your opponents did in the same games, against players within 100 rating points. Time pressure is one only when you err clearly more often under a minute than with more time. "Clearly" is the test the Tutor uses (`compareRatios`, D-112). The lines "N% of your mistakes are blunders" are gone. When nothing stands out, the page says so. Replaces the phase rule of D-085.
+**Why:** For the test player the top weak spot was "the middlegame", with "strong evidence": 2.4 serious errors per 100 moves. The opponents made 2.7 there. The Tutor said "No clear gap" for the same games. Nearly everybody errs most in the middlegame.
+**Considered:** The Lichess averages from the Tutor (they exist per level, but need a rating match, and opponents are the fairer comparison). Removing the list (the practice buttons are useful).
+**Trade-off:** Fewer weak spots, and none about phases with few games. Tactics still count only your own mistakes, and the page says that. Comparing them needs the tactic of each opponent mistake, which we don't store yet.
+
+## D-192: The home page says train as soon as there is something to train
+
+**Chose:** With puzzles waiting, "Start training" is the main button and "Analyze the newest N games" the second one.
+**Why:** With 1,390 imported games the page said "Step 2 of 3: analyze" while 120 puzzles were waiting. It would have said so until the last game was done.
+**Considered:** Two cards (then nothing is the one next step).
+
+## D-193: A page load doesn't replay every puzzle
+
+**Chose:** `loadProgress` looks up a mistake only for attempts that have no kind and length saved (old ones, D-074). `themeCounts` remembers each puzzle's themes and gives the page a turn every 30 ms.
+**Why:** The level chip in the header worked out the length of every puzzle by playing through its line, on every page load. With 2,622 mistakes the first screen took 3.7 seconds. Now it takes 1.1. Puzzles went from 8.2 to 2.0 seconds and the clock report from 3.2 to 0.3.
+**Considered:** Saving the length with each mistake (a database upgrade, and it would go stale when the length rule changes). A web worker (more code for work that isn't needed).
+
+## D-194: Ask the browser to keep the data
+
+**Chose:** After an import with new games, call `navigator.storage.persist()`. Settings says whether the browser agreed.
+**Why:** Without it a browser may delete a site's data when the disk is nearly full. Hours of analysis live only in the browser.
+**Considered:** Asking on the first visit (Firefox shows a question, and there is nothing to protect yet).
+**Trade-off:** The browser may say no. Safari can still delete the data after 7 days of use without a visit to the site. An account or a backup is the real protection.
+
+## D-195: A tab that is older than the site reloads itself once
+
+**Chose:** When a part of the app can't be loaded, the page reloads by itself (`update.ts`). It does this at most once a minute, not while offline and not while games are being analyzed. In those cases a message says what happened, with a Reload button. A `404.html` makes Cloudflare answer "not found" for a missing file.
+**Why:** Each version has new file names. An open tab then asks for a file that is gone. Without a `404.html` Cloudflare sent the home page instead, and the browser refused it. We reproduced the error page this way. It is the likely reason for the two failures right after deploys on Dec 23, but we can't prove that.
+**Considered:** A service worker (it can keep old files, but it is a known source of stale pages). A "new version" banner (needs polling, and nobody has to choose here).
+
+## D-196: Imports that explain themselves
+
+**Chose:** Blitz and rapid are both ticked at first. When nothing new came and some time controls were not ticked, the message says so. A running import says "importing now", not "stopped early". Games that ended before the first move are skipped, and ones that are already here can be analyzed.
+**Why:** Only rapid was ticked, so a blitz player got "No new games" with a wrong reason. Three of about 128 test games had no moves. Their analysis failed every time, so the app never said "All caught up".
+
+## D-197: A new password signs out the other browsers
+
+**Chose:** `POST /api/auth/password` deletes all other sessions of the user (`deleteOtherSessions`). The browser that made the change stays signed in.
+**Why:** People change a password when somebody else may know it. That person stayed signed in for up to the session's full life.

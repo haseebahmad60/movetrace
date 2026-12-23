@@ -1,5 +1,7 @@
 # Improvement report (Dec 22, 2026)
 
+> A newer review is in [critical-review.md](critical-review.md) (Dec 23).
+
 An analysis of Movetrace as it is on the branch `claude/live-test-fixes`, a study of the source code of six open-source chess and memory projects, and a ranked list of what to improve. Items 1 to 5 were built the same day; see the end.
 
 ## Main findings

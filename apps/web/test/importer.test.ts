@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChessComGame, TimeClass } from '@movetrace/core';
 import { db } from '../src/db';
+import { importMessage } from '../src/import-run';
 import { importAccount, importNewest, ownAccounts } from '../src/importer';
 
 const BASE = 'https://api.chess.com/pub/player/tester/games';
@@ -50,6 +51,27 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe('the message after an import (D-196)', () => {
+  it('says how many games came', () => {
+    expect(importMessage(1, { username: 'tester', timeClasses: ['rapid'] })).toBe(
+      'Done. 1 new game from tester.',
+    );
+  });
+
+  it('says which time controls were left out when nothing came', () => {
+    expect(importMessage(0, { username: 'tester', timeClasses: ['rapid'] })).toBe(
+      'No new rapid games from tester. Tick more time controls to look for other games.',
+    );
+    expect(
+      importMessage(0, { username: 'tester', timeClasses: ['blitz', 'rapid'], from: new Date() }),
+    ).toContain('No new blitz or rapid games from tester in these dates.');
+  });
+
+  it('does not talk about time controls when all were asked for', () => {
+    expect(importMessage(0, { username: 'tester', timeClasses: [] })).toMatch(/^No new games\./);
+  });
 });
 
 describe('import all (D-087)', () => {

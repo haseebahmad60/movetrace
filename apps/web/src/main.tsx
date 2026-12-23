@@ -5,12 +5,14 @@ import { watchDatabase } from './dbstatus';
 import { initAutoSync } from './sync';
 import { finishLichessLogin } from './lichess';
 import { initTheme } from './theme';
+import { watchForUpdates } from './update';
 import './styles.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('No #root element in index.html');
 
 initTheme();
+watchForUpdates();
 watchDatabase();
 void initAutoSync();
 // Coming back from the Lichess login (D-101). Fixes the address before the first render.

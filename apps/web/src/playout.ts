@@ -1,4 +1,4 @@
-import { goodAnswer, moverOf, winFor, type Eval } from '@movetrace/core';
+import { moverOf, winFor, type Eval } from '@movetrace/core';
 import { CHECK_DEPTH, judgeMove, play, puzzleEngine, type LineStep } from './puzzles';
 
 /** What the engine says to one move, and what it plays back. */
@@ -36,7 +36,7 @@ export async function answerMove(step: LineStep, uci: string): Promise<Answer> {
       next: null,
       end: 'win',
     };
-  const verdict = await judgeMove(step, uci, goodAnswer);
+  const verdict = await judgeMove(step, uci);
   const why = verdict.correct ? [] : verdict.why;
   if (after.isGameOver())
     return {

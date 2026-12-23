@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DRILL_MOVES, goodAnswer, lineSteps, type DrillState, type Spot } from '@movetrace/core';
+import { DRILL_MOVES, lineSteps, type DrillState, type Spot } from '@movetrace/core';
 import { saveDrillRound } from '../../drills';
 import { judgeMove, nextStep, type LineStep } from '../../puzzles';
 
@@ -60,11 +60,7 @@ export function useDrill(spot: Spot) {
       try {
         // A move that went wrong here in a game is never right, whatever a quick check says.
         const known = moves === 0 && spot.moves.some((m) => m.san === played.san && m.slips > 0);
-        const verdict = await judgeMove(
-          known ? { ...step, mistakeUci: uci } : step,
-          uci,
-          goodAnswer,
-        );
+        const verdict = await judgeMove(known ? { ...step, mistakeUci: uci } : step, uci);
         if (stale()) return;
         if (!verdict.correct) {
           setWhy(verdict.why);

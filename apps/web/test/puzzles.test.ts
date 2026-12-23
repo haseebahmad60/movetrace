@@ -238,11 +238,33 @@ describe('judgeMove never accepts the game move, and says why a move is wrong (D
     expect(await judgeMove(step, 'e1d2')).toEqual({ correct: true });
   });
 
+  // One rule for a right answer, the same as in the review (D-190).
+  it('sends a playable but weaker move back as close, not as a success', async () => {
+    // Win chance from 90% to about 77%: still winning, but it loses 13 points.
+    useTable([[after('e1f2'), { cp: -330, best: 'e8e7' }]]);
+    const v = await judgeMove(firstStep(puzzleFromMistake(mistake({ winBefore: 90 }))), 'e1f2');
+    expect(v).toMatchObject({ correct: false, close: true, inGame: false });
+  });
+
+  it('accepts another move that is about as good', async () => {
+    useTable([[after('e1f2'), { cp: -270, best: 'e8e7' }]]);
+    const v = await judgeMove(firstStep(puzzleFromMistake(mistake())), 'e1f2');
+    expect(v).toEqual({ correct: true });
+  });
+
+  it('never calls the move from the game close', async () => {
+    const m = mistake();
+    useTable([[after(m.playedUci), { cp: -110, best: 'e8e7' }]]);
+    const v = await judgeMove(firstStep(puzzleFromMistake(m)), m.playedUci);
+    expect(v).toMatchObject({ correct: false, close: false, inGame: true });
+  });
+
   it('gives the reply and the win chance for another wrong move', async () => {
     useTable([[after('e1f2'), { cp: 200, best: 'e8e7' }]]);
     const v = await judgeMove(firstStep(puzzleFromMistake(mistake())), 'e1f2');
     expect(v).toEqual({
       correct: false,
+      close: false,
       inGame: false,
       why: ["Black's best answer is Ke7.", 'Your winning chance goes from 75% to 32%.'],
     });

@@ -150,6 +150,29 @@ describe('account settings', () => {
     expect(login.statusCode).toBe(200);
   });
 
+  it('signs out other browsers when the password changes, but not this one (D-197)', async () => {
+    const { cookie } = await signUp(t.app, 'two@example.com', 'first password 1');
+    const other = await signUp(t.app, 'someone@example.com', 'first password 1');
+    const login = await t.app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { origin: ORIGIN },
+      payload: { email: 'two@example.com', password: 'first password 1' },
+    });
+    const elsewhere = String(login.headers['set-cookie']).split(';')[0]!;
+    const me = async (c: string) =>
+      (await t.app.inject({ url: '/api/auth/me', headers: { cookie: c } })).statusCode;
+    expect(await me(elsewhere)).toBe(200);
+
+    await send('POST', '/api/auth/password', cookie, {
+      current: 'first password 1',
+      next: 'second password 2',
+    });
+    expect(await me(elsewhere)).toBe(401);
+    expect(await me(cookie)).toBe(200);
+    expect(await me(other.cookie)).toBe(200);
+  });
+
   it('deletes the account and logs out', async () => {
     const { cookie, user } = await signUp(t.app, 'gone@example.com');
     const res = await send('DELETE', '/api/account', cookie);

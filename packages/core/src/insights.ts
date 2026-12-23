@@ -1,5 +1,6 @@
-import type { MistakeKind } from './classify';
+import { compareRatios, evenGames, isClear } from './chess-insights';
 import { TIME_TROUBLE_SECONDS, type MistakeFilter } from './filters';
+import type { GameFacts, MoveFact } from './game-facts';
 import type { Mistake } from './mistakes';
 import { MOTIF_LABEL, MOTIFS, type Motif } from './motifs';
 import { PHASES, type Phase } from './phase';
@@ -32,16 +33,8 @@ export const MIN_MISTAKES = 5;
 /** A single weakness needs at least this many examples. */
 export const MIN_EXAMPLES = 3;
 
-/** A phase needs this many of the player's moves before its error rate is compared. */
-export const MIN_PHASE_MOVES = 50;
-/** A phase is a weak spot when its error rate is this many times the rate elsewhere. */
-export const PHASE_RATIO = 1.25;
-
-/** The player's moves per phase, in the games they were counted in (countPhaseMoves). */
-export interface PhaseMoves {
-  gameIds: ReadonlySet<string>;
-  moves: Record<Phase, number>;
-}
+/** A side needs this many moves in a phase, or under a minute, before its rate is compared. */
+export const MIN_RATE_MOVES = 50;
 
 const PHASE_NAME: Record<Phase, string> = {
   opening: 'the opening',
@@ -98,42 +91,89 @@ const MOTIF_TEXT: Partial<Record<Motif, string>> = {
   back_rank: 'A back-rank weakness costs you',
 };
 
-const KIND_TEXT: Record<Exclude<MistakeKind, 'mistake'>, [string, string]> = {
-  blunder: ['are blunders (30+ points of win chance lost)', 'Practice your blunders'],
-  missed_win: ['are missed wins', 'Practice missed wins'],
-};
+/** Errors per 100 moves on two sides of a comparison, game by game. */
+function rates(
+  games: readonly GameFacts[],
+  sideOf: (m: MoveFact) => 'a' | 'b' | null,
+  isError: (m: MoveFact) => boolean,
+) {
+  const pairs = games.map((g) => {
+    const pair = { a: { sum: 0, n: 0 }, b: { sum: 0, n: 0 } };
+    for (const m of g.moves) {
+      const side = sideOf(m);
+      if (!side) continue;
+      pair[side].n++;
+      if (isError(m)) pair[side].sum += 100;
+    }
+    return pair;
+  });
+  const moves = (side: 'a' | 'b') => pairs.reduce((s, p) => s + p[side].n, 0);
+  const d = compareRatios(pairs);
+  const enough = moves('a') >= MIN_RATE_MOVES && moves('b') >= MIN_RATE_MOVES;
+  return { a: d.a ?? 0, b: d.b ?? 0, clearlyHigher: enough && isClear(d) && d.diff! > 0 };
+}
 
 /**
- * The phase where the player goes wrong most often for the number of moves they make in
- * it (D-085). Counting errors alone points at whichever phase lasts longest. Null when no
- * phase stands out: its rate must be PHASE_RATIO times the rate in the rest of the game.
+ * The phases where the player goes wrong clearly more often than their opponents did in the
+ * same games (D-191). Nearly everyone errs most in the middlegame, so comparing a player's
+ * own phases (D-085) called that a weakness even when they were better at it than the people
+ * they play. Opponents of about the same rating only, as in the Tutor.
  */
-function weakestPhase(serious: Mistake[], { gameIds, moves }: PhaseMoves): Insight | null {
-  // Errors and moves must come from the same games.
-  const counted = serious.filter((m) => gameIds.has(m.gameId));
-  const allMoves = PHASES.reduce((s, p) => s + moves[p], 0);
-  const per100 = (errors: number, n: number) => (n ? (errors / n) * 100 : 0);
-  const rows = PHASES.map((phase) => {
-    const matching = counted.filter((m) => m.phase === phase);
-    return {
-      phase,
-      matching,
-      rate: per100(matching.length, moves[phase]),
-      elsewhere: per100(counted.length - matching.length, allMoves - moves[phase]),
-    };
-  })
-    .filter((r) => r.matching.length >= MIN_EXAMPLES && moves[r.phase] >= MIN_PHASE_MOVES)
-    .sort((a, b) => b.rate - a.rate);
-  const top = rows[0];
-  if (!top || top.rate < top.elsewhere * PHASE_RATIO) return null;
+function weakPhases(serious: Mistake[], facts: readonly GameFacts[]): Insight[] {
+  const games = evenGames(facts);
+  const out: Insight[] = [];
+  for (const phase of PHASES) {
+    const matching = serious.filter((m) => m.phase === phase);
+    if (matching.length < MIN_EXAMPLES) continue;
+    const r = rates(
+      games,
+      (m) => (m.phase !== phase ? null : m.mine ? 'a' : 'b'),
+      (m) => m.serious,
+    );
+    if (!r.clearlyHigher) continue;
+    out.push(
+      make(
+        `phase:${phase}`,
+        () =>
+          `You go wrong more often than your opponents in ${PHASE_NAME[phase]}: ${r.a.toFixed(1)} blunders and missed wins per 100 moves, against their ${r.b.toFixed(1)}.`,
+        matching,
+        serious.length,
+        { phase, serious: true },
+        `Practice ${phase} errors`,
+      ),
+    );
+  }
+  return out;
+}
+
+/**
+ * Whether a low clock really costs the player: more errors per 100 moves under a minute than
+ * with more time, in games that had both (D-191). In a one-minute game every move is under a
+ * minute, so a plain share of mistakes says nothing.
+ */
+function timePressure(mistakes: Mistake[], facts: readonly GameFacts[]): Insight | null {
+  const timed = mistakes.filter((m) => m.clockSeconds !== null);
+  const hurried = timed.filter((m) => m.clockSeconds! < TIME_TROUBLE_SECONDS);
+  if (hurried.length < MIN_EXAMPLES) return null;
+  const low = (m: MoveFact) => m.clock! < TIME_TROUBLE_SECONDS;
+  const both = facts.filter((g) => {
+    const mine = g.moves.filter((m) => m.mine && m.clock !== null);
+    return mine.some(low) && !mine.every(low);
+  });
+  const r = rates(
+    both,
+    (m) => (!m.mine || m.clock === null ? null : low(m) ? 'a' : 'b'),
+    (m) => m.error,
+  );
+  if (!r.clearlyHigher) return null;
   return make(
-    `phase:${top.phase}`,
-    (n) =>
-      `You go wrong most often in ${PHASE_NAME[top.phase]}: ${top.rate.toFixed(1)} blunders and missed wins per 100 of your moves, against ${top.elsewhere.toFixed(1)} in the rest of the game (${n} of ${counted.length}).`,
-    top.matching,
-    counted.length,
-    { phase: top.phase, serious: true },
-    `Practice ${top.phase} errors`,
+    'time',
+    () =>
+      `With under a minute on your clock you make ${r.a.toFixed(1)} errors per 100 moves, against ${r.b.toFixed(1)} with more time.`,
+    hurried,
+    timed.length,
+    { timePressure: true },
+    'Practice time-pressure mistakes',
   );
 }
 
@@ -144,15 +184,15 @@ function weakestPhase(serious: Mistake[], { gameIds, moves }: PhaseMoves): Insig
  * Step by step:
  * 1. Fewer than MIN_MISTAKES mistakes: say nothing (too little data to be honest).
  * 2. Each motif with MIN_EXAMPLES or more mistakes.
- * 3. The phase with the most blunders and missed wins per 100 of the player's moves, when
- *    it is clearly above the rest of the game (D-085). Without move counts (mistakes
- *    synced from another device), the phase with the most of them.
- * 4. Time pressure, when a quarter or more of the mistakes with a known clock had under
- *    a minute left.
- * 5. Blunders and missed wins as groups of their own.
+ * 3. Each phase where the player errs clearly more often than their opponents (D-191).
+ * 4. Time pressure, when the player errs clearly more often under a minute.
  * Then rank by rankScore, best first.
+ *
+ * `facts` are the analyzed games, both players' moves. Without them (mistakes synced from
+ * another device) there is nothing to compare with, so 3 and 4 are left out. How many
+ * mistakes are blunders or missed wins is not listed: everyone has some of each.
  */
-export function mistakeInsights(mistakes: Mistake[], phaseMoves?: PhaseMoves): Insight[] {
+export function mistakeInsights(mistakes: Mistake[], facts: readonly GameFacts[] = []): Insight[] {
   if (mistakes.length < MIN_MISTAKES) return [];
   const total = mistakes.length;
   const out: Insight[] = [];
@@ -176,63 +216,14 @@ export function mistakeInsights(mistakes: Mistake[], phaseMoves?: PhaseMoves): I
     );
   }
 
-  const serious = mistakes.filter((m) => m.kind !== 'mistake');
-  if (phaseMoves?.gameIds.size) {
-    const weakest = weakestPhase(serious, phaseMoves);
-    if (weakest) out.push(weakest);
-  } else if (serious.length >= MIN_EXAMPLES) {
-    const byPhase = new Map<Phase, Mistake[]>();
-    for (const m of serious) byPhase.set(m.phase, [...(byPhase.get(m.phase) ?? []), m]);
-    const [phase, matching] = [...byPhase].sort((a, b) => b[1].length - a[1].length)[0]!;
-    if (matching.length >= MIN_EXAMPLES)
-      out.push(
-        make(
-          `phase:${phase}`,
-          (n, t, p) =>
-            `${n} of your ${t} blunders and missed wins (${p}%) happen in ${PHASE_NAME[phase]}.`,
-          matching,
-          serious.length,
-          { phase, serious: true },
-          `Practice ${phase} errors`,
-        ),
-      );
-  }
-
-  const timed = mistakes.filter((m) => m.clockSeconds !== null);
-  const hurried = timed.filter((m) => m.clockSeconds! < TIME_TROUBLE_SECONDS);
-  if (
-    timed.length >= MIN_MISTAKES &&
-    hurried.length >= MIN_EXAMPLES &&
-    pct(hurried.length, timed.length) >= 25
-  ) {
-    out.push(
-      make(
-        'time',
-        (n, t, p) =>
-          `${n} of your ${t} timed mistakes (${p}%) came with under a minute on your clock.`,
-        hurried,
-        timed.length,
-        { timePressure: true },
-        'Practice time-pressure mistakes',
-      ),
-    );
-  }
-
-  for (const kind of ['blunder', 'missed_win'] as const) {
-    const matching = mistakes.filter((m) => m.kind === kind);
-    if (matching.length < MIN_EXAMPLES) continue;
-    const [phrase, label] = KIND_TEXT[kind];
-    out.push(
-      make(
-        `kind:${kind}`,
-        (n, t, p) => `${n} of your ${t} mistakes (${p}%) ${phrase}.`,
-        matching,
-        total,
-        { kind },
-        label,
-      ),
-    );
-  }
+  out.push(
+    ...weakPhases(
+      mistakes.filter((m) => m.kind !== 'mistake'),
+      facts,
+    ),
+  );
+  const time = timePressure(mistakes, facts);
+  if (time) out.push(time);
 
   return out.sort((a, b) => b.score - a.score);
 }

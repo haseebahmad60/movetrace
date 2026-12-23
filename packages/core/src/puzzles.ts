@@ -246,8 +246,9 @@ export function outcomeOf(e: Eval, mover: 'white' | 'black'): Outcome {
 const RANK: Record<Outcome, number> = { loss: 0, draw: 1, win: 2 };
 
 /**
- * "Accept every move that keeps the result": a move other than the solution is also
- * correct if the engine says
+ * Does a move other than the solution keep the result? In a puzzle such a move is not a
+ * miss, but it is the answer only when it is also a goodAnswer (D-190). It keeps the result
+ * if the engine says
  * 1. it leads to the same expected result (win, draw or loss) as the solution, or better, and
  * 2. it would not itself count as a mistake (loses less than MISTAKE_DROP win chance).
  * Rule 2 stops the original mistake from being accepted when it lands just inside
@@ -270,8 +271,9 @@ export function keepsResult(ply: number, expectedWin: number, moveEval: Eval): b
 }
 
 /**
- * The stricter rule for "Learn from your mistakes" in the review (D-094), which also asks
- * about inaccuracies: the move must lose less than an inaccuracy does.
+ * Is a move as good as an answer has to be? It must lose less win chance than an inaccuracy
+ * does (INACCURACY_DROP). One rule for puzzles (D-190), "Learn from your mistakes" (D-094),
+ * drills and mistakes you play out, so the same move gets the same verdict everywhere.
  */
 export function goodAnswer(ply: number, expectedWin: number, moveEval: Eval): boolean {
   if (moveEval.mate === 0) return true;

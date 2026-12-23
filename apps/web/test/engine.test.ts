@@ -172,6 +172,17 @@ describe('analyzeGames', () => {
     ]);
   });
 
+  it('finishes a game that ended before the first move (D-196)', async () => {
+    const createEngine = () => new Engine({ ...fast, createWorker: () => new FakeWorker('ok') });
+    const p = await analyzeGames([{ ...game('1'), pgn: '[Result "1-0"]\n\n1-0' }], {
+      poolSize: 1,
+      depth: 10,
+      createEngine,
+    });
+    expect(p).toMatchObject({ done: 1, failed: 0, mistakes: 0 });
+    expect((await db.analyses.get('chesscom:1'))!.positions).toHaveLength(1);
+  });
+
   it('marks a game failed after two broken engines, and keeps going', async () => {
     const games = ['1', '2'].map(game);
     let made = 0;

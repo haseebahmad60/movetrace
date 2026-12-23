@@ -17,7 +17,7 @@ The headline idea is pattern tracking: the app finds positions and mistake types
 5. Detect repeated positions and pawn structures, and show the player's history in them (the "deja vu" feature).
 6. Build puzzles from serious mistakes and missed wins, weighted by how much damage the mistake did.
 7. Offer two puzzle orders: shuffled (no two puzzles from the same game close together) and grouped by game.
-8. Schedule puzzles with spaced repetition, accept every move that keeps the result, and retire puzzles after repeated success.
+8. Schedule puzzles with spaced repetition, accept every move that keeps the result (narrowed on Dec 23 to moves about as good as the best one, D-190), and retire puzzles after repeated success.
 9. Track each mistake pattern's rate per 100 games over time, with streak counters.
 10. Build lessons from the player's top recurring patterns (after the MVP).
 11. Let a user create an account so their progress syncs between devices.
