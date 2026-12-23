@@ -63,12 +63,18 @@ function ecoCode(pgn: string): string | null {
   return /\[ECO "([A-E]\d\d)"\]/.exec(pgn)?.[1] ?? null;
 }
 
+/** Does the PGN have at least one move? A game can end before anyone moves. */
+function hasMoves(pgn: string): boolean {
+  const movetext = pgn.replace(/^\s*\[.*\]\s*$/gm, '');
+  return /\d\.+\s*[a-zA-Z]/.test(movetext);
+}
+
 /**
  * Turns a raw Chess.com game into our Game, from `username`'s point of view.
- * Returns null for games we can't analyze: variants (Chess960 etc.), or no PGN.
+ * Returns null for games we can't analyze: variants (Chess960 etc.), no PGN, or no moves.
  */
 export function fromChessCom(raw: ChessComGame, username: string): Game | null {
-  if (raw.rules !== 'chess' || !raw.pgn) return null;
+  if (raw.rules !== 'chess' || !raw.pgn || !hasMoves(raw.pgn)) return null;
   const me = username.toLowerCase();
   let color: Color;
   if (raw.white.username.toLowerCase() === me) color = 'white';

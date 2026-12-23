@@ -80,6 +80,10 @@ export function startAnalysis(games: Game[]) {
     .finally(() => set({ running: false, progress: state.progress }));
 }
 
+export function analysisRunning(): boolean {
+  return state.running;
+}
+
 export function stopAnalysis() {
   abort?.abort();
 }

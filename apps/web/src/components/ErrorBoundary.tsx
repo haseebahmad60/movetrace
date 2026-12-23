@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { isLoadError } from '../update';
 
 /**
  * Catches an error while a page draws, so one broken page shows a message instead of
@@ -17,6 +18,24 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
 
   override render() {
     if (!this.state.error) return this.props.children;
+    // Reached when the page could not reload itself (D-195): offline, or games are analyzing.
+    if (isLoadError(this.state.error))
+      return (
+        <section role="alert" data-testid="page-error">
+          <h1>This page could not be loaded</h1>
+          <p>
+            Movetrace was probably updated while this tab was open, or your connection dropped.
+            Reload to get the newest version. Your data is safe.
+          </p>
+          <p className="muted small">
+            If games are being analyzed, the reload stops that. Finished games are saved, and the
+            Games page continues with the rest.
+          </p>
+          <button type="button" onClick={() => window.location.reload()}>
+            Reload the page
+          </button>
+        </section>
+      );
     return (
       <section role="alert" data-testid="page-error">
         <h1>This page ran into a problem</h1>

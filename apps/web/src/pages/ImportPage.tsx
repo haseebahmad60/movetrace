@@ -28,7 +28,7 @@ export function ImportPage() {
   const remembered = useLiveQuery(() => ownAccounts().then((a) => a[0]?.username ?? ''), []);
   const username = typed ?? remembered ?? '';
   const [everything, setEverything] = useState(false);
-  const [classes, setClasses] = useState<TimeClass[]>(['rapid']);
+  const [classes, setClasses] = useState<TimeClass[]>(['blitz', 'rapid']);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const { running: busy, message, failed, added } = useImportRun();
@@ -88,9 +88,11 @@ export function ImportPage() {
                     · {gameCounts?.get(a.username) ?? 0} games ·{' '}
                     {a.lastImportedAt
                       ? `last import ${new Date(a.lastImportedAt).toLocaleString()}`
-                      : gameCounts?.get(a.username)
-                        ? 'the last import stopped early, "Import newest games" gets the rest'
-                        : 'not imported in this browser yet'}
+                      : busy
+                        ? 'importing now'
+                        : gameCounts?.get(a.username)
+                          ? 'the last import stopped early, "Import newest games" gets the rest'
+                          : 'not imported in this browser yet'}
                   </span>
                 </span>
                 <span className="row">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   applyImport,
   BackupError,
@@ -10,6 +10,7 @@ import {
   type ImportPlan,
 } from '../backup';
 import { MAX_BACKUP_BYTES } from '../backup-schema';
+import { storageKept } from '../storage';
 
 const TABLE_LABEL: Record<keyof ImportPlan, string> = {
   accounts: 'Chess.com accounts',
@@ -23,6 +24,10 @@ const TABLE_LABEL: Record<keyof ImportPlan, string> = {
 
 /** Where each kind of data is kept, so "local" and "synced" mean something concrete. */
 export function DataLocation({ signedIn }: { signedIn: boolean }) {
+  const [kept, setKept] = useState<boolean | null>(null);
+  useEffect(() => {
+    void storageKept().then(setKept);
+  }, []);
   return (
     <div className="card" data-testid="data-location">
       <h3>Where your data lives</h3>
@@ -41,6 +46,13 @@ export function DataLocation({ signedIn }: { signedIn: boolean }) {
           large). On a new device, analyze again or import a backup.
         </li>
       </ul>
+      {kept !== null && (
+        <p className="muted small" data-testid="storage-kept">
+          {kept
+            ? 'This browser has agreed to keep the data until you clear it.'
+            : 'This browser may delete the data when the disk is nearly full, or after a long time without a visit. An account or a backup protects you.'}
+        </p>
+      )}
       <p className="muted small">
         {signedIn
           ? 'You are signed in, so the synced part is also on the server.'
