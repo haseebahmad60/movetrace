@@ -469,3 +469,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Carry-over (transfer)**: Whether something practiced in puzzles also shows in real games.
 
 **Training priority**: The one thing the home page tells you to work on, chosen by what it costs you in points (D-251).
+
+**Cursor**: A bookmark in a long list from the server. The browser sends it back to get the rows after it (D-260).
+
+**Revision**: A number that goes up with every upload. It says which version of a row you have, without using a clock (D-260).
+
+**Lost update**: Two people change the same thing, and the second save wipes out the first. Comparing revisions prevents it (D-261).
+
+**Clock skew**: Two devices disagree about the time. A reason not to let timestamps decide which change is newer.
+
+**Sequence**: A counter in Postgres that never gives the same number twice, even to two requests at once.

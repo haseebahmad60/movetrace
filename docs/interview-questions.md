@@ -137,7 +137,19 @@ Every write is an upsert on a unique key, or an insert that ignores duplicates, 
 The client sends its own row id (`clientId`) with each item. The server stores what it can in one transaction and answers `savedIds` and `skippedIds`. The client deletes exactly the saved rows and keeps the rest. Before this fix the client deleted the whole batch even when items were skipped, so progress was lost. `apps/api/src/routes/sync.ts`, `apps/web/src/sync.ts` (`sendProgress`), decision D-038.
 
 **Q: Two devices sync the same puzzle's review in the wrong order. Which one wins?**
-The newer one. Each review carries the time it changed (`updatedAt`), and the upsert has `setWhere updated_at <= new`, so an older state can't overwrite a newer one. It uses the devices' clocks, which is good enough for a personal app; a vector clock or server-assigned versions would be the stricter answer.
+Neither wins by arriving last, and no clock is asked. Each device names the server revision its review was built on. If that is still the stored one, the change is taken. If not, both practiced it apart, and `mergeReviews` keeps the more careful state (`settleReview` in `apps/api/src/routes/sync.ts`, D-261). The first version compared the devices' clocks, so a phone with a wrong clock could win every time.
+
+**Q: A request succeeded but its answer got lost. The client sends again with the old revision. Is that a conflict?**
+It would look like one, so each stored review also remembers which browser wrote it. A browser can always go on from its own version. A merged state has no writer, so a repeat can't undo the merge.
+
+**Q: Why cursor pagination and not page numbers?**
+With `OFFSET` the database reads and throws away all earlier rows, and rows move between pages when something is written meanwhile. The cursor says "after revision 812, id x", which an index on `(user_id, revision, id)` finds directly. It also resumes a broken restore (D-260).
+
+**Q: You read "everything after revision 8". How can you miss a 7?**
+If two uploads run at once, 8 can be committed before 7. A reader in between sees 8, stores it, and never asks for 7. So each upload first locks the user's row (`nextRevision`), and one user's uploads take turns.
+
+**Q: Your rate limit works on your machine but not on a serverless host. Why?**
+The counter lives in the memory of one process, and the host runs several. The login limits count in Postgres with one `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`, so two copies can't both read the old number (`apps/api/src/rate-limit.ts`, D-263).
 
 ## Auth and security
 

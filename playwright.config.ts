@@ -20,7 +20,7 @@ export default defineConfig({
     {
       command: 'pnpm --filter @movetrace/api exec tsx src/server.ts',
       url: 'http://localhost:3000/health',
-      env: { DATABASE_URL: 'pglite://memory', PORT: '3000' },
+      env: { DATABASE_URL: 'pglite://memory', PORT: '3000', COOKIE_SECURE: 'false' },
       timeout: 120_000,
     },
     {

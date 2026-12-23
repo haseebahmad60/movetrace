@@ -70,6 +70,23 @@ export function review(state: ReviewState, solved: boolean, now: number): Review
 }
 
 /**
+ * One schedule from two that grew apart, because the puzzle was practiced on two devices
+ * before they synced (D-261). The more careful one wins: not retired before retired, then
+ * the shorter streak, then the earlier date. Seeing a puzzle once too often costs a
+ * minute; a puzzle retired by mistake never comes back. The order of the two doesn't
+ * matter, and no device clock decides which one is "newer".
+ */
+export function mergeReviews<T extends ReviewState>(a: T, b: T): T {
+  const order =
+    Number(a.retired) - Number(b.retired) ||
+    a.successStreak - b.successStreak ||
+    a.dueAt - b.dueAt ||
+    a.intervalDays - b.intervalDays ||
+    a.ease - b.ease;
+  return order <= 0 ? a : b;
+}
+
+/**
  * Where a puzzle stands on its schedule (D-081):
  * - new: never tried,
  * - due: tried before, and its review date has come,

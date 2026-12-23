@@ -12,7 +12,7 @@ Everything is saved in the browser first. When you're logged in, the app sends y
    - Then reviews and attempts, 500 per request: `POST /api/sync/progress`.
    - Items are deleted from the queue only after the server confirmed them by id. If the network fails halfway, the rest stays queued for next time. Since Dec 2026 sync also runs by itself; see note 20 for the details.
 3. **Server side** (`apps/api/src/routes/sync.ts`): validate with Zod, then upsert everything in one transaction. Puzzle ids from the browser look like `chesscom:<game id>:<ply>`; the server turns them into its own mistake ids with a join that also checks ownership. Unknown ids are skipped, and their client ids come back in `skippedIds` so the browser keeps them.
-4. **Pull.** After login, `pullState()` calls `GET /api/sync/state` and fills in accounts, mistakes and reviews that this browser doesn't have. Local data wins where both exist.
+4. **Pull.** After sending, `pullChanges()` calls `GET /api/sync/changes` a page at a time and adds what this browser doesn't have. Note 58 explains the pages and what happens when two devices changed the same puzzle.
 5. **Same-site API.** The browser calls `/api/...` on its own address; Vite (dev) or a Cloudflare Pages Function (production) forwards it to the API. See decision D-018.
 
 ## Files to read, in this order
@@ -39,4 +39,4 @@ Everything is saved in the browser first. When you're logged in, the app sends y
 
 1. Analyze a game while the API is stopped, then start it and press "Sync now". What's in `syncQueue` before and after? (Dev tools > Application > IndexedDB.)
 2. What happens if a review is synced before its game? Find the code that handles it.
-3. Design a "server wins" rule for reviews. What information would you need on both sides?
+3. Design a "server wins" rule for reviews. What information would you need on both sides? Then compare it with note 58.

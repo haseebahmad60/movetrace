@@ -226,6 +226,8 @@ export const SETTING_VALUES: Record<string, Check> = {
 export const LOCAL_ONLY_SETTINGS = new Set([
   'syncSignedIn',
   'lastSyncedAt',
+  'syncCursor',
+  'syncDevice',
   'latestImport',
   'skippedPuzzles',
 ]);

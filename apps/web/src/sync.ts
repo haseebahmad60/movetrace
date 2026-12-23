@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { ReviewState } from '@movetrace/core';
 import { api, ApiError } from './api';
 import { stampAttempts } from './attempt-stamps';
-import { db, type PuzzleAttempt, type StoredMistake, type SyncItem } from './db';
+import { db, type PuzzleAttempt, type StoredMistake, type StoredReview, type SyncItem } from './db';
 
 /*
  * The sync queue (learn note 11, decision D-038).
@@ -22,6 +22,12 @@ export type SyncKind = 'game' | 'attempt' | 'review' | 'settings';
 export const AUTO_SYNC_DELAY_MS = 8_000;
 const PROGRESS_BATCH = 500;
 const GAME_BATCH = 100;
+/** Rows per page when reading from the server, of each kind. The server allows up to 1000. */
+const PULL_PAGE = 1000;
+/** Fewer rows than this arrive at once, so a progress bar would only flicker. */
+const SHOW_PROGRESS_FROM = 500;
+/** Coming back to the tab after this long looks for what other devices did. */
+const PULL_AGAIN_MS = 5 * 60_000;
 
 export async function queueSync(kind: SyncKind, payload: unknown) {
   await db.syncQueue.add({ kind, payload, createdAt: Date.now() });
@@ -33,6 +39,8 @@ export interface SyncResult {
   progress: number;
   /** Items the server could not take yet. They stay queued. */
   skipped: number;
+  /** What came from the server: progress from other devices, or a whole restore. */
+  restored: { mistakes: number; reviews: number; attempts: number };
 }
 
 // ---------------------------------------------------------------------------
@@ -46,6 +54,8 @@ export interface SyncStatus {
   error: string | null;
   /** Items the last sync had to leave in the queue. */
   waiting: number;
+  /** While a large account is being read from the server: rows done, and rows in all. */
+  restoring: { done: number; total: number } | null;
 }
 
 let status: SyncStatus = {
@@ -54,6 +64,7 @@ let status: SyncStatus = {
   lastSyncedAt: null,
   error: null,
   waiting: 0,
+  restoring: null,
 };
 const listeners = new Set<() => void>();
 
@@ -78,12 +89,30 @@ export function useSyncStatus(): SyncStatus {
   );
 }
 
+/**
+ * True while a large account is being restored. The numbers in the header read whole
+ * tables, and would do so again after every page: with 84,000 rows that took most of the
+ * time. They wait until it is done.
+ */
+export function useRestoring(): boolean {
+  return useSyncStatus().restoring !== null;
+}
+
 /** Called after login (true) and logout (false). Remembered in this browser. */
 export async function setSignedIn(signedIn: boolean) {
   await db.settings.put({ key: 'syncSignedIn', value: signedIn });
   setStatus({ signedIn, error: null });
-  if (signedIn) scheduleSync(1_000);
+  if (signedIn) {
+    pullDue = true;
+    scheduleSync(1_000);
+  }
 }
+
+/**
+ * True until this page has read the server's changes to the end. It starts true, so opening
+ * the app fetches what other devices did, and goes on with a restore that broke off.
+ */
+let pullDue = true;
 
 // ---------------------------------------------------------------------------
 // One sync at a time.
@@ -123,7 +152,12 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
 async function runSync(): Promise<SyncResult> {
   setStatus({ syncing: true });
   try {
-    const result: SyncResult = { games: 0, progress: 0, skipped: 0 };
+    const result: SyncResult = {
+      games: 0,
+      progress: 0,
+      skipped: 0,
+      restored: { mistakes: 0, reviews: 0, attempts: 0 },
+    };
     // Two passes: if the first skipped puzzles whose game wasn't sent, those games are
     // queued, and the second pass sends them and retries the puzzles.
     for (let pass = 0; pass < 2; pass++) {
@@ -134,6 +168,11 @@ async function runSync(): Promise<SyncResult> {
       if (!p.queuedGames) break;
     }
     await sendSettings();
+    // Sending comes first: work that exists only in this browser is what could get lost.
+    const pulled = await pullChanges();
+    result.restored = pulled.restored;
+    // Restored attempts without their puzzle's stamps got them here (D-074): send them back.
+    if (pulled.stamped) await sendProgress();
     const now = Date.now();
     await db.settings.put({ key: 'lastSyncedAt', value: now });
     setStatus({ syncing: false, lastSyncedAt: now, error: null, waiting: result.skipped });
@@ -141,12 +180,28 @@ async function runSync(): Promise<SyncResult> {
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
       await db.settings.put({ key: 'syncSignedIn', value: false });
-      setStatus({ syncing: false, signedIn: false, error: 'Signed out. Log in again to sync.' });
+      setStatus({
+        syncing: false,
+        restoring: null,
+        signedIn: false,
+        error: 'Signed out. Log in again to sync.',
+      });
     } else {
-      setStatus({ syncing: false, error: describeError(err) });
+      const r = status.restoring;
+      setStatus({
+        syncing: false,
+        restoring: null,
+        error: r
+          ? `Your progress is ${percent(r)}% restored. The connection broke; it goes on from there by itself.`
+          : describeError(err),
+      });
     }
     throw err;
   }
+}
+
+export function percent({ done, total }: { done: number; total: number }): number {
+  return Math.min(100, Math.floor((100 * done) / Math.max(1, total)));
 }
 
 function describeError(err: unknown): string {
@@ -288,6 +343,43 @@ interface ProgressResponse {
   skippedIds?: number[];
   /** Puzzles the server archived after a newer analysis (D-060). Never retried. */
   rejectedIds?: number[];
+  /**
+   * The new revision of each stored review. `state` is there when the server kept another
+   * state than the one sent, because another device had changed the puzzle too (D-261).
+   */
+  reviews?: { puzzleId: string; revision: number; state?: ReviewState }[];
+}
+
+/** A random name for this browser, so the server can tell its own reviews from others'. */
+async function deviceId(): Promise<string> {
+  return db.transaction('rw', db.settings, async () => {
+    const saved = await db.settings.get('syncDevice');
+    if (typeof saved?.value === 'string') return saved.value;
+    const id = crypto.randomUUID();
+    await db.settings.put({ key: 'syncDevice', value: id });
+    return id;
+  });
+}
+
+/** Puzzles with a review waiting in the queue: this browser's state is news to the server. */
+async function unsentReviews(): Promise<Set<string>> {
+  const rows = await db.syncQueue.filter((i) => i.kind === 'review').toArray();
+  return new Set(rows.map((i) => (i.payload as ReviewState).puzzleId));
+}
+
+/** Notes what the server made of the reviews just sent. Inside the caller's transaction. */
+async function applySettled(settled: NonNullable<ProgressResponse['reviews']>) {
+  if (!settled.length) return;
+  const unsent = await unsentReviews();
+  const here = await db.reviews.bulkGet(settled.map((r) => r.puzzleId));
+  const next: StoredReview[] = [];
+  settled.forEach(({ puzzleId, revision, state }, k) => {
+    if (!state) {
+      if (here[k]) next.push({ ...here[k], revision });
+    } else if (!unsent.has(puzzleId)) next.push({ ...state, revision });
+    // Practiced again meanwhile: the old revision stays, so the server merges once more.
+  });
+  await db.reviews.bulkPut(next);
 }
 
 async function sendProgress(): Promise<{ saved: number; skipped: number; queuedGames: boolean }> {
@@ -295,6 +387,7 @@ async function sendProgress(): Promise<{ saved: number; skipped: number; queuedG
     (i) => i.kind === 'review' || i.kind === 'attempt',
   );
   const plan = planProgress(items);
+  const device = await deviceId();
   const all = [...plan.reviews, ...plan.attempts];
   let saved = 0;
   const skippedPuzzles = new Set<string>();
@@ -302,8 +395,15 @@ async function sendProgress(): Promise<{ saved: number; skipped: number; queuedG
   for (let i = 0; i < all.length; i += PROGRESS_BATCH) {
     const chunk = all.slice(i, i + PROGRESS_BATCH);
     const reviewSet = new Set(plan.reviews);
+    const reviews = chunk.filter((x) => reviewSet.has(x));
+    // The version each state was built on, read now: an earlier sync may have raised it.
+    const stored = await db.reviews.bulkGet(reviews.map((x) => x.puzzleId));
     const res = await api<ProgressResponse>('POST', '/sync/progress', {
-      reviews: chunk.filter((x) => reviewSet.has(x)).map((x) => x.body),
+      device,
+      reviews: reviews.map((x, k) => {
+        const revision = stored[k]?.revision;
+        return { ...x.body, ...(revision !== undefined && { baseRevision: revision }) };
+      }),
       attempts: chunk.filter((x) => !reviewSet.has(x)).map((x) => x.body),
     });
 
@@ -322,7 +422,10 @@ async function sendProgress(): Promise<{ saved: number; skipped: number; queuedG
       done = res.skipped === 0 ? chunk : [];
       if (res.skipped) for (const x of chunk) skippedPuzzles.add(x.puzzleId);
     }
-    await db.syncQueue.bulkDelete(done.flatMap((x) => x.rows));
+    await db.transaction('rw', db.syncQueue, db.reviews, async () => {
+      await db.syncQueue.bulkDelete(done.flatMap((x) => x.rows));
+      await applySettled(res.reviews ?? []);
+    });
     saved += done.length;
   }
 
@@ -421,7 +524,8 @@ async function autoSync() {
     setStatus({ error: describeError(null) });
     return;
   }
-  if ((await db.syncQueue.count()) <= status.waiting && !status.error) return;
+  const nothingToSend = (await db.syncQueue.count()) <= status.waiting;
+  if (nothingToSend && !pullDue && !status.error) return;
   try {
     await syncNow();
     failures = 0;
@@ -455,6 +559,10 @@ export async function initAutoSync() {
   window.addEventListener('offline', () => setStatus({ error: describeError(null) }));
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushSync();
+    else if (Date.now() - (status.lastSyncedAt ?? 0) > PULL_AGAIN_MS) {
+      pullDue = true;
+      scheduleSync(1_000);
+    }
   });
   if (status.signedIn) scheduleSync(2_000);
 }
@@ -466,71 +574,136 @@ export function resetSyncForTests() {
   failures = 0;
   inflight = null;
   followUp = null;
-  status = { signedIn: false, syncing: false, lastSyncedAt: null, error: null, waiting: 0 };
+  pullDue = true;
+  status = {
+    signedIn: false,
+    syncing: false,
+    lastSyncedAt: null,
+    error: null,
+    waiting: 0,
+    restoring: null,
+  };
 }
 
 // ---------------------------------------------------------------------------
-// Restore from the server.
+// Reading from the server.
 
-interface ServerState {
+interface ServerChanges {
   accounts: { platform: 'chesscom'; username: string }[];
   mistakes: (Omit<StoredMistake, 'id' | 'drop'> & { platformGameId: string })[];
-  reviews: ReviewState[];
+  reviews: (ReviewState & { revision: number })[];
   attempts: Omit<PuzzleAttempt, 'id'>[];
   settings: { dailyGoal: number };
+  /** Where to go on next time. Only the server can read it. */
+  cursor: string;
+  /** False when this was the last page. */
+  more: boolean;
+  /** Rows left from the cursor that was sent. Only when asked for. */
+  total?: number;
 }
 
 /**
- * Pulls the user's saved progress from the server into this browser. Used after
- * logging in on a new device, or after clearing the browser. Local data wins where both
- * exist; the server only fills gaps. Game PGNs are not on the server (the plan keeps
- * them in the browser), so the accounts are restored and "Import newest games" fetches them.
+ * Reads what changed on the server, a page at a time (D-260, learn note 58). On a new
+ * browser that is everything: a restore. Later it is what other devices did.
+ *
+ * Each page is written in one transaction together with the cursor. If the connection
+ * breaks or the tab closes, the pages so far stay, and the next sync goes on after them.
+ *
+ * Games are not on the server (the plan keeps PGNs in the browser), so the accounts are
+ * restored and "Import newest games" fetches them.
  */
-export async function pullState(): Promise<{
-  mistakes: number;
-  reviews: number;
-  attempts: number;
-}> {
-  const state = await api<ServerState>('GET', '/sync/state');
-  let mistakes = 0;
-  let reviews = 0;
-  let attempts = 0;
+async function pullChanges() {
+  const restored = { mistakes: 0, reviews: 0, attempts: 0 };
+  const have = new Set<string>();
+  let stamped = false;
+  let done = 0;
+  let total = 0;
+  for (let first = true, more = true; more; first = false) {
+    const saved = (await db.settings.get('syncCursor'))?.value;
+    const query = new URLSearchParams({ limit: String(PULL_PAGE) });
+    if (typeof saved === 'string') query.set('cursor', saved);
+    if (first) query.set('count', '1');
+    const page = await api<ServerChanges>('GET', `/sync/changes?${query}`);
+    const added = await applyChanges(page, have);
+    restored.mistakes += added.mistakes;
+    restored.reviews += added.reviews;
+    restored.attempts += added.attempts;
+    stamped ||= added.stamped;
+    total = page.total ?? total;
+    done += page.mistakes.length + page.reviews.length + page.attempts.length;
+    more = page.more;
+    if (total >= SHOW_PROGRESS_FROM) setStatus({ restoring: { done, total } });
+  }
+  pullDue = false;
+  setStatus({ restoring: null });
+  return { restored, stamped };
+}
+
+/** An attempt is the same one if it's for the same puzzle at the same moment. */
+const attemptKey = (a: { puzzleId: string; attemptedAt: number }) =>
+  `${a.puzzleId}@${a.attemptedAt}`;
+
+/**
+ * Writes one page. A mistake or attempt that is already here stays as it is. A review is
+ * replaced by the server's, unless this browser has a newer one still to send: the server
+ * settles that when it arrives. `have` holds the keys of the attempts here, between pages.
+ */
+async function applyChanges(page: ServerChanges, have: Set<string>) {
   const tables = [db.accounts, db.mistakes, db.reviews, db.attempts, db.settings, db.syncQueue];
-  await db.transaction('rw', tables, async () => {
-    for (const a of state.accounts) {
+  return db.transaction('rw', tables, async () => {
+    for (const a of page.accounts) {
       const id = `chesscom:${a.username}`;
-      if (!(await db.accounts.get(id))) {
+      if (!(await db.accounts.get(id)))
         await db.accounts.put({
           id,
           platform: 'chesscom',
           username: a.username,
           lastImportedAt: null,
         });
-      }
     }
-    for (const { platformGameId: _p, ...m } of state.mistakes) {
-      const id = `${m.gameId}:${m.ply}`;
-      if (await db.mistakes.get(id)) continue;
-      await db.mistakes.put({ ...m, id, drop: Math.round((m.winBefore - m.winAfter) * 10) / 10 });
-      mistakes++;
+
+    const mistakes = page.mistakes.map(({ platformGameId: _p, ...m }) => ({
+      ...m,
+      id: `${m.gameId}:${m.ply}`,
+      drop: Math.round((m.winBefore - m.winAfter) * 10) / 10,
+    }));
+    const haveMistakes = await db.mistakes.bulkGet(mistakes.map((m) => m.id));
+    const newMistakes = mistakes.filter((_, k) => !haveMistakes[k]);
+    await db.mistakes.bulkPut(newMistakes);
+
+    const unsent = page.reviews.length ? await unsentReviews() : new Set<string>();
+    const reviews = page.reviews.filter((r) => !unsent.has(r.puzzleId));
+    const haveReviews = await db.reviews.bulkGet(reviews.map((r) => r.puzzleId));
+    const here = new Set(haveReviews.flatMap((r) => r?.puzzleId ?? []));
+    // What this browser sent itself comes back once, with the revision it already has.
+    const newReviews = reviews.filter((r, k) => haveReviews[k]?.revision !== r.revision);
+    await db.reviews.bulkPut(newReviews);
+
+    // Looking up the attempts of 1,000 puzzles took most of a large restore, so the keys of
+    // all attempts are read once and kept for the next page. Another count than expected
+    // means something else wrote an attempt meanwhile: read them again.
+    if (page.attempts.length && have.size !== (await db.attempts.count())) {
+      have.clear();
+      for (const a of await db.attempts.toArray()) have.add(attemptKey(a));
     }
-    for (const r of state.reviews) {
-      if (await db.reviews.get(r.puzzleId)) continue;
-      await db.reviews.put(r);
-      reviews++;
-    }
-    // An attempt is the same one if it's for the same puzzle at the same moment.
-    for (const a of state.attempts) {
-      const here = await db.attempts.where('puzzleId').equals(a.puzzleId).toArray();
-      if (here.some((x) => x.attemptedAt === a.attemptedAt)) continue;
-      await db.attempts.add(a);
-      attempts++;
-    }
+    const newAttempts = page.attempts.filter((a) => !have.has(attemptKey(a)));
+    await db.attempts.bulkAdd(newAttempts);
+    for (const a of newAttempts) have.add(attemptKey(a));
     // Attempts from older clients have no stamps: take them from the puzzles here (D-074).
-    await stampAttempts(state.attempts.filter((a) => a.kind === undefined).map((a) => a.puzzleId));
+    // The server sends all mistakes before the first attempt, so the puzzles are here.
+    const stamped = await stampAttempts(
+      page.attempts.filter((a) => a.kind === undefined).map((a) => a.puzzleId),
+    );
+
     // The server's goal only fills in when this browser never set one.
     if (!(await db.settings.get('dailyGoal')))
-      await db.settings.put({ key: 'dailyGoal', value: state.settings.dailyGoal });
+      await db.settings.put({ key: 'dailyGoal', value: page.settings.dailyGoal });
+    await db.settings.put({ key: 'syncCursor', value: page.cursor });
+    return {
+      mistakes: newMistakes.length,
+      reviews: newReviews.filter((r) => !here.has(r.puzzleId)).length,
+      attempts: newAttempts.length,
+      stamped: stamped.size > 0,
+    };
   });
-  return { mistakes, reviews, attempts };
 }
