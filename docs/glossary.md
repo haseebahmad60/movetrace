@@ -421,3 +421,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Deflection**: Forcing a piece away from the square it guards. The gain must come after it has moved away, or it is no deflection (D-180).
 
 **Counterfactual**: What would have happened otherwise. An explanation compares your move with the better one: only a difference between the two can be the reason (D-180).
+
+**Baseline**: What you compare a number with. Without one, a number can't be good or bad (D-191).
+
+**Persistent storage**: A promise from the browser not to delete a site's data by itself. Asked for with `navigator.storage.persist()` (D-194).
+
+**Code splitting**: Cutting the app into files that load when needed. Each of our pages is one (D-068).
+
+**SPA fallback**: A web host that sends the home page for every unknown address. It hides missing files, so we turn it off with a `404.html` (D-195).
+
+**Profiler**: A tool that records which functions use the time. Use it before making anything faster (D-193).

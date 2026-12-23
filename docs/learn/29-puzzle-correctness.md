@@ -1,5 +1,7 @@
 # 29. Puzzle correctness: step baselines, one length rule, rating scale, safe attempts
 
+> Changed later: the rule for a right answer and the weak spots are now in [note 51](51-honest-numbers-and-recovery.md).
+
 > The length rule in step 4 changed later: see note 50 (D-170).
 
 The Dec 17 audit found four bugs in the puzzle trainer. None of them crashed anything, which is why they lived so long: they just gave wrong answers. Decisions D-057, D-058 and D-059.

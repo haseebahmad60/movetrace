@@ -1,5 +1,7 @@
 # 15. Sharper training: multi-move puzzles, deja vu puzzles, insights
 
+> Changed later: the rule for a right answer and the weak spots are now in [note 51](51-honest-numbers-and-recovery.md).
+
 > The puzzle length rule described here was replaced: see note 50 (D-170).
 
 ## What it does

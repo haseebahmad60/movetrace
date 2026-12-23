@@ -1,5 +1,7 @@
 # 08. Puzzles and spaced repetition
 
+> Changed later: the rule for a right answer and the weak spots are now in [note 51](51-honest-numbers-and-recovery.md).
+
 ## What it does
 
 Every mistake from your games becomes a puzzle: the position before your bad move, and the task "find the move you should have played". The app decides which puzzles to show and when to show them again, so the ones you keep getting wrong come back often and the ones you've learned go away.

@@ -1,5 +1,7 @@
 # 36. Puzzle feedback and reviews that come back
 
+> Changed later: the rule for a right answer and the weak spots are now in [note 51](51-honest-numbers-and-recovery.md).
+
 Decisions D-081 to D-085. The full analysis is in docs/improvement-report.md.
 
 ## What it does
