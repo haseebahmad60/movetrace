@@ -3,6 +3,7 @@ import {
   countWaiting,
   onePerPosition,
   firstMoverOf,
+  hasRepetition,
   gameAccuracy,
   openingFamily,
   openingVariation,
@@ -56,6 +57,20 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.le
  * database. Accuracy is computed from the stored engine evals each time (it takes a few
  * milliseconds for hundreds of games), so it never goes stale.
  */
+/**
+ * Analyzed games that come back to a position, from before the engine knew the earlier moves
+ * (D-274). A new analysis can change their mistakes; in all other games it would not.
+ */
+export async function gamesToRecheck(): Promise<Game[]> {
+  const ids: string[] = [];
+  await db.gameKeys.each((k) => {
+    if (hasRepetition(k.keys)) ids.push(k.gameId);
+  });
+  const analyses = await db.analyses.bulkGet(ids);
+  const old = new Set(analyses.flatMap((a) => (a && !a.history ? [a.gameId] : [])));
+  return (await scopedGamesNewestFirst()).filter((g) => old.has(g.id));
+}
+
 export async function loadOverview(now = Date.now()): Promise<Overview> {
   const [games, analyses, mistakes, reviews] = await Promise.all([
     scopedGamesNewestFirst(),

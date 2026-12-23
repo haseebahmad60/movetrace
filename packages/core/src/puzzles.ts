@@ -2,6 +2,7 @@ import { winPercent, forColor, toCentipawns, type Color, type Eval } from './eva
 import { MISTAKE_DROP, type MistakeKind } from './classify';
 import type { Mistake } from './mistakes';
 import type { Rng } from './random';
+import type { RuleDraw } from './repetition';
 import { INACCURACY_DROP } from './review';
 import {
   estimatePuzzleRating,
@@ -27,6 +28,8 @@ export interface Puzzle {
   line: string[];
   /** The move played in the game: the mistake. Never a correct answer (D-083). */
   playedUci: string;
+  /** That move ended the game in a draw by this rule (D-274). */
+  drawnBy?: RuleDraw;
   kind: MistakeKind;
   /** How much win chance the real move lost. Bigger means the puzzle shows up more. */
   weight: number;
@@ -83,6 +86,7 @@ export function puzzleFromMistake(
     solutionUci: m.bestUci,
     line: m.bestLine?.[0] === m.bestUci ? m.bestLine : [],
     playedUci: m.playedUci,
+    ...(m.drawnBy && { drawnBy: m.drawnBy }),
     kind: m.kind,
     weight: m.drop,
     bestWin: m.winBefore,

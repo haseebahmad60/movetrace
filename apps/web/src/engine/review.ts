@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { pliesFromPgn, type Game, type ReviewPosition } from '@movetrace/core';
+import {
+  drawAtEnd,
+  hasRepetition,
+  pliesFromPgn,
+  positionHistories,
+  positionKey,
+  type Game,
+  type ReviewPosition,
+} from '@movetrace/core';
 import { db, type GameReviewAnalysis } from '../db';
 import { DEFAULT_DEPTH } from './analyze';
 import { Engine, EngineError, type WorkerFactory } from './engine';
@@ -56,12 +64,17 @@ export async function analyzeForReview(
 ): Promise<GameReviewAnalysis> {
   const plies = pliesFromPgn(game.pgn);
   const fens = plies.length ? [...plies.map((p) => p.fenBefore), plies.at(-1)!.fenAfter] : [];
+  const histories = positionHistories(plies);
+  const draw = drawAtEnd(plies);
   const kept = unfinished.get(game.id);
   const positions: (ReviewPosition | undefined)[] =
     kept && kept.depth === REVIEW_DEPTH && kept.positions.length === fens.length
       ? kept.positions
       : new Array(fens.length);
   unfinished.set(game.id, { depth: REVIEW_DEPTH, positions });
+  // A draw by the rules needs no engine, and the engine would not see it (D-274).
+  if (draw)
+    positions[plies.length] = { eval: { cp: 0 }, bestUci: null, pv: [], second: null, draw };
   const todo = fens.map((_, i) => i).filter((i) => !positions[i]);
   const count = Math.max(1, Math.min(opts.engines ?? (await engineCores()), todo.length || 1));
   const make = () =>
@@ -90,7 +103,12 @@ export async function analyzeForReview(
           const i = todo[next++]!;
           for (let attempt = 1; ; attempt++) {
             try {
-              const r = await engines[slot]!.analyze(fens[i]!, REVIEW_DEPTH);
+              const r = await engines[slot]!.analyze(
+                fens[i]!,
+                REVIEW_DEPTH,
+                undefined,
+                histories[i],
+              );
               positions[i] = {
                 eval: r.eval,
                 bestUci: r.bestUci,
@@ -123,6 +141,7 @@ export async function analyzeForReview(
     depth: REVIEW_DEPTH,
     positions: positions as ReviewPosition[],
     createdAt: Date.now(),
+    history: true,
   };
   await db.gameReviews.put(result);
   unfinished.delete(game.id);
@@ -133,6 +152,10 @@ export async function analyzeForReview(
 export function forgetUnfinishedReviews() {
   unfinished.clear();
 }
+
+/** Made before the engine knew the earlier moves, in a game where they matter (D-274). */
+const outdated = (saved: GameReviewAnalysis, game: Game) =>
+  !saved.history && hasRepetition(pliesFromPgn(game.pgn).map((p) => positionKey(p.fenBefore)));
 
 export type ReviewState =
   | { status: 'loading' }
@@ -152,7 +175,7 @@ export function useGameReview(gameId: string): ReviewState {
       if (!pliesFromPgn(game.pgn).length)
         return setState({ status: 'failed', message: 'This game has no moves to review.' });
       const saved = await db.gameReviews.get(gameId);
-      if (saved && saved.depth === REVIEW_DEPTH)
+      if (saved && saved.depth === REVIEW_DEPTH && !outdated(saved, game))
         return setState({ status: 'ready', game, analysis: saved });
       const analysis = await analyzeForReview(
         game,

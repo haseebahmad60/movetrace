@@ -144,6 +144,7 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
     analyzedAt: MILLIS,
     ms: optional(number(0, 86_400_000 * 7)),
     supersededAt: optional(MILLIS),
+    history: optional(oneOf([true])),
   },
   mistakes: {
     id: string(120),
@@ -160,6 +161,7 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
     phase: oneOf(['opening', 'middlegame', 'endgame']),
     clockSeconds: nullable(number(0, 1_000_000)),
     clockBefore: optional(nullable(number(0, 10_000_000))),
+    drawnBy: optional(oneOf(['repetition', 'fifty_moves'])),
     positionKey: string(100),
     structureKey: string(100),
     motifs: listOf(oneOf(MOTIFS), MOTIFS.length),

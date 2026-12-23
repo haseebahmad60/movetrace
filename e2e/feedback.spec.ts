@@ -32,7 +32,8 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
     .getByRole('navigation')
     .getByRole('button', { name: /^Puzzles/ })
     .click();
-  await expect(main.getByTestId('sessions')).toContainText('7 new puzzles');
+  // One of them is a win thrown away by repeating moves (D-274).
+  await expect(main.getByTestId('sessions')).toContainText('8 new puzzles');
 
   const puzzle = main.getByTestId('puzzle');
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
