@@ -24,7 +24,7 @@ The Openings page has three views.
 
 ### The Lichess part
 
-Lichess gives explorer data only to logged-in players. Movetrace has no Lichess password and doesn't want one, so it uses OAuth with PKCE:
+Lichess gives its players' statistics only to logged-in users (master games answered without a login when we checked). Movetrace has no Lichess password and doesn't want one, so it uses OAuth with PKCE:
 
 1. The browser makes a random secret (the verifier) and sends you to Lichess with only its hash.
 2. You allow it on Lichess's own page. Lichess sends you back with a short code.

@@ -137,10 +137,24 @@ describe('explorer requests', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('asks for masters without a login, but never for players', async () => {
+    store.clear();
+    const lichess = await load();
+    await lichess.fetchReference(query(), never);
+    expect(fetchMock.mock.calls[0]![1]!.headers).toEqual({});
+    const players = lichess.fetchReference({ db: 'lichess', play: [] }, never);
+    await expect(players).rejects.toBeInstanceOf(lichess.LichessLoginNeeded);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 401 }));
+    await expect(lichess.fetchReference(query(['e2e4']), never)).rejects.toBeInstanceOf(
+      lichess.LichessLoginNeeded,
+    );
+  });
+
   it('drops an ended login, and disconnecting cancels the token at Lichess', async () => {
     let lichess = await load();
     fetchMock.mockResolvedValueOnce(new Response('', { status: 401 }));
-    await expect(lichess.fetchReference(query(), never)).rejects.toThrow(/ended/);
+    await expect(lichess.fetchReference(query(), never)).rejects.toThrow(/login/);
     expect(store.has(TOKEN)).toBe(false);
 
     vi.resetModules();

@@ -186,7 +186,12 @@ test('opening insights lead into the explorer, with Lichess numbers after a logi
   await main.getByRole('button', { name: 'Back one move' }).click();
   await expect(main.getByTestId('explorer-games').getByRole('listitem')).toHaveCount(8);
 
-  // Lichess: nothing is asked before the login; after it, the same position is back.
+  // Masters need no login.
+  await main.getByRole('button', { name: 'Masters' }).click();
+  await expect(main.getByTestId('compare')).toContainText('So do most masters');
+  expect(asked.splice(0)).toEqual([{ play: 'e2e4,e7e5', auth: undefined }]);
+
+  // Players do: nothing is asked before the login; after it, the same position is back.
   await main.getByRole('button', { name: 'Lichess players' }).click();
   await expect(main.getByTestId('connect-lichess')).toBeVisible();
   expect(asked).toEqual([]);

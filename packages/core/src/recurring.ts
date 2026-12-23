@@ -41,7 +41,7 @@ export interface MotifRecurrence {
   /** Errors with this tactic in the recent and previous windows. */
   recentCount: number;
   previousCount: number;
-  /** Times per 10 games, with the window sizes and the verdict of the honest comparison. */
+  /** Times per RECUR_WINDOW games, with the window sizes and the verdict of the honest comparison. */
   comparison: Comparison;
   direction: Direction;
   /** Puzzle attempts at this tactic before the first recent game was played. */
@@ -115,8 +115,8 @@ export function recurringWeaknesses(
     const recentCount = r.reduce((s, x) => s + x, 0);
     const previousCount = p.reduce((s, x) => s + x, 0);
     if (!recentCount && !previousCount) continue;
-    const per10 = (xs: number[]) => xs.map((x) => x * 10);
-    const comparison = compare(per10(r), per10(p), false, Math.min(window, 10));
+    const scaled = (xs: number[]) => xs.map((x) => x * RECUR_WINDOW);
+    const comparison = compare(scaled(r), scaled(p), false, Math.min(window, 10));
     const rr = recent.length ? recentCount / recent.length : 0;
     const pr = previous.length ? previousCount / previous.length : 0;
     let practicedBefore = 0;

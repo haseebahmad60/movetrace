@@ -229,9 +229,22 @@ Haseeb asked for useful opening insights and an explorer as good as Lichess's. L
 
 - Openings has three views: Insights, Explorer, All openings (D-100).
 - Insights: opening mistakes you repeat, lines that go badly or well, your repertoire.
-- Explorer: play any move, see your games, Lichess players near your level and masters. The last two need a free Lichess login (D-101).
+- Explorer: play any move, see your games, Lichess players near your level and masters. Lichess players need a free Lichess login; masters don't (D-101).
 - No database version, API or backup change.
-- Tests use a fake Lichess. See the pull request for what was checked against the real one.
+- Tests use a fake Lichess. Against the real one, master data and the cross-site headers were checked; a full login was not, because it needs an account.
+
+## Better game review (Dec 22)
+
+Haseeb said the game review needs a lot of work. An earlier pass the same day had found nothing wrong with it, so this one read the comment of every move in the four sample games and compared the page with Lichess, Chess.com and Chessiro.
+
+- Wrong material claims fixed: an even trade was called "3 points worse off". Also fixed on the Mistakes page and in puzzles (D-090).
+- Every move has a real comment (D-091). Before, 311 of 352 were one of three fixed sentences.
+- Story of the game, accuracy per phase, time per move with a chart, clocks beside the names (D-092).
+- Book moves and opening names (D-093).
+- Learn from your mistakes, inside the review (D-094).
+- Both engine lines play on the board, "Next key move", marks on the board, flip board, a move list that follows (D-095).
+- Learn note 38, glossary (+4), interview questions (+3). Tests: core 396, web 141, API 65, e2e 11. No database, API or backup change.
+- Not done: the Mistakes page and puzzles don't know the move before a mistake, so taking back can still read as winning a piece there. Trying your own moves in the review still means opening the analysis board.
 
 ## Next
 
@@ -253,6 +266,17 @@ From docs/improvement-report.md, in order: mark puzzles where nearly any safe mo
 - Buy me a coffee: no page yet. Placeholder in `apps/web/src/links.ts`.
 - Hosting: free `pages.dev` address; Neon dev branch for local API work (D-008).
 - Accounts: Haseeb created Cloudflare and Render and connected them to Claude; Neon was in progress (Dec 15). Another thread is setting up Neon and Render.
+
+## Progress page with insights (Dec 22)
+
+Haseeb said the page doesn't look good, 10 games is too few, and asked for something like Lichess's Chess Insights and Tutor. Branch `claude/project-thread-9w3xk7`.
+
+- Trends compare 20 games with 20, with an early look from 20 games, and 50 or 100 when there are enough (D-110).
+- New Opponents view: you against the opponents you met, from analyses already saved (D-111).
+- New Explore view: 5 measures, 11 splits, 10 ready questions (D-112).
+- The page is split into Trends, Opponents, Explore and Practice. No database change and no new engine work.
+- Learn note 40, glossary (+5), interview questions (+2).
+- Not built: a comparison with all players of your rating (no honest free data for Chess.com games), and filters inside Explore.
 
 ## Open asks for Haseeb
 

@@ -1,8 +1,10 @@
 import { Chess } from 'chess.js';
+import { capturedBy, exchangeText, lineBalance, type Balance } from './balance';
 import type { Color } from './eval';
+import { factsText, moveFacts } from './move-facts';
 import type { Mistake } from './mistakes';
 import { MOTIF_LABEL, type Motif } from './motifs';
-import { lineMotifs, lineOutcome, playUci, toC, type LineOutcome } from './tactics';
+import { lineMotifs, lineOutcome, playUci, toC, VALUE, type LineOutcome } from './tactics';
 
 /*
  * Turns a stored mistake and its engine lines into a short, factual explanation
@@ -106,19 +108,37 @@ function points(n: number): string {
   return `${n} ${n === 1 ? 'point' : 'points'}`;
 }
 
-/** The opponent's best answer to a move, and what it takes. Read from the board only. */
-function describeReply(played: MoveStep, reply: MoveStep): string {
+/**
+ * The opponent's best answer to a move, and what it takes or attacks. Read from the board
+ * only. `fenBefore` is the position before the played move: when that move took a piece
+ * worth as much, the answer is a recapture and not a loss.
+ */
+function describeReply(fenBefore: string, played: MoveStep, reply: MoveStep): string {
   const mine = toC(played.color);
   const square = reply.uci.slice(2, 4) as never;
   const after = new Chess(played.fen);
   const victim = after.get(square);
   if (victim && victim.color === mine) {
+    const took = square === played.uci.slice(2, 4) ? capturedBy(fenBefore, played.uci) : null;
+    if (took && VALUE[took]! >= VALUE[victim.type]!)
+      return `The best answer is ${reply.san}, taking back on ${square}.`;
     const defended = after.attackers(square, mine).length > 0;
     return `The best answer is ${reply.san}, taking your ${PIECE_NAME[victim.type]} on ${reply.uci.slice(2, 4)}${defended ? '' : ', which nothing defended'}.`;
   }
   if (reply.san.endsWith('+') || reply.san.endsWith('#'))
     return `The best answer is the check ${reply.san}.`;
-  return `${reply.color === 'white' ? 'White' : 'Black'}'s best answer is ${reply.san}.`;
+  const facts = moveFacts(played.fen, reply.uci);
+  const side = reply.color === 'white' ? 'White' : 'Black';
+  return `${side}'s best answer is ${reply.san}${facts.length ? `, which ${factsText(facts)}` : ''}.`;
+}
+
+/** "In the engine's line you lose a rook for a bishop (2 points of material)." */
+function lossText(b: Balance): string | null {
+  if (b.net > -1) return null;
+  // A promotion can make the difference without a capture to name.
+  if (!b.lost.length)
+    return `You end up ${points(-b.net)} of material worse off in the engine's line.`;
+  return `In the engine's line you lose ${exchangeText(b.lost, b.won)} (${points(-b.net)} of material).`;
 }
 
 /** A wrong answer to a puzzle, with what the engine found after it. */
@@ -149,17 +169,22 @@ export function explainWrongMove(w: WrongMove): string[] {
   if (after.isStalemate()) return [...out, `${played.san} is stalemate, so the game is a draw.`];
   const refutation = report(played.fen, w.line);
   if (refutation) {
-    out.push(describeReply(played, refutation.steps[0]!));
-    const { mate, swing } = refutation.outcome;
-    if (mate) out.push("The engine's line ends in checkmate.");
-    else if (swing >= 1)
-      out.push(`You end up ${points(swing)} of material worse off in the engine's line.`);
+    out.push(describeReply(w.fen, played, refutation.steps[0]!));
+    const loss = lossText(lineBalance(w.fen, [w.uci, ...w.line], played.color));
+    if (refutation.outcome.mate) out.push("The engine's line ends in checkmate.");
+    else if (loss) out.push(loss);
   }
   const before = Math.round(w.winBefore);
   const now = Math.round(w.winAfter);
   // The game move was judged at a different depth, so its numbers wait for the explanation.
   if (!w.inGame && now < before) out.push(`Your winning chance goes from ${before}% to ${now}%.`);
   return out;
+}
+
+/** The opponent's move just before a position, and the piece it captured, if any. */
+export interface PreviousMove {
+  uci: string;
+  captured: string | null;
 }
 
 export function explainMistake(
@@ -176,6 +201,11 @@ export function explainMistake(
     | 'bestLine'
     | 'refutationLine'
   >,
+  /**
+   * The move before this one, when the caller knows the game. Taking back a piece is then
+   * told as taking back, and not as winning one.
+   */
+  previous: PreviousMove | null = null,
 ): Explanation {
   const mover: Color = m.fenBefore.split(' ')[1] === 'b' ? 'black' : 'white';
   const played = lineSteps(m.fenBefore, [m.playedUci])[0] ?? null;
@@ -187,8 +217,18 @@ export function explainMistake(
   );
   const sentences: string[] = [];
   const patterns: string[] = [];
+  const justLost = previous?.captured ?? null;
   const wb = Math.round(m.winBefore);
   const wa = Math.round(m.winAfter);
+  const bestBalance = bestLine
+    ? lineBalance(
+        m.fenBefore,
+        bestLine.steps.map((x) => x.uci),
+        mover,
+        justLost,
+      )
+    : null;
+  const bestGain = !!bestBalance && bestBalance.net >= 1 && bestBalance.won.length > 0;
 
   sentences.push(
     m.kind === 'missed_win'
@@ -198,20 +238,20 @@ export function explainMistake(
 
   // What the opponent does about it.
   if (played && refutation) {
-    sentences.push(describeReply(played, refutation.steps[0]!));
-    const o = refutation.outcome;
+    sentences.push(describeReply(m.fenBefore, played, refutation.steps[0]!));
     const n = refutation.steps.length;
-    if (o.mate)
+    const line = [m.playedUci, ...refutation.steps.map((x) => x.uci)];
+    const loss = lossText(lineBalance(m.fenBefore, line, mover, justLost));
+    if (refutation.outcome.mate)
       sentences.push(
         `The engine's line ends in checkmate after ${Math.ceil(n / 2)} ${n <= 2 ? 'move' : 'moves'}.`,
       );
-    else if (o.swing >= 1)
-      sentences.push(
-        `After your ${played.san}, you end up ${points(o.swing)} of material worse off in the engine's line (${n} half-moves).`,
-      );
+    else if (loss) sentences.push(loss);
     else
       sentences.push(
-        `After your ${played.san}, the engine's line wins no material. The damage is positional (piece activity, king safety or pawns), which the numbers show but this summary can't name.`,
+        bestGain
+          ? `${played.san} loses no material, but a chance to win some is gone.`
+          : `${played.san} loses no material in the engine's line. It gives up a better position.`,
       );
     // Motifs found on the reply (hanging piece, fork) and on the whole line.
     const shown = [
@@ -229,14 +269,18 @@ export function explainMistake(
   // What was better.
   if (best) {
     // Named as "instead", so its line is never read as the line after the played move.
-    const parts = [`Instead, ${best.san} was better.`];
+    const facts = moveFacts(m.fenBefore, m.bestUci, {
+      previousUci: previous?.uci,
+      previousCaptured: justLost,
+    });
+    const parts = [
+      `Instead, ${best.san} was better${facts.length ? `: it ${factsText(facts)}` : ''}.`,
+    ];
     if (bestLine) {
-      const o = bestLine.outcome;
-      const capture = new Chess(m.fenBefore).get(m.bestUci.slice(2, 4) as never);
-      if (o.mate) parts.push('It leads to a forced checkmate.');
-      else if (o.swing >= 2) parts.push(`Its own line wins ${points(o.swing)} of material.`);
-      else if (capture && capture.color !== toC(mover))
-        parts.push(`It takes the ${PIECE_NAME[capture.type]} on ${m.bestUci.slice(2, 4)}.`);
+      if (bestLine.outcome.mate && bestLine.steps.length > 1)
+        parts.push('It leads to a forced checkmate.');
+      else if (bestGain)
+        parts.push(`Its own line wins ${exchangeText(bestBalance.won, bestBalance.lost)}.`);
       for (const motif of bestLine.motifs)
         if (!refutation?.motifs.includes(motif))
           patterns.push(

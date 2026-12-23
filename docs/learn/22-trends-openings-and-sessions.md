@@ -4,7 +4,7 @@ Phase 3 of the Dec 2026 brief. Decisions D-042, D-043 and D-044.
 
 ## What it does
 
-- **Are you improving?** (Progress page, and one line on the Overview): your last 10 games against the 10 before, per time control, with sample sizes and an honest verdict. Two small charts show accuracy and blunders per game over time.
+- **Are you improving?** (Progress page, and one line on the Overview): your last 20 games against the 20 before (it was 10 until D-110), per time control, with sample sizes and an honest verdict. Two small charts show accuracy and blunders per game over time.
 - **Openings page**: what you play, how you score, your accuracy and errors, and the tactics you miss in each opening. One click takes you to those mistakes, puzzles, or deja vu positions.
 - **Deja vu details**: "You have reached this pawn structure in 14 games and made mistakes in 6 of them." For exact positions it also spots the same wrong move played again, and has a "Practice this position" button.
 - **Training sessions** on the Puzzles page: six short sessions with one purpose each, and a summary at the end with a suggestion for what to do next.
@@ -14,9 +14,9 @@ Phase 3 of the Dec 2026 brief. Decisions D-042, D-043 and D-044.
 1. **One row per game.** `loadGameStats` in `apps/web/src/stats.ts` turns every game into a `GameStat`: time control, color, result, accuracy and engine depth (if analyzed), blunders, errors, the tactics of its mistakes, and the opening family.
 2. **Trends.** `improvementReport(stats, timeClass)` in `packages/core/src/trends.ts`:
    - keeps analyzed games of that time control, then only those at the most common depth (`mainDepth`),
-   - sorts newest first and takes the last 10 and the 10 before,
+   - sorts newest first and takes the last 20 and the 20 before (`windowFor` picks the size),
    - calls `compare` for each number. `compare` returns both means, both sample sizes and a verdict. It says "better" or "worse" only if the difference is more than twice its standard error.
-   - builds `series`: blocks of 10 games, oldest first, for the charts.
+   - builds `series`: every game with its moving average, oldest first, for the charts.
 3. **Charts.** `LineChart` in `apps/web/src/components/Improvement.tsx` draws an SVG path by hand. A hidden table has the same numbers for screen readers.
 4. **Openings.** `openingReport(stats, { color, timeClass })` groups by `color|opening` and counts results, averages over analyzed games only, and tallies tactics.
 5. **Deja vu details.** `patternMistakes(key, refs)` in `packages/core/src/deja-vu.ts` counts the mistakes and the different games with a mistake at one pattern, and finds a move played as a mistake in 2+ games. `patternDetails` in `apps/web/src/dejavu.ts` feeds it the filtered games.

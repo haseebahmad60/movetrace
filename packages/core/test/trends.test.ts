@@ -5,6 +5,7 @@ import {
   improvementReport,
   mainDepth,
   timeClassesByGames,
+  windowFor,
   type Comparison,
   type GameStat,
 } from '../src/trends';
@@ -53,24 +54,54 @@ describe('compare', () => {
 });
 
 describe('improvementReport', () => {
-  it('compares the last 10 games with the 10 before, one time control at a time', () => {
-    const older = Array.from({ length: 10 }, (_, i) =>
-      game({ accuracy: 70 + (i % 3), blunders: 2, motifs: ['fork', 'fork'] }),
+  it('compares the last 20 games with the 20 before, one time control at a time', () => {
+    const older = Array.from({ length: 20 }, (_, i) =>
+      game({ accuracy: 70 + (i % 3), blunders: 2 }),
     );
-    const newer = Array.from({ length: 10 }, (_, i) =>
+    const newer = Array.from({ length: 20 }, (_, i) =>
       game({ accuracy: 82 + (i % 3), blunders: i % 5 === 0 ? 1 : 0 }),
     );
     const blitz = Array.from({ length: 5 }, () => game({ timeClass: 'blitz', accuracy: 40 }));
     const r = improvementReport([...older, ...newer, ...blitz], 'rapid');
-    expect(r.games).toBe(20);
-    expect(r.accuracy.verdict).toBe('better');
+    expect(r).toMatchObject({ games: 40, window: 20 });
+    expect(r.accuracy).toMatchObject({ verdict: 'better', recentN: 20, previousN: 20 });
     expect(r.blundersPerGame.verdict).toBe('better');
     expect(r.blundersPerGame).toMatchObject({ recent: 0.2, previous: 2 });
-    const fork = r.motifs.find((m) => m.motif === 'fork')!;
-    expect(fork).toMatchObject({ recentPer10: 0, previousPer10: 20 });
-    expect(fork.comparison.verdict).toBe('better');
-    expect(r.series).toHaveLength(2);
-    expect(r.series[0]!.accuracy).toBeLessThan(r.series[1]!.accuracy);
+  });
+
+  it('uses two halves with fewer than 40 games, and compares nothing below 20', () => {
+    const list = (n: number) => Array.from({ length: n }, () => game({}));
+    const half = improvementReport(list(27), 'rapid');
+    expect(half.window).toBe(13);
+    expect(half.accuracy).toMatchObject({ recentN: 13, previousN: 13 });
+    const few = improvementReport(list(19), 'rapid');
+    expect(few.window).toBe(0);
+    // The averages still use every game there is.
+    expect(few.accuracy).toMatchObject({ recent: 80, recentN: 19, previous: null });
+    expect(few.accuracy.verdict).toBe('not enough games');
+  });
+
+  it('takes a longer window only when both sides can fill it', () => {
+    expect([windowFor(200, 50), windowFor(80, 50), windowFor(40), windowFor(19)]).toEqual([
+      50, 40, 20, 0,
+    ]);
+  });
+
+  it('gives every game and a moving average for the chart', () => {
+    const list = Array.from({ length: 8 }, (_, i) => game({ accuracy: 70 + i, blunders: i % 2 }));
+    const r = improvementReport([...list].reverse(), 'rapid');
+    expect(r.rolling).toBe(5);
+    expect(r.series.map((p) => p.accuracy)).toEqual([70, 71, 72, 73, 74, 75, 76, 77]);
+    expect(r.series.map((p) => p.averageAccuracy)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      72,
+      73,
+      74,
+      75,
+    ]);
   });
 
   it('leaves out games analyzed at another depth', () => {

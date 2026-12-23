@@ -373,3 +373,21 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **PKCE**: An addition to OAuth for apps without a server. The app sends the hash of a secret first and the secret itself later, so a stolen code can't be used (D-101).
 
 **Bearer token**: A string sent in the `Authorization` header. Whoever holds it is treated as logged in, so it must stay private.
+
+**Book move**: An opening move that leads to a known, named position. No engine judgment is needed for it.
+
+**Material balance**: What each side has won and lost in pieces. A knight for a bishop is even, a rook for a bishop is 2 points.
+
+**Recapture**: Taking back on the square where your piece was just taken.
+
+**Key move**: In the review, a move worth stopping at: an error, a great move, or the end of the known opening.
+
+**Moving average**: The average of the last N games, worked out again after every game. It smooths out single good and bad games.
+
+**Standard error**: How much an average would jump around by chance if you played the same number of games again. A difference much bigger than it is probably real.
+
+**Clustered data**: Data where some points belong together, like all moves of one game. They are not independent, so the spread is measured between games.
+
+**Peer comparison**: Comparing a player with others of about the same level. Here the others are the opponents in the same games (D-111).
+
+**Conversion**: Winning a game after reaching a winning position.

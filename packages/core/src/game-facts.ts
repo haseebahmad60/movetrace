@@ -1,0 +1,217 @@
+import { moveAccuracy } from './accuracy';
+import { classifyMove, moverOf } from './classify';
+import { reachedWinning } from './conversion';
+import { toCentipawns, winPercent, type Color, type Eval } from './eval';
+import { readClocks, type Game, type GameResult, type TimeClass } from './game';
+import type { PositionAnalysis } from './mistakes';
+import { moveTimes, parseTimeControl } from './move-times';
+import { pgnSans } from './opening';
+import { gamePhase, type Phase } from './phase';
+
+/*
+ * One analyzed game, reduced to facts about each move of BOTH players (decision D-111).
+ *
+ * The engine already scored every position of the game, so the opponent's moves can be
+ * judged exactly like the player's. That gives the "you against your opponents"
+ * comparison real data without asking any server for other people's games.
+ */
+
+export type Piece = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king';
+export const PIECES: readonly Piece[] = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
+
+export interface MoveFact {
+  /** True for the player's move, false for the opponent's. */
+  mine: boolean;
+  phase: Phase;
+  piece: Piece;
+  /** 0 to 100, by Lichess's per-move formula (accuracy.ts). */
+  accuracy: number;
+  /** A blunder, mistake or missed win by the same rule as the Mistakes page. */
+  error: boolean;
+  /**
+   * Set when the move before was the other side's error: did this move keep what the
+   * error gave away? Null when there was nothing to punish.
+   */
+  tookChance: boolean | null;
+  /** Seconds left on the mover's clock after the move, null when unknown. */
+  clock: number | null;
+  /** That clock as a share (0 to 100) of the starting time. */
+  clockShare: number | null;
+  /** Seconds spent on the move, null when unknown. */
+  spent: number | null;
+}
+
+export type Ending = 'checkmate' | 'resignation' | 'time' | 'abandoned' | 'draw';
+export type Castling = 'kingside' | 'queenside' | 'none';
+
+export interface GameFacts {
+  id: string;
+  playedAt: number;
+  timeClass: TimeClass;
+  depth: number;
+  color: Color;
+  result: GameResult;
+  playerRating: number | null;
+  opponentRating: number | null;
+  ending: Ending | null;
+  castling: Castling;
+  /** Did each side have a winning position (80% win chance) at any point? */
+  iWasWinning: boolean;
+  theyWereWinning: boolean;
+  moves: MoveFact[];
+}
+
+/** A reply that gives back less than this much win chance still counts as taking a chance. */
+export const CHANCE_KEPT_DROP = 10;
+
+const SAN = /^([KQRBN])?([a-h])?([1-8])?x?([a-h][1-8])(?:=([QRBN]))?[+#]?/;
+const PIECE_OF: Record<string, Piece> = {
+  P: 'pawn',
+  N: 'knight',
+  B: 'bishop',
+  R: 'rook',
+  Q: 'queen',
+  K: 'king',
+};
+
+export function pieceOfSan(san: string): Piece {
+  if (san.startsWith('O-O')) return 'king';
+  return PIECE_OF[SAN.exec(san)?.[1] ?? 'P']!;
+}
+
+/** The letter on one square of a FEN or position key ("N", "p"), or null when empty. */
+function pieceAt(fen: string, square: string): string | null {
+  const row = fen.split(' ')[0]!.split('/')[8 - Number(square[1])] ?? '';
+  let file = square.charCodeAt(0) - 97;
+  for (const ch of row) {
+    const empty = Number(ch);
+    if (empty) {
+      if (file < empty) return null;
+      file -= empty;
+    } else if (file === 0) return ch;
+    else file--;
+  }
+  return null;
+}
+
+/**
+ * Is `san` the same move as the engine's `uci` in this position? No replay is needed:
+ * SAN names the piece and the target, and adds the from-square's file or rank whenever
+ * two pieces could go there. So if those parts agree with a legal move, it is that move.
+ */
+export function isSameMove(san: string, uci: string, fen: string): boolean {
+  const from = uci.slice(0, 2);
+  const to = uci.slice(2, 4);
+  const mover = pieceAt(fen, from)?.toUpperCase();
+  if (san.startsWith('O-O')) {
+    const target = san.startsWith('O-O-O') ? 'c' : 'g';
+    return mover === 'K' && from[0] === 'e' && to === `${target}${from[1]}`;
+  }
+  const m = SAN.exec(san);
+  if (!m) return false;
+  const [, piece = 'P', file, rank, target, promotion] = m;
+  if (piece !== mover || target !== to) return false;
+  if (file && file !== from[0]) return false;
+  if (rank && rank !== from[1]) return false;
+  // A pawn that doesn't capture stays on its file; SAN leaves the file out.
+  if (piece === 'P' && !file && from[0] !== to[0]) return false;
+  return (promotion?.toLowerCase() ?? '') === (uci[4] ?? '');
+}
+
+/** How the game ended, from Chess.com's Termination tag ("X won on time"). */
+export function gameEnding(pgn: string, result: GameResult): Ending | null {
+  if (result === 'draw') return 'draw';
+  const text = /\[Termination "([^"]*)"\]/.exec(pgn)?.[1];
+  // The tag starts with a username, so only the words after "won" count.
+  const how = / won (.*)$/.exec(text ?? '')?.[1];
+  if (!how) return null;
+  if (how.includes('checkmate')) return 'checkmate';
+  if (how.includes('resignation')) return 'resignation';
+  if (how.includes('abandoned')) return 'abandoned';
+  if (how.includes('time')) return 'time';
+  return null;
+}
+
+function whiteWin(e: Eval, ply: number): number {
+  // Mate 0: the side to move is checkmated. White moves on even plies.
+  if (e.mate === 0) return ply % 2 === 0 ? 0 : 100;
+  return winPercent(toCentipawns(e));
+}
+
+/**
+ * Reads the facts of one game. `keys` are the position keys before every ply (saved by
+ * the analysis). Returns null when the moves, the positions and the keys don't line up,
+ * because then a number could be put on the wrong move.
+ */
+export function gameFacts(
+  game: Game,
+  analysis: { depth: number; positions: PositionAnalysis[] },
+  keys: readonly string[],
+): GameFacts | null {
+  const { positions } = analysis;
+  const sans = pgnSans(game.pgn);
+  if (!sans.length || positions.length !== sans.length + 1 || keys.length !== sans.length)
+    return null;
+
+  const read = readClocks(game.pgn);
+  const clocks = !read.problem && read.byPly.length === sans.length ? read.byPly : [];
+  const base = parseTimeControl(game.timeControl)?.base ?? 0;
+  const times = moveTimes(
+    sans.map((_, ply) => ({ clockSeconds: clocks[ply] ?? null })),
+    game.timeControl,
+  );
+  const wins = positions.map((p, ply) => whiteWin(p.eval, ply));
+
+  const moves: MoveFact[] = [];
+  let previousWasError = false;
+  sans.forEach((san, ply) => {
+    const mover = moverOf(ply);
+    const before = mover === 'white' ? wins[ply]! : 100 - wins[ply]!;
+    const after = mover === 'white' ? wins[ply + 1]! : 100 - wins[ply + 1]!;
+    const best = positions[ply]!.bestUci;
+    const error =
+      best !== null &&
+      classifyMove({
+        ply,
+        evalBefore: positions[ply]!.eval,
+        evalAfter: positions[ply + 1]!.eval,
+        playedUci: isSameMove(san, best, keys[ply]!) ? best : 'other',
+        bestUci: best,
+      }) !== null;
+    // Without a time control in seconds (daily games) the clock says nothing useful.
+    const clock = base > 0 ? times[ply]!.left : null;
+    moves.push({
+      mine: mover === game.color,
+      phase: gamePhase(keys[ply]!, ply),
+      piece: pieceOfSan(san),
+      accuracy: moveAccuracy(before, after),
+      error,
+      tookChance: previousWasError ? before - after < CHANCE_KEPT_DROP : null,
+      clock,
+      clockShare: clock === null ? null : Math.min(100, (clock / base) * 100),
+      spent: times[ply]!.spent,
+    });
+    previousWasError = error;
+  });
+
+  const mySans = sans.filter((_, ply) => moverOf(ply) === game.color);
+  return {
+    id: game.id,
+    playedAt: game.playedAt,
+    timeClass: game.timeClass,
+    depth: analysis.depth,
+    color: game.color,
+    result: game.result,
+    playerRating: game.playerRating,
+    opponentRating: game.opponentRating,
+    ending: gameEnding(game.pgn, game.result),
+    castling: mySans.some((s) => s.startsWith('O-O-O'))
+      ? 'queenside'
+      : mySans.some((s) => s.startsWith('O-O'))
+        ? 'kingside'
+        : 'none',
+    iWasWinning: reachedWinning(positions, game.color),
+    theyWereWinning: reachedWinning(positions, game.color === 'white' ? 'black' : 'white'),
+    moves,
+  };
+}

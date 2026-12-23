@@ -1,9 +1,12 @@
 import { Chess } from 'chess.js';
-import { gameAccuracy } from './accuracy';
+import { gameAccuracy, phaseAccuracy } from './accuracy';
+import { capturedBy } from './balance';
 import { classifyMove, DECIDED_CP, moverOf } from './classify';
 import { forColor, toCentipawns, winPercent, type Color, type Eval } from './eval';
 import type { GamePly } from './game';
 import type { PositionAnalysis } from './mistakes';
+import { gamePhase, type Phase } from './phase';
+import { positionKey } from './position-key';
 
 /*
  * Game review (decision D-051): every move of a game, for both players, given a label,
@@ -17,6 +20,7 @@ export type MoveLabel =
   | 'best'
   | 'excellent'
   | 'good'
+  | 'book'
   | 'forced'
   | 'inaccuracy'
   | 'mistake'
@@ -30,6 +34,7 @@ export const MOVE_LABELS: MoveLabel[] = [
   'best',
   'excellent',
   'good',
+  'book',
   'forced',
   'inaccuracy',
   'mistake',
@@ -43,6 +48,7 @@ export const MOVE_LABEL_TEXT: Record<MoveLabel, string> = {
   best: 'Best',
   excellent: 'Excellent',
   good: 'Good',
+  book: 'Book',
   forced: 'Only legal move',
   inaccuracy: 'Inaccuracy',
   mistake: 'Mistake',
@@ -79,10 +85,17 @@ export interface ReviewedMove {
   /** The engine's line after the move that was played: how it can be punished. */
   replyLine: string[];
   evalAfter: Eval;
+  phase: Phase;
+  /** The piece this move captured ("n"), or null. */
+  captured: string | null;
+  /** The engine's second choice before the move and the win chance it kept, if known. */
+  second: { uci: string; win: number } | null;
 }
 
 export interface PlayerSummary {
   accuracy: number | null;
+  /** Null for a phase the player hardly played (D-092). */
+  phases: Record<Phase, number | null>;
   counts: Record<MoveLabel, number>;
 }
 
@@ -94,6 +107,8 @@ export interface GameReview {
   black: PlayerSummary;
   /** Plies worth jumping to: the biggest errors and swings, in game order. */
   keyMoments: number[];
+  /** The last position of the game with a known opening name, and the move that reached it. */
+  opening: { name: string; ply: number } | null;
 }
 
 /** White's win chance for one analyzed position. `whiteToMove` settles "mate 0". */
@@ -210,6 +225,7 @@ const SEVERITY: Record<MoveLabel, number> = {
   best: 0,
   excellent: 0,
   good: 0,
+  book: 0,
   forced: 0,
   inaccuracy: 1,
   mistake: 2,
@@ -221,12 +237,31 @@ const SEVERITY: Record<MoveLabel, number> = {
  * Reviews a whole game. `positions[i]` is the analysis before ply i, so there is one more
  * position than plies.
  */
-export function reviewGame(plies: GamePly[], positions: ReviewPosition[]): GameReview {
+export function reviewGame(
+  plies: GamePly[],
+  positions: ReviewPosition[],
+  /** Opening names by positionKey (D-093). Without it no move is a book move. */
+  openingName: (key: string) => string | undefined = () => undefined,
+): GameReview {
   if (positions.length !== plies.length + 1) {
     throw new Error(`Need ${plies.length + 1} analyzed positions, got ${positions.length}`);
   }
-  const white = { accuracy: gameAccuracy(positions, 'white'), counts: emptyCounts() };
-  const black = { accuracy: gameAccuracy(positions, 'black'), counts: emptyCounts() };
+  const phaseOf = (ply: number) => gamePhase(plies[ply]!.fenBefore, ply);
+  const summary = (c: Color): PlayerSummary => ({
+    accuracy: gameAccuracy(positions, c),
+    phases: phaseAccuracy(positions, c, phaseOf),
+    counts: emptyCounts(),
+  });
+  const white = summary('white');
+  const black = summary('black');
+
+  // Every move up to the last named position is a book move, also when a transposition
+  // passed through positions without a name.
+  let opening: GameReview['opening'] = null;
+  for (const p of plies) {
+    const name = openingName(positionKey(p.fenAfter));
+    if (name) opening = { name, ply: p.ply };
+  }
 
   const moves: ReviewedMove[] = plies.map((p) => {
     const before = positions[p.ply]!;
@@ -236,7 +271,9 @@ export function reviewGame(plies: GamePly[], positions: ReviewPosition[]): GameR
     const wAfter = whiteWin(after.eval, color !== 'white');
     const winBefore = color === 'white' ? wBefore : 100 - wBefore;
     const winAfter = color === 'white' ? wAfter : 100 - wAfter;
-    const label = labelMove(p, before, after, plies[p.ply - 1]);
+    let label = labelMove(p, before, after, plies[p.ply - 1]);
+    // An error in a named line (a dubious gambit) is still an error, as on the Mistakes page.
+    if (opening && p.ply <= opening.ply && !ERROR_LABELS.includes(label)) label = 'book';
     (color === 'white' ? white : black).counts[label]++;
     const fullMove = Math.floor(p.ply / 2) + 1;
     return {
@@ -256,6 +293,14 @@ export function reviewGame(plies: GamePly[], positions: ReviewPosition[]): GameR
       bestLine: before.pv ?? (before.bestUci ? [before.bestUci] : []),
       replyLine: after.pv ?? (after.bestUci ? [after.bestUci] : []),
       evalAfter: after.eval,
+      phase: phaseOf(p.ply),
+      captured: p.san.includes('x') ? capturedBy(p.fenBefore, p.uci) : null,
+      second: before.second
+        ? {
+            uci: before.second.uci,
+            win: round1(winPercent(cpFor(before.second.eval, color, true))),
+          }
+        : null,
     };
   });
 
@@ -273,6 +318,7 @@ export function reviewGame(plies: GamePly[], positions: ReviewPosition[]): GameR
     white,
     black,
     keyMoments,
+    opening,
   };
 }
 

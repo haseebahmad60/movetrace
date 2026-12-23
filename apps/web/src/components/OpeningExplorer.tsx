@@ -25,6 +25,7 @@ import {
   cachedReference,
   disconnectLichess,
   fetchReference,
+  LichessLoginNeeded,
   startLichessLogin,
   useLichessConnected,
   useLichessLoginError,
@@ -36,8 +37,8 @@ import { ScoreBar } from './ScoreBar';
 
 const SOURCES = [
   { id: 'mine', label: 'Your games' },
-  { id: 'lichess', label: 'Lichess players' },
   { id: 'masters', label: 'Masters' },
+  { id: 'lichess', label: 'Lichess players' },
 ] as const;
 type Source = (typeof SOURCES)[number]['id'];
 
@@ -70,8 +71,8 @@ const START_FEN = new Chess().fen();
 
 /**
  * The opening explorer (decisions D-100 and D-101). A board you can play any move on, with
- * three answers to "what is played here?": the player's own games, players on Lichess near
- * their level, and masters. The last two need a free Lichess login.
+ * three answers to "what is played here?": the player's own games, masters, and players on
+ * Lichess near their level. The last one needs a free Lichess login.
  */
 export function OpeningExplorer({
   games,
@@ -354,7 +355,8 @@ function GamesHere({ visits }: { visits: Visit[] }) {
 interface ReferenceState {
   data: ReferencePosition | null;
   error: string | null;
-  loading: boolean;
+  /** Lichess won't answer this one without a login. */
+  loginNeeded: boolean;
   retry: () => void;
 }
 
@@ -365,23 +367,27 @@ function useReference(query: ExplorerQuery | null): ReferenceState {
   const [answer, setAnswer] = useState<{
     query: ExplorerQuery;
     data: ReferencePosition | null;
-    error: string | null;
+    error: Error | null;
   } | null>(null);
   const retry = useCallback(() => {
     setAnswer(null);
     setTries((n) => n + 1);
   }, []);
-  const known = query && connected ? cachedReference(query) : null;
+  const known = query ? cachedReference(query) : null;
 
   useEffect(() => {
-    if (!query || !connected || cachedReference(query)) return;
+    if (!query || cachedReference(query)) return;
     const stop = new AbortController();
     const timer = setTimeout(() => {
       fetchReference(query, stop.signal).then(
         (data) => !stop.signal.aborted && setAnswer({ query, data, error: null }),
         (err: unknown) =>
           !stop.signal.aborted &&
-          setAnswer({ query, data: null, error: err instanceof Error ? err.message : String(err) }),
+          setAnswer({
+            query,
+            data: null,
+            error: err instanceof Error ? err : new Error(String(err)),
+          }),
       );
     }, ASK_DELAY_MS);
     return () => {
@@ -393,9 +399,13 @@ function useReference(query: ExplorerQuery | null): ReferenceState {
   const current = answer && answer.query === query ? answer : null;
   const data = known ?? current?.data ?? null;
   const error = data ? null : (current?.error ?? null);
-  return { data, error, loading: Boolean(query && connected && !data && !error), retry };
+  return {
+    data,
+    error: error?.message ?? null,
+    loginNeeded: error instanceof LichessLoginNeeded || (query?.db === 'lichess' && !connected),
+    retry,
+  };
 }
-
 function Reference({
   source,
   state,
@@ -416,7 +426,7 @@ function Reference({
   onPlay: (san: string) => void;
 }) {
   const connected = useLichessConnected();
-  if (!connected) return <ConnectLichess />;
+  if (state.loginNeeded) return <ConnectLichess />;
   const { data, error } = state;
   const mineBySan = new Map(mine.map((m) => [m.san, m]));
   return (
@@ -522,9 +532,11 @@ function Reference({
           Lichess opening explorer
         </a>
         .{' '}
-        <button type="button" className="row-button" onClick={() => void disconnectLichess()}>
-          Disconnect Lichess
-        </button>
+        {connected && (
+          <button type="button" className="row-button" onClick={() => void disconnectLichess()}>
+            Disconnect Lichess
+          </button>
+        )}
       </p>
     </div>
   );
@@ -573,7 +585,7 @@ function ConnectLichess() {
     <div className="card" data-testid="connect-lichess">
       <h3>Connect a free Lichess account</h3>
       <p>
-        See what other players and masters choose in this position. Lichess gives this data only to
+        See what players near your level choose in this position. Lichess gives this data only to
         logged-in players, so it needs your Lichess account.
       </p>
       <p className="muted small">

@@ -1,5 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { describeChange, filterToParams, RECUR_WINDOW, type ChangeText } from '@movetrace/core';
+import {
+  describeChange,
+  filterToParams,
+  RECUR_WINDOW,
+  type ChangeText,
+  type RepeatedSpot,
+} from '@movetrace/core';
 import { hrefFor } from '../nav';
 import { loadRecurring } from '../reports';
 
@@ -8,6 +14,30 @@ const TONE_CLASS: Record<ChangeText['tone'], string> = {
   bad: 'result-loss',
   neutral: '',
 };
+
+const SPOTS_SHOWN = 3;
+
+function SpotList({ spots }: { spots: RepeatedSpot[] }) {
+  return (
+    <ul>
+      {spots.map((s) => (
+        <li key={`${s.kind}:${s.key}`}>
+          A {s.kind === 'position' ? 'position' : 'pawn structure'} you went wrong in {s.earlier}{' '}
+          {s.earlier === 1 ? 'time' : 'times'} before gave{' '}
+          {s.recent === 1 ? 'another error' : `${s.recent} more errors`} in your recent games
+          {s.practicedBefore > 0 && ` (practiced ${s.practicedBefore} times before)`}.{' '}
+          <a
+            href={hrefFor('mistakes', {
+              game: s.example.slice(0, s.example.lastIndexOf(':')),
+            })}
+          >
+            See the recent game
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * "Are old weaknesses coming back?" (decision D-067). Compares your latest analyzed
@@ -21,23 +51,24 @@ export function Recurring() {
   // Nothing before the recent window: there is nothing to compare with yet.
   if (!r.previousGames)
     return (
-      <>
+      <div className="card">
         <h2>Are old weaknesses coming back?</h2>
         <p className="muted small">
           This compares your last {RECUR_WINDOW} analyzed games with the {RECUR_WINDOW} before them.
           You have {r.recentGames}, so there is nothing earlier to compare with yet.
         </p>
-      </>
+      </div>
     );
 
   return (
-    <>
+    <div className="card">
       <h2>Are old weaknesses coming back?</h2>
       <p className="muted small">
         Your last {r.recentGames} analyzed games{since && ` (since ${since})`} against the{' '}
-        {r.previousGames} before them, per 10 games. Practice counts are puzzle attempts made before
-        these games. Many things change between two sets of games, so a change here is not proof
-        that practice worked or failed.
+        {r.previousGames} before them, over all time controls. The numbers are times per{' '}
+        {RECUR_WINDOW} games. Practice counts are puzzle attempts made before these games. Many
+        things change between two sets of games, so a change here is not proof that practice worked
+        or failed.
       </p>
       {r.motifs.length > 0 && (
         <div className="table-scroll">
@@ -61,11 +92,15 @@ export function Recurring() {
                     </th>
                     <td>
                       {m.comparison.recent ?? 'n/a'}{' '}
-                      <span className="muted small">({m.recentCount} in total)</span>
+                      {r.recentGames < RECUR_WINDOW && (
+                        <span className="muted small">({m.recentCount} in total)</span>
+                      )}
                     </td>
                     <td>
                       {m.comparison.previous ?? 'n/a'}{' '}
-                      <span className="muted small">({m.previousCount} in total)</span>
+                      {r.previousGames < RECUR_WINDOW && (
+                        <span className="muted small">({m.previousCount} in total)</span>
+                      )}
                     </td>
                     <td>
                       {t.change && <strong className={TONE_CLASS[t.tone]}>{t.change}.</strong>}{' '}
@@ -92,25 +127,15 @@ export function Recurring() {
       {r.spots.length > 0 && (
         <>
           <h3>Same spot, same trouble</h3>
-          <ul>
-            {r.spots.map((s) => (
-              <li key={`${s.kind}:${s.key}`}>
-                A {s.kind === 'position' ? 'position' : 'pawn structure'} you went wrong in{' '}
-                {s.earlier} {s.earlier === 1 ? 'time' : 'times'} before gave{' '}
-                {s.recent === 1 ? 'another error' : `${s.recent} more errors`} in your recent games
-                {s.practicedBefore > 0 && ` (practiced ${s.practicedBefore} times before)`}.{' '}
-                <a
-                  href={hrefFor('mistakes', {
-                    game: s.example.slice(0, s.example.lastIndexOf(':')),
-                  })}
-                >
-                  See the recent game
-                </a>
-              </li>
-            ))}
-          </ul>
+          <SpotList spots={r.spots.slice(0, SPOTS_SHOWN)} />
+          {r.spots.length > SPOTS_SHOWN && (
+            <details>
+              <summary>{r.spots.length - SPOTS_SHOWN} more</summary>
+              <SpotList spots={r.spots.slice(SPOTS_SHOWN)} />
+            </details>
+          )}
         </>
       )}
-    </>
+    </div>
   );
 }

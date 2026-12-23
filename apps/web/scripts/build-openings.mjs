@@ -1,31 +1,31 @@
-/*
- * Builds src/data/opening-names.json: the name of every known opening position (decision D-101).
- *
- * Source: github.com/lichess-org/chess-openings (public domain, CC0). Download its a.tsv to
- * e.tsv into one folder, then run: node scripts/build-openings.mjs <folder>
- *
- * Each line of moves is replayed once here, so the browser only looks positions up.
- */
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+// Builds src/data/opening-names.json: the name of every known opening position.
+//
+// Source: https://github.com/lichess-org/chess-openings (CC0, public domain), five TSV
+// files of "eco, name, pgn". Each line is replayed and its last position becomes a key in
+// the same form as core's positionKey: board, side to move, castling rights and en passant
+// square, without move counters. Run again only to pick up new names:
+//
+//   pnpm --filter @movetrace/web exec node scripts/build-openings.mjs
+import { writeFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
+import { positionKey } from '../../../packages/core/src/position-key.ts';
 
-const folder = process.argv[2];
-if (!folder) throw new Error('Usage: node scripts/build-openings.mjs <folder with a.tsv to e.tsv>');
-
-const positions = {};
+const BASE = 'https://raw.githubusercontent.com/lichess-org/chess-openings/master';
+const names = {};
 for (const file of ['a', 'b', 'c', 'd', 'e']) {
-  const [, ...lines] = readFileSync(join(folder, `${file}.tsv`), 'utf8')
-    .trim()
-    .split('\n');
-  for (const line of lines) {
-    const [eco, name, pgn] = line.split('\t');
+  const res = await fetch(`${BASE}/${file}.tsv`);
+  if (!res.ok) throw new Error(`${file}.tsv: HTTP ${res.status}`);
+  const rows = (await res.text()).trim().split('\n').slice(1);
+  for (const row of rows) {
+    const [eco, name, pgn] = row.split('\t');
     const chess = new Chess();
-    chess.loadPgn(pgn.trim());
-    // The same key as positionKey() in packages/core: a FEN without its move counters.
-    positions[chess.fen().split(' ').slice(0, 4).join(' ')] = `${eco} ${name.trim()}`;
+    chess.loadPgn(pgn);
+    // The first (shortest) line that reaches a position names it.
+    names[positionKey(chess.fen())] ??= `${eco} ${name}`;
   }
 }
-const out = new URL('../src/data/opening-names.json', import.meta.url);
-writeFileSync(out, `${JSON.stringify(positions)}\n`);
-console.log(`${Object.keys(positions).length} named positions`);
+writeFileSync(
+  new URL('../src/data/opening-names.json', import.meta.url),
+  JSON.stringify(names, null, 0) + '\n',
+);
+console.log(`${Object.keys(names).length} positions`);

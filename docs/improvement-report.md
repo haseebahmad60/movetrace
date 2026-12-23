@@ -10,7 +10,7 @@ An analysis of Movetrace as it is on the branch `claude/live-test-fixes`, a stud
 4. **The original mistake can be marked correct.** Games are analyzed at depth 14 and answers are checked at depth 12. In a test on 88 real mistakes, 3 of the game moves passed as correct answers.
 5. **"Most of your errors happen in the middlegame" partly counts how long the middlegame is.** Weak spots compare counts, not rates.
 
-Import, sync, backup, game review, tactic proof, the trend statistics and the accuracy formula held up. I found nothing in them worth changing now.
+Import, sync, backup, tactic proof, the trend statistics and the accuracy formula held up. I found nothing in them worth changing now.
 
 ## How this was checked
 
@@ -26,7 +26,7 @@ Import, sync, backup, game review, tactic proof, the trend statistics and the ac
 | Feature              | Works well                                                                        | Weak                                                                                                   | Status                              |
 | -------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------- |
 | Import and analysis  | Newest games first, honest time estimate, crash recovery. 4 games took 13 s here. | Nothing found                                                                                          |                                     |
-| Game review          | Labels, graph, key moments, explanation per move                                  | Nothing found                                                                                          |                                     |
+| Game review          | Labels, graph, key moments, explanation per move                                  | This was wrong: see D-090 to D-095                                                                     |                                     |
 | Mistakes and tactics | Labels need proof from the engine line                                            | 294 of 541 test mistakes (54%) get no tactic name                                                      | Confirmed, mostly by design (D-065) |
 | Puzzles              | Any move that keeps the result is accepted, hint, one retry                       | No reason given for a wrong move; game move can pass; some puzzles accept almost anything (see item 6) | Confirmed                           |
 | Spaced repetition    | Simple schedule, correct maths                                                    | Reviews drown in new puzzles; early practice counts as a review                                        | Confirmed                           |

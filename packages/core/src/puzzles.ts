@@ -2,6 +2,7 @@ import { winPercent, forColor, toCentipawns, type Eval } from './eval';
 import { MISTAKE_DROP, moverOf, type MistakeKind } from './classify';
 import type { Mistake } from './mistakes';
 import type { Rng } from './random';
+import { INACCURACY_DROP } from './review';
 import {
   estimatePuzzleRating,
   maxPuzzleMoves,
@@ -256,6 +257,15 @@ export function keepsResult(ply: number, expectedWin: number, moveEval: Eval): b
   const sameOrBetter = RANK[outcomeOfWin(moveWin)] >= RANK[outcomeOfWin(expectedWin)];
   const notAMistake = expectedWin - moveWin < MISTAKE_DROP;
   return sameOrBetter && notAMistake;
+}
+
+/**
+ * The stricter rule for "Learn from your mistakes" in the review (D-094), which also asks
+ * about inaccuracies: the move must lose less than an inaccuracy does.
+ */
+export function goodAnswer(ply: number, expectedWin: number, moveEval: Eval): boolean {
+  if (moveEval.mate === 0) return true;
+  return expectedWin - winFor(moveEval, moverOf(ply)) < INACCURACY_DROP;
 }
 
 /**

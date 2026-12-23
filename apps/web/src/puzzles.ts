@@ -302,14 +302,20 @@ export type Verdict = { correct: true } | { correct: false; inGame: boolean; why
  * position's (D-057).
  * The move played in the game is never correct (D-083). This check runs at a lower depth
  * than the analysis, and at that depth some real mistakes look just good enough to pass.
+ * `accept` is the rule for other moves: keepsResult for puzzles, the stricter goodAnswer
+ * for the mistakes in a game review (D-094).
  */
-export async function judgeMove(step: LineStep, uci: string): Promise<Verdict> {
+export async function judgeMove(
+  step: LineStep,
+  uci: string,
+  accept: typeof keepsResult = keepsResult,
+): Promise<Verdict> {
   if (uci === step.bestUci) return { correct: true };
   const chess = play(step.fen, uci);
   if (chess.isCheckmate()) return { correct: true };
   const inGame = uci === step.mistakeUci;
   const { eval: moveEval, pv } = await puzzleEngine().analyze(chess.fen(), CHECK_DEPTH);
-  if (!inGame && keepsResult(step.ply, step.expectedWin, moveEval)) return { correct: true };
+  if (!inGame && accept(step.ply, step.expectedWin, moveEval)) return { correct: true };
   const why = explainWrongMove({
     fen: step.fen,
     uci,

@@ -70,7 +70,7 @@ Two conditions. Geometry: after the attacker's first move, a bishop, rook or que
 Ranking multiplies the share by the average cost (win chance lost) and by min(1, examples / 15). Three of four is 75% but rests on four mistakes; thirty of seventy-five is 40% and much better evidence. Each line also shows its sample size and a reliability label. `rankScore` in `packages/core/src/insights.ts`.
 
 **Q: How do you decide whether a player is improving?**
-`compare` in packages/core/src/trends.ts. Last 10 games against the 10 before, one time control, one engine depth. 'Better' only if the difference is more than twice the standard error of the difference; below 10 games on either side it says 'not enough games'. This stops random swings from being reported as progress.
+`compare` in packages/core/src/trends.ts. Last 20 games against the 20 before (two halves when there are 20 to 39 games, D-110), one time control, one engine depth. 'Better' only if the difference is more than twice the standard error of the difference; below 10 games on either side it says 'not enough games'. This stops random swings from being reported as progress.
 
 **Q: Why do you only compare games analyzed at the same depth?**
 Accuracy comes from engine evaluations, and a deeper search finds more errors. Mixing depths would change the number without the player changing. `mainDepth` picks the most common depth and the report says how many games it left out.
@@ -376,6 +376,21 @@ Chain the requests on one promise, drop the ones nobody waits for with an `Abort
 
 **Q: A player lost all 4 games in one line and scored 14% in 14 games in another. Which is the bigger problem?**
 The second. Four games can be bad luck. Movetrace adds four "usual" games to each line before comparing, then ranks by gap times games (`openingLines`, D-100).
+
+**Q: How does the review explain a move without an AI model?**
+It makes the move on a board and asks questions with yes or no answers: is a piece attacked now that wasn't before, was this piece in danger, does it take back (`moveFacts` in packages/core/src/move-facts.ts). Then it adds what the engine's numbers show, such as the gap to the second-best move. Each sentence can be checked, and it runs in the browser for free. The cost is that it can't talk about plans.
+
+**Q: Tell me about a bug that your tests didn't catch.**
+The app said "3 points of material worse off" for an even trade. The count started after the played move, so the captured piece was missing. A test even had the wrong number in it. I found it by printing the comments of every move in four real games. The fix counts from before the move (`lineBalance` in packages/core/src/balance.ts, D-090).
+
+**Q: The user can skip a question while the engine is still thinking. How do you handle the late answer?**
+`useLearn` keeps a counter in a ref. Each new question or answer raises it. When the engine replies, the hook compares the number it started with, and drops the answer if it differs.
+
+**Q: How do you compare a player with others when you have no other users?**
+Every analyzed game already has a second player of about the same rating, and the engine scored their moves too. `peerReport` keeps games within 100 rating points and measures both sides with one rule, one engine depth and one time control. The limit is that it covers the people you met, not everyone at your rating, and the page says that (D-111).
+
+**Q: You have 4,000 moves. Why not treat them as 4,000 samples?**
+Moves of one game share that game's good or bad day, so they are clustered. `compareRatios` gives each game one number and measures the spread between games. In a test with no real difference, the naive way calls more than half of the results clear; this way under 4% (D-112).
 
 ## What would you do differently
 

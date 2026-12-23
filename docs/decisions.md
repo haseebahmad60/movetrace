@@ -572,8 +572,65 @@ Each account keeps `importedUntil`: per time control, the moment up to which eve
 
 ## D-101: Lichess's explorer through the player's own login
 
-**Chose:** The explorer's "Lichess players" and "Masters" tabs ask `explorer.lichess.org` from the browser with a token from the player's own Lichess account (OAuth with PKCE, client id `movetrace`, no permissions). The token stays in `localStorage` and is sent only to Lichess. Requests go one at a time, are cached in memory, and stop for a minute after a 429. Without a login, your own games, the opening names and the engine still work. This replaces the part of D-056 that rejected outside data.
-**Why:** Lichess's API reference (version 2.0.190, read Dec 22, 2026) requires a login for the explorer and asks for one request at a time. It allows unregistered apps to use PKCE, and its terms allow use in your own applications. It is free.
+**Chose:** The explorer's "Lichess players" and "Masters" tabs ask `explorer.lichess.org` from the browser with a token from the player's own Lichess account (OAuth with PKCE, client id `movetrace`, no permissions). The token stays in `localStorage` and is sent only to Lichess. Requests go one at a time, are cached in memory, and stop for a minute after a 429. Master games are asked without a login, and the login is offered only if Lichess answers 401. This replaces the part of D-056 that rejected outside data.
+**Why:** Lichess's API reference (version 2.0.190, read Dec 22, 2026) requires a login for the explorer and asks for one request at a time. When checked on Dec 23, 2026, the live server gave 401 for players' games without a login but answered for masters, so the app handles both. It allows unregistered apps to use PKCE, and its terms allow use in your own applications. It is free.
 **Considered:** One token of ours behind our API (all users would share one rate limit). Building our own database from Lichess's monthly dumps (far beyond the free tiers). Copying their code (AGPL; ours is written from the API docs).
 **Data:** Opening names come from lichess-org/chess-openings, which is public domain (CC0). `apps/web/scripts/build-openings.mjs` builds the file.
-**Trade-off:** The player needs a Lichess account for two of the three tabs. The rating groups are only roughly matched, because Lichess and Chess.com ratings differ.
+**Trade-off:** The player needs a Lichess account for the "Lichess players" tab, and Lichess may start asking for one for masters too. The rating groups are only roughly matched, because Lichess and Chess.com ratings differ.
+
+## D-090: Material is counted from before the played move, and named as pieces
+
+**Chose:** `lineBalance` in `packages/core/src/balance.ts` plays the engine's line from the position before the mistake. It counts what each side takes, cancels equal pieces, and stops before a last capture that can still be answered. In a game review it also knows which piece was taken on the move before. The text says "you lose a rook for a bishop (2 points of material)".
+**Why:** The count started after the played move, so what that move took was left out. In the four sample games, Bxf6 followed by Bxf6 was described as "3 points of material worse off", and it is an even trade. The same sentences are on the Mistakes page and in puzzles, so those are fixed too.
+**Considered:** Changing `lineOutcome`, which the tactic detectors use. They need the attacker's gain from one position, which is a different question, so they keep it.
+**Trade-off:** The Mistakes page and puzzles don't know the move before the mistake. There, taking back a piece can still read as winning it.
+
+## D-091: Every move in a review gets a comment about what it does
+
+**Chose:** `moveFacts` reads what a move does from the board: takes back, attacks a loose or bigger piece, protects, castles, develops. `commentOnMove` adds what the numbers show: it answers the opponent's error, it is the only good move, or a named move was better and what that one does.
+**Why:** In the four sample games 311 of 352 comments were one of three fixed sentences ("A decent move", "Almost as good as the best move", "The engine agrees"). Players complain about the same thing in Chess.com's coach.
+**Considered:** Text written by an AI model (rejected in D-040: it can't be checked). Naming plans such as "improves the bishop" (a guess, so left out).
+
+## D-092: The review starts with a story, phases and time
+
+**Chose:** `reviewStory` tells the game in a few sentences in game order: the opening, your most expensive move, chances you didn't take, when it was decided, how it ended. The table has accuracy per phase and time per move. A chart shows the time spent on each move, with errors in red.
+**Why:** A table of counts doesn't say what happened. One sample game was drawn by repetition with a 98% winning chance for the player, and the old review never mentioned it.
+**Considered:** An estimated rating for the game, as Chess.com shows. One game says too little, and we have no data to fit it on.
+
+## D-093: Book moves come from the Lichess opening names list
+
+**Chose:** `apps/web/src/data/opening-names.json`, 3,865 positions built from [chess-openings](https://github.com/lichess-org/chess-openings) (CC0) by `apps/web/scripts/build-openings.mjs`. Every move up to the last named position is "Book". An error in a named line stays an error, so the review and the Mistakes page agree. The file is about 60 kB compressed and loads only with the review.
+**Why:** 1. c4 got "A decent move. 1. d4 was a little better."
+**Considered:** The Lichess opening explorer over the network (needs a service for every position, D-056).
+
+## D-094: "Learn from your mistakes" in the review
+
+**Chose:** Each of your errors, inaccuracies too, comes back as a question on the review's board. `judgeMove` checks the answer with a stricter rule than puzzles (`goodAnswer`: lose less than 10 points). There is a hint, the answer, skip, and a result list. It changes no puzzle rating or schedule.
+**Why:** Finding the move yourself teaches more than reading it. Lichess has the same idea. We looked at how it behaves and wrote our own code.
+**Considered:** Logging the attempts as puzzle attempts. You have just seen the game, so a solve says little about next week, and it would move the schedule.
+
+## D-095: Engine lines play on the review's own board
+
+**Chose:** Both lines of an error are buttons. A click, or the arrow keys, shows the position on the main board, and Escape goes back. The move played has its mark on its square. "Next key move" jumps between errors, great moves and the end of the known opening. The step buttons sit above the comment so they don't move, and the move list follows the current move.
+**Why:** The better line was plain text. With 100 half-moves in a game, stepping through all of them to find five errors is slow, and the move list stayed at move 1.
+**Considered:** Sending the player to the analysis board for lines (they lose their place in the review).
+
+## D-110: Trends compare 20 games with 20, and Progress has four views
+
+**Chose:** `WINDOW` in `packages/core/src/trends.ts` is 20 instead of 10. With 40 or more analyzed games in a time control, the last 20 are compared with the 20 before. With 80 or 200 games the player can also pick 50 or 100. With 20 to 39 games the list is split into two halves, and the page says it is an early look. Below 20 there is no comparison, only averages and how many more games to analyze. The charts show one dot per game and a moving average. The page has four views in the address (`?view=`): Trends, Opponents, Explore and Practice. A tile gets a color only when its change is clear. "Are old weaknesses coming back?" already used 20 games; its numbers are now per 20 games too.
+**Why:** Haseeb asked for at least 20. The typical chance swing of an average shrinks with the square root of the number of games, so 20 games swing about 30% less than 10. The old page was one long column of tables, and red text on a 0.2 point change looked like bad news.
+**Considered:** Requiring 40 games (a new user would see nothing for weeks). The tactics list on the trend card (removed: the weaknesses card shows the same numbers with practice counts).
+**Not changed:** The first analysis run still takes the newest 10 games (D-080). That is about seeing puzzles within minutes, not about trends.
+
+## D-111: Your opponents are the peers
+
+**Chose:** The Opponents view compares the player with the opponents they met, in the same games, when the ratings were within 100 points. The engine already scored every position, so `gameFacts` (`packages/core/src/game-facts.ts`) judges both players' moves by one rule. Rows: accuracy (whole game and per phase), errors per 100 moves, chances taken, winning positions won, clock left. It needs 20 such games.
+**Why:** Lichess's Tutor compares a player with a pool of players of about the same rating. We have no such pool. Lichess publishes free monthly game files, but they are Lichess games with Lichess ratings and Lichess's own analysis, so putting them next to Chess.com games at our depth would mix three differences into one number. The opponents are real, free, of about the same rating, and measured by the same engine at the same depth and time control.
+**Considered:** Published averages by rating (the ones we found use another site, engine or accuracy formula). Asking users to share their stats with the server (needs consent and many users first).
+**Trade-off:** It says how you do against the people you met, not against everyone at your rating. The page says so.
+
+## D-112: Explore: one measure, split one way
+
+**Chose:** Five measures (accuracy per move, errors per 100 moves, chances taken, seconds per move, score) and eleven ways to split them (phase, piece, time left, time spent, color, opponent strength, castling, ending, result, time of day, month). Ten ready questions pick a pair. The idea comes from Lichess's Chess Insights; the code is our own (theirs is AGPL). Each value is a ratio, and its spread is measured between games (`compareRatios`). A group stands out only beyond 2.5 standard errors with 10 games and 50 moves.
+**Why:** All moves of a game share that game's good or bad day. Counting 800 moves as 800 independent facts would call most random differences clear; a test shows it. The bar is 2.5 instead of 2 because many groups are compared at once.
+**Considered:** Filters on top of the split, as Lichess has (most cells would hold too few moves for one player). Storing the facts in the database (they are read in under a second for hundreds of games and kept in memory).

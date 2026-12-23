@@ -7,6 +7,7 @@ import {
   type OpeningGame,
 } from '@movetrace/core';
 import { db } from './db';
+import { loadOpeningNames } from './opening-names';
 import { scopedGames } from './scope';
 
 /**
@@ -38,17 +39,13 @@ export async function loadOpeningGames(): Promise<OpeningGame[]> {
   });
 }
 
-let book: Promise<OpeningBook> | null = null;
-
-/** The names of known opening positions. Loaded once, on the first visit to Openings. */
+/**
+ * The names of known opening positions. They are an extra: if the file can't load, the page
+ * works without names and the next visit tries again.
+ */
 export function loadOpeningBook(): Promise<OpeningBook> {
-  book ??= import('./data/opening-names.json')
-    .then((m) => m.default as OpeningBook)
-    .catch((err: unknown) => {
-      // Names are an extra: without them everything else on the page still works.
-      console.warn('Opening names could not load', err);
-      book = null;
-      return {};
-    });
-  return book;
+  return loadOpeningNames().catch((err: unknown) => {
+    console.warn('Opening names could not load', err);
+    return {};
+  });
 }

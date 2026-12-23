@@ -1,107 +1,138 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { previousDay } from '@movetrace/core';
+import { useEffect, useState } from 'react';
+import {
+  mainDepth,
+  MIN_WINDOW,
+  timeClassesByGames,
+  type GameStat,
+  type TimeClass,
+} from '@movetrace/core';
 import { Improvement } from '../components/Improvement';
+import { InsightExplorer } from '../components/InsightExplorer';
+import { PeerComparison } from '../components/PeerComparison';
+import { Practice } from '../components/Practice';
 import { Recurring } from '../components/Recurring';
-import { hrefFor } from '../nav';
-import { loadProgress } from '../progress';
+import { loadDejaVu } from '../dejavu';
+import { loadGameFacts } from '../facts';
+import { hrefFor, useRoute } from '../nav';
+import { loadGameStats } from '../stats';
 
-const WEEKS = 12;
-
-/** The last 12 weeks as columns of 7 days, oldest first, ending today. */
-function calendarDays(today: string): string[] {
-  const days = [today];
-  while (days.length < WEEKS * 7) days.unshift(previousDay(days[0]!));
-  return days;
-}
+const VIEWS = [
+  { id: 'trends', label: 'Trends' },
+  { id: 'opponents', label: 'Opponents' },
+  { id: 'explore', label: 'Explore' },
+  { id: 'practice', label: 'Practice' },
+] as const;
+type ViewId = (typeof VIEWS)[number]['id'];
 
 export function ProgressPage() {
-  const progress = useLiveQuery(() => loadProgress(), []);
-  if (!progress) return <p className="muted">Loading...</p>;
-
-  const { xp, level, today, streak, achievements, solvedPerDay } = progress;
-  const earned = achievements.filter((a) => a.earned).length;
+  const { params } = useRoute();
+  const view: ViewId = VIEWS.find((v) => v.id === params.get('view'))?.id ?? 'trends';
+  const [choice, setChoice] = useState<TimeClass | ''>('');
+  const stats = useLiveQuery(() => loadGameStats(), []);
+  const classes = stats ? timeClassesByGames(stats) : [];
+  const timeClass = choice || classes[0]?.timeClass;
 
   return (
     <section>
       <h1>Progress</h1>
-
-      <Improvement />
-
-      <Recurring />
-
-      <p>
-        <a href={hrefFor('clock')}>Clock report</a>{' '}
-        <span className="muted small">How often you go wrong with little time left.</span>
-      </p>
-
-      <h2>Practice</h2>
-
-      <div className="stats">
-        <div className="card stat">
-          <span className="stat-label">Level</span>
-          <span className="stat-value" data-testid="level">
-            {level.level}
-          </span>
-          <div className="bar" aria-label={`${level.into} of ${level.span} XP to the next level`}>
-            <div className="bar-fill" style={{ width: `${(level.into / level.span) * 100}%` }} />
-          </div>
-          <span className="muted">
-            {xp} XP in total · {level.span - level.into} to level {level.level + 1}
-          </span>
-        </div>
-
-        <div className="card stat">
-          <span className="stat-label">Today</span>
-          <span className="stat-value" data-testid="today">
-            {today.solved} / {today.goal}
-          </span>
-          <div className="bar">
-            <div
-              className="bar-fill"
-              style={{ width: `${Math.min(1, today.solved / today.goal) * 100}%` }}
-            />
-          </div>
-          <span className="muted">
-            {streak.todayDone
-              ? 'Goal met. See you tomorrow.'
-              : `${today.goal - today.solved} more puzzles to meet your daily goal.`}
-          </span>
-        </div>
-
-        <div className="card stat">
-          <span className="stat-label">Streak</span>
-          <span className="stat-value">
-            {streak.current} {streak.current === 1 ? 'day' : 'days'}
-          </span>
-          <span className="muted">Best: {streak.best} days. Change the goal in Settings.</span>
-        </div>
+      <div className="progress-bar">
+        <nav className="views" aria-label="Progress views">
+          {VIEWS.map((v) => (
+            <a
+              key={v.id}
+              href={hrefFor('progress', v.id === 'trends' ? {} : { view: v.id })}
+              className={v.id === view ? 'view active' : 'view'}
+              aria-current={v.id === view ? 'page' : undefined}
+            >
+              {v.label}
+            </a>
+          ))}
+        </nav>
+        {view !== 'practice' && classes.length > 0 && (
+          <label className="inline-label">
+            Time control
+            <select value={timeClass} onChange={(e) => setChoice(e.target.value as TimeClass)}>
+              {classes.map((c) => (
+                <option key={c.timeClass} value={c.timeClass}>
+                  {c.timeClass} ({c.games} analyzed)
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
 
-      <h2>Last {WEEKS} weeks</h2>
-      <div className="calendar" role="img" aria-label="Puzzles solved per day, last 12 weeks">
-        {calendarDays(today.day).map((day) => {
-          const n = solvedPerDay.get(day) ?? 0;
-          const level = n === 0 ? 0 : n < today.goal ? 1 : n < today.goal * 2 ? 2 : 3;
-          return <span key={day} className={`day day-${level}`} title={`${day}: ${n} solved`} />;
-        })}
-      </div>
+      {view === 'practice' ? (
+        <Practice />
+      ) : !stats ? (
+        <p className="muted">Loading...</p>
+      ) : !timeClass ? (
+        <div className="card" data-testid="improvement">
+          <h2>Nothing to measure yet</h2>
+          <p>
+            <a href={hrefFor('games')}>Analyze some games</a> first. Trends start at{' '}
+            {MIN_WINDOW * 2} games.
+          </p>
+        </div>
+      ) : view === 'trends' ? (
+        <>
+          <Improvement stats={stats} timeClass={timeClass} />
+          <Recurring />
+        </>
+      ) : (
+        <FactsView view={view} stats={stats} timeClass={timeClass} params={params} />
+      )}
 
-      <h2>
-        Achievements ({earned} of {achievements.length})
-      </h2>
-      <ul className="achievements">
-        {achievements.map((a) => (
-          <li key={a.id} className={a.earned ? 'achievement earned' : 'achievement'}>
-            <strong>{a.title}</strong>
-            <span>{a.description}</span>
-            {!a.earned && (
-              <span className="muted">
-                {a.progress.value} / {a.progress.target}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
+      {view !== 'practice' && (
+        <p>
+          <a href={hrefFor('clock')}>Clock report</a>{' '}
+          <span className="muted small">How often you go wrong with little time left.</span>
+        </p>
+      )}
     </section>
+  );
+}
+
+/** The two views that need every move of every game. Loaded only when one is open. */
+function FactsView({
+  view,
+  stats,
+  timeClass,
+  params,
+}: {
+  view: 'opponents' | 'explore';
+  stats: GameStat[];
+  timeClass: TimeClass;
+  params: URLSearchParams;
+}) {
+  const data = useLiveQuery(() => loadGameFacts(), []);
+  const missing = (data?.missingKeys ?? 0) > 0;
+  // Loading deja vu saves the missing position keys, and then the query above runs again.
+  useEffect(() => {
+    if (missing) loadDejaVu().catch((err: unknown) => console.warn('Position keys:', err));
+  }, [missing]);
+  if (!data) return <p className="muted">Reading your games...</p>;
+  // One engine depth, like the trends: accuracy depends on it (D-042).
+  const depth = mainDepth(stats.filter((g) => g.timeClass === timeClass));
+  const all = data.games.filter((g) => g.timeClass === timeClass);
+  const games = all.filter((g) => g.depth === depth);
+  const skipped = all.length - games.length;
+  return (
+    <>
+      {view === 'opponents' ? (
+        <PeerComparison games={games} timeClass={timeClass} />
+      ) : (
+        <InsightExplorer games={games} timeClass={timeClass} params={params} />
+      )}
+      {(skipped > 0 || missing || data.unreadable > 0) && (
+        <p className="muted small">
+          {skipped > 0 && `${skipped} games analyzed at another depth are left out. `}
+          {missing && `Reading the moves of ${data.missingKeys} more games... `}
+          {data.unreadable > 0 &&
+            `${data.unreadable} games are left out because their moves and engine scores don't match. Analyzing them again fixes that.`}
+        </p>
+      )}
+    </>
   );
 }

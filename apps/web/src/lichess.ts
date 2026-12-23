@@ -9,8 +9,9 @@ import {
 /*
  * Lichess's opening explorer, asked straight from the browser (decision D-101).
  *
- * Lichess wants a login for the explorer, so the player connects their own free Lichess
- * account. The login is OAuth with PKCE, made for apps without a server: no client secret,
+ * Lichess wants a login for its players' games, so the player connects their own free
+ * account. Master games answered without one when this was built (Dec 23, 2026), although
+ * the API docs list a login for both. So we ask, and offer the login when Lichess says 401. The login is OAuth with PKCE, made for apps without a server: no client secret,
  * and any client id is allowed. We ask for no permissions at all, so the token can only
  * read public data. It stays in this browser and is sent only to Lichess.
  */
@@ -173,6 +174,8 @@ export async function disconnectLichess(): Promise<void> {
 // Asking the explorer.
 
 export class LichessError extends Error {}
+/** Lichess won't answer this without a login. */
+export class LichessLoginNeeded extends LichessError {}
 
 /** Lichess asks for a full minute of silence after a 429. */
 const PAUSE_MS = 60_000;
@@ -194,14 +197,17 @@ export function fetchReference(q: ExplorerQuery, signal: AbortSignal): Promise<R
     signal.throwIfAborted();
     const known = cache.get(url);
     if (known) return known;
-    if (!token) throw new LichessError('Connect Lichess first.');
+    if (!token && q.db === 'lichess') throw new LichessLoginNeeded('Connect Lichess first.');
     if (Date.now() < pausedUntil) {
       const seconds = Math.ceil((pausedUntil - Date.now()) / 1000);
       throw new LichessError(`Lichess asked us to slow down. Try again in ${seconds} seconds.`);
     }
     let res: Response;
     try {
-      res = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal });
+      res = await fetch(url, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        signal,
+      });
     } catch (err) {
       if (signal.aborted) throw err;
       throw new LichessError('Lichess could not be reached. Check your connection.', {
@@ -209,8 +215,8 @@ export function fetchReference(q: ExplorerQuery, signal: AbortSignal): Promise<R
       });
     }
     if (res.status === 401) {
-      setToken(null, 'Your Lichess login has ended. Please connect again.');
-      throw new LichessError('Your Lichess login has ended.');
+      if (token) setToken(null, 'Your Lichess login has ended. Please connect again.');
+      throw new LichessLoginNeeded('Lichess wants a login for this.');
     }
     if (res.status === 429) {
       pausedUntil = Date.now() + PAUSE_MS;
