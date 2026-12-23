@@ -7,7 +7,6 @@ import {
   filterToParams,
   isEmptyFilter,
   matchesFilter,
-  mistakeInsights,
   MOTIF_LABEL,
   MOTIFS,
   openingFamily,
@@ -18,7 +17,6 @@ import { MistakeList, moveLabel } from '../components/MistakeList';
 import { WeakSpots } from '../components/WeakSpots';
 import { go, hrefFor } from '../nav';
 import { scopedGames, scopedMistakes } from '../scope';
-import { loadGameFacts } from '../facts';
 
 const SHOWN = 300;
 
@@ -42,15 +40,11 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Mistakes plus each game's opening family (from its PGN), for the opening filter. */
 async function loadMistakes() {
-  const [mistakes, games, facts] = await Promise.all([
-    scopedMistakes(),
-    scopedGames(),
-    loadGameFacts(),
-  ]);
+  const [mistakes, games] = await Promise.all([scopedMistakes(), scopedGames()]);
   const opening = new Map<string, string | null>();
   const gameOf = new Map(games.map((g) => [g.id, g]));
   for (const g of games) opening.set(g.id, openingFamily(g.pgn));
-  return { mistakes, opening, gameOf, facts: facts.games };
+  return { mistakes, opening, gameOf };
 }
 
 export function MistakesPage({ params }: { params: URLSearchParams }) {
@@ -73,11 +67,11 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
     const openings = [
       ...new Set(data.mistakes.map((m) => data.opening.get(m.gameId)).filter((o) => !!o)),
     ].sort() as string[];
-    return { sorted, openings, insights: mistakeInsights(data.mistakes, data.facts) };
+    return { sorted, openings };
   }, [data, filter]);
 
   if (!data || !view) return <p className="muted">Loading...</p>;
-  const { sorted, openings, insights } = view;
+  const { sorted, openings } = view;
   const game = filter.gameId ? data.gameOf.get(filter.gameId) : undefined;
   const selected = sorted.find((m) => m.id === selectedId) ?? null;
 
@@ -146,9 +140,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
         </div>
       ) : (
         <>
-          {isEmptyFilter(filter) && (
-            <WeakSpots insights={insights} mistakes={data.mistakes.length} />
-          )}
+          {isEmptyFilter(filter) && <WeakSpots />}
 
           <form
             className="filters"

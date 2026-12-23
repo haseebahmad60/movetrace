@@ -144,7 +144,8 @@ export function ClockPage() {
           <h2>By phase</h2>
           <p className="muted small">
             Counts only, not rates: split by both time and phase, most ranges hold too few moves to
-            compare. Your weak spots on the Overview compare the phases by errors per 100 moves.
+            compare. Your weak spots on the Mistakes page compare the phases by errors per 100
+            moves.
           </p>
           <div className="table-scroll">
             <table className="table">

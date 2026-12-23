@@ -9,8 +9,8 @@ import {
   countWaiting,
   filterFromParams,
   filterToParams,
-  isSessionId,
   onePerPosition,
+  toSessionId,
 } from '@movetrace/core';
 import { db } from './db';
 import { reportError } from './errors';
@@ -134,8 +134,7 @@ export function App() {
   // Keyed on the query text: `params` is a new object on every render.
   const query = params.toString();
   const filter = useMemo(() => filterFromParams(new URLSearchParams(query)), [query]);
-  const sessionParam = params.get('session');
-  const session = isSessionId(sessionParam) ? sessionParam : null;
+  const session = toSessionId(params.get('session'));
 
   let content;
   switch (page) {
@@ -164,8 +163,9 @@ export function App() {
     case 'dejavu':
       content = (
         <DejaVuPage
-          key={params.get('opening') ?? ''}
+          key={query}
           opening={params.get('opening') ?? undefined}
+          drill={params.get('drill') ?? undefined}
           onPractice={(pattern) => go('puzzles', filterToParams({ pattern }))}
         />
       );

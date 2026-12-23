@@ -3,7 +3,6 @@ import {
   countWaiting,
   onePerPosition,
   gameAccuracy,
-  mistakeInsights,
   openingFamily,
   openingVariation,
   puzzleStage,
@@ -11,12 +10,10 @@ import {
   type Conversion,
   type GameStat,
   type Game,
-  type Insight,
   type ReviewState,
   type Waiting,
 } from '@movetrace/core';
 import { db, type StoredMistake } from './db';
-import { loadGameFacts } from './facts';
 import { skippedPuzzles } from './skips';
 import { scopedGames, scopedGamesNewestFirst, scopedMistakes } from './scope';
 
@@ -48,7 +45,6 @@ export interface Overview {
   next: StoredMistake | null;
   /** Analyzed games where you were winning at some point, and how many you won. */
   conversion: Conversion;
-  insights: Insight[];
   rows: GameRow[];
 }
 
@@ -60,12 +56,11 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.le
  * milliseconds for hundreds of games), so it never goes stale.
  */
 export async function loadOverview(now = Date.now()): Promise<Overview> {
-  const [games, analyses, mistakes, reviews, facts] = await Promise.all([
+  const [games, analyses, mistakes, reviews] = await Promise.all([
     scopedGamesNewestFirst(),
     db.analyses.toArray(),
     scopedMistakes(),
     db.reviews.toArray(),
-    loadGameFacts(),
   ]);
   const analysisOf = new Map(analyses.map((a) => [a.gameId, a]));
   const counts = new Map<string, { blunders: number; mistakes: number }>();
@@ -117,7 +112,6 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
         return a ? [{ positions: a.positions, color: g.color, result: g.result }] : [];
       }),
     ),
-    insights: mistakeInsights(mistakes, facts.games),
     rows,
   };
 }
@@ -126,7 +120,7 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
  * The puzzle on the home page: the most expensive new one, else the most overdue review
  * (D-220). One skipped today only when nothing else waits.
  */
-function nextPuzzle(
+export function nextPuzzle(
   puzzles: StoredMistake[],
   reviews: ReadonlyMap<string, ReviewState>,
   skipped: ReadonlySet<string>,

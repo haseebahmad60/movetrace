@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import {
   maxPuzzleMoves,
+  type ErrorTactics,
   readClocks,
   retagMotifs,
   type MistakeKind,
@@ -88,6 +89,11 @@ export interface GameReviewAnalysis {
 export interface GameKeys {
   gameId: string;
   keys: string[];
+  /**
+   * The tactics in both players' errors, for the comparison with opponents (D-250), and the
+   * analysis they were read from. A cache like the keys: it can always be made again.
+   */
+  tactics?: { analyzedAt: number; byPly: ErrorTactics };
 }
 
 /** A small key-value store for user settings, such as the daily goal. */
