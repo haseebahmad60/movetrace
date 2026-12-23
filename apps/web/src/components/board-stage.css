@@ -99,11 +99,13 @@
 
 .stage-panel .table th,
 .stage-panel .table td {
-  padding: 0.35rem 0.25rem;
+  padding: 0.35rem 0.2rem;
 }
 
+/* The bar gives up its width first when the system font is a wide one. */
 .stage-panel .score-bar {
-  width: 4rem;
+  width: 100%;
+  min-width: 2.5rem;
 }
 
 @media (min-width: 60rem) {
