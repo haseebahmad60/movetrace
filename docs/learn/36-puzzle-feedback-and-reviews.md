@@ -1,12 +1,13 @@
 # 36. Puzzle feedback and reviews that come back
 
 > Changed later: the rule for a right answer and the weak spots are now in [note 51](51-honest-numbers-and-recovery.md).
+> The order of the queue changed again in [note 54](54-no-repeats-and-auto-next.md): new puzzles lead, and every third one is a review.
 
 Decisions D-081 to D-085. The full analysis is in docs/improvement-report.md.
 
 ## What it does
 
-1. Puzzles you have to review come before new ones.
+1. Puzzles you have to review are mixed into the new ones.
 2. A wrong move gets a reason. A finished puzzle gets an explanation you can click through.
 3. The move you played in the game is never accepted.
 4. Extra practice doesn't retire a puzzle.
@@ -18,7 +19,7 @@ Decisions D-081 to D-085. The full analysis is in docs/improvement-report.md.
 
 1. `puzzleStage` gives each puzzle a stage: new, due, early or retired.
 2. Due and new puzzles go into two lists. Each list is shuffled by `shuffledOrder`, as before.
-3. `mixReviewsAndNew` fills the places one by one. Places 4, 8, 12 and so on are for a new puzzle, the others for a review.
+3. `mixReviewsAndNew` fills the places one by one. Places 3, 6, 9 and so on are for a review, the others for a new puzzle.
 4. For each place it takes the first puzzle whose game is not in the last 10. If the list whose turn it is has none, it looks in the other list.
 5. Puzzles are built only after the list is cut to length, because building one reads the position with chess.js, which is slow.
 
@@ -53,14 +54,14 @@ Say you made 600 moves in the middlegame with 12 serious errors, and 100 in the 
 
 ## Common mistakes
 
-- **Testing each part and not the result.** The schedule had correct tests and the shuffle had correct tests. Together they hid the reviews. The new test asks the real question: do 9 due reviews show up in the first 12 puzzles?
+- **Testing each part and not the result.** The schedule had correct tests and the shuffle had correct tests. Together they hid the reviews. The new test asks the real question: do 9 due reviews show up in the first 27 puzzles?
 - **Comparing counts when the groups differ in size.** Always ask "out of how many?".
 - **Mixing two engine depths.** Depth 14 found the mistake, depth 12 judged the answer. Near the limit they can disagree.
 - **A global Enter shortcut.** Enter goes to the next puzzle, but it also presses the focused button. The handler now ignores Enter on buttons and links.
 
 ## Try this
 
-1. Set `NEW_EVERY` to 2 and run the core tests. Which one fails, and why?
+1. Set `REVIEW_EVERY` to 2 and run the core tests. Which one fails, and why?
 2. In `judgeMove`, remove `!inGame &&` and run `apps/web/test/puzzles.test.ts`.
 3. In `review`, remove the early return and solve one puzzle four times from its theme filter. Watch it retire.
 4. Set `PHASE_RATIO` to 1 and see when a phase is named that hardly differs from the others.

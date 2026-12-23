@@ -111,7 +111,7 @@ export function SessionEnd({ session, summary }: { session: SessionId; summary: 
             </p>
           )}
           <p className="muted small">
-            The ones you missed come back first the next time you train.
+            The ones you missed come back tomorrow, between new puzzles.
           </p>
         </>
       )}

@@ -5,7 +5,13 @@ import { SyncChip } from './components/SyncStatus';
 import { minutesLeft, useAnalysisRun } from './engine/run';
 import { BUY_ME_A_COFFEE_URL } from './links';
 import { go, useRoute, type PageId } from './nav';
-import { countWaiting, filterFromParams, filterToParams, isSessionId } from '@movetrace/core';
+import {
+  countWaiting,
+  filterFromParams,
+  filterToParams,
+  isSessionId,
+  onePerPosition,
+} from '@movetrace/core';
 import { db } from './db';
 import { reportError } from './errors';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -63,11 +69,10 @@ const LABELS: Record<Exclude<PageId, 'review' | 'analysis' | 'clock'>, string> =
 
 /** Puzzles waiting today, for the badge on the Puzzles tab. */
 async function puzzlesDue(now = Date.now()) {
-  const [ids, reviews] = await Promise.all([
-    scopedMistakes().then((ms) => ms.map((m) => m.id)),
-    db.reviews.toArray(),
-  ]);
-  const w = countWaiting(ids, new Map(reviews.map((x) => [x.puzzleId, x])), now);
+  const [mistakes, saved] = await Promise.all([scopedMistakes(), db.reviews.toArray()]);
+  const reviews = new Map(saved.map((x) => [x.puzzleId, x]));
+  const ids = onePerPosition(mistakes, reviews).map((m) => m.id);
+  const w = countWaiting(ids, reviews, now);
   return w.due + w.fresh;
 }
 

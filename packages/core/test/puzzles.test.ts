@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { winPercent } from '../src/eval';
 import {
+  REVIEW_EVERY,
   DEJA_VU_BOOST,
   groupedByGame,
   mixReviewsAndNew,
-  NEW_EVERY,
   sampleWeighted,
   keepsResult,
   markDejaVu,
@@ -273,15 +273,15 @@ describe('sampleWeighted', () => {
   });
 });
 
-describe('mixReviewsAndNew (D-081)', () => {
+describe('mixReviewsAndNew (D-081, D-220)', () => {
   const list = (kind: string, n: number) =>
     Array.from({ length: n }, (_, i) => ({ id: `${kind}${i}`, gameId: `${kind}-game${i}` }));
   const kinds = (out: { id: string }[]) => out.map((p) => p.id[0]).join('');
 
-  it('puts reviews first, with a new puzzle in every fourth place', () => {
+  it('mostly gives new puzzles, with a review in every third place', () => {
     const out = mixReviewsAndNew(list('r', 6), list('n', 500));
-    expect(NEW_EVERY).toBe(4);
-    expect(kinds(out.slice(0, 10))).toBe('rrrnrrrnnn');
+    expect(REVIEW_EVERY).toBe(3);
+    expect(kinds(out.slice(0, 10))).toBe('nnrnnrnnrn');
     expect(out).toHaveLength(506);
   });
 

@@ -222,7 +222,12 @@ export const SETTING_VALUES: Record<string, Check> = {
     return null;
   },
 };
-export const LOCAL_ONLY_SETTINGS = new Set(['syncSignedIn', 'lastSyncedAt', 'latestImport']);
+export const LOCAL_ONLY_SETTINGS = new Set([
+  'syncSignedIn',
+  'lastSyncedAt',
+  'latestImport',
+  'skippedPuzzles',
+]);
 
 const PUZZLE_ID = /^chesscom:[^:]+:\d+$/;
 const GAME_ID = /^chesscom:[^:]+$/;

@@ -97,7 +97,7 @@ export async function preparePuzzle(p: Puzzle): Promise<Puzzle> {
         startFromGames(),
       ]);
       const built = puzzleFromMistake(full, game?.playerRating ?? null, usual.rating);
-      return { ...built, weight: p.weight, dejaVu: p.dejaVu };
+      return { ...built, weight: p.weight, dejaVu: p.dejaVu, tried: p.tried };
     }
   } catch (err) {
     reportError(err, 'Puzzle with lines');

@@ -5,7 +5,7 @@
  * - Solved: the streak grows and the next review moves further away:
  *   1 day, then 3 days, then the previous interval times `ease`.
  *   `ease` grows a little, so puzzles you always solve spread out faster.
- * - Failed: the streak resets, the puzzle comes back in 10 minutes,
+ * - Failed: the streak resets, the puzzle comes back in 1 day (D-220),
  *   and `ease` shrinks, so it spreads out more slowly next time.
  * - After RETIRE_AFTER solves in a row, the puzzle retires. You've learned it.
  * - Solved before its review date (extra practice on a weak spot): nothing changes. A
@@ -26,7 +26,6 @@ export const START_EASE = 2.5;
 export const MIN_EASE = 1.3;
 export const MAX_EASE = 3;
 const DAY = 24 * 60 * 60 * 1000;
-const RETRY_DELAY = 10 * 60 * 1000;
 
 export function newReviewState(puzzleId: string, now: number): ReviewState {
   return {
@@ -49,7 +48,7 @@ export function review(state: ReviewState, solved: boolean, now: number): Review
       successStreak: 0,
       intervalDays: 0,
       ease: Math.max(MIN_EASE, round2(state.ease - 0.2)),
-      dueAt: now + RETRY_DELAY,
+      dueAt: now + DAY,
       retired: false,
     };
   }
@@ -86,6 +85,31 @@ export function puzzleStage(
   if (!state) return 'new';
   if (state.retired) return 'retired';
   return state.dueAt <= now ? 'due' : 'early';
+}
+
+/**
+ * One puzzle per position (D-220). The same mistake made in two games gives two puzzles
+ * with the same board, and to the player that is the same puzzle twice. Of each group this
+ * keeps the one already practiced (the furthest along, if several), so its schedule counts
+ * for all of them; else the one that cost the most.
+ */
+export function onePerPosition<T extends { id: string; positionKey: string; drop: number }>(
+  mistakes: readonly T[],
+  reviews: ReadonlyMap<string, Pick<ReviewState, 'retired' | 'dueAt'>>,
+): T[] {
+  const progress = (m: T) => {
+    const r = reviews.get(m.id);
+    return !r ? -1 : r.retired ? Infinity : r.dueAt;
+  };
+  const kept = new Map<string, T>();
+  for (const m of mistakes) {
+    const other = kept.get(m.positionKey);
+    const further = other && progress(m) - progress(other);
+    // Infinity - Infinity is NaN: both retired, so the first one stays.
+    if (!other || further! > 0 || (further === 0 && m.drop > other.drop))
+      kept.set(m.positionKey, m);
+  }
+  return [...kept.values()];
 }
 
 /** Puzzles waiting now: reviews whose date has come, and puzzles never tried. */

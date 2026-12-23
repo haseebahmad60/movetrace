@@ -46,7 +46,7 @@ Replay the mistake, play the opponent's best reply, then check whether the piece
 Greedy construction with a look-ahead (`shuffledOrder` in `packages/core/src/puzzles.ts`). At each step, drop puzzles whose game was used in the last 10 picks, then pick one at random weighted by severity. Pure random picks can leave several puzzles of one game for the end, so a look-ahead first places any game that needs `(k - 1) * 11 + 1` of the remaining slots. It's the same idea as the "rearrange a string so equal letters are k apart" problem. Tested over 30 seeds with uneven games.
 
 **Q: Explain your spaced repetition scheduler.**
-A simplified SM-2 (`packages/core/src/scheduler.ts`). Success: interval goes 1 day, 3 days, then previous x ease, and ease rises 0.1. Failure: back in 10 minutes, streak reset, ease drops 0.2 (minimum 1.3). Four successes in a row retire the puzzle. It's a pure function that returns a new state, so it's easy to test with fixed timestamps.
+A simplified SM-2 (`packages/core/src/scheduler.ts`). Success: interval goes 1 day, 3 days, then previous x ease, and ease rises 0.1. Failure: back in 1 day, streak reset, ease drops 0.2 (minimum 1.3). Four successes in a row retire the puzzle. It's a pure function that returns a new state, so it's easy to test with fixed timestamps.
 
 **Q: How does deja vu find repeated positions efficiently?**
 One pass over all positions with a hash map from key to games (`findRepeated` in `packages/core/src/deja-vu.ts`). A Set per game makes a position count once per game. That's O(total positions) instead of comparing positions pairwise (O(n²)). Keys are the FEN without move counters, or only the pawns for structures, prefixed with the player's color.
@@ -360,7 +360,7 @@ An absolutely positioned screen-reader caption inside the table was placed again
 Put the choice in one module that every loader reads (scope.ts), and re-mount the page when it changes by putting it in a React `key`. The trade-off is that the page's own state resets, which is fine for a rare action like switching accounts (D-078).
 
 **Q: Every unit test passed, but spaced repetition didn't work. How?**
-The schedule set the right dates and the shuffle was fair. But the queue mixed due reviews with hundreds of new puzzles and picked by severity, so with 541 mistakes only 0.4 of 15 due reviews came up in the next 15 puzzles. I found it by simulating a session. The fix keeps two lists and mixes them 3 to 1 (`mixReviewsAndNew`), and the test checks what the player sees: 9 due reviews in the first 12 puzzles (D-081).
+The schedule set the right dates and the shuffle was fair. But the queue mixed due reviews with hundreds of new puzzles and picked by severity, so with 541 mistakes only 0.4 of 15 due reviews came up in the next 15 puzzles. I found it by simulating a session. The fix keeps two lists and mixes them (`mixReviewsAndNew`), and the test checks what the player sees: how many reviews are in the first puzzles (D-081). The first mix, 3 reviews to 1 new puzzle, turned out to be too much, so now it is 1 to 2 (D-220).
 
 **Q: Why refuse a move by rule when you have an engine to judge it?**
 The mistake was found at depth 14 and answers were checked at depth 12 then (16 now), and 3 of 88 real mistakes passed the shallower check. The app already knows that move was wrong, so it uses that instead of asking again with less information (D-083).
@@ -458,3 +458,9 @@ With named values and shared classes. Colors, corners and the font are CSS varia
 
 **Q: You host the font yourself. Why not Google Fonts?**
 Three reasons. The visitor's address doesn't go to another company. Our COEP header, which Stockfish's threads need, blocks files from other sites unless they allow it. And every computer gets the same font, so the layout is the same on my laptop and on the test machine.
+
+**Q: A user said "I keep getting the same puzzles". How did you find the cause?**
+I followed one puzzle through the code: what makes it due, what orders the queue, and what happens on a miss or a skip. There was no single bug. A miss was due again after 10 minutes, due puzzles went first, a skip was not saved, and one position from two games was two puzzles. Each rule looked fine alone. Together they repeated. The tests now check what the player sees: a missed puzzle is not in the queue for the next 12 hours (D-220).
+
+**Q: The auto-next timer calls a function from an old render. Why is that a problem, and what did you do?**
+A React function remembers the values from the render that made it. After 3 seconds the queue may have changed, because the next puzzle gets its engine line in the background. `useAutoNext` keeps the newest function in a ref and the timer calls that one.

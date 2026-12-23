@@ -201,6 +201,7 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
   await click('e8');
   await click('d6');
   await expect(main.getByTestId('puzzle-solved')).toContainText('Solved, with some help');
+  await page.keyboard.press('Shift'); // Stay here: auto-next would move on (D-221).
   // Solved with help: rated as half a point, and the puzzle's themes are listed.
   await expect(main.getByTestId('rating-change')).toBeVisible();
   await expect(main.getByTestId('puzzle-facts')).toContainText('Promotion');
