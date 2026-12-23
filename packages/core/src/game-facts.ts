@@ -28,6 +28,8 @@ export interface MoveFact {
   accuracy: number;
   /** A blunder, mistake or missed win by the same rule as the Mistakes page. */
   error: boolean;
+  /** An error that was a blunder or a missed win. */
+  serious: boolean;
   /**
    * Set when the move before was the other side's error: did this move keep what the
    * error gave away? Null when there was nothing to punish.
@@ -201,15 +203,17 @@ export function gameFacts(
     const before = mover === 'white' ? wins[ply]! : 100 - wins[ply]!;
     const after = mover === 'white' ? wins[ply + 1]! : 100 - wins[ply + 1]!;
     const best = positions[ply]!.bestUci;
-    const error =
-      best !== null &&
-      classifyMove({
-        ply,
-        evalBefore: positions[ply]!.eval,
-        evalAfter: positions[ply + 1]!.eval,
-        playedUci: isSameMove(san, best, keys[ply]!) ? best : 'other',
-        bestUci: best,
-      }) !== null;
+    const found =
+      best === null
+        ? null
+        : classifyMove({
+            ply,
+            evalBefore: positions[ply]!.eval,
+            evalAfter: positions[ply + 1]!.eval,
+            playedUci: isSameMove(san, best, keys[ply]!) ? best : 'other',
+            bestUci: best,
+          });
+    const error = found !== null;
     // Without a time control in seconds (daily games) the clock says nothing useful.
     const clock = base > 0 ? times[ply]!.left : null;
     const tookChance = previousWasError ? before - after < CHANCE_KEPT_DROP : null;
@@ -221,6 +225,7 @@ export function gameFacts(
       piece: pieceOfSan(san),
       accuracy: moveAccuracy(before, after),
       error,
+      serious: found !== null && found.kind !== 'mistake',
       tookChance,
       gotAway: null,
       winBefore: before,

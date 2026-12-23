@@ -42,7 +42,7 @@ export function OverviewPage() {
         </div>
       )}
       {o.games > 0 && <StatTiles o={o} />}
-      <WeakSpots insights={o.insights} limit={3} />
+      <WeakSpots insights={o.insights} mistakes={o.mistakesTotal} limit={3} />
       {o.analyzed > 0 && <TrendTeaser />}
       {o.analyzed > 0 && (
         <div className="card">

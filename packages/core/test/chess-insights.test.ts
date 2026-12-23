@@ -22,6 +22,7 @@ const move = (over: Partial<MoveFact> = {}): MoveFact => ({
   piece: 'pawn',
   accuracy: 90,
   error: false,
+  serious: false,
   tookChance: null,
   gotAway: null,
   winBefore: 50,
