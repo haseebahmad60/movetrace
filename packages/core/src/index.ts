@@ -41,4 +41,5 @@ export * from './opening-explorer';
 export * from './lichess-explorer';
 export * from './game-facts';
 export * from './chess-insights';
+export * from './rating-sites';
 export * from './spots';

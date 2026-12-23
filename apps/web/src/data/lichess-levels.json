@@ -1,0 +1,366 @@
+{
+  "source": "Lichess open database, played on the first day of September, October and November 2026",
+  "depth": 14,
+  "bands": [
+    {
+      "timeClass": "bullet",
+      "min": 800,
+      "max": 1000,
+      "games": 45,
+      "rows": {
+        "accuracy": [86.32, 0.723],
+        "opening": [86.5, 0.578],
+        "middlegame": [83.14, 1.026],
+        "endgame": [91.26, 1.526],
+        "errors": [6.85, 0.595],
+        "chances": [57.83, 2.866],
+        "conversion": [66.41, 3.248]
+      }
+    },
+    {
+      "timeClass": "bullet",
+      "min": 1000,
+      "max": 1200,
+      "games": 45,
+      "rows": {
+        "accuracy": [86.68, 0.592],
+        "opening": [87.15, 0.473],
+        "middlegame": [83.55, 0.844],
+        "endgame": [91.26, 1.235],
+        "errors": [6.46, 0.483],
+        "chances": [58.55, 2.393],
+        "conversion": [65.34, 2.625]
+      }
+    },
+    {
+      "timeClass": "bullet",
+      "min": 1200,
+      "max": 1400,
+      "games": 45,
+      "rows": {
+        "accuracy": [87.04, 0.474],
+        "opening": [87.81, 0.378],
+        "middlegame": [83.95, 0.677],
+        "endgame": [91.26, 0.968],
+        "errors": [6.08, 0.383],
+        "chances": [59.27, 1.971],
+        "conversion": [64.26, 2.104]
+      }
+    },
+    {
+      "timeClass": "bullet",
+      "min": 1400,
+      "max": 1600,
+      "games": 45,
+      "rows": {
+        "accuracy": [87.41, 0.378],
+        "opening": [88.47, 0.303],
+        "middlegame": [84.35, 0.537],
+        "endgame": [91.26, 0.747],
+        "errors": [5.69, 0.303],
+        "chances": [59.98, 1.639],
+        "conversion": [63.18, 1.776]
+      }
+    },
+    {
+      "timeClass": "bullet",
+      "min": 1600,
+      "max": 1800,
+      "games": 45,
+      "rows": {
+        "accuracy": [87.77, 0.326],
+        "opening": [89.12, 0.266],
+        "middlegame": [84.75, 0.452],
+        "endgame": [91.26, 0.627],
+        "errors": [5.31, 0.263],
+        "chances": [60.7, 1.46],
+        "conversion": [62.1, 1.754]
+      }
+    },
+    {
+      "timeClass": "bullet",
+      "min": 1800,
+      "max": 2000,
+      "games": 45,
+      "rows": {
+        "accuracy": [88.13, 0.339],
+        "opening": [89.78, 0.281],
+        "middlegame": [85.15, 0.452],
+        "endgame": [91.26, 0.663],
+        "errors": [4.93, 0.282],
+        "chances": [61.41, 1.491],
+        "conversion": [61.03, 2.048]
+      }
+    },
+    {
+      "timeClass": "bullet",
+      "min": 2000,
+      "max": 2200,
+      "games": 45,
+      "rows": {
+        "accuracy": [88.5, 0.411],
+        "opening": [90.44, 0.341],
+        "middlegame": [85.55, 0.539],
+        "endgame": [91.26, 0.835],
+        "errors": [4.54, 0.35],
+        "chances": [62.13, 1.72],
+        "conversion": [59.95, 2.551]
+      }
+    },
+    {
+      "timeClass": "bullet",
+      "min": 2200,
+      "max": 2400,
+      "games": 45,
+      "rows": {
+        "accuracy": [88.86, 0.518],
+        "opening": [91.09, 0.429],
+        "middlegame": [85.95, 0.679],
+        "endgame": [91.26, 1.081],
+        "errors": [4.16, 0.445],
+        "chances": [62.85, 2.083],
+        "conversion": [58.87, 3.164]
+      }
+    },
+    {
+      "timeClass": "blitz",
+      "min": 800,
+      "max": 1000,
+      "games": 45,
+      "rows": {
+        "accuracy": [86.89, 0.578],
+        "opening": [85.71, 0.526],
+        "middlegame": [84.11, 0.95],
+        "endgame": [93.72, 1.091],
+        "errors": [5.73, 0.534],
+        "chances": [60.01, 5.425],
+        "conversion": [67.43, 4.346]
+      }
+    },
+    {
+      "timeClass": "blitz",
+      "min": 1000,
+      "max": 1200,
+      "games": 45,
+      "rows": {
+        "accuracy": [87.43, 0.471],
+        "opening": [86.82, 0.431],
+        "middlegame": [84.55, 0.775],
+        "endgame": [93.41, 0.881],
+        "errors": [5.34, 0.431],
+        "chances": [61.04, 4.342],
+        "conversion": [67.83, 3.505]
+      }
+    },
+    {
+      "timeClass": "blitz",
+      "min": 1200,
+      "max": 1400,
+      "games": 45,
+      "rows": {
+        "accuracy": [87.97, 0.373],
+        "opening": [87.93, 0.347],
+        "middlegame": [84.98, 0.611],
+        "endgame": [93.11, 0.712],
+        "errors": [4.95, 0.336],
+        "chances": [62.07, 3.414],
+        "conversion": [68.22, 2.857]
+      }
+    },
+    {
+      "timeClass": "blitz",
+      "min": 1400,
+      "max": 1600,
+      "games": 45,
+      "rows": {
+        "accuracy": [88.5, 0.292],
+        "opening": [89.04, 0.282],
+        "middlegame": [85.41, 0.469],
+        "endgame": [92.8, 0.618],
+        "errors": [4.56, 0.259],
+        "chances": [63.1, 2.801],
+        "conversion": [68.61, 2.553]
+      }
+    },
+    {
+      "timeClass": "blitz",
+      "min": 1600,
+      "max": 1800,
+      "games": 45,
+      "rows": {
+        "accuracy": [89.04, 0.248],
+        "opening": [90.15, 0.253],
+        "middlegame": [85.84, 0.375],
+        "endgame": [92.5, 0.633],
+        "errors": [4.17, 0.22],
+        "chances": [64.13, 2.723],
+        "conversion": [69.01, 2.712]
+      }
+    },
+    {
+      "timeClass": "blitz",
+      "min": 1800,
+      "max": 2000,
+      "games": 45,
+      "rows": {
+        "accuracy": [89.57, 0.258],
+        "opening": [91.26, 0.272],
+        "middlegame": [86.27, 0.368],
+        "endgame": [92.19, 0.75],
+        "errors": [3.77, 0.237],
+        "chances": [65.16, 3.221],
+        "conversion": [69.4, 3.267]
+      }
+    },
+    {
+      "timeClass": "blitz",
+      "min": 2000,
+      "max": 2200,
+      "games": 45,
+      "rows": {
+        "accuracy": [90.11, 0.319],
+        "opening": [92.37, 0.33],
+        "middlegame": [86.71, 0.452],
+        "endgame": [91.89, 0.932],
+        "errors": [3.38, 0.302],
+        "chances": [66.19, 4.088],
+        "conversion": [69.79, 4.059]
+      }
+    },
+    {
+      "timeClass": "blitz",
+      "min": 2200,
+      "max": 2400,
+      "games": 45,
+      "rows": {
+        "accuracy": [90.65, 0.407],
+        "opening": [93.48, 0.411],
+        "middlegame": [87.14, 0.59],
+        "endgame": [91.58, 1.149],
+        "errors": [2.99, 0.391],
+        "chances": [67.22, 5.142],
+        "conversion": [70.19, 4.976]
+      }
+    },
+    {
+      "timeClass": "rapid",
+      "min": 800,
+      "max": 1000,
+      "games": 45,
+      "rows": {
+        "accuracy": [85.37, 0.576],
+        "opening": [84.09, 0.587],
+        "middlegame": [82.76, 1.5],
+        "endgame": [91.33, 1.197],
+        "errors": [7.63, 0.464],
+        "chances": [57.34, 2.505],
+        "conversion": [62.28, 3.639]
+      }
+    },
+    {
+      "timeClass": "rapid",
+      "min": 1000,
+      "max": 1200,
+      "games": 45,
+      "rows": {
+        "accuracy": [86.21, 0.473],
+        "opening": [85.55, 0.487],
+        "middlegame": [83.46, 1.243],
+        "endgame": [91.57, 0.982],
+        "errors": [6.88, 0.382],
+        "chances": [59.03, 1.996],
+        "conversion": [64.67, 2.919]
+      }
+    },
+    {
+      "timeClass": "rapid",
+      "min": 1200,
+      "max": 1400,
+      "games": 45,
+      "rows": {
+        "accuracy": [87.06, 0.378],
+        "opening": [87.01, 0.394],
+        "middlegame": [84.17, 0.997],
+        "endgame": [91.81, 0.779],
+        "errors": [6.13, 0.307],
+        "chances": [60.72, 1.627],
+        "conversion": [67.05, 2.359]
+      }
+    },
+    {
+      "timeClass": "rapid",
+      "min": 1400,
+      "max": 1600,
+      "games": 45,
+      "rows": {
+        "accuracy": [87.91, 0.298],
+        "opening": [88.47, 0.314],
+        "middlegame": [84.87, 0.775],
+        "endgame": [92.05, 0.599],
+        "errors": [5.37, 0.241],
+        "chances": [62.41, 1.505],
+        "conversion": [69.44, 2.094]
+      }
+    },
+    {
+      "timeClass": "rapid",
+      "min": 1600,
+      "max": 1800,
+      "games": 45,
+      "rows": {
+        "accuracy": [88.75, 0.25],
+        "opening": [89.94, 0.259],
+        "middlegame": [85.57, 0.603],
+        "endgame": [92.29, 0.471],
+        "errors": [4.62, 0.197],
+        "chances": [64.11, 1.684],
+        "conversion": [71.82, 2.23]
+      }
+    },
+    {
+      "timeClass": "rapid",
+      "min": 1800,
+      "max": 2000,
+      "games": 45,
+      "rows": {
+        "accuracy": [89.6, 0.25],
+        "opening": [91.4, 0.246],
+        "middlegame": [86.27, 0.532],
+        "endgame": [92.54, 0.442],
+        "errors": [3.87, 0.19],
+        "chances": [65.8, 2.089],
+        "conversion": [74.2, 2.707]
+      }
+    },
+    {
+      "timeClass": "rapid",
+      "min": 2000,
+      "max": 2200,
+      "games": 45,
+      "rows": {
+        "accuracy": [90.45, 0.3],
+        "opening": [92.86, 0.282],
+        "middlegame": [86.97, 0.598],
+        "endgame": [92.78, 0.528],
+        "errors": [3.11, 0.223],
+        "chances": [67.49, 2.616],
+        "conversion": [76.59, 3.385]
+      }
+    },
+    {
+      "timeClass": "rapid",
+      "min": 2200,
+      "max": 2400,
+      "games": 45,
+      "rows": {
+        "accuracy": [91.29, 0.38],
+        "opening": [94.32, 0.351],
+        "middlegame": [87.67, 0.768],
+        "endgame": [93.02, 0.688],
+        "errors": [2.36, 0.282],
+        "chances": [69.18, 3.206],
+        "conversion": [78.97, 4.166]
+      }
+    }
+  ]
+}

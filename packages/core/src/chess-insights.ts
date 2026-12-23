@@ -1,5 +1,5 @@
 import { CLOCK_BUCKETS, clockBucket } from './clock-report';
-import type { GameResult } from './game';
+import type { GameResult, TimeClass } from './game';
 import { PIECES, type GameFacts, type MoveFact } from './game-facts';
 import { PHASES } from './phase';
 
@@ -27,7 +27,7 @@ export const MIN_INSIGHT_GAMES = 10;
 export const MIN_INSIGHT_MOVES = 50;
 const MIN_CHANCES = 20;
 
-export type MetricId = 'accuracy' | 'errors' | 'chances' | 'moveTime' | 'score';
+export type MetricId = 'accuracy' | 'errors' | 'chances' | 'luck' | 'moveTime' | 'clock' | 'score';
 
 export interface Metric {
   id: MetricId;
@@ -36,7 +36,7 @@ export interface Metric {
   /** Null when neither direction is good, like time per move. */
   higherIsBetter: boolean | null;
   /** What one unit of the denominator is. */
-  per: 'moves' | 'chances' | 'games';
+  per: 'moves' | 'chances' | 'errors' | 'games';
   about: string;
 }
 
@@ -67,12 +67,29 @@ export const METRICS: readonly Metric[] = [
     about: 'When your opponent makes an error, how often your next move keeps the gain.',
   },
   {
+    id: 'luck',
+    label: 'Errors not punished',
+    unit: '%',
+    // Being let off is luck, not skill, so neither direction is good or bad.
+    higherIsBetter: null,
+    per: 'errors',
+    about: 'When you make an error, how often your opponent gives the gain straight back.',
+  },
+  {
     id: 'moveTime',
     label: 'Seconds per move',
     unit: ' s',
     higherIsBetter: null,
     per: 'moves',
     about: 'How long you think on average.',
+  },
+  {
+    id: 'clock',
+    label: 'Clock left',
+    unit: '%',
+    higherIsBetter: null,
+    per: 'moves',
+    about: 'Share of your starting time still on the clock, averaged over your moves.',
   },
   {
     id: 'score',
@@ -91,9 +108,15 @@ export type DimensionId =
   | 'piece'
   | 'timeLeft'
   | 'timeSpent'
+  | 'position'
+  | 'material'
+  | 'queens'
   | 'color'
+  | 'opening'
   | 'opponent'
   | 'castling'
+  | 'opponentCastling'
+  | 'length'
   | 'ending'
   | 'result'
   | 'timeOfDay'
@@ -111,9 +134,15 @@ export const DIMENSIONS: readonly Dimension[] = [
   { id: 'piece', label: 'Piece moved', splits: 'moves' },
   { id: 'timeLeft', label: 'Time left on your clock', splits: 'moves' },
   { id: 'timeSpent', label: 'Time spent on the move', splits: 'moves' },
+  { id: 'position', label: 'How you stood', splits: 'moves' },
+  { id: 'material', label: 'Material', splits: 'moves' },
+  { id: 'queens', label: 'Queens on or off', splits: 'moves' },
   { id: 'color', label: 'White or Black', splits: 'games' },
+  { id: 'opening', label: 'Opening', splits: 'games' },
   { id: 'opponent', label: 'Opponent strength', splits: 'games' },
   { id: 'castling', label: 'Side you castled', splits: 'games' },
+  { id: 'opponentCastling', label: 'Side your opponent castled', splits: 'games' },
+  { id: 'length', label: 'Game length', splits: 'games' },
   { id: 'ending', label: 'How the game ended', splits: 'games' },
   { id: 'result', label: 'Result', splits: 'games' },
   { id: 'timeOfDay', label: 'Time of day', splits: 'games' },
@@ -132,7 +161,17 @@ export function canCombine(metric: MetricId, dimension: DimensionId): boolean {
   return !(metric === 'moveTime' && dimension === 'timeSpent');
 }
 
-interface Group {
+/** "Only my games as Black" or "only endgame moves": one group of one dimension. */
+export interface InsightFilter {
+  dimension: DimensionId;
+  key: string;
+}
+
+/** The filters that do something here: a game's score can't be narrowed to some moves. */
+export const usableFilters = (metric: MetricId, filters: readonly InsightFilter[]) =>
+  filters.filter((f) => metric !== 'score' || dimensionOf(f.dimension).splits === 'games');
+
+export interface Group {
   key: string;
   label: string;
 }
@@ -143,6 +182,26 @@ const SPENT: readonly (Group & { max: number })[] = [
   { key: '10to30', label: '10 to 30 seconds', max: 30 },
   { key: 'gt30', label: 'Over 30 seconds', max: Infinity },
 ];
+/** By the mover's win chance, so "about equal" is the same for both colors. */
+const POSITION: readonly (Group & { max: number })[] = [
+  { key: 'losing', label: 'Losing (under 20%)', max: 20 },
+  { key: 'worse', label: 'Worse (20 to 40%)', max: 40 },
+  { key: 'equal', label: 'About equal (40 to 60%)', max: 60 },
+  { key: 'better', label: 'Better (60 to 80%)', max: 80 },
+  { key: 'winning', label: 'Winning (over 80%)', max: Infinity },
+];
+const MATERIAL: readonly (Group & { max: number })[] = [
+  { key: 'down3', label: 'Down a piece or more', max: -2 },
+  { key: 'down', label: 'Down 1 or 2 pawns', max: 0 },
+  { key: 'even', label: 'Even', max: 1 },
+  { key: 'up', label: 'Up 1 or 2 pawns', max: 3 },
+  { key: 'up3', label: 'Up a piece or more', max: Infinity },
+];
+const LENGTH: readonly (Group & { max: number })[] = [
+  { key: 'short', label: 'Under 25 moves', max: 25 },
+  { key: 'medium', label: '25 to 40 moves', max: 41 },
+  { key: 'long', label: 'Over 40 moves', max: Infinity },
+];
 const DAY: readonly (Group & { max: number })[] = [
   { key: 'night', label: 'Night (0 to 6)', max: 6 },
   { key: 'morning', label: 'Morning (6 to 12)', max: 12 },
@@ -152,10 +211,16 @@ const DAY: readonly (Group & { max: number })[] = [
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const named = (keys: readonly string[]): Group[] => keys.map((key) => ({ key, label: cap(key) }));
 
+const CASTLED: readonly Group[] = [
+  { key: 'kingside', label: 'Kingside' },
+  { key: 'queenside', label: 'Queenside' },
+  { key: 'none', label: "Didn't castle" },
+];
+
 /** The rating gap that makes an opponent "stronger" or "weaker". */
 export const RATING_GAP = 50;
 
-const GROUPS: Record<Exclude<DimensionId, 'month'>, readonly Group[]> = {
+const GROUPS: Record<Exclude<DimensionId, 'month' | 'opening'>, readonly Group[]> = {
   phase: named(PHASES),
   piece: named(PIECES),
   timeLeft: CLOCK_BUCKETS.map((b) => ({ key: b.id, label: b.label })),
@@ -166,10 +231,14 @@ const GROUPS: Record<Exclude<DimensionId, 'month'>, readonly Group[]> = {
     { key: 'similar', label: 'About your rating' },
     { key: 'stronger', label: `Stronger (${RATING_GAP}+ above you)` },
   ],
-  castling: [
-    { key: 'kingside', label: 'Kingside' },
-    { key: 'queenside', label: 'Queenside' },
-    { key: 'none', label: "Didn't castle" },
+  castling: CASTLED,
+  opponentCastling: CASTLED,
+  length: LENGTH,
+  position: POSITION,
+  material: MATERIAL,
+  queens: [
+    { key: 'on', label: 'Queens on the board' },
+    { key: 'off', label: 'No queens left' },
   ],
   ending: named(['checkmate', 'resignation', 'time', 'abandoned', 'draw']),
   result: named(['win', 'draw', 'loss']),
@@ -197,6 +266,12 @@ function gameKey(g: GameFacts, dimension: DimensionId): string | null {
     }
     case 'castling':
       return g.castling;
+    case 'opponentCastling':
+      return g.opponentCastling;
+    case 'opening':
+      return g.opening;
+    case 'length':
+      return under(LENGTH, Math.ceil(g.moves.length / 2));
     case 'ending':
       return g.ending;
     case 'result':
@@ -220,6 +295,12 @@ function moveKey(m: MoveFact, dimension: DimensionId): string | null {
       return m.clock === null ? null : clockBucket(m.clock);
     case 'timeSpent':
       return m.spent === null ? null : under(SPENT, m.spent);
+    case 'position':
+      return under(POSITION, m.winBefore);
+    case 'material':
+      return under(MATERIAL, m.material);
+    case 'queens':
+      return m.queens ? 'on' : 'off';
     default:
       return null;
   }
@@ -246,6 +327,8 @@ function partOf(metric: MetricId, moves: readonly MoveFact[], result: GameResult
     if (metric === 'accuracy') add(m.accuracy);
     else if (metric === 'errors') add(m.error ? 100 : 0);
     else if (metric === 'chances') add(m.tookChance === null ? null : m.tookChance ? 100 : 0);
+    else if (metric === 'luck') add(m.gotAway === null ? null : m.gotAway ? 100 : 0);
+    else if (metric === 'clock') add(m.clockShare);
     else add(m.spent);
   }
   return out;
@@ -290,7 +373,14 @@ export function compareRatios(pairs: readonly { a: Part; b: Part }[]): RatioDiff
   return { a, b, diff: a - b, se: Math.sqrt(variance / games) };
 }
 
-const isClear = (d: RatioDiff) =>
+/** One ratio over many games with its standard error, by the same method. */
+export function ratioWithError(parts: readonly Part[]): { value: number; se: number } | null {
+  // Against a side that is the same in every game, the difference's error is this side's.
+  const d = compareRatios(parts.map((a) => ({ a, b: { sum: 0, n: 1 } })));
+  return d.a === null || d.se === null ? null : { value: d.a, se: d.se };
+}
+
+const isClear = (d: { diff: number | null; se: number | null }) =>
   d.diff !== null && d.se !== null && d.diff !== 0 && Math.abs(d.diff) > CLEAR_SE * d.se;
 
 export interface InsightGroup {
@@ -306,6 +396,8 @@ export interface InsightGroup {
   clear: 'higher' | 'lower' | null;
   /** Too few games or moves to judge. */
   small: boolean;
+  /** Wins, draws and losses, for the score only: 50% can be all draws or half and half. */
+  results: Record<GameResult, number> | null;
 }
 
 export interface InsightResult {
@@ -318,24 +410,63 @@ export interface InsightResult {
 }
 
 const minCount = (m: Metric) =>
-  m.per === 'games' ? MIN_INSIGHT_GAMES : m.per === 'chances' ? MIN_CHANCES : MIN_INSIGHT_MOVES;
+  m.per === 'games' ? MIN_INSIGHT_GAMES : m.per === 'moves' ? MIN_INSIGHT_MOVES : MIN_CHANCES;
+
+/** Months and openings come from the player's own games; the other lists are fixed. */
+const MAX_MONTHS = 12;
+const MAX_OPENINGS = 12;
+
+/** The groups of one dimension that these games have, in the order to show them. */
+export function groupsOf(games: readonly GameFacts[], dimension: DimensionId): readonly Group[] {
+  if (dimension !== 'month' && dimension !== 'opening') return GROUPS[dimension];
+  const count = new Map<string, number>();
+  for (const g of games) {
+    const key = gameKey(g, dimension);
+    if (key !== null) count.set(key, (count.get(key) ?? 0) + 1);
+  }
+  if (dimension === 'month')
+    return [...count.keys()]
+      .sort()
+      .slice(-MAX_MONTHS)
+      .map((key) => ({ key, label: monthLabel(key) }));
+  return [...count.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, MAX_OPENINGS)
+    .map(([key]) => ({ key, label: key }));
+}
 
 /** One measure split into groups: "Accuracy per move, by game phase". */
 export function insight(
   games: readonly GameFacts[],
   metricId: MetricId,
   dimensionId: DimensionId,
+  filters: readonly InsightFilter[] = [],
 ): InsightResult {
   const metric = metricOf(metricId);
   const dimension = dimensionOf(dimensionId);
+  const used = usableFilters(metricId, filters);
+  const moveFilters = used.filter((f) => dimensionOf(f.dimension).splits === 'moves');
+  const kept = games.filter((g) =>
+    used.every(
+      (f) => dimensionOf(f.dimension).splits === 'moves' || gameKey(g, f.dimension) === f.key,
+    ),
+  );
+  const results = new Map<string, Record<GameResult, number>>();
   /** Per game: the part of the measure in each group. */
   const perGame: Map<string, Part>[] = [];
-  for (const g of games) {
-    const mine = g.moves.filter((m) => m.mine);
+  for (const g of kept) {
+    const mine = g.moves.filter(
+      (m) => m.mine && moveFilters.every((f) => moveKey(m, f.dimension) === f.key),
+    );
     const parts = new Map<string, Part>();
     if (dimension.splits === 'games') {
       const key = gameKey(g, dimensionId);
-      if (key !== null) parts.set(key, partOf(metricId, mine, g.result));
+      if (key !== null) {
+        parts.set(key, partOf(metricId, mine, g.result));
+        const row = results.get(key) ?? { win: 0, draw: 0, loss: 0 };
+        row[g.result]++;
+        results.set(key, row);
+      }
     } else {
       const byKey = new Map<string, MoveFact[]>();
       for (const m of mine) {
@@ -350,13 +481,7 @@ export function insight(
     if ([...parts.values()].some((p) => p.n > 0)) perGame.push(parts);
   }
 
-  const labels: readonly Group[] =
-    dimensionId === 'month'
-      ? [...new Set(perGame.flatMap((p) => [...p.keys()]))]
-          .sort()
-          .slice(-12)
-          .map((key) => ({ key, label: monthLabel(key) }))
-      : GROUPS[dimensionId];
+  const labels = groupsOf(kept, dimensionId);
 
   const none: Part = { sum: 0, n: 0 };
   const allOf = (parts: Map<string, Part>, skip?: string): Part => {
@@ -389,6 +514,7 @@ export function insight(
       rest: d.b === null ? null : round1(d.b),
       clear: !small && !restSmall && isClear(d) ? (d.diff! > 0 ? 'higher' : 'lower') : null,
       small,
+      results: metricId === 'score' ? (results.get(key) ?? null) : null,
     });
   }
   const everything = perGame.map((p) => allOf(p));
@@ -439,7 +565,7 @@ export interface PeerReport {
   rows: PeerRow[];
 }
 
-const PEER_ROWS: {
+export const PEER_ROWS: readonly {
   id: PeerRowId;
   label: string;
   about: string;
@@ -523,18 +649,22 @@ function sidePart(
   );
 }
 
+/** Games between players of about the same rating. */
+const evenGames = (all: readonly GameFacts[]) =>
+  all.filter(
+    (g) =>
+      g.playerRating !== null &&
+      g.opponentRating !== null &&
+      Math.abs(g.playerRating - g.opponentRating) <= PEER_RATING_GAP,
+  );
+
 /**
  * The player next to their opponents, over the games where both had about the same
  * rating. Both sides are measured in the same games by the same engine, so the time
  * control, the depth and the openings are the same for both.
  */
 export function peerReport(all: readonly GameFacts[]): PeerReport {
-  const games = all.filter(
-    (g) =>
-      g.playerRating !== null &&
-      g.opponentRating !== null &&
-      Math.abs(g.playerRating - g.opponentRating) <= PEER_RATING_GAP,
-  );
+  const games = evenGames(all);
   const average = (f: (g: GameFacts) => number) =>
     games.length ? Math.round(games.reduce((s, g) => s + f(g), 0) / games.length) : null;
   const rows: PeerRow[] = [];
@@ -567,4 +697,60 @@ export function peerReport(all: readonly GameFacts[]): PeerReport {
     theirRating: average((g) => g.opponentRating!),
     rows,
   };
+}
+
+/** Averages of one group of Lichess players, built by apps/web/scripts/build-levels.ts. */
+export interface LevelBand {
+  timeClass: TimeClass;
+  /** Lichess ratings, from `min` up to but not including `max`. */
+  min: number;
+  max: number;
+  /** Games in the sample. Both players count. */
+  games: number;
+  /** Per row: the average and its standard error. */
+  rows: Partial<Record<PeerRowId, readonly [value: number, se: number]>>;
+}
+
+export interface LevelRow {
+  id: PeerRowId;
+  you: number;
+  level: number;
+  verdict: 'ahead' | 'behind' | null;
+  strength: number;
+  small: boolean;
+}
+
+/**
+ * The player next to the average of a Lichess rating band (decision D-151). The two sides
+ * come from different games, so their errors add up as squares. Only games against
+ * opponents of about the same rating count, because the sample holds only such games.
+ */
+export function levelReport(all: readonly GameFacts[], band: LevelBand): LevelRow[] {
+  const games = evenGames(all);
+  const out: LevelRow[] = [];
+  for (const row of PEER_ROWS) {
+    const level = band.rows[row.id];
+    const parts = games.map((g) => row.part(g, true));
+    const you = ratioWithError(parts);
+    if (!level || !you) continue;
+    const small =
+      parts.reduce((s, p) => s + p.n, 0) < row.min ||
+      parts.filter((p) => p.n > 0).length < MIN_INSIGHT_GAMES;
+    const diff = you.value - level[0];
+    const se = Math.hypot(you.se, level[1]);
+    out.push({
+      id: row.id,
+      you: round1(you.value),
+      level: round1(level[0]),
+      verdict:
+        !small && isClear({ diff, se })
+          ? diff > 0 === row.higherIsBetter
+            ? 'ahead'
+            : 'behind'
+          : null,
+      strength: se ? Math.abs(diff) / se : 0,
+      small,
+    });
+  }
+  return out;
 }

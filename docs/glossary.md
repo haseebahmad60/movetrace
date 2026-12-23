@@ -392,6 +392,14 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Conversion**: Winning a game after reaching a winning position.
 
+**Reservoir sampling**: Picking a fair random sample from a stream without knowing its length or keeping it all in memory (D-151).
+
+**Rating band**: A range of ratings treated as one group, like 1400 to 1599.
+
+**Weighted least squares**: Fitting a line where more certain points pull harder than uncertain ones (D-151).
+
+**Selection bias**: When the way a sample was picked changes the answer, like studying only games that people chose to analyze.
+
 **Spot**: In Deja vu, a repeated position where it is your move, with everything you played there (D-130).
 
 **Slip**: A move that loses 10 or more points of win chance. Deja vu and its drills use the same limit.

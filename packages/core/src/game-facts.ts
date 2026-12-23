@@ -5,7 +5,7 @@ import { toCentipawns, winPercent, type Color, type Eval } from './eval';
 import { readClocks, type Game, type GameResult, type TimeClass } from './game';
 import type { PositionAnalysis } from './mistakes';
 import { moveTimes, parseTimeControl } from './move-times';
-import { pgnSans } from './opening';
+import { openingFamily, pgnSans } from './opening';
 import { gamePhase, type Phase } from './phase';
 
 /*
@@ -33,6 +33,17 @@ export interface MoveFact {
    * error gave away? Null when there was nothing to punish.
    */
   tookChance: boolean | null;
+  /**
+   * Set when this move was an error: did the other side's reply give the gain back? Null
+   * for a fine move, and for an error on the last move of the game.
+   */
+  gotAway: boolean | null;
+  /** The mover's win chance (0 to 100) before the move. */
+  winBefore: number;
+  /** The mover's pieces minus the other side's before the move, in pawns. */
+  material: number;
+  /** Is any queen still on the board before the move? */
+  queens: boolean;
   /** Seconds left on the mover's clock after the move, null when unknown. */
   clock: number | null;
   /** That clock as a share (0 to 100) of the starting time. */
@@ -55,6 +66,9 @@ export interface GameFacts {
   opponentRating: number | null;
   ending: Ending | null;
   castling: Castling;
+  opponentCastling: Castling;
+  /** The opening family, like "Sicilian Defense". */
+  opening: string | null;
   /** Did each side have a winning position (80% win chance) at any point? */
   iWasWinning: boolean;
   theyWereWinning: boolean;
@@ -116,6 +130,24 @@ export function isSameMove(san: string, uci: string, fen: string): boolean {
   // A pawn that doesn't capture stays on its file; SAN leaves the file out.
   if (piece === 'P' && !file && from[0] !== to[0]) return false;
   return (promotion?.toLowerCase() ?? '') === (uci[4] ?? '');
+}
+
+const POINTS: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+
+/** White's material minus Black's, in pawns, from the board part of a FEN or key. */
+export function materialBalance(fen: string): number {
+  let out = 0;
+  for (const ch of fen.split(' ')[0]!) {
+    const value = POINTS[ch.toLowerCase()];
+    if (value) out += ch === ch.toLowerCase() ? -value : value;
+  }
+  return out;
+}
+
+function castlingOf(sans: readonly string[]): Castling {
+  // "O-O-O" starts with "O-O" too, so the long one is asked first.
+  if (sans.some((s) => s.startsWith('O-O-O'))) return 'queenside';
+  return sans.some((s) => s.startsWith('O-O')) ? 'kingside' : 'none';
 }
 
 /** How the game ended, from Chess.com's Termination tag ("X won on time"). */
@@ -180,13 +212,20 @@ export function gameFacts(
       }) !== null;
     // Without a time control in seconds (daily games) the clock says nothing useful.
     const clock = base > 0 ? times[ply]!.left : null;
+    const tookChance = previousWasError ? before - after < CHANCE_KEPT_DROP : null;
+    if (previousWasError) moves[ply - 1]!.gotAway = !tookChance;
+    const balance = materialBalance(keys[ply]!);
     moves.push({
       mine: mover === game.color,
       phase: gamePhase(keys[ply]!, ply),
       piece: pieceOfSan(san),
       accuracy: moveAccuracy(before, after),
       error,
-      tookChance: previousWasError ? before - after < CHANCE_KEPT_DROP : null,
+      tookChance,
+      gotAway: null,
+      winBefore: before,
+      material: mover === 'white' ? balance : -balance,
+      queens: /q/i.test(keys[ply]!.split(' ')[0]!),
       clock,
       clockShare: clock === null ? null : Math.min(100, (clock / base) * 100),
       spent: times[ply]!.spent,
@@ -194,7 +233,7 @@ export function gameFacts(
     previousWasError = error;
   });
 
-  const mySans = sans.filter((_, ply) => moverOf(ply) === game.color);
+  const sansOf = (mine: boolean) => sans.filter((_, ply) => (moverOf(ply) === game.color) === mine);
   return {
     id: game.id,
     playedAt: game.playedAt,
@@ -205,11 +244,9 @@ export function gameFacts(
     playerRating: game.playerRating,
     opponentRating: game.opponentRating,
     ending: gameEnding(game.pgn, game.result),
-    castling: mySans.some((s) => s.startsWith('O-O-O'))
-      ? 'queenside'
-      : mySans.some((s) => s.startsWith('O-O'))
-        ? 'kingside'
-        : 'none',
+    castling: castlingOf(sansOf(true)),
+    opponentCastling: castlingOf(sansOf(false)),
+    opening: openingFamily(game.pgn),
     iWasWinning: reachedWinning(positions, game.color),
     theyWereWinning: reachedWinning(positions, game.color === 'white' ? 'black' : 'white'),
     moves,
