@@ -19,10 +19,14 @@ const envSchema = z.object({
         .map((o) => o.trim())
         .filter(Boolean),
     ),
-  /** Send cookies only over HTTPS. True in production. */
+  /**
+   * Send cookies only over HTTPS. On unless switched off, so a host where nobody sets it is
+   * safe (D-264). Browsers treat http://localhost as secure, except Safari: .env.example
+   * switches it off for local work.
+   */
   COOKIE_SECURE: z
     .enum(['true', 'false'])
-    .default('false')
+    .default('true')
     .transform((v) => v === 'true'),
   SESSION_DAYS: z.coerce.number().int().positive().default(30),
   /**

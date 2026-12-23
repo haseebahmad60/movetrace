@@ -3,12 +3,14 @@ import {
   countWaiting,
   describeWaiting,
   duePuzzles,
+  mergeReviews,
   MIN_EASE,
   newReviewState,
   onePerPosition,
   puzzleStage,
   RETIRE_AFTER,
   review,
+  type ReviewState,
 } from '../src/scheduler';
 
 const DAY = 86_400_000;
@@ -146,5 +148,30 @@ describe('onePerPosition (D-220)', () => {
     expect(onePerPosition(list, later)[0]!.id).toBe('a');
     const retired = new Map([state('a', { dueAt: T0 + DAY }), state('b', { retired: true })]);
     expect(onePerPosition(list, retired)[0]!.id).toBe('b');
+  });
+});
+
+describe('mergeReviews (D-261)', () => {
+  const state = (successStreak: number, more: Partial<ReviewState> = {}): ReviewState => ({
+    puzzleId: 'p',
+    dueAt: 1000,
+    intervalDays: 1,
+    ease: 2.5,
+    successStreak,
+    retired: false,
+    ...more,
+  });
+
+  it('keeps the more careful state, in either order', () => {
+    const pairs: [ReviewState, ReviewState][] = [
+      [state(0), state(3)],
+      [state(3), state(4, { retired: true })],
+      [state(2, { dueAt: 500 }), state(2, { dueAt: 900 })],
+      [state(2, { ease: 2.1 }), state(2, { ease: 2.4 })],
+    ];
+    for (const [careful, other] of pairs) {
+      expect(mergeReviews(careful, other)).toEqual(careful);
+      expect(mergeReviews(other, careful)).toEqual(careful);
+    }
   });
 });

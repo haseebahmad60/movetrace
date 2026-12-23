@@ -129,7 +129,7 @@ describe('sync routes', () => {
       attempts: [attempt],
     };
     const res = await send('POST', '/api/sync/progress', alice, payload);
-    expect(res.json()).toEqual({
+    expect(res.json()).toMatchObject({
       saved: 2,
       skipped: 0,
       rejected: 0,

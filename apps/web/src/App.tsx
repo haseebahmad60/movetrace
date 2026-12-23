@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { ProgressChip } from './components/ProgressChip';
 import { SyncChip } from './components/SyncStatus';
+import { useRestoring } from './sync';
 import { minutesLeft, useAnalysisRun } from './engine/run';
 import { BUY_ME_A_COFFEE_URL } from './links';
 import { go, useRoute, type PageId } from './nav';
@@ -127,7 +128,8 @@ export function App() {
   const run = useAnalysisRun();
   const dbProblem = useDbProblem();
   const account = useScopeAccount();
-  const due = useLiveQuery(() => puzzlesDue(), [account]);
+  const paused = useRestoring();
+  const due = useLiveQuery(() => (paused ? undefined : puzzlesDue()), [account, paused]);
   /** On narrow screens the page list folds behind a Menu button. */
   const [menuOpen, setMenuOpen] = useState(false);
 

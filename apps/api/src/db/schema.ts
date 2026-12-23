@@ -2,6 +2,7 @@ import {
   boolean,
   index,
   integer,
+  pgSequence,
   pgTable,
   primaryKey,
   real,
@@ -17,6 +18,13 @@ import {
  * `pnpm --filter @movetrace/api db:generate` turns changes here into a SQL migration
  * file in apps/api/drizzle/. Read docs/learn/09-database.md for the walkthrough.
  */
+
+/**
+ * Numbers every upload (D-260). Each row an upload writes gets its number as `revision`,
+ * so a device can ask for "everything after the last number I saw". One sequence for all
+ * users: a number is never used twice, so it also names one exact version of a review.
+ */
+export const syncRevision = pgSequence('sync_revision');
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -44,7 +52,25 @@ export const sessions = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('sessions_user_id_idx').on(t.userId)],
+  (t) => [
+    index('sessions_user_id_idx').on(t.userId),
+    // For the cleanup of expired sessions at each login (D-262).
+    index('sessions_expires_at_idx').on(t.expiresAt),
+  ],
+);
+
+/**
+ * Counters for the login limits, shared by every copy of the API (D-263). `key` is a
+ * keyed hash of the route and the visitor's IP address, never the address itself.
+ */
+export const rateLimits = pgTable(
+  'rate_limits',
+  {
+    key: text('key').primaryKey(),
+    hits: integer('hits').notNull(),
+    resetsAt: timestamp('resets_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('rate_limits_resets_at_idx').on(t.resetsAt)],
 );
 
 export const chessAccounts = pgTable(
@@ -109,6 +135,8 @@ export const mistakes = pgTable(
      * to other devices, but its reviews and attempts stay as history. Null means active.
      */
     archivedAt: timestamp('archived_at', { withTimezone: true }),
+    /** The upload that last wrote this row (D-260). 0: from before revisions. */
+    revision: integer('revision').notNull().default(0),
   },
   (t) => [
     uniqueIndex('mistakes_game_ply').on(t.gameId, t.ply),
@@ -152,8 +180,16 @@ export const puzzleReviews = pgTable(
     successStreak: integer('success_streak').notNull(),
     retired: boolean('retired').notNull().default(false),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    /** The upload that last wrote this row (D-260). A device sends back the one it saw. */
+    revision: integer('revision').notNull().default(0),
+    /**
+     * The browser whose state this is, as a random id. Null when the server merged two
+     * devices' states, or the row came from an older client (D-261).
+     */
+    writer: text('writer'),
   },
   (t) => [
+    index('puzzle_reviews_user_revision_idx').on(t.userId, t.revision, t.id),
     uniqueIndex('puzzle_reviews_user_mistake').on(t.userId, t.mistakeId),
     index('puzzle_reviews_user_due_idx').on(t.userId, t.dueAt),
   ],
@@ -184,8 +220,11 @@ export const puzzleAttempts = pgTable(
     puzzleLength: integer('puzzle_length'),
     usedHelp: boolean('used_help'),
     puzzleRating: integer('puzzle_rating'),
+    /** The upload that last wrote this row (D-260). */
+    revision: integer('revision').notNull().default(0),
   },
   (t) => [
+    index('puzzle_attempts_user_revision_idx').on(t.userId, t.revision, t.id),
     index('puzzle_attempts_user_time_idx').on(t.userId, t.attemptedAt),
     // The same attempt sent twice (a retried sync) must not be stored twice.
     uniqueIndex('puzzle_attempts_dedupe').on(t.userId, t.mistakeId, t.attemptedAt),

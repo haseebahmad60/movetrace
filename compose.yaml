@@ -24,6 +24,8 @@ services:
       dockerfile: apps/api/Dockerfile
     environment:
       DATABASE_URL: postgres://movetrace:movetrace-local-only@db:5432/movetrace
+      # Plain http on this machine. Leave this out on a real host.
+      COOKIE_SECURE: 'false'
       ALLOWED_ORIGINS: http://localhost:5173,http://localhost:4173
     ports:
       - '3000:3000'

@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
 import { db } from '../src/db';
-import { planProgress, queueSync, resetSyncForTests, syncNow } from '../src/sync';
+import {
+  getSyncStatus,
+  percent,
+  planProgress,
+  queueSync,
+  resetSyncForTests,
+  syncNow,
+} from '../src/sync';
 
 /**
  * A pretend API with the same rules as apps/api/src/routes/sync.ts: progress for a puzzle
@@ -19,6 +26,10 @@ function fakeServer() {
   let maxInFlight = 0;
   let failNext = 0;
   let oldServer = false;
+  /** Pages of /sync/changes. The cursor is simply the number of pages read. */
+  const pages: Record<string, unknown>[] = [];
+  /** What the server makes of the reviews it gets (D-261). */
+  let settled: unknown[] = [];
 
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     inFlight++;
@@ -62,7 +73,23 @@ function fakeServer() {
         } else skippedIds.push(a.clientId);
       }
       const counts = { saved: savedIds.length, skipped: skippedIds.length };
-      return json(oldServer ? counts : { ...counts, savedIds, skippedIds, rejectedIds });
+      return json(
+        oldServer ? counts : { ...counts, savedIds, skippedIds, rejectedIds, reviews: settled },
+      );
+    }
+    if (url.startsWith('/api/sync/changes')) {
+      const at = Number(new URL(url, 'http://x').searchParams.get('cursor') ?? 0);
+      return json({
+        accounts: [],
+        mistakes: [],
+        reviews: [],
+        attempts: [],
+        settings: { dailyGoal: 5 },
+        ...pages[at],
+        cursor: String(Math.min(at + 1, pages.length)),
+        more: at + 1 < pages.length,
+        total: pages.slice(at).reduce((n, p) => n + Object.values(p).flat().length, 0),
+      });
     }
     if (url === '/api/settings') return new Response(null, { status: 204 });
     return json({ error: 'not found' }, 404);
@@ -75,6 +102,10 @@ function fakeServer() {
     archived,
     sentGames,
     calls,
+    pages,
+    settle(...reviews: unknown[]) {
+      settled = reviews;
+    },
     get maxInFlight() {
       return maxInFlight;
     },
@@ -189,7 +220,7 @@ describe('syncNow', () => {
     expect(res).toMatchObject({ games: 1, progress: 1, skipped: 0 });
     expect(server.attempts.has('chesscom:3:5@300')).toBe(true);
     expect(await db.syncQueue.count()).toBe(0);
-    expect(server.calls).toEqual([
+    expect(server.calls.slice(0, 3)).toEqual([
       'POST /api/sync/progress',
       'POST /api/sync/games',
       'POST /api/sync/progress',
@@ -264,6 +295,146 @@ describe('syncNow', () => {
     const put = server.fetchMock.mock.calls.find((c) => c[0] === '/api/settings')!;
     expect(JSON.parse(String(put[1].body))).toEqual({ dailyGoal: 10 });
     expect(await db.syncQueue.count()).toBe(0);
+  });
+});
+
+const mistakeRow = (gid: string, ply = 5) => ({
+  gameId: `chesscom:${gid}`,
+  platformGameId: gid,
+  ply,
+  fenBefore: '4k3/8/8/8/8/8/R7/1R2K3 w - - 0 1',
+  playedSan: 'Kd2',
+  playedUci: 'e1d2',
+  bestUci: 'a2a7',
+  kind: 'missed_win',
+  winBefore: 75,
+  winAfter: 50,
+  phase: 'endgame',
+  clockSeconds: 30,
+  positionKey: 'k',
+  structureKey: 's',
+  motifs: [],
+});
+const P1 = 'chesscom:1:5';
+
+describe('reading from the server in pages (D-260)', () => {
+  it('restores every page, and the next sync asks only for what is new', async () => {
+    server.pages.push(
+      { mistakes: [mistakeRow('1'), mistakeRow('2')] },
+      { reviews: [{ ...review('1', 2), revision: 7 }], attempts: [attempt('1', 100)] },
+    );
+    const res = await syncNow();
+    expect(res.restored).toEqual({ mistakes: 2, reviews: 1, attempts: 1 });
+    expect(await db.mistakes.get(P1)).toMatchObject({ drop: 25 });
+    expect(await db.reviews.get(P1)).toMatchObject({ successStreak: 2, revision: 7 });
+    server.calls.length = 0;
+    await syncNow();
+    expect(server.calls.at(-1)).toContain('cursor=2');
+    expect(server.calls).toHaveLength(2); // the attempt had no stamps, so it goes back once
+    expect(await db.attempts.count()).toBe(1);
+  });
+
+  it('goes on after the last page that arrived when the connection breaks', async () => {
+    const many = Array.from({ length: 600 }, (_, k) => mistakeRow('1', k));
+    server.pages.push({ mistakes: many }, { mistakes: [mistakeRow('2')] });
+    const real = server.fetchMock.getMockImplementation()!;
+    let n = 0;
+    server.fetchMock.mockImplementation(async (url, init) => {
+      if (++n === 2) throw new TypeError('Failed to fetch');
+      return real(url, init);
+    });
+    await expect(syncNow()).rejects.toThrow();
+    expect(await db.mistakes.count()).toBe(600);
+    expect(getSyncStatus().error).toContain('99% restored');
+
+    resetSyncForTests(); // the page was reloaded
+    const res = await syncNow();
+    expect(res.restored.mistakes).toBe(1);
+    expect(server.calls.filter((c) => c.includes('changes'))).toHaveLength(2);
+    expect(getSyncStatus()).toMatchObject({ error: null, restoring: null });
+  });
+
+  it('takes the newer review of another device, but not over one still to be sent', async () => {
+    await db.reviews.bulkPut([
+      { ...review('1', 1), revision: 3 },
+      { ...review('2', 1), revision: 3 },
+    ]);
+    await queueSync('review', review('2', 2)); // the server skips it: its game is missing
+    server.pages.push({
+      reviews: [
+        { ...review('1', 3), revision: 9 },
+        { ...review('2', 0), revision: 9 },
+      ],
+    });
+    await syncNow();
+    expect(await db.reviews.get(P1)).toMatchObject({ successStreak: 3, revision: 9 });
+    expect(await db.reviews.get('chesscom:2:5')).toMatchObject({ successStreak: 1, revision: 3 });
+  });
+
+  it('percent stays between 0 and 100', () => {
+    expect(percent({ done: 0, total: 0 })).toBe(0);
+    expect(percent({ done: 5, total: 4 })).toBe(100);
+  });
+});
+
+describe('reviews and their server version (D-261)', () => {
+  const sentReviews = (call: number) =>
+    JSON.parse(String(server.fetchMock.mock.calls[call]![1].body)) as {
+      device: string;
+      reviews: { baseRevision?: number }[];
+    };
+
+  it('names the version it was built on, and remembers the new one', async () => {
+    server.games.add('1');
+    await db.reviews.put(review('1', 1));
+    await queueSync('review', review('1', 1));
+    server.settle({ puzzleId: P1, revision: 4 });
+    await syncNow();
+    expect(sentReviews(0).reviews[0]).not.toHaveProperty('baseRevision');
+    expect(await db.reviews.get(P1)).toMatchObject({ successStreak: 1, revision: 4 });
+
+    server.fetchMock.mockClear();
+    await queueSync('review', review('1', 2));
+    await syncNow();
+    expect(sentReviews(0).reviews[0]!.baseRevision).toBe(4);
+  });
+
+  it('uses the same device name every time', async () => {
+    server.games.add('1');
+    await queueSync('attempt', attempt('1', 1));
+    await syncNow();
+    const first = sentReviews(0).device;
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    server.fetchMock.mockClear();
+    await queueSync('attempt', attempt('1', 2));
+    await syncNow();
+    expect(sentReviews(0).device).toBe(first);
+  });
+
+  it('takes over the merged state when another device had changed the puzzle', async () => {
+    server.games.add('1');
+    await db.reviews.put({ ...review('1', 3), revision: 4 });
+    await queueSync('review', review('1', 3));
+    server.settle({ puzzleId: P1, revision: 8, state: review('1', 0) });
+    await syncNow();
+    expect(await db.reviews.get(P1)).toMatchObject({ successStreak: 0, revision: 8 });
+  });
+
+  it('leaves the state alone when the puzzle was practiced again during the sync', async () => {
+    server.games.add('1');
+    await db.reviews.put({ ...review('1', 3), revision: 4 });
+    await queueSync('review', review('1', 3));
+    server.settle({ puzzleId: P1, revision: 8, state: review('1', 0) });
+    // The player answers it once more while the request is on its way.
+    const real = server.fetchMock.getMockImplementation()!;
+    server.fetchMock.mockImplementationOnce(async (url, init) => {
+      await db.reviews.put({ ...review('1', 4), revision: 4 });
+      await queueSync('review', review('1', 4));
+      return real(url, init);
+    });
+    await syncNow();
+    expect(await db.reviews.get(P1)).toMatchObject({ successStreak: 4, revision: 4 });
+    expect(await db.syncQueue.count()).toBe(1);
   });
 });
 

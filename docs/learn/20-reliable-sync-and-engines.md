@@ -17,7 +17,7 @@ Two reliability fixes from the Dec 2026 review: sync never drops progress, and a
 2. **Single flight.** When the timer fires, `syncNow()` runs. If a sync is already running, the caller waits for it and then one more run happens, shared by everyone who asked meanwhile. `navigator.locks.request('movetrace-sync', ...)` makes other tabs wait too.
 3. **Games first.** Game rows go 100 per request. After each request, only the rows read for that request are deleted. A game analyzed again meanwhile has a newer row, which stays.
 4. **Progress.** `planProgress()` turns the rows into what to send: the newest review per puzzle (older ones ride along and are deleted with it), and each attempt once even if it was queued twice. Every item carries `clientId` = its row id.
-5. **Server.** `POST /api/sync/progress` stores what it can in one transaction and answers `savedIds` and `skippedIds`. Attempts are unique per (user, mistake, time), so a repeat is "saved" without a second row. A review only replaces one with an older `updated_at`.
+5. **Server.** `POST /api/sync/progress` stores what it can in one transaction and answers `savedIds` and `skippedIds`. Attempts are unique per (user, mistake, time), so a repeat is "saved" without a second row. Reviews changed on two devices are settled by revision since D-261 (note 58); at first the one with the older `updated_at` lost.
 6. **Skipped rows stay.** For each skipped puzzle, `queueMissingGames()` queues its game if this browser has it, and the sync runs a second pass: games, then progress again.
 7. **Errors.** A failed request deletes nothing. Auto-sync retries after 30 s, 1 min, 2 min, up to 10 min. A 401 means the session ended: auto-sync stops and Settings asks you to log in.
 
@@ -32,7 +32,7 @@ Two reliability fixes from the Dec 2026 review: sync never drops progress, and a
 ## Files to read, in this order
 
 1. `apps/web/src/sync.ts`: `syncNow`, `planProgress`, `sendProgress`, `queueMissingGames`, `scheduleSync`
-2. `apps/api/src/routes/sync.ts`: the progress route and `setWhere` on the review upsert
+2. `apps/api/src/routes/sync.ts`: the progress route
 3. `apps/web/test/sync.test.ts`: a fake server with the same rules
 4. `apps/web/src/engine/engine.ts`: `guarded`, `kill`
 5. `apps/web/src/engine/analyze.ts`: `analyzeGames`, `startEngine`
@@ -41,7 +41,6 @@ Two reliability fixes from the Dec 2026 review: sync never drops progress, and a
 ## Behind the scenes
 
 - The web app now has its own unit tests. `fake-indexeddb` gives Dexie an in-memory IndexedDB in Node, so the real sync code runs against a real (fake) database and a stubbed `fetch`.
-- `setWhere` in Drizzle becomes `ON CONFLICT ... DO UPDATE ... WHERE puzzle_reviews.updated_at <= $new`. If the condition is false, the row is left alone.
 - The engine now also keeps the principal variation (`pv`), up to 8 moves. Mistakes store the best line and the opponent's refutation. Phase 2 uses them to explain mistakes.
 
 ## Common mistakes

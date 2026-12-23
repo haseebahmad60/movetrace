@@ -35,6 +35,9 @@ function sessionIdFromToken(token: string): string {
 export async function createSession(db: Db, userId: string, days: number) {
   const token = randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + days * 86_400_000);
+  // Sessions are only added here, so clearing the expired ones here keeps the table small,
+  // with no daily job. A daily job never ran on Vercel, which has no running server (D-262).
+  await deleteExpiredSessions(db);
   await db.insert(sessions).values({ id: sessionIdFromToken(token), userId, expiresAt });
   return { token, expiresAt };
 }
@@ -60,7 +63,7 @@ export async function userForToken(db: Db, token: string) {
   return rows[0] ?? null;
 }
 
-/** Removes expired sessions. Called once a day by the server. */
+/** Removes expired sessions. Called at every login. */
 export async function deleteExpiredSessions(db: Db) {
   await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
 }

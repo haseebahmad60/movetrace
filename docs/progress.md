@@ -384,6 +384,18 @@ Haseeb asked to refine Deja vu further. I ran it on 1,345 real, analyzed games o
 - The page says why the move is wrong, and the drill goes through all positions of the mistake (D-232).
 - Learn note 55. No database, API or backup change. Not tested with Haseeb's own games: the server has no moves, only his browser does.
 
+## Sync and accounts, more reliable (Dec 23)
+
+From sections 4 and 5 of the outside review Haseeb pasted. Each claim was checked first; all were right.
+
+- Large accounts are restored in pages, with progress, and go on after a broken connection (D-260).
+- Two devices no longer decide by their clocks which review is newer (D-261). Signed-in devices now also fetch each other's progress when the app opens.
+- Expired sessions are cleared at login (D-262). Login limits are shared by all copies of the API (D-263).
+- `COOKIE_SECURE` was already on for the live site. It is now also the default (D-264).
+- Migration 0007: new columns, a table and a sequence. Nothing is changed or removed. Learn note 58.
+- The error report right after PR 19: Sentry has none from that time and dropped none, so it never arrived. Cause unknown.
+- Left for later: password reset (needs an email service), offline use.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.
