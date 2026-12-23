@@ -384,6 +384,17 @@ Haseeb asked to refine Deja vu further. I ran it on 1,345 real, analyzed games o
 - The page says why the move is wrong, and the drill goes through all positions of the mistake (D-232).
 - Learn note 55. No database, API or backup change. Not tested with Haseeb's own games: the server has no moves, only his browser does.
 
+## One recommendation on the home page (Dec 23)
+
+From an outside review: compare tactics with opponents, give one clear answer to "what should I work on?", a weekly summary, and check if practice shows in later games.
+
+- Weak spots compare you with your opponents in everything, tactics too (D-250). The full table is on the Mistakes page.
+- The home page names one priority with its evidence and one exercise (D-251), and tells your last 7 days (D-252).
+- The Progress page compares practiced with unpracticed positions in your later games (D-253). It shows only after a practiced position came back.
+- Checked on 290 public games of four Lichess players: no clear weakness in any of them, and a repeated mistake in all four. So most players will first get "stop playing this move here".
+- Learn note 57. No API change and no new database version. A backup can hold one new optional date.
+- Not checked with Haseeb's own games.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

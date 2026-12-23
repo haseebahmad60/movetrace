@@ -1,6 +1,7 @@
 import { filterToParams, MIN_PEER_GAMES, type WeaknessRow } from '@movetrace/core';
 import { hrefFor } from '../nav';
 import { loadComparison, useReport } from '../priority';
+import { points } from './dejavu/text';
 
 const VERDICT = { worse: 'You more often', better: 'You less often' } as const;
 
@@ -72,7 +73,7 @@ export function WeakSpots() {
               <p>
                 {i.text}{' '}
                 <span className="muted small">
-                  Costs you about {i.extraCost} points more than them every 20 games.
+                  Costs you about {points(i.extraCost)} points more than them every 20 games.
                 </span>
               </p>
               <a href={hrefFor('puzzles', filterToParams(i.filter))}>

@@ -475,3 +475,20 @@ It is quadratic, but only inside one move and color, and most comparisons stop a
 
 **Q: What did testing with real data change?**
 My made-up test games repeated exactly, so the first version looked good. Real games almost never repeat exactly after move 8. The code was correct and still missed most of what it was built for. Tests check the rule; only real data checks if it is the right rule.
+
+## One recommendation
+
+**Q: How does the app decide what a player should work on?**
+It gives every candidate a price in the same unit, game points per 20 games, and takes the highest (`pickPriority` in `packages/core/src/priority.ts`). Candidates are weaknesses against the opponents and mistakes repeated in one position. If nothing is clear, it says so and offers the daily puzzles.
+
+**Q: Why compare with opponents and not with a fixed number?**
+A fixed number needs a big sample for each rating and time control. The opponents are already in the data, have about the same rating, and were measured by the same engine. The weak point is that they are about as good as you, so real gaps are small and need many games to show.
+
+**Q: How do you know that a gap is not chance?**
+I compute the standard error per game, not per move, because errors in one game are connected. A gap must be bigger than 2.5 standard errors (`isClear` in `chess-insights.ts`). There are 14 comparisons at once, so a false one is still possible.
+
+**Q: Does practice work?**
+The app can't prove it, and it doesn't claim to. It compares later games in positions that were practiced with positions that were not. Players choose what they practice, so it is not an experiment. A real proof would need random groups.
+
+**Q: What did you do about the slow first calculation?**
+Three things. The work runs in slices of 30 ms so the page stays usable. The result is saved in IndexedDB with the time of the analysis, so it is done once and again only after a new analysis. And the home page waits at most 2.5 seconds before it shows the daily puzzle instead.

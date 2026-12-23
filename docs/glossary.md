@@ -459,3 +459,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Near position**: A position that differs from another in a few squares only. One moved piece changes two squares. Deja vu uses it to see the same mistake in slightly different games (D-230).
 
 **Neutral visit**: In Deja vu, a game where you played your usual mistake in a nearby position where it happens to be fine. It counts as a game, but it is no proof that you learned something.
+
+**Rate**: A count divided by the chances, like errors per 100 moves. Two players can be compared by rates, not by counts (D-250).
+
+**Standard error**: How much a measured number would move if you played the same number of games again. A gap counts only when it is much bigger than this.
+
+**Regression to the mean**: After something unusually bad, the next result is usually better, also without doing anything. It makes practice look better than it is if you compare with the bad results themselves (D-253).
+
+**Carry-over (transfer)**: Whether something practiced in puzzles also shows in real games.
+
+**Training priority**: The one thing the home page tells you to work on, chosen by what it costs you in points (D-251).

@@ -848,3 +848,31 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** The page tells why the usual move is wrong, from the stored answer of the engine (`explainWrongMove`, the same text puzzles use), and what the better move does. A clean drill round moves on to the next position of the same mistake. After a miss the same position comes again.
 **Why:** "g6 is wrong" teaches little. "The best answer is Nxf6#" teaches the pattern. Drilling one picture teaches the picture; changing it teaches the idea.
 **Trade-off:** A drill is done after 3 clean rounds, also when the mistake has more positions than that.
+
+## D-250: Every weakness is compared with the opponents, tactics too
+
+**Chose:** Each possible weak spot is a rate for both players of the same games: nine tactics, three phases, time trouble and winning games not won (`compareWeaknesses` in `packages/core/src/insights.ts`). It is a weak spot only when your rate is clearly higher. The newest 500 games against players within 100 rating points count. A missed mate counts only over moves where a mate was there.
+**Why:** The page said "you leave pieces hanging" to nearly everyone, because it counted only your own mistakes. In one test the player had 17 and the opponents 41. That is not a weakness.
+**Checked on:** 290 public Lichess games of four players, analyzed with our engine. With about 72 games each, none of them had a clear weakness. Opponents are picked to be as strong as you, so real gaps are small.
+**Considered:** Averages for a rating level (needs a new analysis of many games for each tactic). A lower bar for "clearly" (then chance would name weaknesses).
+**Trade-off:** Most players see "nothing stands out" until they have many games. With 14 comparisons, one can still look clear by chance now and then. Naming the opponents' tactics takes about 25 to 60 ms a game, once. The result is saved with the game, in the browser only.
+
+## D-251: One recommendation on the home page
+
+**Chose:** The top of the home page names one thing to work on, why, how much evidence there is, whether it gets better, and one button to the exercise. `pickPriority` compares two kinds in the same unit, game points per 20 games: a weakness against the opponents, and a mistake you repeat in the same position. The bigger one wins. After ten puzzles of it in a day, or a finished drill, the page goes on. The full list of weak spots moved to the Mistakes page. The session "Tactical weakness" is now "Training priority" and opens the same exercise.
+**Why:** Weak spots, Tutor, Insights and the sessions each gave their own advice. A player should get one answer.
+**Considered:** A new coaching page (one more place with advice). Merging Weak spots into the Tutor (the Tutor compares results, not mistakes to practice).
+**Trade-off:** The two costs are not quite the same. A weakness counts only what you lose more than your opponents, a repeated mistake counts all of it. Points are win chance lost, which is an estimate. With thousands of games the first visit needs some seconds, so the page shows the daily puzzle until the answer is ready.
+
+## D-252: Your last 7 days, inside the app
+
+**Chose:** A short part on the home page: games and results, puzzles solved, both next to the week before, and old mistakes that came up again, right or wrong. One line names what improved most, only when the change is clear.
+**Why:** A weekly summary shows if the work leads anywhere. It gives no advice, because the top of the page does.
+**Considered:** An email each week (needs an email service and permission to write). Calendar weeks (on Monday the page would be empty).
+
+## D-253: Does practice show in later games?
+
+**Chose:** Take every position where you once went wrong. Look only at the later games that reached it again. Compare those after you practiced it with those without practice in between (`carryOver` in `packages/core/src/priority.ts`). It says "better" only with 10 games on each side and a clear difference. The home page also shows the rate of the current weakness before and after you started to practice it.
+**Why:** Solving a puzzle twice proves that you remember the puzzle. The goal is to play better.
+**Considered:** Comparing with the mistakes themselves. That always looks like progress: a position is on the list because it went wrong, so the next time is better by chance alone.
+**Trade-off:** This is no experiment. You choose what to practice, and you learn in other ways too. So the app says what happened, not that practice caused it.
