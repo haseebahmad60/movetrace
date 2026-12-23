@@ -493,3 +493,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Last write wins**: The rule that whatever arrives last is kept. Simple, but wrong when an old change arrives late (D-273).
 
 **Clamp**: To cut a value to the nearest allowed one. A time in the future becomes now.
+
+**Threefold repetition**: The same position for the third time, with the same player to move and the same rights to castle and take en passant. The game is a draw (D-274).
+
+**Fifty-move rule**: Fifty moves by each side without a capture or a pawn move make a draw.

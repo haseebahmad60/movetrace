@@ -31,7 +31,7 @@ class MultiPvWorker implements WorkerLike {
     this.sent.push(cmd);
     if (cmd === 'uci') this.send('uciok');
     else if (cmd === 'isready') this.send('readyok');
-    else if (cmd.startsWith('position fen ')) this.fen = cmd.slice('position fen '.length);
+    else if (cmd.startsWith('position fen ')) this.fen = positionOf(cmd);
     else if (cmd.startsWith('go')) {
       this.searches++;
       if (this.mode !== 'ok' && this.searches >= this.breakOn) {
@@ -57,6 +57,14 @@ class MultiPvWorker implements WorkerLike {
   terminate() {
     this.terminated = true;
   }
+}
+
+/** The position in "position fen <fen> moves <move> ...". */
+function positionOf(cmd: string): string {
+  const [fen, moves] = cmd.slice('position fen '.length).split(' moves ');
+  const chess = new Chess(fen);
+  for (const m of moves?.split(' ') ?? []) chess.move({ from: m.slice(0, 2), to: m.slice(2, 4) });
+  return chess.fen();
 }
 
 /** Hands out workers in the given modes, then healthy ones. */

@@ -1,6 +1,6 @@
 import type { Color } from './eval';
 import type { Exchange } from './balance';
-import { explainMistake, lineSteps, type PreviousMove } from './explain';
+import { DRAWN, explainMistake, lineSteps, type PreviousMove } from './explain';
 import { factsText, moveFacts } from './move-facts';
 import { clockText, type MoveTime } from './move-times';
 import { aboutOpponent, ERROR_LABELS, type GameReview, type ReviewedMove } from './review';
@@ -83,6 +83,7 @@ function onError(
       motifs: [],
       bestLine: move.bestLine,
       refutationLine: move.replyLine,
+      ...(move.drawnBy && { drawnBy: move.drawnBy }),
     },
     previousOf(review, move.ply),
     {
@@ -116,6 +117,7 @@ function onGoodMove(review: GameReview, move: ReviewedMove, mine: boolean, name:
     previousCaptured: previous?.captured,
   });
   if (facts.length) out.push(`${move.san} ${factsText(facts)}.`);
+  if (move.drawnBy) out.push(`${move.san} ${DRAWN[move.drawnBy]}`);
 
   if (move.label === 'book') {
     if (review.opening?.ply === move.ply) out.push(`Last book move: ${review.opening.name}.`);

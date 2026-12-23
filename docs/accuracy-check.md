@@ -55,6 +55,11 @@ The new rule (D-244): a move that loses under 15 points is never a miss. It goes
 
 What changed (D-241, D-242): boards more than 4 squares apart need the same answer from the engine. "Played it right" counts only where the engine says that the usual move would have been wrong. Moves are compared by their squares, not by notation. For these players, 38 mistakes were called fixed before and 28 now.
 
+## Sacrifices and repeated positions
+
+- 300 Lichess puzzles that start with a sacrifice: the app's engine plays the same move in 295, and none of the 300 is called a mistake or an inaccuracy (D-275).
+- 39 public games that ended by repetition: in 7 the engine called the drawn final position clearly winning, even when it knew the earlier moves. The app scores it as a draw now (D-274).
+
 ## What this does not show
 
 - The games are from Lichess. Its ratings are usually higher than Chess.com ratings for the same player.
