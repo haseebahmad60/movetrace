@@ -1,0 +1,213 @@
+/* Deja vu (D-130 to D-133): the list, the board in the middle, and the panel. */
+.spot-layout {
+  display: grid;
+  grid-template-columns: minmax(14rem, 16rem) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+  margin-top: 1rem;
+}
+
+.spot-detail {
+  display: grid;
+  grid-template-columns: auto minmax(18rem, 24rem);
+  gap: 1.25rem;
+  align-items: start;
+  justify-content: center;
+}
+
+.spot-board .engine-view {
+  width: auto;
+}
+
+.spot-board .engine-board > .board-frame {
+  flex: none;
+}
+
+.spot-board .board-frame.large {
+  width: max(18rem, min(calc(100vh - 7rem), calc(100vw - 50rem), 760px));
+}
+
+.spot-panel {
+  margin: 0;
+}
+
+.spot-panel h2 {
+  margin: 0;
+}
+
+.spot-panel h3 {
+  margin: 1rem 0 0.25rem;
+}
+
+.spot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: calc(100vh - 6rem);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.spot-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.spot-item {
+  display: block;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.spot-item:hover:not(:disabled) {
+  background: var(--bg);
+}
+
+.spot-item.active {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.spot-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.4rem;
+}
+
+.spot-cost {
+  margin-left: auto;
+  color: var(--danger);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.spot-moves th[scope='row'] {
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.spot-score {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.spot-score .score-bar {
+  width: 3.5rem;
+}
+
+/* One dot per game: filled green when it went right, red when it went wrong. */
+.visits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.visit {
+  display: inline-block;
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.visit-right {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* Square, so right and wrong differ by shape and not only by color. */
+.visit-slip {
+  border-color: var(--danger);
+  border-radius: 2px;
+  background: var(--danger);
+}
+
+.drill-rounds .visit {
+  margin-right: 0.25rem;
+  vertical-align: -0.1rem;
+}
+
+.spot-also,
+.news-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.spot-also li {
+  padding: 0.15rem 0;
+}
+
+.news-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.nav-link.news-open {
+  padding: 0;
+  border: 0;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.spot-panel .why {
+  margin: 0 0 0.5rem;
+  padding-left: 1.1rem;
+}
+
+@media (max-width: 80rem) {
+  .spot-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .spot-list {
+    max-height: 14rem;
+  }
+
+  .spot-board .board-frame.large {
+    width: max(18rem, min(calc(100vh - 12rem), calc(100vw - 32rem), 760px));
+  }
+}
+
+@media (max-width: 60rem) {
+  .spot-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .spot-board .board-frame.large {
+    width: min(calc(100vw - 5rem), calc(100vh - 10rem));
+  }
+}
+
+.dejavu-news {
+  padding: 0.75rem 1rem;
+}
+
+.dejavu-news p {
+  margin: 0;
+}
+
+.dejavu-filters {
+  margin: 0.75rem 0;
+}
+
+.dejavu-filters summary {
+  cursor: pointer;
+}
+
+.spot-opening {
+  display: block;
+}

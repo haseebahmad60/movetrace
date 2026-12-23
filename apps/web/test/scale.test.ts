@@ -6,7 +6,7 @@ import { loadClockReport, loadRecurring } from '../src/reports';
 import { loadGameFacts } from '../src/facts';
 import { loadOverview, loadGameStats } from '../src/stats';
 import { loadPuzzleQueue, sessionChoices, themeCounts } from '../src/puzzles';
-import { loadDejaVu, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
+import { dejaVuLines, loadDejaVu, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
 import { replayKeys } from '../src/keys';
 
 /** Deja vu replays games in a worker; here it runs in-process. */
@@ -141,6 +141,14 @@ describe(`with ${GAMES} analyzed games`, () => {
   it('builds the recurring weaknesses card', async () => {
     const r = await timed('loadRecurring', () => loadRecurring());
     expect(r.recentGames).toBe(20);
+  }, 60_000);
+
+  it('finds and ranks the deja vu page', async () => {
+    const data = await timed('loadDejaVu', () => loadDejaVu());
+    const lines = await timed('dejaVuLines', async () => dejaVuLines(data, {}));
+    expect(lines.analyzed).toBe(GAMES);
+    // Every game is the same one here, so each color is one line.
+    expect(lines.positions).toHaveLength(2);
   }, 60_000);
 
   it('builds the deja vu-aware puzzle queue', async () => {

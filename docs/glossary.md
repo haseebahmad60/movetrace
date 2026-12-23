@@ -391,3 +391,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Peer comparison**: Comparing a player with others of about the same level. Here the others are the opponents in the same games (D-111).
 
 **Conversion**: Winning a game after reaching a winning position.
+
+**Spot**: In Deja vu, a repeated position where it is your move, with everything you played there (D-130).
+
+**Slip**: A move that loses 10 or more points of win chance. Deja vu and its drills use the same limit.
+
+**Points lost**: Win chance lost by slips, added up and divided by 100. One point is one whole game.
+
+**Jaccard overlap**: How alike two sets are: the shared items divided by all different items. Deja vu uses it to see if two positions belong to the same line.
+
+**Inverted index**: A map from an item to the places it appears in. `mergeLines` maps each game to the lines it is in, so it doesn't compare every pair of positions.

@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { HttpError } from '@movetrace/core';
+import { db } from './db';
+import { saveLatestImport } from './latest-import';
 import { importAccount, importNewest, type ImportRequest } from './importer';
 
 /*
@@ -62,7 +64,9 @@ async function run(names: string[], importOne: (name: string, on: Progress) => P
   let added = 0;
   let current = names[0]!;
   const say = (message: string) => set({ running: true, message, failed: false, added: null });
+  let known: Set<string> | null = null;
   try {
+    known = new Set(await db.games.toCollection().primaryKeys());
     for (const name of names) {
       current = name;
       say(`Importing ${name}...`);
@@ -76,6 +80,9 @@ async function run(names: string[], importOne: (name: string, on: Progress) => P
     set({ running: false, message, failed: false, added });
   } catch (err) {
     set({ running: false, message: importError(err, current), failed: true, added: null });
+  } finally {
+    // Also after an import that stopped halfway: the next one skips the games it did add.
+    if (known) await saveLatestImport(known).catch((err: unknown) => console.error(err));
   }
 }
 

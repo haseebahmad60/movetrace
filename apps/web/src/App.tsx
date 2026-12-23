@@ -194,6 +194,7 @@ export function App() {
   const wide =
     page === 'review' ||
     page === 'analysis' ||
+    page === 'dejavu' ||
     (page === 'openings' && params.get('view') === 'explorer');
 
   const left = run.progress ? minutesLeft(run.progress) : null;

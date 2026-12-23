@@ -1,5 +1,7 @@
 # 12. Deja vu: positions and structures you keep reaching
 
+> Since Dec 23, 2026 the page itself works differently: see note 44. This note still explains keys and `findRepeated`, which the puzzle queue uses.
+
 ## What it does
 
 It finds the positions and pawn structures you reach in game after game, and shows your record in them (won / drawn / lost, score) and how many mistakes you made exactly there. A position you reach in 18 games and score 30% in is something to study.
