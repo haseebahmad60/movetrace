@@ -80,7 +80,7 @@ export async function ensureLines(m: StoredMistake): Promise<StoredMistake> {
 }
 
 /**
- * A puzzle with the engine's line it needs to play out in full (D-160). Mistakes synced
+ * A puzzle with the engine's line it needs to play out in full (D-170). Mistakes synced
  * from another device, or found before lines were kept, have none, so their length is only
  * a guess until this has run. The line is saved, so it is searched once per mistake.
  * If the engine fails, the puzzle still works, with that guess.

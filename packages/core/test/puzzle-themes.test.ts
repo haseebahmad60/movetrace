@@ -164,7 +164,7 @@ describe('theme filter', () => {
   });
 });
 
-describe('ideaLength: a puzzle runs to the move that wins the material (D-160)', () => {
+describe('ideaLength: a puzzle runs to the move that wins the material (D-170)', () => {
   // Nc7+ forks the king on e8 and the rook on a8.
   const FORK = 'r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1';
   const forkLine = ['b5c7', 'e8d7', 'c7a8', 'd7d6'];

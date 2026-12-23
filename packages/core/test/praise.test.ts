@@ -14,7 +14,7 @@ const solved = (over: Partial<SolvedPuzzle> = {}): SolvedPuzzle => ({
   ...over,
 });
 
-describe('praiseFor (D-161)', () => {
+describe('praiseFor (D-171)', () => {
   it('names what was won, how, and what happened in the game', () => {
     expect(praiseFor(solved())).toEqual({
       title: 'You found the whole line!',

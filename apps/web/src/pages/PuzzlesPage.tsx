@@ -668,7 +668,7 @@ function LineSteps({ done, total }: { done: number; total: number }) {
   );
 }
 
-/** The success moment (D-161): what the player did, against what happened in the game. */
+/** The success moment (D-171): what the player did, against what happened in the game. */
 function Solved({
   puzzle,
   moves,

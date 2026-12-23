@@ -336,7 +336,7 @@ export async function judgeMove(
  * position to solve with its best move and baseline (the engine's eval there).
  *
  * While the player follows the engine's stored line, the reply and the next answer come
- * from that line, so the puzzle plays the idea it was built on, to its end (D-160). The
+ * from that line, so the puzzle plays the idea it was built on, to its end (D-170). The
  * tail of a line is searched less deeply than its start, so when the engine now prefers
  * another move, the stored one must still keep the result; otherwise the engine's own move
  * is the answer and the stored line is dropped.

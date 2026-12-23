@@ -316,8 +316,8 @@ Haseeb approved all five changes. Branch `claude/project-thread-bopkyt`.
 
 Haseeb said solving a puzzle gives no real reaction, and long puzzles stop after one move. Branch `claude/project-thread-bqobo9`, learn note 49.
 
-- A puzzle lasts as long as its idea, and the opponent answers from the engine's line (D-160).
-- A success moment on the board and a card that says what you did well (D-161).
+- A puzzle lasts as long as its idea, and the opponent answers from the engine's line (D-170).
+- A success moment on the board and a card that says what you did well (D-171).
 - No database version, API or backup change.
 - Not done: sound. Another good move that lets a won piece go is still accepted when the position stays winning.
 

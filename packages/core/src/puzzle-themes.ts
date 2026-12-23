@@ -152,7 +152,7 @@ const PAWN_IDEA_MOVES = 2;
 
 /**
  * How many player moves of an engine line belong to its idea: up to the move that wins the
- * last real piece of material (D-160). Null when the line wins nothing it keeps.
+ * last real piece of material (D-170). Null when the line wins nothing it keeps.
  *
  * A win of 2 points or more makes the idea longer. A lone pawn does not. When a pawn is
  * all the line wins, it counts only if it falls within PAWN_IDEA_MOVES: a pawn at the far
@@ -173,7 +173,7 @@ export function ideaLength(fen: string, line: string[]): number | null {
 }
 
 /**
- * How many player moves a puzzle asks for. This is the one length rule (D-057, D-160):
+ * How many player moves a puzzle asks for. This is the one length rule (D-057, D-170):
  * puzzle generation, theme labels, difficulty, XP and achievements all read it.
  * - A forced mate in the best line runs to the mate.
  * - A line that wins material runs to the move that wins it (ideaLength). One move is
@@ -198,7 +198,7 @@ export function maxPuzzleMoves(
 /**
  * Once the player has left the engine's line with another good move, the puzzle stops here:
  * they are up by this much (in centipawns) with no mate coming, so the rest is easy. Same
- * number as "decided" in the classifier. On the line itself it never stops early (D-160).
+ * number as "decided" in the classifier. On the line itself it never stops early (D-170).
  */
 export const WON_ENOUGH_CP = 600;
 

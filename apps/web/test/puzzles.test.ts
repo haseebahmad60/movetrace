@@ -142,7 +142,7 @@ describe('judgeMove and nextStep judge each step against its own baseline (D-057
   });
 });
 
-describe('nextStep plays the stored line to its end (D-160)', () => {
+describe('nextStep plays the stored line to its end (D-170)', () => {
   // Nc7+ forks king and rook.
   const FORK = 'r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1';
   const line = ['b5c7', 'e8d7', 'c7a8', 'd7d6'];
@@ -155,7 +155,7 @@ describe('nextStep plays the stored line to its end (D-160)', () => {
 
   it('answers from the line and goes on even when the position is already won', async () => {
     expect(p.moves).toBe(2);
-    // +9 for the player: before D-160 the puzzle stopped here, before the rook was taken.
+    // +9 for the player: before D-170 the puzzle stopped here, before the rook was taken.
     use([[key(afterReply.fen()), { cp: 900, best: 'c7a8' }]]);
     const res = await nextStep(firstStep(p), 'b5c7', 1, p.moves);
     expect(res).toMatchObject({ reply: 'e8d7', next: { bestUci: 'c7a8', line: ['c7a8', 'd7d6'] } });
@@ -189,7 +189,7 @@ describe('nextStep plays the stored line to its end (D-160)', () => {
   });
 });
 
-describe('preparePuzzle (D-160)', () => {
+describe('preparePuzzle (D-170)', () => {
   const FORK = 'r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1';
   const m = mistake({ fenBefore: FORK, bestUci: 'b5c7', winBefore: 60 });
 

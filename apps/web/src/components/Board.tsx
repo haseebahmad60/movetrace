@@ -23,7 +23,7 @@ export interface BoardProps {
   hint?: string | null;
   /** A mark in the corner of a square, like "??" on the move just played (D-095). */
   badge?: { square: string; text: string; fill: string } | null;
-  /** Plays a short "well done" over the board: a green glow and a check mark (D-161). */
+  /** Plays a short "well done" over the board: a green glow and a check mark (D-171). */
   celebrate?: boolean;
   /** Read by screen readers, since the board itself is a picture. */
   label?: string;

@@ -1,6 +1,6 @@
 # 49. Puzzles that play the whole line, and a clear "well done"
 
-Decisions D-160 and D-161.
+Decisions D-170 and D-171.
 
 ## What it does
 

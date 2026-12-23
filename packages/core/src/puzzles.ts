@@ -21,7 +21,7 @@ export interface Puzzle {
   solutionUci: string;
   /**
    * The engine's line from the puzzle's position, starting with the solution. While the
-   * player follows it, the opponent answers with its moves (D-160). Empty when the mistake
+   * player follows it, the opponent answers with its moves (D-170). Empty when the mistake
    * has no stored line yet.
    */
   line: string[];
@@ -289,7 +289,7 @@ export function stepBaseline(bestEval: Eval, mover: 'white' | 'black'): number {
 
 /**
  * Should the puzzle go on after the engine's reply, once the player has left the engine's
- * line with another good move? On the line it always runs to the end (nextStep, D-160). `movesDone` is how many player moves
+ * line with another good move? On the line it always runs to the end (nextStep, D-170). `movesDone` is how many player moves
  * are already solved, `maxMoves` the puzzle's length (maxPuzzleMoves), `bestEval` the
  * engine's eval of the position the player now faces (White's view).
  * Returns that step's baseline, or null when the puzzle is complete:

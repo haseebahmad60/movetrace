@@ -134,7 +134,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
       .not.toBe('waiting');
     if ((await puzzle.getAttribute('data-status')) !== 'solving') break;
   }
-  // The success moment: on the board, and in words that name the game move (D-161).
+  // The success moment: on the board, and in words that name the game move (D-171).
   await expect(main.getByTestId('board-cheer')).toBeVisible();
   const solved = main.getByTestId('puzzle-solved');
   await expect(solved.getByRole('heading')).toHaveText(/You found|Checkmate!/);

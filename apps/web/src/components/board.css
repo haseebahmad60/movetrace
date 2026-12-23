@@ -211,7 +211,7 @@ cg-board square.current-premove {
   padding-right: 3px;
 }
 
-/* A solved puzzle (D-161): the board glows and a check mark pops up, then gets out of the
+/* A solved puzzle (D-171): the board glows and a check mark pops up, then gets out of the
    way so the final position can be read. The glow stays. */
 .board-cheer {
   position: absolute;

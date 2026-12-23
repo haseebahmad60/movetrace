@@ -7,7 +7,7 @@ import { heldGains } from './puzzle-themes';
 import { lineMotifs, playUci, type LineMotif } from './tactics';
 
 /*
- * What the player did well, said when a puzzle is solved (D-161). Like the explanations,
+ * What the player did well, said when a puzzle is solved (D-171). Like the explanations,
  * every sentence is read from the board and the engine's numbers, never made up.
  */
 

@@ -171,7 +171,7 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
   await click('e7');
   await click('e8');
   await picker.getByRole('button', { name: 'Knight' }).click();
-  // The fork is only half of it (D-160): the opponent answers, then the queen is taken.
+  // The fork is only half of it (D-170): the opponent answers, then the queen is taken.
   await expect(puzzle).toHaveAttribute('data-best', /d6$/, { timeout: 30_000 });
   await expect(main.getByText('Move 2 of 2.')).toBeVisible();
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
