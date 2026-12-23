@@ -36,7 +36,14 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
 
   // The Overview now points to training.
   await nav.getByRole('button', { name: 'Overview' }).click();
-  await expect(main.getByTestId('next-step')).toContainText('Step 3 of 3');
+  await expect(main.getByTestId('next-step')).toContainText('Start training');
+  // It shows one of the player's own positions, and training starts with exactly that one.
+  const shown = main.getByTestId('next-step').getByRole('link', { name: /Start training with/ });
+  await expect(shown.locator('piece').first()).toBeVisible();
+  const id = new URLSearchParams((await shown.getAttribute('href'))!.split('?')[1]).get('first')!;
+  await main.getByRole('button', { name: 'Start training' }).click();
+  await expect(page).toHaveURL(new RegExp(`first=${encodeURIComponent(id)}`));
+  await expect(main.getByTestId('puzzle')).toBeVisible();
 
   // Mistakes page: pick the most costly mistake, read why, and step through the lines.
   await nav.getByRole('button', { name: 'Mistakes' }).click();

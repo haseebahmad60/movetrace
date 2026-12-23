@@ -599,7 +599,7 @@ function ConnectLichess() {
   const problem = useLichessLoginError();
   const [busy, setBusy] = useState(false);
   return (
-    <div className="card" data-testid="connect-lichess">
+    <div className="panel" data-testid="connect-lichess">
       <h3>Connect a free Lichess account</h3>
       <p>
         See what players near your level choose in this position. Lichess gives this data only to

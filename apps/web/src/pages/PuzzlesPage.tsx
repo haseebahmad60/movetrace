@@ -62,6 +62,8 @@ export interface PuzzlesPageProps {
   onClearFilter?: () => void;
   /** A structured training session: a short set with a summary at the end. */
   session?: SessionId | null;
+  /** The puzzle to start with: the one the home page shows. */
+  first?: string | null;
 }
 
 const NO_FILTER: MistakeFilter = {};
@@ -75,6 +77,7 @@ export function PuzzlesPage({
   filter = NO_FILTER,
   onClearFilter,
   session = null,
+  first = null,
 }: PuzzlesPageProps) {
   const focus = !isEmptyFilter(filter);
   const sessionDef = SESSIONS.find((s) => s.id === session);
@@ -146,7 +149,7 @@ export function PuzzlesPage({
           limit: session === 'daily' ? undefined : SESSION_LENGTH,
           worstFirst: session === 'blunders',
         }
-      : {};
+      : { first };
     void loadPuzzleQueue(order, filter, opts).then((q) => {
       if (cancelled) return;
       setResults([]);
@@ -171,7 +174,7 @@ export function PuzzlesPage({
     return () => {
       cancelled = true;
     };
-  }, [order, filter, session]);
+  }, [order, filter, session, first]);
 
   // A puzzle without its engine line gets one before it starts (preparePuzzle), so it is
   // as long as its idea. The next puzzle is prepared while this one is being solved.

@@ -443,3 +443,9 @@ By profiling, not guessing. The header's level chip replayed every puzzle to lea
 
 **Q: What should happen to sessions when a password changes?**
 All others must end, because the old password may have leaked. `deleteOtherSessions` in `apps/api/src/auth.ts` keeps only the current one (D-197). That works because sessions are rows in the database. With plain JWTs you would need a block list.
+
+**Q: How do you keep the design the same on 12 pages without a component library?**
+With named values and shared classes. Colors, corners and the font are CSS variables at the top of `styles.css`, and the dark theme only changes the variables. Tabs, tables and panels each have one class that every page uses (D-210). A library would save time on complex widgets, but we have few of them, and it would add code and its own look.
+
+**Q: You host the font yourself. Why not Google Fonts?**
+Three reasons. The visitor's address doesn't go to another company. Our COEP header, which Stockfish's threads need, blocks files from other sites unless they allow it. And every computer gets the same font, so the layout is the same on my laptop and on the test machine.

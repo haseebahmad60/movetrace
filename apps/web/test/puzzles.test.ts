@@ -14,6 +14,7 @@ import {
   setPuzzleEngine,
 } from '../src/puzzles';
 import { preparePuzzle, setExplainEngine } from '../src/explain';
+import { loadOverview } from '../src/stats';
 import { resetSyncForTests } from '../src/sync';
 
 /**
@@ -520,6 +521,32 @@ describe('the daily queue puts due reviews first (D-081)', () => {
     // Grouped by game: the reviews come first too.
     const g = await loadPuzzleQueue('grouped', {}, { now: NOW });
     expect(g.slice(0, 9).every((p) => isReview(p.id, 9))).toBe(true);
+  });
+
+  it('starts with the puzzle the home page shows, once, and only while it waits', async () => {
+    await seed(9, NOW - 1);
+    const first = (await loadOverview(NOW)).next!.id;
+    expect(isReview(first, 9)).toBe(true);
+    const q = await loadPuzzleQueue('shuffled', {}, { now: NOW, first });
+    expect(q[0]!.id).toBe(first);
+    expect(q).toHaveLength(300);
+    expect(new Set(q.map((p) => p.id)).size).toBe(300);
+
+    // Solved since: the old address no longer pulls it to the front.
+    await db.reviews.update(first, { dueAt: NOW + DAY });
+    const later = await loadPuzzleQueue('shuffled', {}, { now: NOW, first });
+    expect(later.some((p) => p.id === first)).toBe(false);
+  });
+
+  it('shows the most overdue review on the home page, else the most expensive mistake', async () => {
+    await seed(9, NOW - 1);
+    await db.reviews.update('chesscom:4:30', { dueAt: NOW - DAY });
+    expect((await loadOverview(NOW)).next!.id).toBe('chesscom:4:30');
+    await db.reviews.clear();
+    await db.mistakes.update('chesscom:7:30', { drop: 99 });
+    expect((await loadOverview(NOW)).next!.id).toBe('chesscom:7:30');
+    await db.mistakes.clear();
+    expect((await loadOverview(NOW)).next).toBeNull();
   });
 
   it('leaves out puzzles that are not due yet, except as extra practice at the end', async () => {

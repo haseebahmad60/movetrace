@@ -348,6 +348,15 @@ Haseeb asked for a thorough critical analysis with improvements. Findings, numbe
 - After the deploy: check that `/assets/nope.js` answers 404 on the live site.
 - Next: compare tactics with opponents.
 
+## One look for every page (Dec 23)
+
+Haseeb installed the frontend-design plugin and asked to use it to improve the app. Branch `claude/project-thread-xz7ihm`, waits for his go.
+
+- Built: one set of colors and one font for all pages (D-210), and a home page that shows the first puzzle (D-211). Learn note 52.
+- Same features as before. No database or API change.
+- Checked on every page: laptop and phone width, light and dark theme, text contrast.
+- Not done: `docs/demo.gif` in the README still shows the old look.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

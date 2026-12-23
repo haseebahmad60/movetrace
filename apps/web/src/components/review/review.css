@@ -7,8 +7,14 @@
   background: #8a6a45;
 }
 
+/* Summary, the title and Flip share one narrow row. */
+.stage-panel .stage-panel-head {
+  gap: 0.4rem;
+}
+
 .stage-panel-head h1 {
-  font-size: 1.1rem;
+  font-size: 1.05rem;
+  font-stretch: 100%;
 }
 
 .flip-button {

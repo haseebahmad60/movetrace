@@ -431,3 +431,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **SPA fallback**: A web host that sends the home page for every unknown address. It hides missing files, so we turn it off with a `404.html` (D-195).
 
 **Profiler**: A tool that records which functions use the time. Use it before making anything faster (D-193).
+
+**Design token**: A named design value, like `--accent` for the green. Pages use the name, so one change updates all of them.
+
+**Variable font**: One font file that holds many weights and widths. We use Archivo's wide, normal and narrow forms from a single file.
+
+**Preload**: A line in the HTML that tells the browser to fetch a file early, before it finds out by itself that it needs it.
+
+**Contrast ratio**: How much text stands out from its background, from 1 to 21. Normal text should have at least 4.5.

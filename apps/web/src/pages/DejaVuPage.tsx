@@ -254,12 +254,13 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
         Positions you reach again and again, the most expensive first. A point is a game: a win is
         1, a draw is half.
       </p>
-      <div className="row">
+      <div className="views">
         {(['positions', 'structures'] as PatternKind[]).map((t) => (
           <button
             key={t}
             type="button"
-            className={t === tab ? 'nav-link active' : 'nav-link'}
+            className={t === tab ? 'view active' : 'view'}
+            aria-pressed={t === tab}
             onClick={() => {
               setTab(t);
               pick(null);

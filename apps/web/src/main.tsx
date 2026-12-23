@@ -6,6 +6,7 @@ import { initAutoSync } from './sync';
 import { finishLichessLogin } from './lichess';
 import { initTheme } from './theme';
 import { watchForUpdates } from './update';
+import '@fontsource-variable/archivo/wdth.css';
 import './styles.css';
 
 const root = document.getElementById('root');
