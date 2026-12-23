@@ -1,6 +1,6 @@
 # 15. Sharper training: multi-move puzzles, deja vu puzzles, insights
 
-> The puzzle length rule described here was replaced: see note 49 (D-170).
+> The puzzle length rule described here was replaced: see note 50 (D-170).
 
 ## What it does
 

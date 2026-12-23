@@ -314,7 +314,7 @@ Haseeb approved all five changes. Branch `claude/project-thread-bopkyt`.
 
 ## Puzzles: the whole line and a clear success (Dec 23)
 
-Haseeb said solving a puzzle gives no real reaction, and long puzzles stop after one move. Branch `claude/project-thread-bqobo9`, learn note 49.
+Haseeb said solving a puzzle gives no real reaction, and long puzzles stop after one move. Branch `claude/project-thread-bqobo9`, learn note 50.
 
 - A puzzle lasts as long as its idea, and the opponent answers from the engine's line (D-170).
 - A success moment on the board and a card that says what you did well (D-171).
