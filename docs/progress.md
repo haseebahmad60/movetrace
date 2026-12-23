@@ -418,6 +418,17 @@ From sections 4 and 5 of the outside review Haseeb pasted. Each claim was checke
 - The error report right after PR 19: Sentry has none from that time and dropped none, so it never arrived. Cause unknown.
 - Left for later: password reset (needs an email service), offline use.
 
+## Second outside review, phase 1: correctness (Dec 23)
+
+Haseeb pasted a second review and asked to do it phase by phase. All five claims about correctness were checked first and are real. The phases: 1 correctness, 2 chess reliability, 3 performance, 4 training, 5 navigation, 6 offline and restore.
+
+- Games set up with Black to move are read right (D-270).
+- Clock advice uses the time before the move (D-271).
+- Two players of one game can both be imported; old mix-ups are repaired once (D-272).
+- An older analysis can't replace a newer one, and dropped mistakes disappear on every device (D-273).
+- Migration 0008: one new column that can be empty. No new database version in the browser. Backups are version 4. Learn note 59.
+- After the update, each browser sends the games with mistakes once more, to add the new clock value.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.
@@ -441,3 +452,4 @@ From sections 4 and 5 of the outside review Haseeb pasted. Each claim was checke
 - Mistakes analyzed before D-072 from games with a missing clock comment had no clock; database version 6 recomputes them from the PGN, but a mistake restored from the server without its game keeps what it had.
 - Analysis uses the lite Stockfish network at depth 14.
 - On a new browser, games have to be re-imported (or restored from a backup) for deja vu and the Games page. Puzzles and reviews come back from sync right away. Engine analysis is never synced; a backup carries it.
+- After a device takes over a newer analysis from another one, its Insights still use its own engine scores (D-273).

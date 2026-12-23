@@ -4,7 +4,7 @@ Decisions D-066 and D-067.
 
 ## What it does
 
-- **Clock report** (`#/clock`, linked from Progress and Mistakes): how often you go wrong with under 10 seconds, 10 to 30, 30 to 60 and over 60 seconds on your clock. Split by time control, with phase as counts. Each number links to those mistakes and puzzles.
+- **Clock report** (`#/clock`, linked from Progress and Mistakes): how often you go wrong with under 10 seconds, 10 to 30, 30 to 60 and over 60 seconds on your clock when your turn began. Split by time control, with phase as counts. Each number links to those mistakes and puzzles.
 - **Are old weaknesses coming back?** (on Progress): your last 20 analyzed games against the 20 before, per tactic, with how much you practiced that tactic before, and positions or structures where you went wrong again.
 
 ## How it works, step by step
@@ -13,7 +13,7 @@ Decisions D-066 and D-067.
 
 1. `loadClockReport` in `apps/web/src/reports.ts` reads the analyzed games and their mistakes.
 2. `readClocks(pgn)` gives the clock after each ply, or `null` for a move without a clock comment (D-072, see learn note 34). `clockReport` in `packages/core/src/clock-report.ts` counts the player's own moves that have a reading in each range. That is the denominator.
-3. Each mistake lands in the range of the reading at its ply, from the same list. Rate = errors / moves × 100. A move without a reading is in neither count. A game whose readings can't be matched to its moves is left out completely.
+3. `clocksBefore` turns "left after the move" into "there when the turn began" (D-271, note 59). Each mistake lands in the range of that value, from the same list. Rate = errors / moves × 100. A move without a reading is in neither count. A game whose readings can't be matched to its moves is left out completely.
 4. Under 100 moves or 5 errors, the cell is marked "small sample".
 5. Mistakes with no clock, and games with no clocks, are left out and counted on the page.
 

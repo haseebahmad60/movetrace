@@ -485,3 +485,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Clock skew**: Two devices disagree about the time. A reason not to let timestamps decide which change is newer.
 
 **Sequence**: A counter in Postgres that never gives the same number twice, even to two requests at once.
+
+**Side to move**: The player whose turn it is. It is the second part of a FEN, `w` or `b` (D-270).
+
+**View of a game**: One player's side of a stored game: their color, result and mistakes. Two imported players have two views of the same game (D-272).
+
+**Last write wins**: The rule that whatever arrives last is kept. Simple, but wrong when an old change arrives late (D-273).
+
+**Clamp**: To cut a value to the nearest allowed one. A time in the future becomes now.

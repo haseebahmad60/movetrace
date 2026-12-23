@@ -515,3 +515,20 @@ The app can't prove it, and it doesn't claim to. It compares later games in posi
 
 **Q: What did you do about the slow first calculation?**
 Three things. The work runs in slices of 30 ms so the page stays usable. The result is saved in IndexedDB with the time of the analysis, so it is done once and again only after a new analysis. And the home page waits at most 2.5 seconds before it shows the daily puzzle instead.
+
+## Identity and stale data
+
+**Q: What was wrong with using the game's id as the primary key?**
+The game was unique, but the row was not about the game. It was one player's side of it: their color, result and mistakes. A second player overwrote the first. The key has to name what the row is about (`otherViewId` in `packages/core/src/chesscom.ts`, D-272).
+
+**Q: Why didn't you add the account to every id?**
+Every puzzle, review and attempt contains the game id, in the browser and in Postgres. Renaming all of them is a risk for every user, to fix a case few users have. Only the second player's row gets a new kind of id.
+
+**Q: How does the server handle an old analysis that arrives late?**
+It compares the time of the analysis, refuses the older one, and returns the newer set in the same answer (`/api/sync/games`, D-273). The test sends both in both orders and expects the same end state.
+
+**Q: Reviews use revisions, analyses use a time. Why not the same?**
+Two reviews can be merged, so it matters if two devices worked without knowing of each other. Two analyses can't be merged; one replaces the other. "Which is newer?" is the only question, and a time answers it.
+
+**Q: How did you repair data that was already wrong?**
+In the background after the start, in groups of 200 games, each group in one transaction. It moves rows and deletes nothing the player did. If it fails, the app still works and it tries again at the next start (`settleOldGames`).
