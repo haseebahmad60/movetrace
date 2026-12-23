@@ -9,6 +9,15 @@ async function sideways(page: Page) {
   );
 }
 
+/** The board is in the middle of the window, fits its height, and uses most of it (D-140). */
+async function expectBigCenteredBoard(page: Page) {
+  const { width, height } = page.viewportSize()!;
+  const box = (await page.locator('.board-stage .board-wrap').boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThanOrEqual(10);
+  expect(box.y + box.height).toBeLessThanOrEqual(height);
+  expect(box.width).toBeGreaterThan(height * 0.8);
+}
+
 test('sample games, boards that fit, no sideways scroll, typed moves', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 650 });
   await page.goto('/');
@@ -21,9 +30,18 @@ test('sample games, boards that fit, no sideways scroll, typed moves', async ({ 
   await main.locator('tbody .row-button').first().click();
   await main.getByRole('link', { name: 'Review the whole game' }).click();
   await expect(main.getByTestId('arrow-key')).toBeVisible({ timeout: 120_000 });
-  const strip = main.locator('.review-board-col .player-strip').last();
+  const strip = main.locator('.board-stage .player-strip').last();
   const box = (await strip.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(650);
+  await expectBigCenteredBoard(page);
+
+  // So is the analysis board, and the opening explorer's.
+  await main.getByRole('link', { name: 'Analyze this position' }).click();
+  await expect(main.getByTestId('analysis').locator('piece').first()).toBeVisible();
+  await expectBigCenteredBoard(page);
+  await page.goto('/#/openings?view=explorer');
+  await expect(main.getByTestId('explorer').locator('piece').first()).toBeVisible();
+  await expectBigCenteredBoard(page);
 
   // On a phone, no page scrolls sideways; tables scroll in their own box.
   await page.setViewportSize({ width: 390, height: 844 });

@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
 import { MOVE_LABEL_TEXT, type GameReview, type ReviewedMove } from '@movetrace/core';
 import { MARKED } from './EvalGraph';
 import { LabelIcon } from './labels';
+import { useFollowCurrent } from './useFollowCurrent';
 
 /** The whole game as a score sheet, one row per move number. Follows the current move. */
 export function MoveList({
@@ -13,14 +13,7 @@ export function MoveList({
   at: number;
   onPick: (ply: number) => void;
 }) {
-  const list = useRef<HTMLOListElement>(null);
-  useEffect(() => {
-    const box = list.current;
-    const row = box?.querySelector<HTMLElement>('.current')?.closest('li');
-    if (!box) return;
-    // Scroll the list only. scrollIntoView would move the page away from the board.
-    box.scrollTop = row ? row.offsetTop - box.clientHeight / 2 + row.offsetHeight / 2 : 0;
-  }, [at]);
+  const list = useFollowCurrent(at);
 
   const rows: ReviewedMove[][] = [];
   for (const m of review.moves) {

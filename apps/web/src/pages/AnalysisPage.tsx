@@ -2,7 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useMemo, useState, type KeyboardEvent } from 'react';
 import { lineSteps, lineToSan, pliesFromPgn, type GamePly } from '@movetrace/core';
 import { Board, MoveInput } from '../components/Board';
-import { EngineView } from '../components/EngineView';
+import { BoardStage } from '../components/BoardStage';
+import { EngineBoard, EngineLine, useLiveEngine } from '../components/EngineView';
+import { useFollowCurrent } from '../components/review/useFollowCurrent';
 import { db } from '../db';
 import { hrefFor } from '../nav';
 
@@ -62,6 +64,9 @@ function FreeBoard({
   const fen = steps.length ? steps[steps.length - 1]!.fen : baseFen;
   const lastMove = steps.length ? steps[steps.length - 1]!.uci : at >= 0 ? plies[at]!.uci : null;
 
+  const engine = useLiveEngine(fen);
+  const moveList = useFollowCurrent(at);
+
   const onMove = useCallback((uci: string) => setExtra((e) => [...e, uci]), []);
 
   function jump(ply: number) {
@@ -89,14 +94,26 @@ function FreeBoard({
   }
 
   return (
-    <section className="review" data-testid="analysis">
-      <div className="row review-top">
-        <h1>Analysis board</h1>
-        <span className="muted">{title}</span>
-      </div>
-      <div className="review-layout" tabIndex={0} onKeyDown={onKey}>
-        <div className="review-board" data-board-column>
-          <EngineView fen={fen} orientation={orientation}>
+    <section data-testid="analysis">
+      <BoardStage
+        onKeyDown={onKey}
+        label="Analysis board. Use the arrow keys to step through the moves."
+        top={
+          <div className="stage-title">
+            <h1>Analysis board</h1>
+            <p className="muted">
+              {title}
+              {reviewHref && (
+                <>
+                  {' · '}
+                  <a href={reviewHref}>Game review</a>
+                </>
+              )}
+            </p>
+          </div>
+        }
+        board={
+          <EngineBoard engine={engine} orientation={orientation}>
             <Board
               size="large"
               fen={fen}
@@ -106,40 +123,41 @@ function FreeBoard({
               lastMove={lastMove}
               label="Analysis board. Move pieces for either side."
             />
-          </EngineView>
-          <MoveInput fen={fen} onMove={onMove} />
-          <div className="row replay-controls">
-            <button
-              type="button"
-              className="secondary"
-              onClick={back}
-              disabled={at === -1 && !extra.length}
-              aria-label="Previous move"
-            >
-              ◀
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={forward}
-              disabled={at >= last || extra.length > 0}
-              aria-label="Next move"
-            >
-              ▶
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-            >
-              Flip board
-            </button>
-          </div>
-        </div>
-        <div className="review-side">
-          <div className="move-note">
-            {extra.length ? (
-              <>
+          </EngineBoard>
+        }
+        panelLabel="Analysis"
+        panel={
+          <>
+            <div className="row replay-controls">
+              <button
+                type="button"
+                className="secondary"
+                onClick={back}
+                disabled={at === -1 && !extra.length}
+                aria-label="Previous move"
+              >
+                ◀
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={forward}
+                disabled={at >= last || extra.length > 0}
+                aria-label="Next move"
+              >
+                ▶
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
+              >
+                Flip board
+              </button>
+            </div>
+            <EngineLine engine={engine} />
+            {extra.length > 0 && (
+              <div className="move-note">
                 <p>
                   <strong>Your line:</strong>{' '}
                   <span className="engine-pv" data-testid="your-line">
@@ -149,35 +167,38 @@ function FreeBoard({
                 <button type="button" className="secondary" onClick={() => setExtra([])}>
                   Back to the game
                 </button>
-              </>
-            ) : (
-              <p>Move any piece to try your own idea. The engine follows along.</p>
+              </div>
             )}
-          </div>
-          {rows.length > 0 && (
-            <ol className="review-moves" aria-label="Game moves">
-              {rows.map((r) => (
-                <li key={r[0]!.ply}>
-                  <span className="muted move-no">{Math.floor(r[0]!.ply / 2) + 1}.</span>
-                  {r[0]!.ply % 2 === 1 && <span className="move-gap">...</span>}
-                  {r.map((p) => (
-                    <button
-                      key={p.ply}
-                      type="button"
-                      className={`move ${p.ply === at && !extra.length ? 'current' : ''}`}
-                      aria-current={p.ply === at && !extra.length ? 'step' : undefined}
-                      onClick={() => jump(p.ply)}
-                    >
-                      {p.san}
-                    </button>
-                  ))}
-                </li>
-              ))}
-            </ol>
-          )}
-          {reviewHref && <a href={reviewHref}>Game review</a>}
-        </div>
-      </div>
+            {rows.length > 0 && (
+              <ol className="review-moves" aria-label="Game moves" ref={moveList}>
+                {rows.map((r) => (
+                  <li key={r[0]!.ply}>
+                    <span className="muted move-no">{Math.floor(r[0]!.ply / 2) + 1}.</span>
+                    {r[0]!.ply % 2 === 1 && <span className="move-gap">...</span>}
+                    {r.map((p) => (
+                      <button
+                        key={p.ply}
+                        type="button"
+                        className={`move ${p.ply === at && !extra.length ? 'current' : ''}`}
+                        aria-current={p.ply === at && !extra.length ? 'step' : undefined}
+                        onClick={() => jump(p.ply)}
+                      >
+                        {p.san}
+                      </button>
+                    ))}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </>
+        }
+        side={
+          <>
+            <p>Move any piece to try your own idea. The engine follows along.</p>
+            <MoveInput fen={fen} onMove={onMove} />
+          </>
+        }
+      />
     </section>
   );
 }

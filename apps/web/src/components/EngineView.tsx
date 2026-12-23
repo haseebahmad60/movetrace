@@ -19,6 +19,62 @@ function useEngineSwitch(): [boolean, (on: boolean) => void] {
 }
 
 /**
+ * The live engine on one position. <EngineBoard> and <EngineLine> both show it, so a page
+ * calls this once and can put the two in different places (D-140).
+ */
+export function useLiveEngine(fen: string) {
+  const [on, setOn] = useEngineSwitch();
+  return { fen, on, setOn, live: useLiveEval(fen, on) };
+}
+type LiveEngine = ReturnType<typeof useLiveEngine>;
+
+/** A board with the engine's eval bar on its right. */
+export function EngineBoard({
+  engine: { fen, on, live },
+  orientation,
+  children,
+}: {
+  engine: LiveEngine;
+  orientation: 'white' | 'black';
+  /** The board. */
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="engine-board">
+      {children}
+      {on && <EvalBar value={live?.eval ?? null} fen={fen} orientation={orientation} />}
+    </div>
+  );
+}
+
+/** The engine's switch, score, depth and best line written out. */
+export function EngineLine({ engine: { fen, on, setOn, live } }: { engine: LiveEngine }) {
+  return (
+    <div className="engine-line" aria-live="polite">
+      <label className="engine-switch">
+        <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+        Live engine
+      </label>
+      {on &&
+        (live ? (
+          <>
+            <strong data-testid="engine-score">{formatEval(live.eval, fen)}</strong>{' '}
+            <span className="muted small">
+              depth {live.depth}
+              {live.done ? '' : ` of ${LIVE_DEPTH}`} · {ENGINE_NAME}
+            </span>
+            <p className="engine-pv" data-testid="engine-pv">
+              {live.pv.length ? lineToSan(fen, live.pv) : 'No legal moves.'}
+            </p>
+          </>
+        ) : (
+          <span className="muted small">Stockfish is thinking…</span>
+        ))}
+    </div>
+  );
+}
+
+/**
  * A board with a live engine next to it, like the analysis board on Lichess or
  * Chess.com (decision D-050): an eval bar on the right, and below it the score, the
  * depth and the engine's best line written out. The search runs in a Web Worker.
@@ -33,37 +89,13 @@ export function EngineView({
   /** The board. */
   children: React.ReactNode;
 }) {
-  const [on, setOn] = useEngineSwitch();
-  const live = useLiveEval(fen, on);
-  const score = live ? formatEval(live.eval, fen) : '…';
-
+  const engine = useLiveEngine(fen);
   return (
     <div className="engine-view" data-testid="engine-view">
-      <div className="engine-board">
+      <EngineBoard engine={engine} orientation={orientation}>
         {children}
-        {on && <EvalBar value={live?.eval ?? null} fen={fen} orientation={orientation} />}
-      </div>
-      <div className="engine-line" aria-live="polite">
-        <label className="engine-switch">
-          <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
-          Live engine
-        </label>
-        {on &&
-          (live ? (
-            <>
-              <strong data-testid="engine-score">{score}</strong>{' '}
-              <span className="muted small">
-                depth {live.depth}
-                {live.done ? '' : ` of ${LIVE_DEPTH}`} · {ENGINE_NAME}
-              </span>
-              <p className="engine-pv" data-testid="engine-pv">
-                {live.pv.length ? lineToSan(fen, live.pv) : 'No legal moves.'}
-              </p>
-            </>
-          ) : (
-            <span className="muted small">Stockfish is thinking…</span>
-          ))}
-      </div>
+      </EngineBoard>
+      <EngineLine engine={engine} />
     </div>
   );
 }
