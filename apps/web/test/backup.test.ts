@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Game } from '@movetrace/core';
 import { db, type StoredMistake } from '../src/db';
 import {
   applyImport,
@@ -11,6 +10,8 @@ import {
 } from '../src/backup';
 import { MAX_BACKUP_BYTES } from '../src/backup-schema';
 import { resetSyncForTests } from '../src/sync';
+import { gamesToRecheck } from '../src/stats';
+import { pliesFromPgn, positionKey, type Game } from '@movetrace/core';
 
 function game(id: string): Game {
   return {
@@ -609,5 +610,102 @@ describe('import: a game whose moves changed (stale analysis)', () => {
     expect((await db.games.get('chesscom:1'))?.pgn).toBe(PGN_A);
     expect((await db.analyses.get('chesscom:1'))?.analyzedAt).toBe(1);
     expect(await db.mistakes.count()).toBe(2);
+  });
+});
+
+describe('a backup from before the analysis rules changed', () => {
+  // The knights go out and back twice, so the start position comes back.
+  const PGN = [
+    '1. e4 {[%clk 0:09:50]} 1... e5 {[%clk 0:09:55]}',
+    '2. Nf3 {[%clk 0:09:40]} 2... Nf6 {[%clk 0:09:45]}',
+    '3. Ng1 {[%clk 0:09:00]} 3... Ng8 {[%clk 0:09:30]}',
+    '4. Nf3 {[%clk 0:08:50]} 4... Nf6 {[%clk 0:09:20]}',
+    '5. Ng1 {[%clk 0:08:40]} 5... Ng8 {[%clk 0:09:10]} 1/2-1/2',
+  ].join(' ');
+  const plies = pliesFromPgn(PGN);
+  /** What the app wrote at first: no clockBefore, no move history, no stamps on attempts. */
+  const old = (version: number) => ({
+    format: 'movetrace-backup',
+    version,
+    exportedAt: 1,
+    accounts: [
+      {
+        id: 'chesscom:tester',
+        platform: 'chesscom',
+        username: 'tester',
+        addedAt: 1,
+        lastImportedAt: 1,
+      },
+    ],
+    games: [{ ...game('1'), pgn: PGN }],
+    analyses: [
+      {
+        gameId: 'chesscom:1',
+        depth: 14,
+        positions: [...plies, null].map(() => ({ eval: { cp: 20 }, bestUci: 'd2d4', pv: [] })),
+        analyzedAt: 5,
+        ms: 1,
+      },
+    ],
+    mistakes: [
+      {
+        ...mistake('chesscom:1'),
+        id: 'chesscom:1:4',
+        ply: 4,
+        fenBefore: plies[4]!.fenBefore,
+        positionKey: positionKey(plies[4]!.fenBefore),
+        clockSeconds: 540,
+      },
+    ],
+    attempts: [{ puzzleId: 'chesscom:1:4', solved: true, secondsTaken: 9, attemptedAt: 5 }],
+    reviews: [
+      {
+        puzzleId: 'chesscom:1:4',
+        dueAt: 100,
+        intervalDays: 1,
+        ease: 2.5,
+        successStreak: 1,
+        retired: false,
+      },
+    ],
+    settings: [{ key: 'dailyGoal', value: 10 }],
+  });
+
+  it.each([1, 2, 3])('version %i: restores all of it and fills in what is missing', async (v) => {
+    // This browser is up to date: its own one-time repair is done, so the restore must do it.
+    await db.settings.put({ key: 'viewsSettled', value: true });
+    const { backup } = await parseBackup(JSON.stringify(old(v)));
+    await applyImport(backup, 'add');
+
+    const m = (await db.mistakes.get('chesscom:1:4'))!;
+    expect(m.clockBefore).toBe(580); // after White's move before, not after this one
+    expect(m.drop).toBe(30); // the old judgement stays until the game is analyzed again
+    expect(await db.reviews.get('chesscom:1:4')).toMatchObject({ successStreak: 1 });
+    expect(await db.attempts.toArray()).toMatchObject([{ solved: true, kind: 'blunder' }]);
+    const queued = (await db.syncQueue.toArray()).map((i) => i.kind);
+    expect(queued).toEqual(expect.arrayContaining(['game', 'attempt', 'review', 'settings']));
+
+    // The app reads the positions later. Then it offers a new analysis: the game repeats moves.
+    await db.gameKeys.put({
+      gameId: 'chesscom:1',
+      keys: plies.map((p) => positionKey(p.fenBefore)),
+    });
+    expect((await gamesToRecheck()).map((g) => g.id)).toEqual(['chesscom:1']);
+  });
+
+  it('a second restore of the same file adds nothing', async () => {
+    const restore = async () =>
+      applyImport((await parseBackup(JSON.stringify(old(1)))).backup, 'add');
+    await restore();
+    expect(await restore()).toMatchObject({ games: 0, attempts: 0, reviews: 0 });
+    expect(await db.mistakes.count()).toBe(1);
+  });
+
+  it('"add" keeps a newer analysis that is here', async () => {
+    const newer = { ...old(3).analyses[0]!, analyzedAt: 50, history: true };
+    await db.games.put({ ...game('1'), pgn: PGN });
+    await db.analyses.put(newer as never);
+    await applyImport((await parseBackup(JSON.stringify(old(3)))).backup, 'add');
+    expect(await db.analyses.get('chesscom:1')).toMatchObject({ analyzedAt: 50, history: true });
   });
 });

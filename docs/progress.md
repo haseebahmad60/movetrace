@@ -450,6 +450,13 @@ Haseeb pasted a second review and asked to do it phase by phase. All five claims
 
 - The menu has five groups: Home, Games, Training, Insights, Settings (D-279). All old addresses work. The clock report is in the menu now.
 
+## Second outside review, phase 6: offline and restore (Dec 23)
+
+- After the first visit, Movetrace opens without internet: analysis, puzzles and all pages work (D-280). Importing and syncing need a connection. Learn note 61.
+- An open tab still finds its files after an update, because the version before is kept.
+- Old backups (versions 1 to 3) are restored in tests, with an analysis from before the new rules (D-281). No bug found.
+- To check after this goes live: open the site once, turn off the internet, reload.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

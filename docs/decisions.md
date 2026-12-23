@@ -1018,3 +1018,17 @@ The other parts of the review's training phase were there already: whether pract
 **Trade-off:** A page of another group is now two clicks away. The number of waiting puzzles shows on "Training" while you are elsewhere. With the Tab key, a group's pages come right after the group, although they are drawn at the end of the row.
 
 The review also asked for sample sizes next to advice. The advice on the home page has them already ("Measured in 40 games", D-251).
+
+## D-280: The app opens without internet, with a small service worker of our own
+
+**Chose:** `apps/web/src/sw.ts`, about 100 lines. The build writes it to `/sw.js` with the list of this version's files. After the first visit the browser saves all of them (about 3 MB, the engine is most of it). The page always comes from the site when there is a connection. The saved page is used only when the request fails. Files in `/assets` come from the saved copy first. `/api` is never touched. This replaces D-069.
+**Why:** The data was already in the browser. Only the page was missing. The fear in D-069 and D-195 was being stuck on an old version, and "network first" for the page rules that out. The worker also helps with updates: it keeps the version before, so a tab that is still open finds its old files.
+**Safe updates:** A version is saved completely or not at all. If the page and the files belong to different versions in the middle of a deploy (D-202), nothing is saved and the browser tries again later. The saved answers keep their COOP/COEP headers.
+**Considered:** vite-plugin-pwa (it does far more than we need, and the rules above would still have to be configured and tested). Saving only what the player has opened (then a page they never visited fails offline, with no warning).
+**Trade-off:** On a very slow connection that doesn't fail, the page waits for the site as before. Each update downloads the changed files once more in the background. To remove the worker one day, publish a `/sw.js` that unregisters itself; only deleting the file is not a clean way out.
+
+## D-281: Old backups are tested as they were written
+
+**Chose:** Tests that restore version 1, 2 and 3 backups with an analysis from before D-271 and D-274. They check that nothing is lost, that the missing clock is filled in, that the old judgement stays, and that the app offers a new analysis where the new rules matter.
+**Why:** A backup is opened when something has gone wrong. The analysis rules changed several times since the first version, and a browser that is up to date has already done its one-time repair, so the restore has to do it itself. It did; now a test keeps it that way.
+**Considered:** Analyzing every restored game again (hours of work for the player, and only about 1 game in 13 can change).
