@@ -441,6 +441,11 @@ Haseeb pasted a second review and asked to do it phase by phase. All five claims
 - After an update, browsers download 76 kB of app code and not 180 kB (compressed). React and Dexie are in a file of their own (D-276).
 - Measured and not changed: puzzle order, the reports, and saving in the middle of a game (D-277).
 
+## Second outside review, phase 4: training (Dec 23)
+
+- Mistakes are synced with their engine lines, so puzzles have full length on a new device (D-278). Migration 0009: three columns that can be empty.
+- New tests: answers that save a draw, and lines that end early. The rest of this phase existed already (D-190, D-244, D-253).
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

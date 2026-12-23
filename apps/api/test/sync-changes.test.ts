@@ -350,6 +350,23 @@ describe('a game analyzed on two devices (D-273)', () => {
     expect(await stored()).toMatchObject([{ clockSeconds: 580, clockBefore: 600 }]);
   });
 
+  it('keeps the engine lines, and drops them when a newer analysis has none (D-278)', async () => {
+    const lines = { bestLine: ['g7g6', 'h5e5'], refutationLine: ['h5f7'], drawnBy: 'repetition' };
+    await upload(ann, at(T0, [], { mistakes: [{ ...mistake(3), ...lines }] }));
+    expect(await stored()).toMatchObject([lines]);
+    await upload(ann, at(T0 + 1, [3]));
+    const [m] = await stored();
+    for (const k of Object.keys(lines)) expect(m).not.toHaveProperty(k);
+    const bad = { ...at(T0 + 2, []), mistakes: [{ ...mistake(3), bestLine: ['not a move'] }] };
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/api/sync/games',
+      headers: { origin: ORIGIN, cookie: ann },
+      payload: { account: { platform: 'chesscom', username: 'someone' }, games: [bad] },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
   it('progress goes to the player who made the move, also with a stray copy (D-272)', async () => {
     const white = FEN;
     const row = (fenBefore: string) => ({ mistakes: [{ ...mistake(4), fenBefore }] });
