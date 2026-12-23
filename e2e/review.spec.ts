@@ -79,7 +79,7 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await page.setViewportSize({ width: 390, height: 844 });
   await finished.getByRole('button', { name: /found with help/ }).click();
   await expect(note).toBeVisible();
-  for (const part of ['.review-panel', '.player-strip', '.review-buttons']) {
+  for (const part of ['.stage-panel', '.player-strip', '.review-buttons']) {
     const box = (await review.locator(part).first().boundingBox())!;
     expect(box.x + box.width, part).toBeLessThanOrEqual(390);
   }

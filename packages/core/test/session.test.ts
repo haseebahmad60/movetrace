@@ -6,7 +6,6 @@ import {
   summarizeSession,
   type SessionResult,
 } from '../src/session';
-import { patternMistakes } from '../src/deja-vu';
 
 const r = (over: Partial<SessionResult>): SessionResult => ({
   puzzleId: 'p',
@@ -58,27 +57,5 @@ describe('sessions', () => {
     expect(sessionFilter('dejavu', null)).toEqual({ dejaVu: true });
     expect(isSessionId('time')).toBe(true);
     expect(isSessionId('nope')).toBe(false);
-  });
-});
-
-describe('patternMistakes', () => {
-  it('counts games with a mistake and finds the same wrong move again', () => {
-    const refs = [
-      { key: 'k', gameId: 'a', playedUci: 'g8f6' },
-      { key: 'k', gameId: 'b', playedUci: 'g8f6' },
-      { key: 'k', gameId: 'b', playedUci: 'e7e5' },
-      { key: 'k', gameId: 'c', playedUci: 'd7d5' },
-      { key: 'other', gameId: 'd', playedUci: 'g8f6' },
-    ];
-    expect(patternMistakes('k', refs)).toEqual({
-      mistakes: 4,
-      mistakeGames: 3,
-      repeatedMove: { uci: 'g8f6', games: 2 },
-    });
-    expect(patternMistakes('none', refs)).toEqual({
-      mistakes: 0,
-      mistakeGames: 0,
-      repeatedMove: null,
-    });
   });
 });

@@ -639,6 +639,26 @@ button.secondary:hover:not(:disabled) {
   flex-wrap: wrap;
 }
 
+/* On a laptop the menu must stay on one row, also with a wide system font: a second row
+   takes 45 px from the board (D-140). */
+@media (min-width: 76.01rem) and (max-width: 96rem) {
+  .header {
+    padding-inline: 1rem;
+  }
+
+  .nav {
+    gap: 0;
+  }
+
+  .nav .nav-link {
+    padding-inline: 0.5rem;
+  }
+
+  .chip {
+    margin-left: 0.5rem;
+  }
+}
+
 /* A link that looks like a button (Continue with Google goes to another page). */
 a.button {
   display: inline-block;
@@ -1023,11 +1043,6 @@ label.check {
   }
 }
 
-.dejavu-table {
-  flex: 1;
-  min-width: 16rem;
-}
-
 @media (max-width: 76rem) {
   .header {
     padding: 0.75rem 1rem;
@@ -1197,11 +1212,6 @@ label.check {
   outline-offset: 4px;
 }
 
-.review-side {
-  flex: 1 1 18rem;
-  min-width: 0;
-}
-
 .move-note {
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -1237,21 +1247,6 @@ label.check {
   text-align: left;
 }
 
-/* Review and analysis board: wide page, large board, panel beside it (D-052). */
-.main.wide {
-  max-width: 90rem;
-}
-
-.review-top {
-  align-items: center;
-  gap: 1rem;
-}
-
-.review-top h1,
-.review-top .review-header {
-  margin: 0;
-}
-
 .review-summary-grid {
   display: grid;
   grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
@@ -1267,32 +1262,6 @@ label.check {
 .label-meaning {
   display: block;
   font-weight: 400;
-}
-
-.review-stepper:focus-visible,
-.review-layout:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
-
-.review-layout {
-  display: grid;
-  grid-template-columns: auto minmax(20rem, 1fr);
-  gap: 1.5rem;
-  margin-top: 1rem;
-  align-items: start;
-}
-
-.review-board .engine-view {
-  width: auto;
-}
-
-.review-board .engine-board > .board-frame {
-  flex: none;
-}
-
-.review-board .eval-bar {
-  flex: 0 0 1.75rem;
 }
 
 .move-note-title {
@@ -1356,44 +1325,15 @@ label.check {
 }
 
 @media (max-width: 60rem) {
-  .review-summary-grid,
-  .review-layout {
+  .review-summary-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .board-frame.large {
-    width: min(calc(100vw - 5rem), calc(100vh - 9rem));
-  }
 }
 
-/* Review layout like a game report: big centered board, panel beside it (D-053). */
+/* Pages about one board use the whole window (D-140, components/BoardStage.tsx). */
 .main.wide {
-  padding-top: 1.5rem;
-}
-
-.review-stage {
-  display: flex;
-  gap: 1.5rem;
-  justify-content: center;
-  align-items: flex-start;
-}
-
-.review-board-col {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.engine-board.bar-left > .board-frame {
-  flex: none;
-}
-
-.engine-board.bar-left > .eval-bar {
-  flex: 0 0 1.75rem;
-}
-
-.review-board-col .board-frame.large {
-  width: max(18rem, min(calc(100vh - 12rem), calc(100vw - 38rem), 780px));
+  max-width: none;
+  padding-top: 0.75rem;
 }
 
 .player-strip {
@@ -1428,26 +1368,16 @@ label.check {
   font-weight: 700;
 }
 
-.review-panel {
-  flex: 0 1 26rem;
-  min-width: 20rem;
-  max-height: calc(100vh - 7rem);
-  overflow-y: auto;
-  padding: 1rem 1.25rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-
-.review-panel-head {
+.stage-panel-head {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
 }
 
-.review-panel-head h1 {
+.stage-panel-head h1 {
   margin: 0;
   font-size: 1.4rem;
+  white-space: nowrap;
 }
 
 .small-button {
@@ -1562,37 +1492,6 @@ label.check {
 
 .icon-blunder {
   background: #a8322a;
-}
-
-.review-panel .review-moves {
-  max-height: 14rem;
-}
-
-.review-panel .key-moments h2 {
-  font-size: 1rem;
-}
-
-@media (max-width: 70rem) {
-  .review-stage {
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .review-panel {
-    flex: none;
-    width: 100%;
-    max-width: 40rem;
-    max-height: none;
-    min-width: 0;
-  }
-
-  .review-board-col .board-frame.large {
-    width: min(calc(100vw - 6rem), calc(100vh - 10rem));
-  }
-}
-
-.review-panel .review-moves {
-  columns: 1;
 }
 
 .review-moves .move {

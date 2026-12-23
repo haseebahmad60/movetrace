@@ -1,0 +1,248 @@
+/*
+  The board in the middle of the window (D-140, BoardStage.tsx). Three layouts:
+  wide (80rem and up): side | board | panel, with equal sides, so the board is centered.
+  medium: board | panel, and the side below. Small: one column.
+  Board.tsx sets --fit-h, the height the window has left for the board.
+*/
+.board-stage {
+  /* The eval bar and the space between it and the board. */
+  --bar: 1.75rem;
+  --bar-gap: 0.5rem;
+  display: grid;
+  justify-content: center;
+}
+
+.board-stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.stage-top {
+  grid-area: top;
+}
+
+.stage-board {
+  grid-area: board;
+}
+
+.stage-bottom {
+  grid-area: bottom;
+}
+
+.stage-panel {
+  grid-area: panel;
+}
+
+.stage-side {
+  grid-area: side;
+}
+
+.stage-top,
+.stage-bottom,
+.stage-panel,
+.stage-side {
+  min-width: 0;
+}
+
+.stage-panel,
+.stage-side-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.stage-panel > *,
+.stage-side-card > * {
+  flex: none;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.stage-board .engine-board {
+  position: relative;
+  gap: var(--bar-gap);
+}
+
+.stage-board .eval-bar {
+  flex: 0 0 var(--bar);
+}
+
+.stage-title h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+}
+
+.stage-title p,
+.stage-side p {
+  margin: 0;
+}
+
+.stage-panel .review-moves {
+  position: relative;
+  columns: 1;
+}
+
+/* The panel is narrow: tabs and tables are a size smaller, so they fit without scrolling. */
+.stage-panel .tab {
+  padding: 0.35rem 0.6rem;
+  font-size: 0.875rem;
+}
+
+.stage-panel .table {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.stage-panel .table th,
+.stage-panel .table td {
+  padding: 0.35rem 0.2rem;
+}
+
+/* The bar gives up its width first when the system font is a wide one. */
+.stage-panel .score-bar {
+  width: 100%;
+  min-width: 2.5rem;
+}
+
+@media (min-width: 60rem) {
+  .stage-board .board-frame.large {
+    flex: none;
+    /* Whole pixels per square: chessground rounds down to that, and would leave a gap. */
+    width: round(down, min(var(--room), 1000px), 8px);
+  }
+
+  .stage-panel {
+    /* As tall as the board whatever is in it: its content never makes the row taller. */
+    contain: size;
+    min-height: 24rem;
+    overflow-y: auto;
+  }
+
+  /* The engine's line changes length while it thinks. Room for it keeps what is below still. */
+  .stage-panel .engine-line {
+    min-height: 4.75rem;
+  }
+
+  /* The move list takes what is left of the panel and scrolls inside it. */
+  .stage-panel .review-moves {
+    flex: 1 0 9rem;
+    max-height: none;
+  }
+}
+
+@media (min-width: 60rem) and (max-width: 79.99rem) {
+  .board-stage {
+    --room: calc(100vw - 28rem);
+    grid-template-columns: auto minmax(20rem, 28rem);
+    grid-template-areas:
+      'top panel'
+      'board panel'
+      'bottom panel'
+      'side side';
+    gap: 0.4rem 1.5rem;
+  }
+
+  /* The line under the board has to fit in the window too. */
+  .board-stage:has(> .stage-bottom) .board-frame.fit {
+    max-width: calc(var(--fit-h, 100vh) - 2.5rem);
+  }
+
+  .stage-side {
+    margin-top: 0.75rem;
+  }
+}
+
+@media (min-width: 80rem) {
+  .board-stage {
+    --side: 18rem;
+    /* Eval bar and its gap, then 1rem to the column beside it. */
+    --between: calc(var(--bar) + var(--bar-gap) + 1rem);
+    --room: calc(100vw - 2 * var(--side) - 2 * var(--between) - 4rem);
+    grid-template-columns: minmax(var(--side), 30rem) auto minmax(var(--side), 30rem);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'top board panel'
+      'side board panel'
+      'bottom board panel';
+    column-gap: var(--between);
+    row-gap: 0.75rem;
+  }
+
+  /* Beside the board instead of in the row, so the board itself is what gets centered. */
+  .stage-board .eval-bar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(100% + var(--bar-gap));
+    width: var(--bar);
+  }
+
+  .stage-board .bar-left > .eval-bar {
+    left: auto;
+    right: calc(100% + var(--bar-gap));
+  }
+
+  .stage-side {
+    contain: size;
+  }
+
+  /* Name, rating, clock and accuracy share a narrow column here. */
+  .board-stage .player-strip {
+    gap: 0.4rem;
+    padding-left: 0;
+  }
+
+  .board-stage .player-strip > .player-you {
+    display: none;
+  }
+
+  .stage-side-card {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 59.99rem) {
+  .board-stage {
+    grid-template-columns: minmax(0, 46rem);
+    grid-template-areas: 'top' 'board' 'bottom' 'panel' 'side';
+    gap: 0.5rem;
+  }
+
+  .stage-board {
+    width: 100%;
+    /* A phone on its side: the whole board still fits in the window. */
+    max-width: max(16rem, calc(100vh - 4rem));
+    margin: 0 auto;
+  }
+
+  .stage-board .board-frame.large {
+    flex: 1;
+    width: auto;
+  }
+}
+
+/* On a phone the board takes nearly the whole width. */
+@media (max-width: 44rem) {
+  .board-stage {
+    --bar: 1.3rem;
+    --bar-gap: 0.25rem;
+  }
+
+  .stage-board {
+    width: auto;
+    margin: 0 -0.75rem;
+  }
+
+  .stage-board .eval-bar-score {
+    font-size: 0.45rem;
+  }
+
+  .board-stage .player-strip {
+    padding-left: 0.8rem;
+  }
+}

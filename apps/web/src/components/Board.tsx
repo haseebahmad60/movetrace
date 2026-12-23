@@ -160,7 +160,8 @@ export function Board({
       const below = column.getBoundingClientRect().bottom - box.bottom;
       const top = box.top + window.scrollY;
       const room = window.innerHeight - top - below - 16;
-      node.style.setProperty('--fit-h', `${Math.max(256, Math.floor(room))}px`);
+      // A multiple of 8: chessground needs whole pixels per square.
+      node.style.setProperty('--fit-h', `${Math.max(256, Math.floor(room / 8) * 8)}px`);
     };
     fit();
     window.addEventListener('resize', fit);

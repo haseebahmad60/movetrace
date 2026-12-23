@@ -15,6 +15,7 @@ import {
   type Game,
 } from '@movetrace/core';
 import { Board } from '../components/Board';
+import { BoardStage } from '../components/BoardStage';
 import { EvalBar } from '../components/EvalBar';
 import { EvalGraph, MARKED } from '../components/review/EvalGraph';
 import { BADGE_FILL, ICON } from '../components/review/labels';
@@ -323,39 +324,48 @@ function ReviewReport({
 
   return (
     <section className="review-page" data-testid="review">
-      <div
-        className="review-stepper"
-        tabIndex={0}
+      <BoardStage
         onKeyDown={onKey}
-        aria-label={`Game replay at move ${at + 1}. Use the arrow keys to step through the moves.`}
-      >
-        <div className="review-stage">
-          <div className="review-board-col" data-board-column>
-            {strip(top)}
-            <div className="engine-board bar-left">
-              <EvalBar value={evalNow} fen={board.fen} orientation={orientation} />
-              <Board
-                size="large"
-                moveInput={false}
-                fen={board.fen}
-                orientation={orientation}
-                lastMove={board.lastMove}
-                arrows={board.arrows}
-                badge={board.badge}
-                hint={asking && learn.hint ? (move?.bestUci?.slice(0, 2) ?? null) : null}
-                onMove={
-                  asking && learn.status !== 'checking'
-                    ? (uci) => void learn.answer(uci)
-                    : undefined
-                }
-                label={board.label}
-              />
-            </div>
-            {strip(top === 'white' ? 'black' : 'white')}
+        label={`Game replay at move ${at + 1}. Use the arrow keys to step through the moves.`}
+        top={strip(top)}
+        bottom={strip(top === 'white' ? 'black' : 'white')}
+        board={
+          <div className="engine-board bar-left">
+            <EvalBar value={evalNow} fen={board.fen} orientation={orientation} />
+            <Board
+              size="large"
+              moveInput={false}
+              fen={board.fen}
+              orientation={orientation}
+              lastMove={board.lastMove}
+              arrows={board.arrows}
+              badge={board.badge}
+              hint={asking && learn.hint ? (move?.bestUci?.slice(0, 2) ?? null) : null}
+              onMove={
+                asking && learn.status !== 'checking' ? (uci) => void learn.answer(uci) : undefined
+              }
+              label={board.label}
+            />
           </div>
-
-          <aside className="review-panel" aria-label="Game review">
-            <div className="review-panel-head">
+        }
+        side={
+          view === 'learn' ? null : (
+            <>
+              <EvalGraph
+                review={review}
+                times={times}
+                you={you}
+                at={view === 'moves' ? at : null}
+                onPick={open}
+              />
+              <KeyMoments review={review} you={you} onPick={open} />
+            </>
+          )
+        }
+        panelLabel="Game review"
+        panel={
+          <>
+            <div className="stage-panel-head">
               {view !== 'summary' && (
                 <button
                   type="button"
@@ -372,9 +382,11 @@ function ReviewReport({
               <button
                 type="button"
                 className="secondary small-button flip-button"
+                aria-label="Flip board"
+                title="Flip board"
                 onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
               >
-                Flip board
+                Flip
               </button>
             </div>
 
@@ -417,8 +429,6 @@ function ReviewReport({
                 >
                   Walk through the game
                 </button>
-                <EvalGraph review={review} times={times} you={you} at={null} onPick={open} />
-                <KeyMoments review={review} you={you} onPick={open} />
                 <Summary review={review} times={times} names={names} you={you} onPick={open} />
                 <p className="row small">
                   <a href={hrefFor('analysis', { game: game.id })}>Free analysis board</a>
@@ -463,7 +473,6 @@ function ReviewReport({
                     </p>
                   </div>
                 )}
-                <EvalGraph review={review} times={times} you={you} at={at} onPick={go} />
                 <MoveList review={review} at={at} onPick={go} />
                 <p className="row small">
                   <a href={hrefFor('analysis', { game: game.id, ply: String(at) })}>
@@ -485,9 +494,9 @@ function ReviewReport({
                 onReview={open}
               />
             )}
-          </aside>
-        </div>
-      </div>
+          </>
+        }
+      />
     </section>
   );
 }
@@ -524,7 +533,7 @@ function PlayerStrip({
       <span className={`player-color ${color}`} aria-hidden="true" />
       <strong>{name}</strong>
       {rating !== null && <span className="muted">({rating})</span>}
-      {you && <span className="muted small">you</span>}
+      {you && <span className="muted small player-you">you</span>}
       <span className="player-numbers">
         {clock !== null && (
           <span className="player-clock" title="Time left at this point">

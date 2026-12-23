@@ -197,6 +197,15 @@ Haseeb tested the live site on a laptop window and a phone with games from two a
 
 Free custom-domain options for item 11: `is-a.dev` (free subdomain, request by pull request on GitHub) or `js.org` (free for JavaScript projects, also by pull request). Both point a CNAME at the `pages.dev` address. A domain of your own (about $10 a year) needs Haseeb's go.
 
+## Bigger board in the middle (Dec 23)
+
+Haseeb likes that Lichess's board is big and in the middle in review, analysis and exploring. Our three board pages now work the same way (D-140, learn note 45).
+
+- `components/BoardStage.tsx` is the shared layout. From 1280 px wide the board is exactly in the middle, with the tools on its right and the graph or related games on its left.
+- Nothing sits under the board, so it gets the height. On a 1366 x 650 window the board went from 455 to 544 px in the review, from 358 to 544 on the analysis board, and from 344 to 544 in the explorer.
+- Between 960 and 1280 px the board is on the left with the tools beside it. Below that everything is one column, and on a phone the board takes nearly the full width.
+- The Puzzles, Mistakes and Deja vu pages are unchanged.
+
 ## Open-source study and puzzle feedback (Dec 22)
 
 Haseeb asked for a full analysis, ideas from open-source apps, and better existing features. The findings, the projects studied and 10 ranked recommendations are in docs/improvement-report.md. The first five are built on the branch `claude/project-thread-ik8jsr`, which starts from `claude/live-test-fixes` (still not merged). Nothing was deployed. No database version, API or backup change.
@@ -280,14 +289,26 @@ Haseeb said the page doesn't look good, 10 games is too few, and asked for somet
 
 ## Lichess-style Insights and Tutor (Dec 23)
 
-Haseeb wants Lichess's Insights and Tutor for his Chess.com games. Branch `claude/project-thread-o9nqb9`, learn note 45.
+Haseeb wants Lichess's Insights and Tutor for his Chess.com games. Branch `claude/project-thread-o9nqb9`, learn note 46.
 
 - Insights (was Explore): filters, "Look closer", 6 new splits, 2 new measures, 18 questions, wins/draws/losses in the score (D-150).
 - Tutor (was Opponents): "Work on next", strengths, and a comparison with Lichess players at about your level (D-151).
 - The Lichess averages come from 1,080 random rated games, played on the first day of September, October and November 2026 (45 per time control and 200-point band), analyzed here with the app's engine at depth 14. More games would make them sharper: run `build-levels.ts` again.
 - No database, API or backup change.
-- Tests: core 446, web 152, API 65, e2e 13. Not tested on Haseeb's own games.
+- Tests: core 461, web 158, API 65, e2e 14. Not tested on Haseeb's own games.
 - Not built: advice per opening in the Tutor (the Openings page has it), and averages for daily games.
+
+## Deja vu that fixes mistakes (Dec 23)
+
+Haseeb approved all five changes. Branch `claude/project-thread-bopkyt`.
+
+- Positions are ranked by points lost (D-130) and merged into one entry per line (D-131).
+- Each entry shows the moves you play there, how each one scored, and the better move.
+- "Drill this position" plays it against Stockfish until three clean rounds in a row (D-132).
+- "Getting better", "Fixed" and "Same mistake again" come from your games, with news after each import (D-133).
+- The page uses the big centered board layout (`BoardStage`, D-140, from PR 6), with the list on the left and the filters folded.
+- Learn note 44, glossary (+5), interview questions (+3). No database version and no API change.
+- Not done: drill results are not synced to the account. A first import after this update shows no news for games imported before it.
 
 ## Open asks for Haseeb
 

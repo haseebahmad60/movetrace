@@ -17,6 +17,14 @@ export interface DejaVuGame {
   opening?: string | null;
   /** Plies left out of the patterns: endgames already lost (see lostEndgamePlies). */
   lostPlies?: ReadonlySet<number>;
+  /** The moves in SAN, one per entry of `fens`. */
+  sans?: string[];
+  /** The player's win chance (0 to 100) before each ply, plus one more. Null if not analyzed. */
+  win?: (number | null)[] | null;
+  /** The engine's best move before each ply, in UCI. */
+  best?: (string | null)[] | null;
+  /** Win chance lost by each of the player's moves (see moveDrops in spots.ts). */
+  drops?: (number | null)[];
 }
 
 /** Under this chance of winning (about 3 pawns down), an endgame counts as lost. */
@@ -196,40 +204,4 @@ export function repeatedStructures(
   opts = STRUCTURE_DEFAULTS,
 ) {
   return findRepeated(games, structureKey, mistakeStructureKeys, opts);
-}
-
-/** One mistake, as deja vu needs it: its pattern key, game and the move played. */
-export interface PatternMistakeRef {
-  key: string;
-  gameId: string;
-  playedUci: string;
-}
-
-export interface PatternMistakes {
-  /** Mistakes at this pattern. */
-  mistakes: number;
-  /** Different games with a mistake at this pattern. */
-  mistakeGames: number;
-  /**
-   * The same move played as a mistake here in 2 or more games: "the same mistake again".
-   * Only meaningful for exact positions; a pawn structure covers many positions.
-   */
-  repeatedMove: { uci: string; games: number } | null;
-}
-
-/**
- * How the player does at one pattern: how many games went wrong there, and whether it's
- * the same wrong move each time.
- */
-export function patternMistakes(key: string, refs: PatternMistakeRef[]): PatternMistakes {
-  const here = refs.filter((r) => r.key === key);
-  const gamesByMove = new Map<string, Set<string>>();
-  for (const r of here)
-    gamesByMove.set(r.playedUci, (gamesByMove.get(r.playedUci) ?? new Set()).add(r.gameId));
-  const [uci, games] = [...gamesByMove].sort((a, b) => b[1].size - a[1].size)[0] ?? [];
-  return {
-    mistakes: here.length,
-    mistakeGames: new Set(here.map((r) => r.gameId)).size,
-    repeatedMove: uci && games && games.size >= 2 ? { uci, games: games.size } : null,
-  };
 }

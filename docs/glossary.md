@@ -399,3 +399,17 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Weighted least squares**: Fitting a line where more certain points pull harder than uncertain ones (D-151).
 
 **Selection bias**: When the way a sample was picked changes the answer, like studying only games that people chose to analyze.
+
+**Spot**: In Deja vu, a repeated position where it is your move, with everything you played there (D-130).
+
+**Slip**: A move that loses 10 or more points of win chance. Deja vu and its drills use the same limit.
+
+**Points lost**: Win chance lost by slips, added up and divided by 100. One point is one whole game.
+
+**Jaccard overlap**: How alike two sets are: the shared items divided by all different items. Deja vu uses it to see if two positions belong to the same line.
+
+**Inverted index**: A map from an item to the places it appears in. `mergeLines` maps each game to the lines it is in, so it doesn't compare every pair of positions.
+
+**CSS grid areas**: Names for the cells of a page's grid. A media query can move a part of the page by changing the names, without touching the HTML.
+
+**CSS containment (`contain: size`)**: Tells the browser that an element's content does not affect its size. Our side panels use it, so a long move list never makes the page taller (D-140).

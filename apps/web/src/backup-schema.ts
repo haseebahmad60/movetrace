@@ -1,4 +1,4 @@
-import { DAILY_GOALS, MOTIFS } from '@movetrace/core';
+import { DAILY_GOALS, DRILL_ROUNDS, MOTIFS } from '@movetrace/core';
 
 /*
  * The strict check of a backup file (decision D-062). Every row of every table is checked
@@ -26,6 +26,8 @@ export const MAX_ROWS = {
 
 /** The most Stockfish engines the app will ever start at once, whatever a setting says. */
 export const MAX_ENGINES = 16;
+/** The most drilled positions a backup may bring. */
+const MAX_DRILLS = 10_000;
 /** A game longer than this many plies is not a real game. */
 const MAX_PLIES = 1_200;
 
@@ -204,8 +206,23 @@ export const SETTING_VALUES: Record<string, Check> = {
       )(v.migration)
     );
   },
+  drills: (v) => {
+    if (!isObj(v)) return 'should be a list of drills';
+    const all = Object.entries(v);
+    if (all.length > MAX_DRILLS) return `has more than ${MAX_DRILLS} drills`;
+    for (const [key, d] of all) {
+      if (!/^(white|black)\|.{10,100}$/.test(key) || !isObj(d)) return 'has a damaged drill';
+      const why =
+        number(0, DRILL_ROUNDS, true)(d.clean) ??
+        number(0, 1_000_000, true)(d.rounds) ??
+        MILLIS(d.lastAt) ??
+        nullable(MILLIS)(d.doneAt);
+      if (why) return `has a drill that ${why}`;
+    }
+    return null;
+  },
 };
-export const LOCAL_ONLY_SETTINGS = new Set(['syncSignedIn', 'lastSyncedAt']);
+export const LOCAL_ONLY_SETTINGS = new Set(['syncSignedIn', 'lastSyncedAt', 'latestImport']);
 
 const PUZZLE_ID = /^chesscom:[^:]+:\d+$/;
 const GAME_ID = /^chesscom:[^:]+$/;

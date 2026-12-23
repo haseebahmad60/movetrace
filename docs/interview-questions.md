@@ -398,6 +398,15 @@ From public data, measured with my own tools. I sampled Lichess's CC0 games per 
 **Q: How do you take a random sample from a file too big for memory?**
 Reservoir sampling. Keep the first k items; item n then replaces a random kept one with chance k/n. One pass, constant memory, and every item has the same chance (`pick` in build-levels.ts).
 
+**Q: How do you decide which repeated position the player should fix first?**
+By cost, not by count. Every slip in a position (10 or more points of win chance) is added up, so a small error made ten times can beat one blunder. `findSpots` in packages/core/src/spots.ts does it in one pass over all positions (D-130).
+
+**Q: Many of those positions come from the same games. How do you remove near-duplicates without comparing every pair?**
+`mergeLines` keeps a map from game id to the lines already listed. For a new position it counts how many of its games each line shares, and merges when more than half of all their games are shared. The work grows with the games in each position, not with the number of pairs (D-131).
+
+**Q: How do you know a mistake is fixed?**
+Only later games count: three right moves in a row after the last slip. A drill right after seeing the answer proves little (D-133).
+
 ## What would you do differently
 
 **Q: If you started again, what would you change?**
@@ -410,3 +419,6 @@ Reservoir sampling. Keep the first k items; item n then replaces a random kept o
 
 **Q: How would this scale to many users?**
 The heavy part already scales, since each user brings their own CPU. The API mostly does batched upserts. Next steps would be: a paid always-on API instance with two copies behind a load balancer, a shared store for rate limits (Redis) because in-memory limits are per instance, migrations as a release step, and indexes checked with `EXPLAIN ANALYZE` on real data sizes.
+
+**Q: How do you keep the board centered and as big as possible on every screen?**
+One component, `BoardStage`, places the parts in a CSS grid with two equal outer columns. `Board.tsx` measures the height left in the window, and the CSS takes the smaller of that and the free width. The panels use `contain: size`, so their content can't push the row taller. An end-to-end test measures the board's center and size (`e2e/layout.spec.ts`).
