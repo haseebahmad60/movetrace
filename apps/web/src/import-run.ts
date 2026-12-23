@@ -4,6 +4,7 @@ import { db } from './db';
 import { keepStorage } from './storage';
 import { saveLatestImport } from './latest-import';
 import { importAccount, importNewest, TIME_CLASSES, type ImportRequest } from './importer';
+import { reportError } from './errors';
 
 /*
  * The import that is running, kept outside any page like the analysis run (D-087). Several
@@ -97,10 +98,14 @@ async function run(
     set({ running: false, message: done(added), failed: false, added });
     if (added) void keepStorage();
   } catch (err) {
+    reportError(err, 'Import');
     set({ running: false, message: importError(err, current), failed: true, added: null });
   } finally {
     // Also after an import that stopped halfway: the next one skips the games it did add.
-    if (known) await saveLatestImport(known).catch((err: unknown) => console.error(err));
+    if (known)
+      await saveLatestImport(known).catch((err: unknown) =>
+        reportError(err, 'Saving the latest import'),
+      );
   }
 }
 

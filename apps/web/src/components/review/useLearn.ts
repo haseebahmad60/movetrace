@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { type ReviewedMove } from '@movetrace/core';
 import { judgeMove } from '../../puzzles';
+import { reportError } from '../../errors';
 
 export type LearnStatus = 'find' | 'checking' | 'wrong' | 'solved' | 'shown';
 export type LearnResult = 'solved' | 'helped' | 'shown';
@@ -75,7 +76,7 @@ export function useLearn(errors: ReviewedMove[]) {
         }
       } catch (err) {
         if (run.current !== mine) return;
-        console.error(err);
+        reportError(err, 'Learn from your mistakes');
         setProblem("Stockfish couldn't check that move. Try it again.");
         setTried(null);
         setStatus('find');

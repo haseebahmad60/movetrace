@@ -9,6 +9,7 @@ import { db, type StoredMistake } from '../db';
 import { stampAttempts } from '../attempt-stamps';
 import { queueSync } from '../sync';
 import { Engine, EngineError } from './engine';
+import { reportError } from '../errors';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -126,7 +127,8 @@ export async function analyzeGames(
   }
 
   function fail(game: Game, message: string) {
-    console.error(`Analysis failed for ${game.id}: ${message}`);
+    console.error(`Analysis failed for ${game.id}`);
+    reportError(new Error(message), 'Analysis of a game');
     progress.failed++;
     progress.done++;
     progress.failures = [...progress.failures, { gameId: game.id, message }].slice(
@@ -151,7 +153,7 @@ export async function analyzeGames(
         live.delete(engine);
         engine.terminate();
         startError = `The engine could not start. ${err instanceof Error ? err.message : String(err)}`;
-        console.error(startError);
+        reportError(err, 'Engine start');
       }
     }
     return null;

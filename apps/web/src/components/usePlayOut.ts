@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Eval } from '@movetrace/core';
 import { answerMove, type Answer } from '../playout';
 import { play, type LineStep } from '../puzzles';
+import { reportError } from '../errors';
 
 /** How long your move stays on the board before the engine's reply, so you see both. */
 const REPLY_MS = 600;
@@ -59,7 +60,7 @@ export function usePlayOut() {
       setTurns([...before, { ...turn, answer, replied: true }]);
     } catch (err) {
       if (run.current !== mine) return;
-      console.error(err);
+      reportError(err, 'Playing out a mistake');
       setProblem("Stockfish couldn't answer that move. Try it again.");
       setTurns(before);
     }

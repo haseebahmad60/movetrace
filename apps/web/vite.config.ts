@@ -11,6 +11,11 @@ const isolationHeaders = {
 
 export default defineConfig({
   plugins: [react()],
+  // The commit this build was made from, sent with error reports (D-200). Cloudflare sets it.
+  define: { __RELEASE__: JSON.stringify(process.env.CF_PAGES_COMMIT_SHA ?? 'local') },
+  // Source maps turn "index-a1b2.js:1:4242" in a report back into a file and a line. The code
+  // is public anyway, and browsers only fetch them with the developer tools open.
+  build: { sourcemap: true },
   server: {
     headers: isolationHeaders,
     // /api/* goes to the local API, so the session cookie is same-site (decision D-018).

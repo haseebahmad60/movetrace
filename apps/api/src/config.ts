@@ -39,6 +39,8 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   GOOGLE_REDIRECT_URI: z.url().optional(),
+  /** Where error reports go (D-200). Not set: errors are only logged. Read by errors.ts. */
+  SENTRY_DSN: z.url().optional(),
 });
 
 export type Config = z.infer<typeof envSchema>;

@@ -34,6 +34,7 @@ import { useGameReview } from '../engine/review';
 import { hrefFor } from '../nav';
 import { play } from '../puzzles';
 import { loadOpeningNames, withoutEco, type OpeningNames } from '../opening-names';
+import { reportError } from '../errors';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -121,7 +122,7 @@ function useOpeningNames(): OpeningNames | null {
     let cancelled = false;
     loadOpeningNames()
       .catch((err: unknown): OpeningNames => {
-        console.error(err);
+        reportError(err, 'Opening names in the review');
         return {};
       })
       .then((n) => !cancelled && setNames(n));

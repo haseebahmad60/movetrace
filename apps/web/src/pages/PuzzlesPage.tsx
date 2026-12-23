@@ -41,6 +41,7 @@ import {
   type PuzzleOrder,
 } from '../puzzles';
 import { flushSync } from '../sync';
+import { reportError } from '../errors';
 
 /**
  * solving: waiting for the player's move. checking: the engine is judging it.
@@ -281,7 +282,7 @@ export function PuzzlesPage({
         ]);
       } catch (err) {
         // The engine broke (it is replaced on the next try). Let the player move again.
-        console.error(err);
+        reportError(err, 'Judging a puzzle move');
         setEngineError("The engine couldn't check that move. Try it again.");
         setPlayed(null);
         setLastMove(null);
