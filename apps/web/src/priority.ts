@@ -26,6 +26,7 @@ import { loadDejaVu, useDataGeneration, type DejaVuData } from './dejavu';
 import { drillOf, loadDrills, type Drills } from './drills';
 import { reportError } from './errors';
 import { loadGameFacts, tagTactics } from './facts';
+import { loadMoveTests } from './move-tests';
 import { hrefFor } from './nav';
 import { scopedMistakes } from './scope';
 import { skippedPuzzles } from './skips';
@@ -64,15 +65,17 @@ const startOfToday = (now: number) => new Date(now).setHours(0, 0, 0, 0);
 /**
  * Spots from two games on: a mistake made twice is already a repeated one. The home page asks
  * twice (advice and week), and finding them takes a second with thousands of games, so the
- * answer is kept for as long as deja vu keeps the same games.
+ * answer is kept for as long as deja vu keeps the same games and the engine has answered
+ * nothing new about nearby positions (D-241). New answers are saved last.
  */
-const spotCache = new WeakMap<DejaVuData['games'], Spot[]>();
-function spotsOf({ games }: Pick<DejaVuData, 'games'>): Spot[] {
-  let spots = spotCache.get(games);
-  if (!spots) {
-    spots = findSpots(games, { ...SPOT_DEFAULTS, minGames: 2 });
-    spotCache.set(games, spots);
-  }
+const spotCache = new WeakMap<DejaVuData['games'], { newest: string | undefined; spots: Spot[] }>();
+async function spotsOf({ games }: Pick<DejaVuData, 'games'>): Promise<Spot[]> {
+  const tests = await loadMoveTests();
+  const newest = [...tests.keys()].at(-1);
+  const kept = spotCache.get(games);
+  if (kept && kept.newest === newest) return kept.spots;
+  const spots = findSpots(games, { ...SPOT_DEFAULTS, minGames: 2 }, tests);
+  spotCache.set(games, { newest, spots });
   return spots;
 }
 
@@ -122,7 +125,7 @@ export async function loadPlan(now = Date.now()): Promise<Plan | null> {
     .map((g) => g.id);
   const priority = pickPriority(
     mistakeInsights(mistakes, facts),
-    spotsOf(dejaVu),
+    await spotsOf(dejaVu),
     newest,
     restingSpot(drills),
   );
@@ -179,7 +182,7 @@ export async function loadWeek(now = Date.now()): Promise<Week> {
       analyzed: !!g.win,
     })),
     attempts,
-    spots: spotsOf(dejaVu),
+    spots: await spotsOf(dejaVu),
     now,
   });
   const middle = middleOf(facts);
@@ -203,7 +206,7 @@ export async function loadCarryOver(): Promise<CarryOver> {
   const firstTry = new Map<string, number>();
   for (const a of attempts)
     firstTry.set(a.puzzleId, Math.min(a.attemptedAt, firstTry.get(a.puzzleId) ?? Infinity));
-  return carryOver(spotsOf(dejaVu), (spot) => {
+  return carryOver(await spotsOf(dejaVu), (spot) => {
     const drill = drillOf(drills, spot);
     const at = Math.min(
       drill ? (drill.firstAt ?? drill.lastAt) : Infinity,

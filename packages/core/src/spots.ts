@@ -5,7 +5,7 @@ import type { GameResult } from './game';
 import { isPlayersTurn } from './opening-explorer';
 import { gamePhase, type Phase } from './phase';
 import { INACCURACY_DROP } from './review';
-import { sameMistakes } from './same-mistake';
+import { sameMistakes, type MoveTests } from './same-mistake';
 import { structureKey } from './structure-key';
 
 /*
@@ -21,8 +21,8 @@ export const FIXED_AFTER = 3;
 /** Two spots whose games overlap more than this are the same line. */
 export const SAME_LINE = 0.5;
 
-const WON = winPercent(DECIDED_CP);
-const STILL_WON = winPercent(DECIDED_CP / 2);
+export const WON = winPercent(DECIDED_CP);
+export const STILL_WON = winPercent(DECIDED_CP / 2);
 
 /**
  * Is this SAN the same move as this UCI, in this position? Compares the piece, the target
@@ -95,6 +95,11 @@ export interface SpotVisit {
   playedAt: number;
   result: GameResult;
   san: string;
+  /**
+   * One spelling of the usual mistake, on every visit that played it. SAN alone changes with
+   * the other pieces ("Nd2", "Nbd2", "Nd2+"), and they are one move (D-242).
+   */
+  move?: string;
   /** Win chance lost by the move; null when the game is not analyzed. */
   drop: number | null;
   /** The player's win chance before the move. */
@@ -103,11 +108,16 @@ export interface SpotVisit {
   /** The engine's answer to the move, in UCI. */
   reply: string | null;
   /**
-   * The usual mistake, played in a nearby position where it is fine. It counts as a game,
-   * but not as "played it right": the player did what they always do (D-230).
+   * A nearby position where the usual mistake is no mistake, or where nobody has checked
+   * that yet. It counts as a game, but not as "played it right" (D-230, D-241).
    */
   neutral?: boolean;
+  /** Not checked yet: the usual mistake, to be tried by the engine in this position. */
+  test?: { fen: string; uci: string };
 }
+
+/** What to call and compare a visit's move by. */
+export const moveName = (v: Pick<SpotVisit, 'san' | 'move'>) => v.move ?? v.san;
 
 /** One exact position of a spot, with what the engine says about it. */
 export interface SpotPosition {
@@ -243,7 +253,11 @@ export function visitAt(g: DejaVuGame, ply: number): SpotVisit | null {
  * Every spot, costliest first: exact positions that repeat, and mistakes that repeat in
  * nearly the same position (D-230). Lines are not merged yet.
  */
-export function findSpots(games: readonly DejaVuGame[], opts: SpotOptions): Spot[] {
+export function findSpots(
+  games: readonly DejaVuGame[],
+  opts: SpotOptions,
+  tests?: MoveTests,
+): Spot[] {
   const byKey = new Map<string, { color: Color; visits: SpotVisit[] }>();
   for (const g of games) {
     const seen = new Set<string>();
@@ -266,7 +280,7 @@ export function findSpots(games: readonly DejaVuGame[], opts: SpotOptions): Spot
   }
 
   const exactKeys = new Set(exact.map((s) => s.key));
-  const near = sameMistakes(games)
+  const near = sameMistakes(games, tests)
     // The same position every time is an exact spot already.
     .filter((m) => m.slipKeys.size > 1 || !exactKeys.has([...m.slipKeys][0]!))
     .filter((m) => m.visits.length >= opts.minGames)
@@ -314,7 +328,7 @@ function makeSpot(color: Color, unsorted: readonly SpotVisit[]): Spot {
   const positions = all.length > 1 ? all.filter((p) => p.cost > 0) : all;
   const lead = positions[0]!;
 
-  const bySan = groupBy(visits, (v) => v.san);
+  const bySan = groupBy(visits, moveName);
   const moves = [...bySan]
     .map(([san, list]): SpotMove => {
       const drops = list.flatMap((v) => (v.drop === null ? [] : [v.drop]));
@@ -551,7 +565,7 @@ export function spotNews(spots: readonly Spot[], newGames: ReadonlySet<string>):
     told.add(id);
     const verdict = !isSlip(visit.drop)
       ? 'right'
-      : before.some((v) => v.san === visit.san)
+      : before.some((v) => moveName(v) === moveName(visit))
         ? 'again'
         : 'other';
     out.push({ spot, verdict, visit });

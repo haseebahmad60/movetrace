@@ -13,6 +13,7 @@ import {
   stepBaseline,
   shuffledOrder,
   type Puzzle,
+  closeAnswer,
   goodAnswer,
 } from '../src/puzzles';
 import { seededRng } from '../src/random';
@@ -304,6 +305,18 @@ describe('mixReviewsAndNew (D-081, D-220)', () => {
     const one = (k: string, n: number) => list(k, n).map((p) => ({ ...p, gameId: 'g' }));
     const out = mixReviewsAndNew(one('r', 5), one('n', 5));
     expect(new Set(out.map((p) => p.id)).size).toBe(10);
+  });
+});
+
+describe('closeAnswer (D-244)', () => {
+  it('calls no move a miss that loses under 15 points, even when it changes the result', () => {
+    // From 33% (a draw) to about 21% (a loss).
+    expect(keepsResult(0, 33, { cp: -360 })).toBe(false);
+    expect(closeAnswer(0, 33, { cp: -360 })).toBe(true);
+    // To about 16%: 17 points.
+    expect(closeAnswer(0, 33, { cp: -450 })).toBe(false);
+    // Still winning after 17 points: it keeps the result.
+    expect(closeAnswer(0, 97, { cp: 376 })).toBe(true);
   });
 });
 

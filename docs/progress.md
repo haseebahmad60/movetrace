@@ -384,6 +384,17 @@ Haseeb asked to refine Deja vu further. I ran it on 1,345 real, analyzed games o
 - The page says why the move is wrong, and the drill goes through all positions of the mistake (D-232).
 - Learn note 55. No database, API or backup change. Not tested with Haseeb's own games: the server has no moves, only his browser does.
 
+## Is the analysis right for every level? (Dec 23)
+
+Haseeb shared an outside review. This part covers its points 1 and 6: accuracy per level, and trust in Deja vu.
+
+- 750 moves from 162 real games (800 to 2400; bullet, blitz, rapid) judged by the full Stockfish. 96% of the mistakes are real. Numbers in docs/accuracy-check.md, script `check-accuracy.ts` (D-240).
+- Deja vu: unrelated mistakes are no longer grouped, and "played it right" counts only where your usual move would have been wrong (D-241, D-242).
+- Puzzles: what went wrong is said afterwards (D-243), and near misses are no longer misses (D-244).
+- Already done before the review: a wrong puzzle move gets a reason (D-084).
+- Learn note 56. No database, API or backup change.
+- Not done: a button to report a wrong Deja vu group. It would need a place to collect the reports.
+
 ## One recommendation on the home page (Dec 23)
 
 From an outside review: compare tactics with opponents, give one clear answer to "what should I work on?", a weekly summary, and check if practice shows in later games.

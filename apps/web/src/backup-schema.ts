@@ -230,6 +230,7 @@ export const LOCAL_ONLY_SETTINGS = new Set([
   'syncDevice',
   'latestImport',
   'skippedPuzzles',
+  'moveTests',
 ]);
 
 const PUZZLE_ID = /^chesscom:[^:]+:\d+$/;

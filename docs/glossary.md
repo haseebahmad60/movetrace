@@ -458,7 +458,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Near position**: A position that differs from another in a few squares only. One moved piece changes two squares. Deja vu uses it to see the same mistake in slightly different games (D-230).
 
-**Neutral visit**: In Deja vu, a game where you played your usual mistake in a nearby position where it happens to be fine. It counts as a game, but it is no proof that you learned something.
+**Neutral visit**: In Deja vu, a game in a nearby position where your usual mistake is no mistake. It counts as a game, but it is no proof that you learned something (D-230, D-241).
+
+**Precision**: Of the things a test reports, how many are real. Here: of the moves called mistakes, how many a stronger engine also calls mistakes.
+
+**Recall**: Of the real things, how many a test finds. You can only measure it by also checking what was _not_ reported.
+
+**Stratified sample**: Taking a fixed number from every group (each level and time control), so that small groups are measured as well as big ones. The results are scaled back up afterwards.
 
 **Rate**: A count divided by the chances, like errors per 100 moves. Two players can be compared by rates, not by counts (D-250).
 

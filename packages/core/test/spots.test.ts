@@ -18,7 +18,7 @@ import {
   type DrillState,
   type Spot,
 } from '../src/spots';
-import { boardSquares, squaresApart } from '../src/same-mistake';
+import { boardSquares, moveTestKey, squaresApart } from '../src/same-mistake';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -279,8 +279,18 @@ describe('the same mistake in nearly the same position (D-230)', () => {
     expect(spot!.key).toBe(spot!.positions[0]!.key);
   });
 
-  it('counts a game that played another move in such a position as right', () => {
-    const [spot] = findSpots([...slips, near(4, ['Nf6', 'Rb8'], '6. O-O', false)], opts);
+  it('counts another move as right only where the usual one would be wrong (D-241)', () => {
+    const games = [...slips, near(4, ['Nf6', 'Rb8'], '6. O-O', false)];
+    const test = { fen: games[3]!.fens[10]!, uci: 'f3g5' };
+    const [open] = findSpots(games, opts);
+    expect(open).toMatchObject({ games: 4, slips: 3, streak: 0, status: 'open' });
+    expect(open!.visits[3]).toMatchObject({ neutral: true, test });
+
+    const [fine] = findSpots(games, opts, new Map([[moveTestKey(test), false]]));
+    expect(fine).toMatchObject({ streak: 0, status: 'open' });
+    expect(fine!.visits[3]!.test).toBeUndefined();
+
+    const [spot] = findSpots(games, opts, new Map([[moveTestKey(test), true]]));
     expect(spot).toMatchObject({ games: 4, slips: 3, streak: 1, status: 'improving' });
     // It went right there, so there is nothing to drill.
     expect(spot!.positions).toHaveLength(3);
@@ -302,6 +312,46 @@ describe('the same mistake in nearly the same position (D-230)', () => {
       10: 20,
     });
     expect(findSpots([slips[0]!, far], { ...opts, minGames: 2 })).toEqual([]);
+  });
+
+  it('groups boards further apart only when the engine answers both the same way (D-241)', () => {
+    const far = near(2, ['a6', 'h6']);
+    const pair = [near(1, ['Nf6', 'd6']), far];
+    const two = { ...opts, minGames: 2 };
+    const [a, b] = pair.map((g) => boardSquares(g.fens[10]!));
+    expect(squaresApart(a!, b!, 64)).toBe(8);
+    const answers = (...uci: string[]) =>
+      pair.map((g, i) => ({ ...g, best: g.best!.map((b, ply) => (ply === 11 ? uci[i]! : b)) }));
+    expect(findSpots(answers('d8g5', 'h6g5'), two)).toEqual([]);
+    expect(findSpots(answers('d8g5', 'd8g5'), two)).toHaveLength(1);
+  });
+
+  it('knows a move by its squares, not by its notation (D-242)', () => {
+    // The knight from b1 goes to d2: "Nbd2" with the other knight on f3, "Nd2" without.
+    const both = game(1, '1. d4 d5 2. Nf3 Nf6 3. e3 e6 4. Nbd2 c5 *', { 6: 20 });
+    const alone = game(2, '1. d4 d5 2. e3 Nf6 3. Be2 e6 4. Nd2 c5 *', { 6: 20 });
+    const other = game(3, '1. d4 d5 2. Nf3 Nf6 3. e3 e6 4. Nfd2 c5 *', { 6: 20 });
+    const [spot, ...rest] = findSpots([both, alone, other], { ...opts, minGames: 2 }).filter(
+      (s) => s.positions.length > 1,
+    );
+    expect(rest).toEqual([]);
+    // Counted together under one name. The other knight's move is another slip there.
+    expect(spot!.habit).toMatchObject({ san: 'Nd2', slips: 2 });
+    expect(spot!.moves.map((m) => m.san)).toEqual(['Nd2', 'Nfd2']);
+  });
+
+  it('reads castling and promotions', () => {
+    const castled = [near(1, ['Nf6', 'd6'], '6. O-O'), near(2, ['Nf6', 'a6'], '6. O-O')];
+    expect(findSpots(castled, { ...opts, minGames: 2 })[0]!.habit!.san).toBe('O-O');
+    const promote = (id: number, king: string) => ({
+      ...game(id, '1. e4 e5 *'),
+      fens: [`8/P7/8/8/8/8/8/${king} w - - 0 1`, `Q7/8/8/8/8/8/8/${king} b - - 0 1`],
+      sans: ['a8=Q+', 'Kg7'],
+      win: [90, 60, 60],
+      drops: [30, null],
+    });
+    const [spot] = findSpots([promote(1, '4K2k'), promote(2, '3K3k')], { ...opts, minGames: 2 });
+    expect(spot!.habit).toMatchObject({ san: 'a8=Q', slips: 2 });
   });
 
   it('replaces the exact spot it contains, so no slip is counted twice', () => {

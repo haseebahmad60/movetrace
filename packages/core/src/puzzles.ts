@@ -282,6 +282,21 @@ export function goodAnswer(ply: number, expectedWin: number, moveEval: Eval): bo
   return expectedWin - winFor(moveEval, moverOf(ply)) < INACCURACY_DROP;
 }
 
+/** A move that loses less than this is never a miss (D-244). */
+export const CLOSE_DROP = 15;
+
+/**
+ * Not an answer, but too good to count as a miss: the move keeps the result, or it loses so
+ * little that a stronger engine might accept it. The result alone is a hard line: 32% to 21%
+ * "loses" a draw, 29% to 18% doesn't.
+ */
+export function closeAnswer(ply: number, expectedWin: number, moveEval: Eval): boolean {
+  return (
+    keepsResult(ply, expectedWin, moveEval) ||
+    expectedWin - winFor(moveEval, moverOf(ply)) < CLOSE_DROP
+  );
+}
+
 /**
  * The baseline for one step of a puzzle line: the win chance (0-100) of the side to move
  * when it plays the engine's best move. `bestEval` is the engine's eval of the step's

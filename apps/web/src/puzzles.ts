@@ -1,9 +1,9 @@
 import { Chess } from 'chess.js';
 import {
+  closeAnswer,
   goodAnswer,
   groupedByGame,
   isEmptyFilter,
-  keepsResult,
   matchesFilter,
   openingFamily,
   markDejaVu,
@@ -329,7 +329,7 @@ export function openingMove(pgn: string, p: Puzzle): { fenBefore: string; uci: s
 }
 
 /**
- * One step of a puzzle line: the position, whose move it is (as a ply, for keepsResult),
+ * One step of a puzzle line: the position, whose move it is (as a ply, for goodAnswer),
  * the engine's best move there, and the baseline the player's move is judged against:
  * the mover's win chance with that best move, at this step (D-057).
  * `mistakeUci` is the move the player made in the game, on the first step only.
@@ -358,7 +358,7 @@ export function firstStep(p: Puzzle): LineStep {
 
 /**
  * The verdict on one move: correct, or not, with the reasons in plain sentences. `close`
- * means it keeps the result but a clearly better move exists (D-190).
+ * means it is no miss, but a clearly better move exists (D-190, D-244).
  */
 export type Verdict =
   { correct: true } | { correct: false; close: boolean; inGame: boolean; why: string[] };
@@ -367,7 +367,7 @@ export type Verdict =
  * Is this move a correct answer at this step? The engine's best move always is, and so is
  * any checkmate. Any other move is checked with the engine: correct if it is nearly as good
  * (goodAnswer in core), measured against this step's own baseline, not the first
- * position's (D-057). A weaker move that still keeps the result is "close" (D-190).
+ * position's (D-057). A weaker move that still keeps the result, or loses little, is "close" (D-190, D-244).
  * The move played in the game is never correct and never close (D-083): two searches of the
  * same position can disagree, and a real mistake must not pass because of that.
  */
@@ -386,7 +386,7 @@ export async function judgeMove(step: LineStep, uci: string): Promise<Verdict> {
     winAfter: winFor(moveEval, moverOf(step.ply)),
     inGame,
   });
-  const close = !inGame && keepsResult(step.ply, step.expectedWin, moveEval);
+  const close = !inGame && closeAnswer(step.ply, step.expectedWin, moveEval);
   return { correct: false, close, inGame, why };
 }
 

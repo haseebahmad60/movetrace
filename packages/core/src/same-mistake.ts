@@ -1,6 +1,7 @@
 import type { DejaVuGame } from './deja-vu';
 import type { Color } from './eval';
-import { isSlip, visitAt, type SpotVisit } from './spots';
+import { INACCURACY_DROP } from './review';
+import { isSlip, sameMove, STILL_WON, visitAt, WON, type SpotVisit } from './spots';
 
 /*
  * The same mistake in nearly the same position (D-230).
@@ -11,9 +12,13 @@ import { isSlip, visitAt, type SpotVisit } from './spots';
  * a few squares only.
  */
 
-/** Squares that may differ between two slips with the same move. One moved piece is two squares. */
-export const SAME_MISTAKE_SQUARES = 8;
-/** Without the mistake as evidence, a position must be closer to count as the same test. */
+/** Squares that may differ when the engine punishes both slips with the same answer. */
+export const SAME_ANSWER_SQUARES = 8;
+/**
+ * Squares that may differ without that evidence. One moved piece is two squares. Measured
+ * (D-241): this close, the same punishment works in just over half of the pairs, and at
+ * 7 or 8 squares in 2 of 10.
+ */
 export const NEAR_SQUARES = 4;
 /** Two slips further apart than this in the game are not the same situation. */
 const SAME_MISTAKE_PLIES = 4;
@@ -53,9 +58,32 @@ function boardAt(g: DejaVuGame, ply: number): string {
 
 interface Slip {
   visit: SpotVisit;
+  /** The move in UCI, and its name for grouping (readMove). */
+  uci: string;
+  id: string;
   board: string;
   /** The squares its move changed: a game can only repeat the mistake while these are the same. */
   touched: number[];
+}
+
+const squareName = (i: number) => 'abcdefgh'[i % 8]! + (8 - Math.floor(i / 8));
+
+/**
+ * The move between two boards, in UCI, with the piece in front and an "x" for a capture:
+ * "Nb1d2", "Pe4d5x". SAN can't name a move across games: "Nd2" and "Nbd2" can be the same
+ * knight move, and "Nd2" from f3 another one (D-242).
+ */
+function readMove(before: string, after: string, touched: number[], color: Color) {
+  const own = (c: string) => c !== '.' && (c === c.toUpperCase()) === (color === 'white');
+  const left = touched.filter((i) => own(before[i]!));
+  // Castling moves two pieces; it is the king's move.
+  const from = left.find((i) => before[i]!.toUpperCase() === 'K') ?? left[0]!;
+  const same = touched.find((i) => after[i] === before[from]);
+  // No such piece arrived: a pawn became something else.
+  const to = same ?? touched.find((i) => own(after[i]!))!;
+  const uci =
+    squareName(from) + squareName(to) + (same === undefined ? after[to]!.toLowerCase() : '');
+  return { uci, id: `${before[from]}${uci}${before[to] === '.' ? '' : 'x'}` };
 }
 
 const plainSan = (san: string) => san.replace(/[+#]$/, '');
@@ -68,16 +96,33 @@ function slipsOf(g: DejaVuGame): Slip[] {
     const board = boardAt(g, ply);
     const after = boardAt(g, ply + 1);
     const touched = [...board].flatMap((piece, i) => (piece === after[i] ? [] : [i]));
-    return [{ visit, board, touched }];
+    if (!touched.length) return [];
+    return [{ visit, board, touched, ...readMove(board, after, touched, g.color) }];
   });
 }
 
+/**
+ * Would the usual mistake have gone wrong in a nearby position too? By moveTestKey. The
+ * engine has to say it: in more than half of them the move was fine (D-241).
+ */
+export type MoveTests = ReadonlyMap<string, boolean>;
+
+export const moveTestKey = (t: { fen: string; uci: string }) =>
+  `${t.fen.split(' ', 4).join(' ')}|${t.uci}`;
+
+/** Does a move that takes the win chance from `before` to `after` count as going wrong? */
+export const goesWrong = (before: number, after: number) =>
+  before - after >= INACCURACY_DROP && !(before >= WON && after >= STILL_WON);
+
 /** Mistakes made in two or more games, in the same or nearly the same position. */
-export function sameMistakes(games: readonly DejaVuGame[]): SameMistake[] {
+export function sameMistakes(
+  games: readonly DejaVuGame[],
+  tests: MoveTests = new Map(),
+): SameMistake[] {
   const byMove = new Map<string, Slip[]>();
   for (const g of games)
     for (const slip of slipsOf(g)) {
-      const id = `${g.color}|${plainSan(slip.visit.san)}`;
+      const id = `${g.color}|${slip.id}`;
       const had = byMove.get(id);
       if (had) had.push(slip);
       else byMove.set(id, [slip]);
@@ -85,24 +130,41 @@ export function sameMistakes(games: readonly DejaVuGame[]): SameMistake[] {
 
   const out: SameMistake[] = [];
   for (const [id, slips] of byMove) {
-    const [color, move] = id.split('|') as [Color, string];
+    const color = id.split('|')[0] as Color;
     for (const group of groupSlips(slips)) {
       const slipOf = new Map(group.map((s) => [s.visit.gameId, s.visit]));
       const spots = [...new Map(group.map((s) => [s.board, s])).values()];
+      // One spelling for the whole group, so "Nd2" and "Nbd2" are counted together.
+      const move = group.map((s) => plainSan(s.visit.san)).sort((a, b) => a.length - b.length)[0]!;
+      const slipKeys = new Set(group.map((s) => s.visit.key));
       const visits = games.flatMap((g) => {
         if (g.color !== color) return [];
         const slip = slipOf.get(g.id);
-        if (slip) return slip;
-        const visit = nearest(g, move, spots);
-        if (!visit) return [];
+        if (slip) return { ...slip, move };
+        const found = nearest(g, spots);
+        if (!found) return [];
+        const { visit, usual, uci } = found;
+        if (visit.drop === null || isSlip(visit.drop)) return usual ? { ...visit, move } : visit;
         // The usual move, where it happens to be fine, doesn't show that anything was learned.
-        const usual = plainSan(visit.san) === move && visit.drop !== null && !isSlip(visit.drop);
-        return usual ? { ...visit, neutral: true } : visit;
+        if (usual) return { ...visit, move, neutral: true };
+        // Another move, where the usual one was fine as well, doesn't show it either.
+        if (slipKeys.has(visit.key)) return visit;
+        const test = { fen: visit.fen, uci };
+        const wrongHere = tests.get(moveTestKey(test));
+        if (wrongHere) return visit;
+        return { ...visit, neutral: true, ...(wrongHere === undefined ? { test } : {}) };
       });
-      out.push({ color, visits, slipKeys: new Set(group.map((s) => s.visit.key)) });
+      out.push({ color, visits, slipKeys });
     }
   }
   return out;
+}
+
+/** The same move goes wrong in both. Is it likely for the same reason? */
+function sameReason(a: Slip, b: Slip): boolean {
+  const sameAnswer = a.visit.reply !== null && a.visit.reply === b.visit.reply;
+  const max = sameAnswer ? SAME_ANSWER_SQUARES : NEAR_SQUARES;
+  return squaresApart(a.board, b.board, max) <= max;
 }
 
 /**
@@ -113,9 +175,7 @@ function groupSlips(slips: readonly Slip[]): Slip[][] {
   if (slips.length < 2) return [];
   const near = slips.map((a) =>
     slips.filter(
-      (b) =>
-        Math.abs(a.visit.ply - b.visit.ply) <= SAME_MISTAKE_PLIES &&
-        squaresApart(a.board, b.board, SAME_MISTAKE_SQUARES) <= SAME_MISTAKE_SQUARES,
+      (b) => Math.abs(a.visit.ply - b.visit.ply) <= SAME_MISTAKE_PLIES && sameReason(a, b),
     ),
   );
   const used = new Set<Slip>();
@@ -138,23 +198,27 @@ function groupSlips(slips: readonly Slip[]): Slip[][] {
  * the player did when they could repeat the mistake; then the closest position; then the
  * same move number.
  */
-function nearest(g: DejaVuGame, move: string, slips: readonly Slip[]): SpotVisit | null {
-  let found: SpotVisit | null = null;
+function nearest(
+  g: DejaVuGame,
+  slips: readonly Slip[],
+): { visit: SpotVisit; usual: boolean; uci: string } | null {
+  let found: { visit: SpotVisit; usual: boolean; uci: string } | null = null;
   let least = Infinity;
   for (const s of slips)
     for (let gap = -NEAR_PLIES; gap <= NEAR_PLIES; gap += 2) {
       const ply = s.visit.ply + gap;
-      if (!g.fens[ply]) continue;
+      const fen = g.fens[ply];
+      if (!fen) continue;
       const board = boardAt(g, ply);
       if (s.touched.some((i) => board[i] !== s.board[i])) continue;
       const apart = squaresApart(board, s.board, NEAR_SQUARES);
       if (apart > NEAR_SQUARES) continue;
-      const usual = plainSan(g.sans?.[ply] ?? '') === move;
+      const usual = sameMove(fen, g.sans?.[ply] ?? '', s.uci);
       const rank = (usual ? 0 : 100) + apart * 10 + Math.abs(gap);
       if (rank >= least) continue;
       const visit = visitAt(g, ply);
       if (!visit) continue;
-      found = visit;
+      found = { visit, usual, uci: s.uci };
       least = rank;
     }
   return found;
