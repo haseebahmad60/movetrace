@@ -28,6 +28,28 @@ function enPrise(chess: Chess, square: Square): boolean {
   return cheapest < VALUE[piece.type]! || !chess.isAttacked(square, piece.color);
 }
 
+/**
+ * Can this piece take on that square, if it were its side's turn? Unlike `attackers`, this
+ * knows that a pinned piece can't (D-160).
+ */
+export function couldTake(chess: Chess, from: Square, to: Square): boolean {
+  const piece = chess.get(from);
+  if (!piece) return false;
+  const f = chess.fen().split(' ');
+  f[1] = piece.color;
+  f[3] = '-';
+  try {
+    return new Chess(f.join(' ')).moves({ square: from, verbose: true }).some((m) => m.to === to);
+  } catch {
+    return chess.attackers(to, piece.color).includes(from);
+  }
+}
+
+/** Can the side to move take the piece that just arrived on this square? */
+export function canTakeBack(chess: Chess, square: Square): boolean {
+  return chess.moves({ verbose: true }).some((m) => m.to === square && !!m.captured);
+}
+
 function pieces(chess: Chess, color: 'w' | 'b') {
   return chess
     .board()
@@ -90,22 +112,25 @@ export function moveFacts(
     const name = pieceName(m.captured);
     const before = opts.previousUci?.slice(2, 4) === to ? opts.previousCaptured : null;
     if (before && VALUE[m.captured]! <= VALUE[before]!) facts.push(`takes back on ${to}`);
-    else if (targetFree) facts.push(`takes the undefended ${name} on ${to}`);
+    else if (targetFree && !canTakeBack(chess, to))
+      facts.push(`takes the undefended ${name} on ${to}`);
     else facts.push(`takes the ${name} on ${to}`);
   }
-  if (m.san.startsWith('O-O')) facts.push('gets the king to safety by castling');
+  if (m.san.startsWith('O-O')) facts.push('moves the king away from the center');
   if (inCheck && !m.captured) facts.push('gets out of check');
   if (chess.inCheck()) facts.push('gives check');
 
-  // New threats by the moved piece, only when it can't simply be taken.
-  if (safe) {
+  // New threats by the moved piece, only when it stays there: not when it can simply be
+  // taken, and not in the middle of a trade.
+  if (safe && !(m.captured && canTakeBack(chess, to))) {
     const targets = pieces(chess, them)
       .filter((t) => chess.attackers(t.square, me).includes(to))
       .filter((t) => {
         // The same attack before the move is not news.
         const old = before.attackers(t.square, me).includes(from);
         if (old) return false;
-        return VALUE[t.type]! > value || !chess.isAttacked(t.square, them);
+        if (VALUE[t.type]! <= value && chess.isAttacked(t.square, them)) return false;
+        return couldTake(chess, to, t.square);
       })
       .sort((a, b) => VALUE[b.type]! - VALUE[a.type]!)
       .slice(0, 2);

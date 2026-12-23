@@ -22,7 +22,13 @@ describe('lineBalance', () => {
   it('starts from the piece just lost, so taking back is even', () => {
     const fen = '4k3/5p2/4B3/8/8/8/8/4K3 b - - 0 1';
     expect(lineBalance(fen, ['f7e6', 'e1e2'], 'black').net).toBe(3);
-    expect(lineBalance(fen, ['f7e6', 'e1e2'], 'black', 'b')).toMatchObject({ won: [], net: 0 });
+    expect(lineBalance(fen, ['f7e6', 'e1e2'], 'black', { lost: ['b'], won: [] })).toMatchObject({
+      won: [],
+      net: 0,
+    });
+    // A rook trade that just ended is not a lost rook (D-160).
+    const traded = { lost: ['r'], won: ['r'] };
+    expect(lineBalance(fen, ['e8e7'], 'black', traded)).toMatchObject({ lost: [], net: 0 });
   });
 
   it('counts promotions and sees mate', () => {

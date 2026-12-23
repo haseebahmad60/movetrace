@@ -52,11 +52,16 @@ describe('explainMistake', () => {
       motifs: [],
       refutationLine: ['d8d7', 'g1g2'],
     });
-    expect(e.sentences.join(' ')).toMatch(/loses no material/);
+    expect(e.sentences.join(' ')).toMatch(/don't show one clear reason/);
     expect(e.sentences.join(' ')).not.toMatch(/Hanging/);
-    // Each line says which move it follows, so "no material" after the played move is
-    // never read as being about the better move's line.
-    expect(e.sentences.join(' ')).toMatch(/Nd4 loses no material in the engine's line/);
+    // A small drop without a loss is called what it is.
+    const small = explainMistake({
+      ...hanging,
+      winAfter: 38,
+      motifs: [],
+      refutationLine: ['d8d7', 'g1g2'],
+    });
+    expect(small.sentences.join(' ')).toMatch(/No material is lost in the engine's line/);
     expect(e.sentences.join(' ')).toMatch(/Instead, \S+ was better/);
   });
 
@@ -82,9 +87,9 @@ describe('explainMistake', () => {
     });
     expect(e.sentences[0]).toMatch(/winning position \(90% winning chance\)/);
     expect(e.sentences.join(' ')).toMatch(
-      /Instead, Be4\+ was better: it gives check\. Its own line wins a rook\./,
+      /Instead, Be4\+ was better\. It gives check\. Its own line wins a rook\./,
     );
-    expect(e.patterns.join(' ')).toMatch(/uses a skewer/);
+    expect(e.patterns.join(' ')).toMatch(/In the better line, a skewer:/);
   });
 
   it('a line ending in mate says so', () => {
@@ -125,7 +130,7 @@ describe('trades are not losses (D-090)', () => {
     });
     const text = e.sentences.join(' ');
     expect(text).toMatch(/gxf6, taking back on f6/);
-    expect(text).toMatch(/Bxf6\+? loses no material/);
+    expect(text).toMatch(/No material is lost/);
     expect(text).not.toMatch(/you lose/);
   });
 
@@ -140,8 +145,120 @@ describe('trades are not losses (D-090)', () => {
     };
     expect(explainMistake(m).sentences.join(' ')).toMatch(/Its own line wins a bishop/);
     const known = explainMistake(m, { uci: 'c4e6', captured: 'b' }).sentences.join(' ');
-    expect(known).toMatch(/fxe6 was better: it takes back on e6\./);
+    expect(known).toMatch(/fxe6 was better\. It takes back on e6\./);
     expect(known).not.toMatch(/wins a bishop/);
+  });
+});
+
+// Positions from real games where the old explanation gave a wrong reason (D-160).
+describe('only true reasons (D-160)', () => {
+  const base = { kind: 'mistake' as const, motifs: [], clockSeconds: null };
+  const text = (...a: Parameters<typeof explainMistake>) =>
+    explainMistake(...a).sentences.join(' ');
+
+  it('does not blame a loss that the better move has too', () => {
+    // The knight on c3 falls to the pawn whatever White does.
+    const out = text({
+      ...base,
+      winBefore: 40,
+      winAfter: 25,
+      fenBefore: '4k3/8/8/8/1p5q/2N5/8/4K2R w - - 0 1',
+      playedUci: 'e1f1',
+      bestUci: 'e1e2',
+      refutationLine: ['b4c3'],
+      bestLine: ['e1e2', 'b4c3'],
+    });
+    expect(out).not.toMatch(/you lose/);
+    expect(out).toMatch(/don't show one clear reason/);
+  });
+
+  it('says the piece was attacked already, or that the move stopped guarding it', () => {
+    const queen = {
+      ...base,
+      winBefore: 39,
+      winAfter: 6,
+      fenBefore: 'rnb1kb1r/ppp2ppp/4p3/2q5/3P4/2P2Q2/PP3PPP/R1B1KBNR b KQkq - 0 7',
+      playedUci: 'f8d6',
+      bestUci: 'c5d5',
+      refutationLine: ['d4c5', 'd6e7', 'f3g3', 'b8d7'],
+      bestLine: ['c5d5', 'f3g3', 'g7g6'],
+    };
+    expect(text(queen)).toMatch(/The queen was already attacked before Bd6\./);
+    // dxc5 wins the queen by itself. Nothing is deflected.
+    expect(explainMistake(queen).patterns).toEqual([]);
+    const guard = text({
+      ...base,
+      winBefore: 77,
+      winAfter: 22,
+      fenBefore: 'r1bqk2r/1p3p1p/p2p1bp1/P2pp3/4P3/2PP1Q1P/P4PP1/RN2K1NR b KQkq - 0 14',
+      playedUci: 'd8a5',
+      bestUci: 'd5e4',
+      refutationLine: ['f3f6', 'e8g8', 'f6d6'],
+      bestLine: ['d5e4', 'd3e4', 'f6e7'],
+    });
+    expect(guard).toMatch(/Qxa5 stopped guarding the bishop\./);
+  });
+
+  it('says when a move opened the line to a piece', () => {
+    const out = text({
+      ...base,
+      winBefore: 55,
+      winAfter: 10,
+      fenBefore: 'r1bqk2r/p1ppnpb1/1p2p1pp/4P3/3P3B/1P1Q1N2/1PP2PPP/RN2K2R b KQkq - 1 10',
+      playedUci: 'e7f5',
+      bestUci: 'c8b7',
+      refutationLine: ['h4d8', 'c8b7', 'd8c7'],
+      bestLine: ['c8b7', 'b1c3', 'a7a5'],
+    });
+    expect(out).toMatch(/Nf5 opened the line to the queen\./);
+  });
+
+  it('does not say "nothing defended" when you can take back', () => {
+    // The rook on e8 guards e3 through the rook that takes there.
+    const out = text({
+      ...base,
+      winBefore: 60,
+      winAfter: 40,
+      fenBefore: '4r2k/8/8/4R3/8/4n3/7p/4K3 b - - 0 1',
+      playedUci: 'h8g7',
+      bestUci: 'e3g4',
+      refutationLine: ['e5e3', 'e8e3'],
+      bestLine: ['e3g4', 'e5e8'],
+    });
+    expect(out).toMatch(/taking your knight on e3\./);
+  });
+
+  it('names forced mates from the engine score, before and after', () => {
+    const m = {
+      ...base,
+      winBefore: 98,
+      winAfter: 3,
+      fenBefore: '4r1k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1',
+      playedUci: 'd1d4',
+      bestUci: 'g1f1',
+      refutationLine: ['e8e2'],
+      bestLine: ['g1f1', 'g8f8'],
+    };
+    const out = text(m, null, { evalBefore: { mate: 5 }, evalAfter: { mate: -4 } });
+    expect(out).toMatch(/It allows a forced checkmate in 4 moves\./);
+    expect(out).toMatch(/Kf1 was better\..* It starts a forced checkmate in 5 moves\./);
+  });
+
+  it('says when taking back was the point', () => {
+    const out = text(
+      {
+        ...base,
+        winBefore: 45,
+        winAfter: 20,
+        fenBefore: '4k3/5p2/4B3/8/8/8/8/4K3 b - - 0 1',
+        playedUci: 'e8e7',
+        bestUci: 'f7e6',
+        refutationLine: ['e6c4'],
+        bestLine: ['f7e6', 'e1e2'],
+      },
+      { uci: 'c4e6', captured: 'n' },
+    );
+    expect(out).toMatch(/Ke7 doesn't take back the knight lost on e6\./);
   });
 });
 

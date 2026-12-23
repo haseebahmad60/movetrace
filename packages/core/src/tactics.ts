@@ -246,7 +246,8 @@ export function isRemovingTheDefender(fen: string, line: string[]): boolean {
 /**
  * Deflection: the attacker's first move (a check or a capture) forces a victim piece to
  * move away from a square it was guarding, and the attacker's next move lands there and
- * wins material or mates.
+ * wins material or mates. The gain must come after the piece was dragged away (D-160): a
+ * capture that wins a queen by itself is no deflection, whatever the reply is.
  */
 export function isDeflection(fen: string, line: string[]): boolean {
   if (line.length < 3) return false;
@@ -263,8 +264,11 @@ export function isDeflection(fen: string, line: string[]): boolean {
   if (!playUci(chess, reply)) return false;
   // Moving away, not recapturing on the landing square itself.
   if (reply.slice(2, 4) === landing) return false;
-  if (chess.attackers(landing, victim).includes(reply.slice(2, 4) as Square)) return false;
-  return works(lineOutcome(fen, line));
+  // Forced: it takes the piece that gave the check or captured, or it answers the check.
+  if (reply.slice(2, 4) !== first.to && !first.san.endsWith('+')) return false;
+  // It was the last guard: nothing else covers the square now.
+  if (chess.attackers(landing, victim).length) return false;
+  return works(lineOutcome(fen, line)) && works(lineOutcome(chess.fen(), line.slice(2)));
 }
 
 /**
@@ -327,7 +331,8 @@ export function lineMotifs(fen: string, line: string[]): LineMotif[] {
     if (isSkewer(here, sub)) found.add('skewer');
     if (isDiscoveredAttack(here, sub)) found.add('discovered_attack');
     if (isRemovingTheDefender(here, sub)) found.add('removing_the_defender');
-    if (isDeflection(here, sub)) found.add('deflection');
+    // A fork or skewer also makes a piece move away. One name for one idea is enough.
+    if (!found.size && isDeflection(here, sub)) found.add('deflection');
   }
   return order(found);
 }
