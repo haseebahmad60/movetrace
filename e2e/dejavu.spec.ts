@@ -83,6 +83,7 @@ async function load(page: Page) {
 test('deja vu shows the habit, the better move and a drill that remembers rounds', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   await load(page);
   const main = page.getByRole('main');
   await expect(main.getByTestId('dejavu-list').getByRole('button').first()).toContainText(
@@ -93,6 +94,15 @@ test('deja vu shows the habit, the better move and a drill that remembers rounds
   await expect(main.getByTestId('spot-summary')).toContainText('Better: Nxd4');
   await expect(main.getByTestId('spot-moves')).toContainText('Nxe5');
   await expect(main.getByTestId('spot-status')).toContainText('Same mistake again');
+
+  // The board is big and centered, and the table of moves fits its narrow panel.
+  const width = page.viewportSize()!.width;
+  const box = (await main.locator('.board-stage .board-wrap').boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThanOrEqual(10);
+  const hidden = await main
+    .getByTestId('spot-moves')
+    .evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth);
+  expect(hidden).toBe(0);
 
   await main.getByTestId('drill-start').click();
   const drill = main.getByTestId('drill');

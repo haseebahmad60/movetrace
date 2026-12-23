@@ -216,8 +216,8 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
   const open = (x: Spot | StructureSpot) => {
     setTab('visits' in x ? 'positions' : 'structures');
     pick(x);
-    // On a phone the board is below the list.
-    if (window.innerWidth < 768) revealDetail('dejavu-detail');
+    // On a small window the board is above the list, out of sight.
+    if (window.innerWidth < 960) revealDetail('dejavu-detail');
   };
   const set = (change: Partial<Filters>) => {
     setFilters({ ...filters, ...change });
@@ -225,14 +225,13 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
   };
   const filtered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
 
-  return (
-    <section>
+  const top = (
+    <div className="stage-title">
       <h1>Deja vu</h1>
-      <p className="muted">
-        Positions you reach again and again, starting with the ones that cost you the most. A point
-        is a game: a win is 1, a draw is half.
+      <p className="muted small">
+        Positions you reach again and again, the most expensive first. A point is a game: a win is
+        1, a draw is half.
       </p>
-      {news && <ImportNews data={news} onOpen={open} />}
       <div className="row">
         {(['positions', 'structures'] as PatternKind[]).map((t) => (
           <button
@@ -248,194 +247,210 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
           </button>
         ))}
       </div>
-
-      {data && (
-        <details
-          className="dejavu-filters"
-          data-testid="dejavu-filters"
-          open={opening !== undefined}
-        >
-          <summary>
-            Filters and sorting{' '}
-            <span className="muted small">
-              {lines?.games ?? 0} of {data.games.length} games
-            </span>
-          </summary>
-          <div className="filters">
-            <label>
-              Playing as
-              <select value={filters.color} onChange={(e) => set({ color: e.target.value })}>
-                <option value="">White and Black</option>
-                <option value="white">White</option>
-                <option value="black">Black</option>
-              </select>
-            </label>
-            <label>
-              Time control
-              <select
-                value={filters.timeClass}
-                onChange={(e) => set({ timeClass: e.target.value })}
-              >
-                <option value="">All</option>
-                <option value="bullet">Bullet</option>
-                <option value="blitz">Blitz</option>
-                <option value="rapid">Rapid</option>
-                <option value="daily">Daily</option>
-              </select>
-            </label>
-            <label>
-              Played
-              <select
-                value={filters.period}
-                onChange={(e) => set({ period: e.target.value as Filters['period'] })}
-              >
-                {PERIODS.map(([k, label]) => (
-                  <option key={k} value={k}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Opening
-              <select value={filters.opening} onChange={(e) => set({ opening: e.target.value })}>
-                <option value="">All openings</option>
-                {openings.map(([name, n]) => (
-                  <option key={name} value={name}>
-                    {name} ({n})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Result
-              <select value={filters.result} onChange={(e) => set({ result: e.target.value })}>
-                <option value="">Any</option>
-                <option value="win">Wins</option>
-                <option value="draw">Draws</option>
-                <option value="loss">Losses</option>
-              </select>
-            </label>
-            <label>
-              Seen in at least
-              <select
-                value={filters.minGames}
-                onChange={(e) => set({ minGames: Number(e.target.value) })}
-              >
-                {[2, 3, 5, 10].map((n) => (
-                  <option key={n} value={n}>
-                    {n} games
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Sort by
-              <select value={filters.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
-                <option value="cost">Most points lost</option>
-                <option value="games">Most games</option>
-                <option value="score">Lowest score first</option>
-              </select>
-            </label>
-            {tab === 'positions' && (
-              <label>
-                Show
-                <select
-                  value={filters.show}
-                  onChange={(e) => set({ show: e.target.value as Show })}
-                >
-                  <option value="all">Everything</option>
-                  <option value="work">Still costing points</option>
-                  <option value="fixed">Fixed</option>
-                </select>
-              </label>
-            )}
-            {filtered && (
-              <button type="button" className="nav-link small" onClick={() => set(DEFAULT_FILTERS)}>
-                Reset filters
-              </button>
-            )}
-          </div>
-        </details>
-      )}
-
+    </div>
+  );
+  const notes = (
+    <>
+      {news && <ImportNews data={news} onOpen={open} />}
       {data && data.skippedGames > 0 && (
         <p className="muted small" data-testid="dejavu-skipped">
           {plural(data.skippedGames, 'game')} could not be read this time and are left out. They
           will be tried again next time.
         </p>
       )}
-      {error && !data ? (
-        <div className="card" role="alert" data-testid="dejavu-error">
-          <p className="error">{error}</p>
-          <p className="muted">Your games are safe. This only affects this page.</p>
-          <button type="button" onClick={() => setAttempt(attempt + 1)}>
-            Try again
-          </button>
-        </div>
-      ) : !data ? (
-        <div className="muted" role="status">
-          <p>
-            Looking through your games
-            {reading ? `: ${reading.done} of ${reading.total}` : '...'}
-          </p>
-          {reading && <progress value={reading.done} max={reading.total} />}
-          <p className="small">This happens once. Next time the page opens straight away.</p>
-        </div>
-      ) : !shown ? (
-        <div className="card">
-          <p>
-            {filtered
-              ? 'Nothing repeats in the games these filters match.'
-              : 'Nothing repeats in 3 or more of your games yet.'}
-          </p>
-          <p className="muted">
-            Deja vu needs a few dozen games. Import a few more months, then analyze them.
-          </p>
-          <button type="button" onClick={() => go('import')}>
-            Import more games
-          </button>
-        </div>
-      ) : (
-        <>
-          {lines && lines.analyzed < lines.games && (
-            <p className="muted small" data-testid="dejavu-unanalyzed">
-              {plural(lines.games - lines.analyzed, 'game')} here{' '}
-              {lines.games - lines.analyzed === 1 ? 'is' : 'are'} not analyzed, so what your moves
-              cost there is unknown. <a href={hrefFor('games')}>Analyze games</a>
-            </p>
-          )}
-          <div className="spot-layout">
-            <SpotList
-              openingOf={openingOf}
-              lines={list}
-              selected={shown.key}
-              onSelect={(x) => open(x as Spot)}
-            />
-            <div className="spot-detail" data-testid="dejavu-detail">
-              {spot && drilling ? (
-                <Drill key={spot.key} spot={spot} onClose={() => setDrilling(false)} />
-              ) : spot ? (
-                <SpotView
-                  spot={spot}
-                  opening={openingOf.get(spot.gameIds.at(-1)!) ?? null}
-                  also={positions.find((l) => l.lead.key === spot.key)?.also ?? []}
-                  puzzles={puzzles}
-                  onDrill={() => setDrilling(true)}
-                  onPractice={() => onPractice({ kind: 'positions', key: spot.key })}
-                  onOpen={open}
-                />
-              ) : structure ? (
-                <StructureView
-                  spot={structure}
-                  puzzles={puzzles}
-                  onPractice={() => onPractice({ kind: 'structures', key: structure.key })}
-                />
-              ) : null}
-            </div>
-          </div>
-        </>
+      {lines && lines.analyzed < lines.games && (
+        <p className="muted small" data-testid="dejavu-unanalyzed">
+          {plural(lines.games - lines.analyzed, 'game')} here{' '}
+          {lines.games - lines.analyzed === 1 ? 'is' : 'are'} not analyzed, so what your moves cost
+          there is unknown. <a href={hrefFor('games')}>Analyze games</a>
+        </p>
       )}
+    </>
+  );
+  const filterBox = data && (
+    <details className="dejavu-filters" data-testid="dejavu-filters" open={opening !== undefined}>
+      <summary>
+        Filters and sorting{' '}
+        <span className="muted small">
+          {lines?.games ?? 0} of {data.games.length} games
+        </span>
+      </summary>
+      <div className="filters">
+        <label>
+          Playing as
+          <select value={filters.color} onChange={(e) => set({ color: e.target.value })}>
+            <option value="">White and Black</option>
+            <option value="white">White</option>
+            <option value="black">Black</option>
+          </select>
+        </label>
+        <label>
+          Time control
+          <select value={filters.timeClass} onChange={(e) => set({ timeClass: e.target.value })}>
+            <option value="">All</option>
+            <option value="bullet">Bullet</option>
+            <option value="blitz">Blitz</option>
+            <option value="rapid">Rapid</option>
+            <option value="daily">Daily</option>
+          </select>
+        </label>
+        <label>
+          Played
+          <select
+            value={filters.period}
+            onChange={(e) => set({ period: e.target.value as Filters['period'] })}
+          >
+            {PERIODS.map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Opening
+          <select value={filters.opening} onChange={(e) => set({ opening: e.target.value })}>
+            <option value="">All openings</option>
+            {openings.map(([name, n]) => (
+              <option key={name} value={name}>
+                {name} ({n})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Result
+          <select value={filters.result} onChange={(e) => set({ result: e.target.value })}>
+            <option value="">Any</option>
+            <option value="win">Wins</option>
+            <option value="draw">Draws</option>
+            <option value="loss">Losses</option>
+          </select>
+        </label>
+        <label>
+          Seen in at least
+          <select
+            value={filters.minGames}
+            onChange={(e) => set({ minGames: Number(e.target.value) })}
+          >
+            {[2, 3, 5, 10].map((n) => (
+              <option key={n} value={n}>
+                {n} games
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Sort by
+          <select value={filters.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
+            <option value="cost">Most points lost</option>
+            <option value="games">Most games</option>
+            <option value="score">Lowest score first</option>
+          </select>
+        </label>
+        {tab === 'positions' && (
+          <label>
+            Show
+            <select value={filters.show} onChange={(e) => set({ show: e.target.value as Show })}>
+              <option value="all">Everything</option>
+              <option value="work">Still costing points</option>
+              <option value="fixed">Fixed</option>
+            </select>
+          </label>
+        )}
+        {filtered && (
+          <button type="button" className="nav-link small" onClick={() => set(DEFAULT_FILTERS)}>
+            Reset filters
+          </button>
+        )}
+      </div>
+    </details>
+  );
+
+  if (!data || !shown)
+    return (
+      <section>
+        {top}
+        {filterBox}
+        {notes}
+        {error && !data ? (
+          <div className="card" role="alert" data-testid="dejavu-error">
+            <p className="error">{error}</p>
+            <p className="muted">Your games are safe. This only affects this page.</p>
+            <button type="button" onClick={() => setAttempt(attempt + 1)}>
+              Try again
+            </button>
+          </div>
+        ) : !data ? (
+          <div className="muted" role="status">
+            <p>
+              Looking through your games
+              {reading ? `: ${reading.done} of ${reading.total}` : '...'}
+            </p>
+            {reading && <progress value={reading.done} max={reading.total} />}
+            <p className="small">This happens once. Next time the page opens straight away.</p>
+          </div>
+        ) : (
+          <div className="card">
+            <p>
+              {filtered
+                ? 'Nothing repeats in the games these filters match.'
+                : 'Nothing repeats in 3 or more of your games yet.'}
+            </p>
+            <p className="muted">
+              Deja vu needs a few dozen games. Import a few more months, then analyze them.
+            </p>
+            <button type="button" onClick={() => go('import')}>
+              Import more games
+            </button>
+          </div>
+        )}
+      </section>
+    );
+
+  const side = (
+    <>
+      {notes}
+      {filterBox}
+      <SpotList
+        lines={list}
+        openingOf={openingOf}
+        selected={shown.key}
+        onSelect={(x) => open(x as Spot)}
+      />
+    </>
+  );
+  return (
+    <section data-testid="dejavu-detail">
+      {spot && drilling ? (
+        <Drill
+          key={spot.key}
+          spot={spot}
+          top={top}
+          side={side}
+          onClose={() => setDrilling(false)}
+        />
+      ) : spot ? (
+        <SpotView
+          top={top}
+          side={side}
+          spot={spot}
+          opening={openingOf.get(spot.gameIds.at(-1)!) ?? null}
+          also={positions.find((l) => l.lead.key === spot.key)?.also ?? []}
+          puzzles={puzzles}
+          onDrill={() => setDrilling(true)}
+          onPractice={() => onPractice({ kind: 'positions', key: spot.key })}
+          onOpen={open}
+        />
+      ) : structure ? (
+        <StructureView
+          top={top}
+          side={side}
+          spot={structure}
+          puzzles={puzzles}
+          onPractice={() => onPractice({ kind: 'structures', key: structure.key })}
+        />
+      ) : null}
     </section>
   );
 }

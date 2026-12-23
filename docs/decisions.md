@@ -661,3 +661,10 @@ Each account keeps `importedUntil`: per time control, the moment up to which eve
 **Why:** Doing it right in a drill is easy just after seeing the answer. A real game is the test.
 **Considered:** Two in a row (someone who goes wrong half the time does that by luck one time in four). Games "since the last visit to the page" (depends on when you happen to look).
 **Trade-off:** The first import has nothing before it, so there is no news then. New games must be analyzed first.
+
+## D-140: The board is in the middle, with nothing under it
+
+**Chose:** One layout component, `BoardStage`, for the review, the analysis board and the opening explorer. From 1280 px wide it has three columns: side, board, panel. The two outer columns are equally wide, so the board is in the middle of the window. The buttons, the engine line and the player names moved from above and below the board to beside it. The eval bar hangs outside the board's column. This replaces the layouts of D-052 and D-053.
+**Why:** Haseeb asked for it after using Lichess. A laptop window is wide and low, so height limits the board, and every line above or below it made it smaller. On a 1366 x 650 window the analysis board grew from 358 to 544 px.
+**Considered:** Lichess's own layout code (AGPL, and tied to their page; ours is about 200 lines of CSS). A handle to resize the board (the board already takes the height there is). Three columns on small laptops too (the side columns would be too narrow for the move tables).
+**Trade-off:** Some things moved. In the review, the graph and the key moments are now left of the board, and on a phone they come last.

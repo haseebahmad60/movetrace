@@ -1,36 +1,4 @@
-/* Deja vu (D-130 to D-133): the list, the board in the middle, and the panel. */
-.spot-layout {
-  display: grid;
-  grid-template-columns: minmax(14rem, 16rem) minmax(0, 1fr);
-  gap: 1.25rem;
-  align-items: start;
-  margin-top: 1rem;
-}
-
-.spot-detail {
-  display: grid;
-  grid-template-columns: auto minmax(18rem, 24rem);
-  gap: 1.25rem;
-  align-items: start;
-  justify-content: center;
-}
-
-.spot-board .engine-view {
-  width: auto;
-}
-
-.spot-board .engine-board > .board-frame {
-  flex: none;
-}
-
-.spot-board .board-frame.large {
-  width: max(18rem, min(calc(100vh - 7rem), calc(100vw - 50rem), 760px));
-}
-
-.spot-panel {
-  margin: 0;
-}
-
+/* Deja vu (D-130 to D-133). The layout itself is board-stage.css. */
 .spot-panel h2 {
   margin: 0;
 }
@@ -43,8 +11,6 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: calc(100vh - 6rem);
-  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--surface);
@@ -101,8 +67,8 @@
   gap: 0.4rem;
 }
 
-.spot-score .score-bar {
-  width: 3.5rem;
+.spot-panel .spot-score .score-bar {
+  width: 2.25rem;
 }
 
 /* One dot per game: filled green when it went right, red when it went wrong. */
@@ -168,32 +134,8 @@
   padding-left: 1.1rem;
 }
 
-@media (max-width: 80rem) {
-  .spot-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .spot-list {
-    max-height: 14rem;
-  }
-
-  .spot-board .board-frame.large {
-    width: max(18rem, min(calc(100vh - 12rem), calc(100vw - 32rem), 760px));
-  }
-}
-
-@media (max-width: 60rem) {
-  .spot-detail {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .spot-board .board-frame.large {
-    width: min(calc(100vw - 5rem), calc(100vh - 10rem));
-  }
-}
-
 .dejavu-news {
-  padding: 0.75rem 1rem;
+  padding: 0.75rem;
 }
 
 .dejavu-news p {
@@ -210,4 +152,8 @@
 
 .spot-opening {
   display: block;
+}
+
+.spot-panel .move-input {
+  margin-bottom: 0.75rem;
 }
