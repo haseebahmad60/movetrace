@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { applyImport, buildBackup } from '../src/backup';
+import { applyImport, buildBackup, parseBackup } from '../src/backup';
 import { db, type StoredMistake } from '../src/db';
+import { loadDrills, saveDrillRound } from '../src/drills';
+import { saveLatestImport } from '../src/latest-import';
 import {
   dataGeneration,
+  dejaVuLines,
   loadDejaVu,
+  loadImportNews,
   resetDejaVuCache,
   setKeysBatchTimeout,
   setKeysWorkerFactory,
@@ -212,5 +216,83 @@ describe('the keys worker fails safely (D-061)', () => {
     ]);
     expect(keys[0]!.keys.length).toBeGreaterThan(0);
     expect(keys[1]).toEqual({ gameId: 'b', keys: [] });
+  });
+});
+
+describe('what positions cost, and news after an import (D-130, D-133)', () => {
+  // The Blackburne Shilling trap: 4. Nxe5 loses, 4. Nxd4 is fine.
+  const TRAP = '1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 *';
+  const GOOD = '1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxd4 exd4 *';
+
+  async function add(id: string, pgn: string) {
+    await db.games.put(game(id, pgn));
+    const cps = pgn === TRAP ? [0, 0, 0, 0, 0, 0, 60, -200, -200] : [0, 0, 0, 0, 0, 0, 60, 60, 60];
+    await db.analyses.put({
+      gameId: `chesscom:${id}`,
+      depth: 14,
+      positions: cps.map((cp, i) => ({ eval: { cp }, bestUci: i === 6 ? 'f3d4' : null })),
+      analyzedAt: 1,
+      ms: 1,
+    });
+  }
+
+  it('ranks the position where points were lost first, with the habit and the better move', async () => {
+    restore = workers().restore;
+    for (const id of ['1', '2']) await add(id, TRAP);
+    await add('3', GOOD);
+    await db.games.put(game('4', TRAP));
+    const { positions, games, analyzed } = dejaVuLines(await loadDejaVu(), {});
+    expect([games, analyzed]).toEqual([4, 3]);
+    const { lead } = positions[0]!;
+    expect(lead).toMatchObject({ ply: 6, games: 4, analyzed: 3, slips: 2, bestUci: 'f3d4' });
+    expect(lead.habit?.san).toBe('Nxe5');
+    // Two slips from 55.5% to 32.4%.
+    expect(lead.cost).toBeCloseTo(0.46, 1);
+    expect(dejaVuLines(await loadDejaVu(), { color: 'black' }).positions).toEqual([]);
+  });
+
+  it('says whether a new game repeated the mistake, and nothing on the first import', async () => {
+    restore = workers().restore;
+    await add('1', TRAP);
+    await saveLatestImport(new Set());
+    expect(await loadImportNews(await loadDejaVu())).toBeNull();
+
+    const before = new Set(await db.games.toCollection().primaryKeys());
+    await add('2', TRAP);
+    await saveLatestImport(before, 5);
+    const again = await loadImportNews(await loadDejaVu());
+    expect(again).toMatchObject({ at: 5, games: 1, analyzed: 1 });
+    expect(again!.news.map((n) => n.verdict)).toEqual(['again']);
+
+    // An import that brings nothing keeps the last news.
+    await saveLatestImport(new Set(await db.games.toCollection().primaryKeys()), 9);
+    expect((await loadImportNews(await loadDejaVu()))!.at).toBe(5);
+  });
+});
+
+describe('drills (D-132)', () => {
+  const KEY = 'white|rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
+
+  it('counts rounds saved at the same moment, and changes no puzzle attempts', async () => {
+    await Promise.all([saveDrillRound(KEY, true), saveDrillRound(KEY, true)]);
+    expect((await loadDrills())[KEY]).toMatchObject({ clean: 2, rounds: 2, doneAt: null });
+    expect(await db.attempts.count()).toBe(0);
+  });
+
+  it('travels in a backup, but the latest import does not', async () => {
+    await saveDrillRound(KEY, true, 1000);
+    await db.settings.put({ key: 'latestImport', value: { at: 1, ids: ['chesscom:1'] } });
+    const text = JSON.stringify(await buildBackup());
+    expect(text).not.toContain('latestImport');
+    const { backup } = await parseBackup(text);
+    await db.settings.clear();
+    await applyImport(backup, 'add');
+    expect((await loadDrills())[KEY]).toMatchObject({ clean: 1, lastAt: 1000 });
+  });
+
+  it('rejects a damaged drill in a backup', async () => {
+    const b = await buildBackup();
+    b.settings.push({ key: 'drills', value: { [KEY]: { clean: 99, rounds: 1, lastAt: 1 } } });
+    await expect(parseBackup(JSON.stringify(b))).rejects.toThrow(/drill/);
   });
 });

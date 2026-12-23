@@ -1,20 +1,28 @@
 import {
   dejaVuKey,
   filterGames,
-  gamePhase,
   lostEndgamePlies,
+  findSpots,
+  findStructures,
+  mergeLines,
+  moveDrops,
   openingFamily,
-  patternMistakes,
+  pgnSans,
   POSITION_DEFAULTS,
   STRUCTURE_DEFAULTS,
   type DejaVuFilter,
   repeatedPositions,
+  SPOT_DEFAULTS,
+  spotNews,
+  winChanceAt,
   repeatedStructures,
   type DejaVuGame,
   type RepeatedPattern,
+  type SpotNews,
 } from '@movetrace/core';
 import { useSyncExternalStore } from 'react';
 import Dexie, { type ObservabilitySet } from 'dexie';
+import { latestImport } from './latest-import';
 import { db, type GameKeys, type StoredMistake } from './db';
 import { scopeAccount, scopedGames, scopedMistakes } from './scope';
 
@@ -236,22 +244,23 @@ export function resetDejaVuCache() {
 }
 
 /**
- * Finds each game's lost endgame positions, which deja vu leaves out (D-086). Engine
- * scores are read only for games that reach an endgame, 200 at a time, because an
- * analysis is the biggest thing in the database.
+ * Adds what the engine says about each game: the win chance and best move at every ply, what
+ * each of the player's moves cost (D-130), and the lost endgame positions deja vu leaves out
+ * (D-086). 200 games at a time, because an analysis is the biggest thing in the database.
  */
-async function markLostEndgames(games: DejaVuGame[]) {
-  const withEndgame = games.filter((g) =>
-    g.fens.some((fen, ply) => gamePhase(fen, ply) === 'endgame'),
-  );
-  for (let i = 0; i < withEndgame.length; i += 200) {
-    const part = withEndgame.slice(i, i + 200);
+async function addEngineFacts(games: DejaVuGame[]) {
+  for (let i = 0; i < games.length; i += 200) {
+    const part = games.slice(i, i + 200);
     const analyses = await db.analyses.bulkGet(part.map((g) => g.id));
     part.forEach((g, n) => {
+      const positions = analyses[n]?.positions;
+      g.win = positions?.map((p, ply) => winChanceAt(p.eval, ply, g.color)) ?? null;
+      g.best = positions?.map((p) => p.bestUci) ?? null;
+      g.drops = moveDrops(g);
       g.lostPlies = lostEndgamePlies(
         g.fens,
         g.color,
-        analyses[n]?.positions.map((p) => p.eval),
+        positions?.map((p) => p.eval),
       );
     });
   }
@@ -279,8 +288,9 @@ async function compute(
     timeClass: g.timeClass,
     playedAt: g.playedAt,
     opening: openingFamily(g.pgn),
+    sans: pgnSans(g.pgn),
   }));
-  await markLostEndgames(list);
+  await addEngineFacts(list);
   const colorOf = new Map(list.map((g) => [g.id, g.color]));
   const mistakeKeys = mistakes.map((m) => ({
     gameId: m.gameId,
@@ -293,22 +303,44 @@ async function compute(
 }
 
 /**
- * How the player does at one pattern, over the filtered games: games with a mistake there,
- * and the same wrong move again and again.
+ * The Deja vu page's lists for its filters: one entry per line, costliest first (D-130,
+ * D-131). A few passes over the positions, so it is quick even for 2,000 games.
  */
-export function patternDetails(
-  data: Pick<DejaVuData, 'games' | 'mistakeKeys'>,
-  filter: DejaVuFilter,
-  kind: PatternKind,
-  key: string,
-) {
-  const ids = new Set(filterGames(data.games, filter).map((g) => g.id));
-  const refs = data.mistakeKeys.flatMap((m) =>
-    ids.has(m.gameId) && m[kind]
-      ? [{ key: m[kind], gameId: m.gameId, playedUci: m.playedUci }]
-      : [],
-  );
-  return patternMistakes(key, refs);
+export function dejaVuLines(data: Pick<DejaVuData, 'games'>, filter: DejaVuFilter, minGames = 3) {
+  const games = filterGames(data.games, filter);
+  return {
+    games: games.length,
+    analyzed: games.filter((g) => g.win).length,
+    positions: mergeLines(findSpots(games, { ...SPOT_DEFAULTS, minGames })),
+    structures: mergeLines(findStructures(games, { ...STRUCTURE_DEFAULTS, minGames })),
+  };
+}
+
+export interface ImportNews {
+  /** When the import finished. */
+  at: number;
+  /** Games it added, and how many of them are analyzed so far. */
+  games: number;
+  analyzed: number;
+  news: SpotNews[];
+}
+
+/**
+ * What the latest import says about old mistakes (D-133). Null when there was no import
+ * since this was added, or when it brought every game there is: then nothing came before it.
+ */
+export async function loadImportNews(data: Pick<DejaVuData, 'games'>): Promise<ImportNews | null> {
+  const latest = await latestImport();
+  if (!latest) return null;
+  const ids = new Set(latest.ids);
+  const added = data.games.filter((g) => ids.has(g.id));
+  if (!added.length || added.length === data.games.length) return null;
+  return {
+    at: latest.at,
+    games: added.length,
+    analyzed: added.filter((g) => g.win).length,
+    news: spotNews(findSpots(data.games, { ...SPOT_DEFAULTS, minGames: 2 }), ids),
+  };
 }
 
 /**

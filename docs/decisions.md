@@ -635,6 +635,33 @@ Each account keeps `importedUntil`: per time control, the moment up to which eve
 **Why:** All moves of a game share that game's good or bad day. Counting 800 moves as 800 independent facts would call most random differences clear; a test shows it. The bar is 2.5 instead of 2 because many groups are compared at once.
 **Considered:** Filters on top of the split, as Lichess has (most cells would hold too few moves for one player). Storing the facts in the database (they are read in under a second for hundreds of games and kept in memory).
 
+## D-130: Deja vu ranks positions by points lost
+
+**Chose:** The page lists repeated positions where it is your move, sorted by what your moves there cost. A move that loses 10 or more points of win chance (an inaccuracy or worse) is a slip. The cost is the win chance lost by all slips there, divided by 100, so 1.0 is one whole game. Positions you play well come after, and fixed ones come last. Early positions (before move 6) appear only if they cost something. The code is `packages/core/src/spots.ts`.
+**Why:** The list was sorted by number of games, so the top was always normal opening theory with nothing to fix.
+**Considered:** Sorting by your score in the position (a loss 40 moves later says little about this move). Counting only the stored mistakes, which start at a 20-point drop (a smaller error repeated ten times would be missing).
+**Trade-off:** It needs analyzed games. The page says how many are not analyzed. The puzzle queue still uses the old list (`findRepeated`), because there "seen in 3 games" is the right question.
+
+## D-131: One entry per line of play
+
+**Chose:** Two positions are the same line when more than half of all their games are shared. The costliest one stands for the line. Other positions of the line that also cost points are listed under it as "Also going wrong on this line". Pawn structures are merged the same way.
+**Why:** Eight moves of theory in the same 12 games gave eight rows for one thing to learn.
+**Considered:** Merging any position whose games are all part of a bigger one. Then a whole opening would become one row, and a branch with its own mistake would disappear.
+
+## D-132: Drills against the engine, kept apart from puzzles
+
+**Chose:** A round is up to three moves from the position, with Stockfish answering. Each answer must lose less than 10 points (`goodAnswer`, the same limit that defines a slip), and a move that went wrong there in a game is never accepted. Three clean rounds in a row finish the drill; a miss or a hint starts the count again. Results are one settings row (`drills`), carried by backups.
+**Why:** Haseeb asked to replay a position until it is right several times.
+**Considered:** Saving rounds as puzzle attempts (three solves in one minute would inflate XP and push the puzzle toward retirement, D-082). A new database table (one small row is enough, and no database version is needed).
+**Trade-off:** Drill results are not synced to the account yet.
+
+## D-133: "Fixed" is decided by your games, not by the drill
+
+**Chose:** After a slip, one or two right moves in later games say "Getting better", three in a row say "Fixed", and one slip opens it again. Each import remembers which games it added (`latest-import.ts`), and the page says for every old mistake that came up again: played right, same mistake again, or another mistake. After a drill it also shows how the games since then went.
+**Why:** Doing it right in a drill is easy just after seeing the answer. A real game is the test.
+**Considered:** Two in a row (someone who goes wrong half the time does that by luck one time in four). Games "since the last visit to the page" (depends on when you happen to look).
+**Trade-off:** The first import has nothing before it, so there is no news then. New games must be analyzed first.
+
 ## D-140: The board is in the middle, with nothing under it
 
 **Chose:** One layout component, `BoardStage`, for the review, the analysis board and the opening explorer. From 1280 px wide it has three columns: side, board, panel. The two outer columns are equally wide, so the board is in the middle of the window. The buttons, the engine line and the player names moved from above and below the board to beside it. The eval bar hangs outside the board's column. This replaces the layouts of D-052 and D-053.

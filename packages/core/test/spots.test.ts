@@ -1,0 +1,223 @@
+import { describe, expect, it } from 'vitest';
+import type { DejaVuGame } from '../src/deja-vu';
+import { pliesFromPgn, type GameResult } from '../src/game';
+import {
+  byCost,
+  byWork,
+  DRILL_ROUNDS,
+  drillRound,
+  findSpots,
+  findStructures,
+  mergeLines,
+  moveDrops,
+  sameMove,
+  spotNews,
+  visitsSince,
+  type DrillState,
+} from '../src/spots';
+
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+/**
+ * An analyzed game with a level position everywhere, except that the moves in `slips`
+ * (ply -> win chance lost) each make things worse and the opponent then gives it back.
+ */
+function game(
+  id: number,
+  pgn: string,
+  slips: Record<number, number> | null = {},
+  extra: Partial<DejaVuGame> = {},
+): DejaVuGame {
+  const plies = pliesFromPgn(pgn);
+  const g: DejaVuGame = {
+    id: `g${id}`,
+    color: 'white',
+    result: 'loss' as GameResult,
+    playedAt: id * 1000,
+    fens: plies.map((p) => p.fenBefore),
+    sans: plies.map((p) => p.san),
+    ...extra,
+  };
+  if (slips) {
+    const win = Array.from({ length: plies.length + 1 }, () => 50);
+    for (const [ply, drop] of Object.entries(slips)) win[Number(ply) + 1] = 50 - drop;
+    g.win = win;
+    g.best ??= plies.map(() => 'd2d4');
+  } else g.win = null;
+  g.drops = moveDrops(g);
+  return g;
+}
+
+// White reaches the same Italian Game position and slips on move 6 (ply 10).
+const LINE = '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6';
+const wrong = (id: number, drop = 20) => game(id, `${LINE} 6. Ng5 O-O 7. O-O h6 *`, { 10: drop });
+const right = (id: number) => game(id, `${LINE} 6. O-O O-O 7. Re1 a6 *`);
+const opts = { minGames: 3, minPly: 10 };
+
+describe('sameMove', () => {
+  const at = (pgn: string) => pliesFromPgn(pgn).at(-1)!.fenAfter;
+  it('compares piece, target, disambiguation, castling and promotion', () => {
+    expect(sameMove(START, 'e4', 'e2e4')).toBe(true);
+    expect(sameMove(START, 'e4', 'e2e3')).toBe(false);
+    expect(sameMove(START, 'Nf3', 'g1f3')).toBe(true);
+    expect(sameMove(START, 'Nc3', 'g1f3')).toBe(false);
+    const castle = at('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 *');
+    expect(sameMove(castle, 'O-O', 'e1g1')).toBe(true);
+    expect(sameMove(castle, 'O-O-O', 'e1g1')).toBe(false);
+    expect(sameMove(castle, 'Kf1', 'e1g1')).toBe(false);
+    const knights = at('1. Nf3 e5 2. d4 e4 *');
+    expect(sameMove(knights, 'Nbd2', 'b1d2')).toBe(true);
+    expect(sameMove(knights, 'Nbd2', 'f3d2')).toBe(false);
+    const pawn = '4k3/P7/8/8/8/8/8/4K3 w - - 0 1';
+    expect(sameMove(pawn, 'a8=Q+', 'a7a8q')).toBe(true);
+    expect(sameMove(pawn, 'a8=N', 'a7a8q')).toBe(false);
+  });
+
+  it('agrees with chess.js on every move of a game', () => {
+    for (const p of pliesFromPgn(`${LINE} 6. Nbd2 a6 7. O-O O-O 8. Bb3 Ba7 9. h3 h6 *`)) {
+      expect(sameMove(p.fenBefore, p.san, p.uci)).toBe(true);
+    }
+  });
+});
+
+describe('moveDrops', () => {
+  it("gives the player's losses only, and nothing without an analysis", () => {
+    const drops = wrong(1).drops!;
+    expect(drops[10]).toBe(20);
+    expect(drops[8]).toBe(0);
+    expect(drops[11]).toBeNull();
+    expect(game(1, LINE + ' *', null).drops!.every((d) => d === null)).toBe(true);
+  });
+
+  it("does not count the engine's own move, or a slower win", () => {
+    const g = wrong(1);
+    const best = [...g.best!];
+    best[10] = 'f3g5';
+    expect(moveDrops({ ...g, best })[10]).toBe(0);
+    const win = [...g.win!];
+    win[10] = 97;
+    win[11] = 80;
+    expect(moveDrops({ ...g, win })[10]).toBe(0);
+    win[11] = 60;
+    expect(moveDrops({ ...g, win })[10]).toBe(37);
+  });
+});
+
+describe('findSpots', () => {
+  it('adds up what a habit costs and shows the moves and the better one', () => {
+    const spots = findSpots([wrong(1), wrong(2, 30), right(3)], opts);
+    const top = spots[0]!;
+    expect(top.cost).toBe(0.5);
+    expect(top).toMatchObject({ games: 3, analyzed: 3, slips: 2, ply: 10, bestUci: 'd2d4' });
+    expect(top.habit).toMatchObject({ san: 'Ng5', games: 2, slips: 2, avgDrop: 25 });
+    expect(top.moves.map((m) => m.san)).toEqual(['Ng5', 'O-O']);
+    expect(top.moves[1]).toMatchObject({ avgDrop: 0, slips: 0 });
+  });
+
+  it('lists only positions with the player to move, and early ones only if they cost', () => {
+    const spots = findSpots([right(1), right(2), right(3)], opts);
+    expect(spots.every((s) => s.exampleFen.split(' ')[1] === 'w' && s.ply >= 10)).toBe(true);
+    const early = [1, 2, 3].map((i) => game(i, `${LINE} *`, { 2: 15 }));
+    expect(findSpots(early, opts).map((s) => s.ply)).toEqual([2]);
+  });
+
+  it('leaves lost endgames out and says so little about games without analysis', () => {
+    const lost = { ...right(3), lostPlies: new Set([10]) };
+    expect(findSpots([right(1), right(2), lost], opts).some((s) => s.ply === 10)).toBe(false);
+    const raw = [1, 2, 3].map((i) => game(i, `${LINE} 6. O-O *`, null));
+    expect(findSpots(raw, opts)[0]).toMatchObject({ status: 'unknown', cost: 0, analyzed: 0 });
+  });
+
+  it('follows the status from open to fixed, by date and not by input order', () => {
+    const status = (...list: DejaVuGame[]) =>
+      findSpots(list, { minGames: 1, minPly: 10 }).find((s) => s.ply === 10)!.status;
+    expect(status(right(1), right(2))).toBe('solid');
+    expect(status(right(1), wrong(2))).toBe('open');
+    expect(status(wrong(2), right(1))).toBe('open');
+    expect(status(wrong(1), right(2))).toBe('improving');
+    expect(status(wrong(1), right(2), right(3), right(4))).toBe('fixed');
+    expect(status(wrong(1), right(2), right(3), right(4), wrong(5))).toBe('open');
+  });
+
+  it('puts fixed spots after the ones that still cost points', () => {
+    const fixed = findSpots([wrong(1, 45), right(2), right(3), right(4)], opts)[0]!;
+    const open = findSpots([right(1), right(2), wrong(3, 12)], opts)[0]!;
+    expect([fixed, open].sort(byCost)[0]).toBe(fixed);
+    expect([fixed, open].sort(byWork)[0]).toBe(open);
+  });
+});
+
+describe('mergeLines', () => {
+  it('shows one entry per line, led by its costliest position', () => {
+    const games = [1, 2, 3].map((i) =>
+      game(i, `${LINE} 6. Ng5 O-O 7. O-O h6 8. Nf3 a6 *`, { 10: 20, 14: 12 }),
+    );
+    const spots = findSpots(games, opts);
+    expect(spots.length).toBeGreaterThan(2);
+    const lines = mergeLines(spots);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.lead.ply).toBe(10);
+    expect(lines[0]!.also.map((s) => s.ply)).toEqual([14]);
+    expect(lines[0]!.positions).toBe(spots.length);
+  });
+
+  it('keeps a branch with few of the games, and the other color, apart', () => {
+    const main = [1, 2, 3, 4, 5, 6, 7].map((i) => wrong(i));
+    const branch = [8, 9, 10].map((i) => game(i, `${LINE} 6. h3 h6 7. a3 a6 *`, { 12: 25 }));
+    const lines = mergeLines(findSpots([...main, ...branch], opts));
+    expect(lines.map((l) => l.lead.ply)).toEqual([10, 12]);
+    const black = [11, 12, 13].map((i) =>
+      game(i, `${LINE} 6. Ng5 O-O 7. O-O h6 *`, {}, { color: 'black' }),
+    );
+    const colors = mergeLines(findSpots([...main, ...black], opts)).map((l) => l.lead.color);
+    expect(new Set(colors)).toEqual(new Set(['white', 'black']));
+  });
+});
+
+describe('findStructures', () => {
+  it('counts every slip made with the same pawns on the board', () => {
+    const games = [1, 2, 3].map((i) =>
+      game(i, `${LINE} 6. Ng5 O-O 7. O-O Re8 *`, { 10: 20, 12: 10 }),
+    );
+    const top = findStructures(games, opts)[0]!;
+    expect(top).toMatchObject({ games: 3, slips: 6, cost: 0.9, analyzed: 3 });
+    expect(top.worst).toHaveLength(3);
+    expect(top.worst[0]).toMatchObject({ ply: 10, san: 'Ng5', drop: 20 });
+  });
+});
+
+describe('spotNews', () => {
+  const news = (list: DejaVuGame[], ...ids: string[]) =>
+    spotNews(findSpots(list, { minGames: 2, minPly: 10 }), new Set(ids)).map((n) => n.verdict);
+
+  it('tells a fix from the same mistake and from another one', () => {
+    expect(news([wrong(1), right(2)], 'g2')).toEqual(['right']);
+    expect(news([wrong(1), wrong(2)], 'g2')).toEqual(['again']);
+    const other = game(2, `${LINE} 6. h4 O-O *`, { 10: 20 });
+    expect(news([wrong(1), other], 'g2')).toEqual(['other']);
+  });
+
+  it('needs an earlier slip from before the new games', () => {
+    expect(news([right(1), wrong(2)], 'g2')).toEqual([]);
+    expect(news([wrong(1), wrong(2)], 'g1', 'g2')).toEqual([]);
+    // An older game imported later says nothing about whether it was fixed.
+    expect(news([right(1), wrong(2)], 'g1')).toEqual([]);
+  });
+});
+
+describe('the drill', () => {
+  it('needs clean rounds in a row, and remembers when it was finished', () => {
+    let s: DrillState | undefined;
+    for (const clean of [true, true, false, true, true]) s = drillRound(s, clean, 1);
+    expect(s).toMatchObject({ clean: 2, rounds: 5, doneAt: null });
+    s = drillRound(s, true, 9);
+    expect(s).toMatchObject({ clean: DRILL_ROUNDS, doneAt: 9 });
+    // Doing it again starts from zero but keeps the date.
+    expect(drillRound(s, true, 20)).toMatchObject({ clean: 1, doneAt: 9 });
+  });
+
+  it('counts the games after a drill', () => {
+    const spot = findSpots([wrong(1), right(2), wrong(3), right(4)], opts)[0]!;
+    expect(visitsSince(spot, 2000)).toEqual({ games: 2, right: 1 });
+  });
+});

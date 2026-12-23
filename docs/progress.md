@@ -287,6 +287,18 @@ Haseeb said the page doesn't look good, 10 games is too few, and asked for somet
 - Learn note 40, glossary (+5), interview questions (+2).
 - Not built: a comparison with all players of your rating (no honest free data for Chess.com games), and filters inside Explore.
 
+## Deja vu that fixes mistakes (Dec 23)
+
+Haseeb approved all five changes. Branch `claude/project-thread-bopkyt`.
+
+- Positions are ranked by points lost (D-130) and merged into one entry per line (D-131).
+- Each entry shows the moves you play there, how each one scored, and the better move.
+- "Drill this position" plays it against Stockfish until three clean rounds in a row (D-132).
+- "Getting better", "Fixed" and "Same mistake again" come from your games, with news after each import (D-133).
+- The page uses the big centered board layout (`BoardStage`, D-140, from PR 6), with the list on the left and the filters folded.
+- Learn note 44, glossary (+5), interview questions (+3). No database version and no API change.
+- Not done: drill results are not synced to the account. A first import after this update shows no news for games imported before it.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

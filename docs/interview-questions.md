@@ -392,6 +392,15 @@ Every analyzed game already has a second player of about the same rating, and th
 **Q: You have 4,000 moves. Why not treat them as 4,000 samples?**
 Moves of one game share that game's good or bad day, so they are clustered. `compareRatios` gives each game one number and measures the spread between games. In a test with no real difference, the naive way calls more than half of the results clear; this way under 4% (D-112).
 
+**Q: How do you decide which repeated position the player should fix first?**
+By cost, not by count. Every slip in a position (10 or more points of win chance) is added up, so a small error made ten times can beat one blunder. `findSpots` in packages/core/src/spots.ts does it in one pass over all positions (D-130).
+
+**Q: Many of those positions come from the same games. How do you remove near-duplicates without comparing every pair?**
+`mergeLines` keeps a map from game id to the lines already listed. For a new position it counts how many of its games each line shares, and merges when more than half of all their games are shared. The work grows with the games in each position, not with the number of pairs (D-131).
+
+**Q: How do you know a mistake is fixed?**
+Only later games count: three right moves in a row after the last slip. A drill right after seeing the answer proves little (D-133).
+
 ## What would you do differently
 
 **Q: If you started again, what would you change?**
