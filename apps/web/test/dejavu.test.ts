@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Game } from '@movetrace/core';
 import { applyImport, buildBackup, parseBackup } from '../src/backup';
 import { db, type StoredMistake } from '../src/db';
-import { loadDrills, saveDrillRound } from '../src/drills';
+import { drillOf, loadDrills, saveDrillRound } from '../src/drills';
 import { saveLatestImport } from '../src/latest-import';
 import {
   dataGeneration,
@@ -276,15 +276,23 @@ describe('what positions cost, and news after an import (D-130, D-133)', () => {
 
 describe('drills (D-132)', () => {
   const KEY = 'white|rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -';
+  const SPOT = { key: KEY, positions: [{ key: KEY }] };
 
   it('counts rounds saved at the same moment, and changes no puzzle attempts', async () => {
-    await Promise.all([saveDrillRound(KEY, true), saveDrillRound(KEY, true)]);
+    await Promise.all([saveDrillRound(SPOT, true), saveDrillRound(SPOT, true)]);
     expect((await loadDrills())[KEY]).toMatchObject({ clean: 2, rounds: 2, doneAt: null });
     expect(await db.attempts.count()).toBe(0);
   });
 
+  it('keeps counting when new games put another position first', async () => {
+    await saveDrillRound(SPOT, true);
+    const moved = { key: 'white|new', positions: [{ key: 'white|new' }, { key: KEY }] };
+    expect(drillOf(await loadDrills(), moved)).toMatchObject({ clean: 1 });
+    expect(await saveDrillRound(moved, true)).toMatchObject({ clean: 2, rounds: 2 });
+  });
+
   it('travels in a backup, but the latest import does not', async () => {
-    await saveDrillRound(KEY, true, 1000);
+    await saveDrillRound(SPOT, true, 1000);
     await db.settings.put({ key: 'latestImport', value: { at: 1, ids: ['chesscom:1'] } });
     const text = JSON.stringify(await buildBackup());
     expect(text).not.toContain('latestImport');

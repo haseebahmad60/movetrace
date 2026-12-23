@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DRILL_MOVES, lineSteps, type DrillState, type Spot } from '@movetrace/core';
+import {
+  DRILL_MOVES,
+  isSlip,
+  lineSteps,
+  type DrillState,
+  type Spot,
+  type SpotPosition,
+} from '@movetrace/core';
 import { saveDrillRound } from '../../drills';
 import { judgeMove, nextStep, type LineStep } from '../../puzzles';
 import { reportError } from '../../errors';
@@ -9,28 +16,34 @@ export type DrillPhase = 'find' | 'checking' | 'wrong' | 'reply' | 'round-done';
 /** How long the player's move stays on the board before the engine's answer appears. */
 const REPLY_DELAY = 450;
 
-/** The first question: this position, judged against the player's usual win chance here. */
-function firstStep(spot: Spot): LineStep {
-  return {
-    fen: spot.exampleFen,
-    ply: spot.ply,
-    bestUci: spot.bestUci!,
-    expectedWin: spot.winBefore ?? 50,
-  };
+/** The positions a drill can ask: those where the engine's move is known. */
+export const drillPositions = (spot: Spot) => spot.positions.filter((p) => p.bestUci);
+
+/** The first question of a round, judged against the player's usual win chance there. */
+function firstStep(p: SpotPosition): LineStep {
+  return { fen: p.fen, ply: p.ply, bestUci: p.bestUci!, expectedWin: p.winBefore ?? 50 };
 }
 
 /**
  * Plays a deja vu position against the engine (D-132). One round is up to DRILL_MOVES good
  * moves from the position; the engine answers each one. A miss or a hint makes the round
  * not clean. DRILL_ROUNDS clean rounds in a row finish the drill.
+ *
+ * When the same mistake was made in several positions, a clean round moves on to the next
+ * one, so the player learns the idea and not one picture (D-232). After a miss the same
+ * position comes again.
  */
 export function useDrill(spot: Spot) {
-  const [step, setStep] = useState<LineStep>(() => firstStep(spot));
+  // Fixed for the whole drill: new analyses must not swap the question.
+  const [positions] = useState(() => drillPositions(spot));
+  const [at, setAt] = useState(0);
+  const position = positions[at % positions.length]!;
+  const [step, setStep] = useState<LineStep>(() => firstStep(position));
   const [moves, setMoves] = useState(0);
   const [phase, setPhase] = useState<DrillPhase>('find');
   /** What the board shows: the step's position, or the one after the player's move. */
   const [shown, setShown] = useState<{ fen: string; lastMove: string | null }>({
-    fen: spot.exampleFen,
+    fen: position.fen,
     lastMove: null,
   });
   const [tried, setTried] = useState<string | null>(null);
@@ -60,7 +73,9 @@ export function useDrill(spot: Spot) {
       setShown({ fen: played.fen, lastMove: uci });
       try {
         // A move that went wrong here in a game is never right, whatever a quick check says.
-        const known = moves === 0 && spot.moves.some((m) => m.san === played.san && m.slips > 0);
+        const known =
+          moves === 0 &&
+          spot.visits.some((v) => v.key === position.key && v.san === played.san && isSlip(v.drop));
         const verdict = await judgeMove(known ? { ...step, mistakeUci: uci } : step, uci);
         if (stale()) return;
         if (!verdict.correct) {
@@ -74,7 +89,7 @@ export function useDrill(spot: Spot) {
         const next = await nextStep(step, uci, moves + 1, DRILL_MOVES);
         if (stale()) return;
         if (!next) {
-          const saved = await saveDrillRound(spot.key, clean);
+          const saved = await saveDrillRound(spot, clean);
           if (stale()) return;
           setMoves(moves + 1);
           setState(saved);
@@ -97,13 +112,16 @@ export function useDrill(spot: Spot) {
         setPhase('find');
       }
     },
-    [step, moves, clean, spot],
+    [step, moves, clean, spot, position],
   );
 
   const nextRound = useCallback(() => {
     run.current++;
-    setStep(firstStep(spot));
-    setShown({ fen: spot.exampleFen, lastMove: null });
+    const next = clean ? at + 1 : at;
+    const p = positions[next % positions.length]!;
+    setAt(next);
+    setStep(firstStep(p));
+    setShown({ fen: p.fen, lastMove: null });
     setMoves(0);
     setTried(null);
     setWhy([]);
@@ -111,7 +129,7 @@ export function useDrill(spot: Spot) {
     setClean(true);
     setProblem(null);
     setPhase('find');
-  }, [spot]);
+  }, [at, clean, positions]);
 
   const showHelp = useCallback(() => {
     setClean(false);
@@ -120,6 +138,9 @@ export function useDrill(spot: Spot) {
 
   return {
     step,
+    /** Which of the spot's positions this round asks, from 1, and how many there are. */
+    positionNo: (at % positions.length) + 1,
+    positionCount: positions.length,
     moves,
     phase,
     shown,

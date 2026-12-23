@@ -14,8 +14,11 @@ import {
   sameMove,
   spotNews,
   visitsSince,
+  spotGroup,
   type DrillState,
+  type Spot,
 } from '../src/spots';
+import { boardSquares, squaresApart } from '../src/same-mistake';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -251,5 +254,81 @@ describe('the drill', () => {
   it('counts the games after a drill', () => {
     const spot = findSpots([wrong(1), right(2), wrong(3), right(4)], opts)[0]!;
     expect(visitsSince(spot, 2000)).toEqual({ games: 2, right: 1 });
+  });
+});
+
+describe('the same mistake in nearly the same position (D-230)', () => {
+  // 6. Ng5 goes wrong with the pawn on a6, on h6, or with neither. Never the same position.
+  const base = '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3';
+  const near = (id: number, black: [string, string], white = '6. Ng5', slip = true) =>
+    game(
+      id,
+      `${base} ${black[0]} 5. d3 ${black[1]} ${white} d5 7. exd5 Na5 *`,
+      slip ? { 10: 20 } : {},
+    );
+  const slips = [near(1, ['Nf6', 'd6']), near(2, ['Nf6', 'a6']), near(3, ['Nf6', 'Qe7'])];
+
+  it('makes one spot of it, with every position where it went wrong', () => {
+    const [spot, ...rest] = findSpots(slips, opts);
+    expect(rest).toEqual([]);
+    expect(spot).toMatchObject({ games: 3, slips: 3, cost: 0.6, status: 'open' });
+    expect(spot!.habit?.san).toBe('Ng5');
+    expect(spot!.positions).toHaveLength(3);
+    expect(spot!.key).toBe(spot!.positions[0]!.key);
+  });
+
+  it('counts a game that played another move in such a position as right', () => {
+    const [spot] = findSpots([...slips, near(4, ['Nf6', 'Rb8'], '6. O-O', false)], opts);
+    expect(spot).toMatchObject({ games: 4, slips: 3, streak: 1, status: 'improving' });
+    // It went right there, so there is nothing to drill.
+    expect(spot!.positions).toHaveLength(3);
+  });
+
+  it('does not count the same move as right where it is fine', () => {
+    const [spot] = findSpots([...slips, near(4, ['Nf6', 'Rb8'], '6. Ng5', false)], opts);
+    expect(spot).toMatchObject({ games: 4, slips: 3, streak: 0, status: 'open' });
+    expect(spotNews([spot!], new Set(['g4']))).toEqual([]);
+    expect(visitsSince(spot!, 3500)).toEqual({ games: 0, right: 0 });
+  });
+
+  it('keeps other moves, other colors and far positions apart', () => {
+    const other = near(2, ['Nf6', 'a6'], '6. Bg5');
+    expect(findSpots([slips[0]!, other], { ...opts, minGames: 2 })).toEqual([]);
+    const black = { ...slips[1]!, color: 'black' as const };
+    expect(findSpots([slips[0]!, black], { ...opts, minGames: 2 })).toEqual([]);
+    const far = game(5, '1. Nf3 d5 2. g3 c5 3. Bg2 Nc6 4. O-O e5 5. d3 h6 6. Ng5 hxg5 *', {
+      10: 20,
+    });
+    expect(findSpots([slips[0]!, far], { ...opts, minGames: 2 })).toEqual([]);
+  });
+
+  it('replaces the exact spot it contains, so no slip is counted twice', () => {
+    const again = { ...near(4, ['Nf6', 'd6']), id: 'g4' };
+    const spots = findSpots([...slips, again], { ...opts, minGames: 2 });
+    expect(spots.reduce((s, x) => s + x.cost, 0)).toBeCloseTo(0.8);
+  });
+
+  it('says in the news that a mistake came back in a slightly different position', () => {
+    const news = spotNews(findSpots(slips, { ...opts, minGames: 2 }), new Set(['g3']));
+    expect(news.map((n) => n.verdict)).toEqual(['again']);
+  });
+
+  it('measures how far apart two boards are', () => {
+    const a = boardSquares(START);
+    expect(a).toHaveLength(64);
+    const b = boardSquares('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
+    expect(squaresApart(a, b, 8)).toBe(2);
+    expect(squaresApart(a, b, 1)).toBe(2);
+  });
+});
+
+describe('spotGroup (D-231)', () => {
+  it('puts repeated mistakes first, then single ones, fixed ones and the rest', () => {
+    const group = (status: Spot['status'], slips: number) => spotGroup({ status, slips });
+    expect(group('open', 2)).toBe('repeated');
+    expect(group('improving', 1)).toBe('once');
+    expect(group('fixed', 3)).toBe('fixed');
+    expect(group('solid', 0)).toBe('fine');
+    expect(group('unknown', 0)).toBe('fine');
   });
 });

@@ -464,3 +464,14 @@ I followed one puzzle through the code: what makes it due, what orders the queue
 
 **Q: The auto-next timer calls a function from an old render. Why is that a problem, and what did you do?**
 A React function remembers the values from the render that made it. After 3 seconds the queue may have changed, because the next puzzle gets its engine line in the background. `useAutoNext` keeps the newest function in a ref and the timer calls that one.
+
+## Deja vu, round two
+
+**Q: How do you find "the same mistake" when no two positions are equal?**
+Group slips by color and move first, so only small groups are compared. Inside a group, count the squares where two boards differ (`squaresApart` in `packages/core/src/same-mistake.ts`) and stop as soon as there are more than 8. The slip with the most neighbors becomes the center of a group, then the same with what is left.
+
+**Q: Isn't comparing every pair slow?**
+It is quadratic, but only inside one move and color, and most comparisons stop after a few squares. For 1,345 real games it takes about a tenth of a second. If it became a problem I would split the groups by move number first.
+
+**Q: What did testing with real data change?**
+My made-up test games repeated exactly, so the first version looked good. Real games almost never repeat exactly after move 8. The code was correct and still missed most of what it was built for. Tests check the rule; only real data checks if it is the right rule.

@@ -1,4 +1,4 @@
-import { drillRound, type DrillState } from '@movetrace/core';
+import { drillRound, type DrillState, type Spot } from '@movetrace/core';
 import { db } from './db';
 
 /*
@@ -14,16 +14,28 @@ export async function loadDrills(): Promise<Drills> {
   return ((await db.settings.get(KEY))?.value as Drills | undefined) ?? {};
 }
 
+type DrillTarget = Pick<Spot, 'key'> & { positions: readonly { key: string }[] };
+
+/**
+ * The drill of a spot. New games can make another of its positions the first one, and with
+ * it the spot's key, so the newest drill of any of its positions counts.
+ */
+export function drillOf(all: Drills, spot: DrillTarget): DrillState | null {
+  const keys = new Set([spot.key, ...spot.positions.map((p) => p.key)]);
+  const found = [...keys].flatMap((k) => all[k] ?? []);
+  return found.sort((a, b) => b.lastAt - a.lastAt)[0] ?? null;
+}
+
 /** Saves one round. A transaction, so two tabs can't overwrite each other's rounds. */
 export async function saveDrillRound(
-  key: string,
+  spot: DrillTarget,
   clean: boolean,
   now = Date.now(),
 ): Promise<DrillState> {
   return db.transaction('rw', db.settings, async () => {
     const all = await loadDrills();
-    const next = drillRound(all[key], clean, now);
-    await db.settings.put({ key: KEY, value: { ...all, [key]: next } });
+    const next = drillRound(drillOf(all, spot) ?? undefined, clean, now);
+    await db.settings.put({ key: KEY, value: { ...all, [spot.key]: next } });
     return next;
   });
 }

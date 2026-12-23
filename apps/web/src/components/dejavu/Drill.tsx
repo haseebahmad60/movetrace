@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { DRILL_MOVES, DRILL_ROUNDS, lineSteps, type Spot } from '@movetrace/core';
-import { loadDrills } from '../../drills';
+import { drillOf, loadDrills } from '../../drills';
 import { BoardStage } from '../BoardStage';
 import { Board, MoveInput } from '../Board';
 import { plural } from './text';
@@ -21,7 +21,7 @@ export function Drill({
   onClose: () => void;
 }) {
   const d = useDrill(spot);
-  const saved = useLiveQuery(() => loadDrills().then((all) => all[spot.key] ?? null), [spot.key]);
+  const saved = useLiveQuery(() => loadDrills().then((all) => drillOf(all, spot)), [spot.key]);
   const roundDone = d.phase === 'round-done';
   const finished = roundDone && d.state !== null && d.state.clean >= DRILL_ROUNDS;
   // Before the first round ends, rounds from an earlier visit still count.
@@ -81,7 +81,10 @@ export function Drill({
             ) : roundDone ? (
               <p>
                 {d.clean ? (
-                  <strong className="result-win">Clean round.</strong>
+                  <>
+                    <strong className="result-win">Clean round.</strong>
+                    {d.positionCount > 1 && ' Next, another position where you went wrong.'}
+                  </>
                 ) : (
                   <>
                     Round finished, but with a miss or a hint, so the count starts again. Try to
@@ -102,6 +105,7 @@ export function Drill({
                   )}
                 </p>
                 <p className="muted small">
+                  {d.positionCount > 1 && `Position ${d.positionNo} of ${d.positionCount}. `}
                   Move {d.moves + 1} of up to {DRILL_MOVES}
                 </p>
               </>

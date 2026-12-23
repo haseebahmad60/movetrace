@@ -44,4 +44,5 @@ export * from './game-facts';
 export * from './chess-insights';
 export * from './rating-sites';
 export * from './spots';
+export * from './same-mistake';
 export * from './redact';
