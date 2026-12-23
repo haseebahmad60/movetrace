@@ -312,6 +312,15 @@ Haseeb approved all five changes. Branch `claude/project-thread-bopkyt`.
 - Learn note 44, glossary (+5), interview questions (+3). No database version and no API change.
 - Not done: drill results are not synced to the account. A first import after this update shows no news for games imported before it.
 
+## Phase buttons in Deja vu (Dec 23)
+
+Haseeb asked for simple Opening, Middlegame and Endgame filters for pawn structures. Branch `claude/project-thread-7o66nu`.
+
+- All, Opening, Middlegame and Endgame buttons on both tabs, with counts; the other filters stay folded (D-160).
+- A pawn structure's games, slips and points are counted per phase.
+- Pawn keys and phases are worked out once per game, so changing a filter takes about as long as before.
+- Learn note 44 updated. No database, API or backup change.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

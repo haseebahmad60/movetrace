@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   byCost,
   byWork,
+  PHASES,
   type DejaVuFilter,
   type Line,
+  type Phase,
   type Ranked,
   type Spot,
   type StructureSpot,
@@ -28,6 +30,14 @@ import {
 
 type Sort = 'cost' | 'games' | 'score';
 type Show = 'all' | 'work' | 'fixed';
+type PhaseFilter = 'all' | Phase;
+
+const PHASE_LABEL: Record<PhaseFilter, string> = {
+  all: 'All',
+  opening: 'Opening',
+  middlegame: 'Middlegame',
+  endgame: 'Endgame',
+};
 
 /** Entries shown at most. Nobody works through more than this. */
 const MAX_LINES = 50;
@@ -114,6 +124,7 @@ export interface DejaVuPageProps {
 
 export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
   const [tab, setTab] = useState<PatternKind>('positions');
+  const [phase, setPhase] = useState<PhaseFilter>('all');
   const [data, setData] = useState<DejaVuData | null>(null);
   const [news, setNews] = useState<News | null>(null);
   const [filters, setFilters] = useState<Filters>(() => ({
@@ -168,14 +179,25 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
     () => (data ? dejaVuLines(data, toFilter(filters, now), filters.minGames) : null),
     [data, filters, now],
   );
-  const positions = useMemo(
-    () => arrange(lines?.positions ?? [], filters, byWork, (s) => s.status),
-    [lines, filters],
-  );
-  const structures = useMemo(
-    () => arrange(lines?.structures ?? [], { ...filters, show: 'all' }, byCost, () => ''),
-    [lines, filters],
-  );
+  // Every phase, because each phase button says how many entries it has.
+  const lists = useMemo(() => {
+    const of = (p: PhaseFilter) => ({
+      positions: arrange(lines?.[p].positions ?? [], filters, byWork, (s) => s.status),
+      structures: arrange(
+        lines?.[p].structures ?? [],
+        { ...filters, show: 'all' },
+        byCost,
+        () => '',
+      ),
+    });
+    return {
+      all: of('all'),
+      opening: of('opening'),
+      middlegame: of('middlegame'),
+      endgame: of('endgame'),
+    };
+  }, [lines, filters]);
+  const { positions, structures } = lists[phase];
 
   // Openings with at least 3 games, most played first.
   const openings = useMemo(() => {
@@ -190,13 +212,13 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
   const spot =
     tab === 'positions'
       ? picked && 'visits' in picked
-        ? (findKey(lines?.positions ?? [], picked.key) ?? picked)
+        ? (findKey(lines?.[phase].positions ?? [], picked.key) ?? picked)
         : (positions[0]?.lead ?? null)
       : null;
   const structure =
     tab === 'structures'
       ? picked && 'worst' in picked
-        ? (findKey(lines?.structures ?? [], picked.key) ?? picked)
+        ? (findKey(lines?.[phase].structures ?? [], picked.key) ?? picked)
         : (structures[0]?.lead ?? null)
       : null;
   const shown = spot ?? structure;
@@ -247,6 +269,27 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
           </button>
         ))}
       </div>
+      {data && (
+        <div className="phase-filter" role="group" aria-label="Game phase">
+          {(['all', ...PHASES] as PhaseFilter[]).map((p) => {
+            const n = lists[p][tab].length;
+            return (
+              <button
+                key={p}
+                type="button"
+                className={p === phase ? 'tab active' : 'tab'}
+                aria-pressed={p === phase}
+                onClick={() => {
+                  setPhase(p);
+                  pick(null);
+                }}
+              >
+                {PHASE_LABEL[p]} <span className="small">{n === MAX_LINES ? `${n}+` : n}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
   const notes = (
@@ -270,7 +313,7 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
   const filterBox = data && (
     <details className="dejavu-filters" data-testid="dejavu-filters" open={opening !== undefined}>
       <summary>
-        Filters and sorting{' '}
+        More filters and sorting{' '}
         <span className="muted small">
           {lines?.games ?? 0} of {data.games.length} games
         </span>
@@ -391,18 +434,27 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
             <p className="small">This happens once. Next time the page opens straight away.</p>
           </div>
         ) : (
-          <div className="card">
+          <div className="card" data-testid="dejavu-empty">
             <p>
-              {filtered
-                ? 'Nothing repeats in the games these filters match.'
-                : 'Nothing repeats in 3 or more of your games yet.'}
+              {phase !== 'all' && lists.all[tab].length > 0
+                ? `No ${tab === 'positions' ? 'position' : 'pawn structure'} repeats in ${filters.minGames} or more of your ${phase}s${filtered ? ' with these filters' : ''}.`
+                : filtered
+                  ? 'Nothing repeats in the games these filters match.'
+                  : 'Nothing repeats in 3 or more of your games yet.'}
             </p>
             <p className="muted">
               Deja vu needs a few dozen games. Import a few more months, then analyze them.
             </p>
-            <button type="button" onClick={() => go('import')}>
-              Import more games
-            </button>
+            <div className="row">
+              {filters.minGames > 2 && (
+                <button type="button" onClick={() => set({ minGames: 2 })}>
+                  Show what came up in 2 games
+                </button>
+              )}
+              <button type="button" onClick={() => go('import')}>
+                Import more games
+              </button>
+            </div>
           </div>
         )}
       </section>
@@ -447,6 +499,7 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
           top={top}
           side={side}
           spot={structure}
+          phase={phase === 'all' ? null : phase}
           puzzles={puzzles}
           onPractice={() => onPractice({ kind: 'structures', key: structure.key })}
         />

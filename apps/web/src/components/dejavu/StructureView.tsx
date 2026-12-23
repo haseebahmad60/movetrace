@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { StructureSpot } from '@movetrace/core';
+import type { Phase, StructureSpot } from '@movetrace/core';
 import { hrefFor } from '../../nav';
 import { BoardStage } from '../BoardStage';
 import { Board } from '../Board';
@@ -9,18 +9,22 @@ import { moveNo, plural, points } from './text';
 /** One repeated pawn structure. It covers many positions, so there is no single better move. */
 export function StructureView({
   spot,
+  phase,
   top,
   side,
   puzzles,
   onPractice,
 }: {
   spot: StructureSpot;
+  /** The phase the page is filtered to: then only that phase's moves are counted. */
+  phase: Phase | null;
   /** The page title, and the list of positions, for the board layout. */
   top: ReactNode;
   side: ReactNode;
   puzzles: number;
   onPractice: () => void;
 }) {
+  const when = phase ? ` in the ${phase}` : '';
   const engine = useLiveEngine(spot.exampleFen);
   return (
     <BoardStage
@@ -37,14 +41,15 @@ export function StructureView({
           <h2>Pawn structure as {spot.color}</h2>
           <p className="muted small">The board shows one game with these pawns.</p>
           <p>
-            You had these pawns in {plural(spot.games, 'game')} and scored {spot.scorePct}% (
-            {spot.record.wins} won, {spot.record.draws} drawn, {spot.record.losses} lost).
+            You had these pawns in {plural(spot.games, 'game')}
+            {when} and scored {spot.scorePct}% ({spot.record.wins} won, {spot.record.draws} drawn,{' '}
+            {spot.record.losses} lost).
           </p>
           <p>
             {spot.slips > 0
-              ? `While they were on the board, ${plural(spot.slips, 'move')} went wrong. That cost you about ${points(spot.cost)}.`
+              ? `While they were on the board${when}, ${plural(spot.slips, 'move')} went wrong. That cost you about ${points(spot.cost)}.`
               : spot.analyzed > 0
-                ? 'None of your moves went wrong while they were on the board.'
+                ? `None of your moves went wrong while they were on the board${when}.`
                 : 'None of these games is analyzed yet.'}
           </p>
           {spot.worst.length > 0 && (
