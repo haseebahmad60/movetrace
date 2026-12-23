@@ -151,6 +151,7 @@ export function App() {
           key={query}
           filter={filter}
           session={session}
+          first={params.get('first')}
           onClearFilter={() => go('puzzles')}
         />
       );
@@ -256,7 +257,7 @@ export function App() {
           aria-controls="site-nav"
           onClick={() => setMenuOpen(!menuOpen)}
         >
-          {menuOpen ? 'Close menu' : 'Menu'}
+          {menuOpen ? 'Close' : 'Menu'}
         </button>
         <nav id="site-nav" className={menuOpen ? 'nav open' : 'nav'} aria-label="Pages">
           {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((id) => (
@@ -277,7 +278,11 @@ export function App() {
         </nav>
       </header>
 
-      <main id="main" className={wide ? 'main wide' : 'main'} tabIndex={-1}>
+      <main
+        id="main"
+        className={wide ? 'main wide' : page === 'overview' ? 'main home' : 'main'}
+        tabIndex={-1}
+      >
         {dbProblem === 'blocked' && (
           <p className="notice" role="alert">
             Movetrace was updated. Close any other Movetrace tabs, then this one will load.

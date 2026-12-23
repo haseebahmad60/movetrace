@@ -358,6 +358,15 @@ Haseeb connected Sentry and Vercel and asked to improve the app with them. Branc
 - Privacy page updated. Learn note 52, glossary (+6), interview questions (+3). No database change.
 - Live since Dec 23 (PR 15). A test error from the live site arrived with the right file and line. It also had a city. PR 17 fixes that (D-200) and retries when the main file is missing during a deploy (D-202).
 
+## One look for every page (Dec 23)
+
+Haseeb installed the frontend-design plugin and asked to use it to improve the app. PR 16, branch `claude/project-thread-xz7ihm`. Haseeb said to put it live on Dec 23.
+
+- Built: one set of colors and one font for all pages (D-210), and a home page that shows the first puzzle (D-211). Learn note 53.
+- Same features as before. No database or API change.
+- Checked on every page: laptop and phone width, and text contrast in both themes.
+- Not done: `docs/demo.gif` in the README still shows the old look.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

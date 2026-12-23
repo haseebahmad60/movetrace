@@ -443,3 +443,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Race condition**: A bug that depends on which of two things happens first. Our two copies running one migration was one (D-201).
 
 **Advisory lock**: A lock in Postgres that protects whatever we say it does, not a table. Only one holder at a time (D-201).
+
+**Design token**: A named design value, like `--accent` for the green. Pages use the name, so one change updates all of them.
+
+**Variable font**: One font file that holds many weights and widths. We use Archivo's wide, normal and narrow forms from a single file.
+
+**Preload**: A line in the HTML that tells the browser to fetch a file early, before it finds out by itself that it needs it.
+
+**Contrast ratio**: How much text stands out from its background, from 1 to 21. Normal text should have at least 4.5.

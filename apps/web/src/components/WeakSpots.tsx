@@ -47,8 +47,8 @@ export function WeakSpots({
             <p>
               {i.text}{' '}
               <span className={`muted small reliability-${i.reliability}`}>
-                ({RELIABILITY[i.reliability]}; average cost {Math.round(i.avgDrop)} points of win
-                chance)
+                Costs {Math.round(i.avgDrop)} points of win chance on average,{' '}
+                {RELIABILITY[i.reliability]}.
               </span>
             </p>
             <button

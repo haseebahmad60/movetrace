@@ -247,7 +247,7 @@ export function InsightExplorer({
 
   return (
     <div className="insights" data-testid="explorer-insights">
-      <aside className="card insight-side">
+      <aside className="insight-side">
         <div className="segmented" role="group" aria-label="Side panel">
           <button
             type="button"
@@ -313,7 +313,7 @@ export function InsightExplorer({
         )}
       </aside>
 
-      <div className="card">
+      <div className="insight-answer">
         <div className="row">
           <label>
             Show

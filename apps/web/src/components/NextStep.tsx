@@ -1,10 +1,16 @@
 import { describeWaiting } from '@movetrace/core';
 import { defaultPoolSize } from '../engine/analyze';
 import { measuredSecondsPerGame, minutesLeft, startAnalysis, useAnalysisRun } from '../engine/run';
-import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { importSample } from '../importer';
-import { go } from '../nav';
+import { go, hrefFor } from '../nav';
+import { loadProgress } from '../progress';
 import type { Overview } from '../stats';
+import { Trace } from './Trace';
+
+/** The board is a big part of the code, so the text and the button don't wait for it (D-068). */
+const HomeBoard = lazy(() => import('./HomeBoard'));
 
 /** About how long one game takes on one engine worker, from the Phase B benchmark. */
 const SECONDS_PER_GAME = 23;
@@ -30,6 +36,51 @@ export function estimateMinutes(games: number): number {
   return Math.max(1, Math.round((games * perGame) / 60));
 }
 
+/** What the board shows before there are games: the start of the Fried Liver Attack. */
+const SAMPLE_FEN = 'r1bqkb1r/ppp2ppp/2n2n2/3pp1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 5';
+
+/** The green top of the home page: one position, and beside it the one thing to do. */
+function Felt({
+  position,
+  children,
+}: {
+  position?: { fen: string; color: 'white' | 'black'; label: string; href?: string };
+  children: ReactNode;
+}) {
+  const board = position && (
+    <Suspense fallback={<div className="board-wrap" />}>
+      <HomeBoard fen={position.fen} color={position.color} label={position.label} />
+    </Suspense>
+  );
+  return (
+    <div className="felt">
+      <div className={position ? 'felt-inner' : 'felt-inner no-board'} data-testid="next-step">
+        <div className="felt-text">{children}</div>
+        {position && (
+          <div className="felt-board">
+            {position.href ? <a href={position.href}>{board}</a> : board}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Today's goal as a trace of dots. */
+function Today() {
+  const progress = useLiveQuery(() => loadProgress(), []);
+  if (!progress) return <p className="felt-today" />;
+  const { solved, goal } = progress.today;
+  return (
+    <p className="felt-today">
+      <Trace done={solved} total={goal} />
+      {solved >= goal
+        ? `${solved} solved today, goal met`
+        : `${solved} of ${goal} puzzles solved today`}
+    </p>
+  );
+}
+
 /**
  * Tells the player the one thing to do next, with a button that does it.
  * This is the answer to "I imported my games and nothing happened": the app always
@@ -41,28 +92,34 @@ export function NextStep({ o }: { o: Overview }) {
   if (run.running && run.progress) {
     const left = minutesLeft(run.progress);
     return (
-      <div className="card next-step" data-testid="next-step">
-        <strong>
-          Analyzing your games: {run.progress.done} of {run.progress.total} done
-          {left !== null && `, about ${left} min left`}.
-        </strong>
-        <p className="muted">
-          Stockfish runs on your computer, so keep this tab open. You can look around meanwhile.
+      <Felt>
+        <h1>Analyzing your games</h1>
+        <progress value={run.progress.done} max={run.progress.total} aria-label="Games analyzed" />
+        <p>
+          {run.progress.done} of {run.progress.total} done
+          {left !== null && `, about ${left} min left`}. Stockfish runs on your computer, so keep
+          this tab open. You can look around meanwhile.
         </p>
         <button type="button" onClick={() => go('games')}>
           See progress
         </button>
-      </div>
+      </Felt>
     );
   }
 
   if (!o.games)
     return (
-      <div className="card next-step" data-testid="next-step">
-        <strong>Step 1 of 3: import your games from Chess.com.</strong>
-        <p className="muted">
-          Then Movetrace analyzes them and turns your mistakes into puzzles. Nothing to install, no
-          account needed.
+      <Felt
+        position={{
+          fen: SAMPLE_FEN,
+          color: 'white',
+          label: 'An example position. Your own mistakes will show up here.',
+        }}
+      >
+        <h1>Train on the mistakes you keep making</h1>
+        <p>
+          Step 1 of 3: import your games from Chess.com. Then Movetrace analyzes them and turns your
+          mistakes into puzzles. Nothing to install, no account needed.
         </p>
         <div className="row">
           <button type="button" onClick={() => go('import')}>
@@ -70,24 +127,21 @@ export function NextStep({ o }: { o: Overview }) {
           </button>
           <SampleButton />
         </div>
-      </div>
+      </Felt>
     );
-
-  const waiting = o.waiting.due + o.waiting.fresh > 0;
 
   // Puzzles first: a player with years of games would otherwise be told to analyze for
   // weeks and never to train (D-192).
-  if (o.pending.length && !waiting) {
+  if (o.pending.length && !o.next) {
     const batch = o.pending.slice(0, nextBatch(o.games - o.pending.length));
     return (
-      <div className="card next-step" data-testid="next-step">
-        <strong>
-          Step 2 of 3: analyze your games. {o.pending.length}{' '}
-          {o.pending.length === 1 ? 'game is' : 'games are'} waiting.
-        </strong>
-        <p className="muted">
-          Stockfish checks every move to find your blunders, mistakes and missed wins. About{' '}
-          {estimateMinutes(batch.length)} min for {batch.length} games on this computer.
+      <Felt>
+        <h1>Analyze your games</h1>
+        <p>
+          Step 2 of 3. {o.pending.length} {o.pending.length === 1 ? 'game is' : 'games are'}{' '}
+          waiting. Stockfish checks every move to find your blunders, mistakes and missed wins.
+          About {estimateMinutes(batch.length)} min for {batch.length}{' '}
+          {batch.length === 1 ? 'game' : 'games'} on this computer.
         </p>
         <button
           type="button"
@@ -98,23 +152,34 @@ export function NextStep({ o }: { o: Overview }) {
         >
           Analyze {batch.length === o.pending.length ? 'them' : `the newest ${batch.length}`}
         </button>
-      </div>
+      </Felt>
     );
   }
 
-  if (waiting) {
+  if (o.next) {
     const batch = o.pending.slice(0, BATCH);
+    const m = o.next;
+    const game = o.rows.find((r) => r.game.id === m.gameId)?.game;
+    const color = m.fenBefore.split(' ')[1] === 'b' ? 'black' : 'white';
+    const side = color === 'black' ? 'Black' : 'White';
+    const first = { first: m.id };
     return (
-      <div className="card next-step" data-testid="next-step">
-        <strong>
-          Step 3 of 3: train on your own mistakes. Waiting: {describeWaiting(o.waiting)}.
-        </strong>
-        <p className="muted">
-          Each one is a position where you went wrong. Find the better move.
-          {o.waiting.due > 0 && ' Reviews come first, so you see the ones you missed again.'}
+      <Felt
+        position={{
+          fen: m.fenBefore,
+          color,
+          label: `Start training with this position. ${side} to move.`,
+          href: hrefFor('puzzles', first),
+        }}
+      >
+        <h1>Find a better move for {side}</h1>
+        <p>
+          {game
+            ? `You went wrong here against ${game.opponent} on ${new Date(game.playedAt).toLocaleDateString()}, on move ${Math.floor(m.ply / 2) + 1}.`
+            : `You went wrong here on move ${Math.floor(m.ply / 2) + 1}.`}
         </p>
         <div className="row">
-          <button type="button" onClick={() => go('puzzles')}>
+          <button type="button" className="big" onClick={() => go('puzzles', first)}>
             Start training
           </button>
           {batch.length > 0 && (
@@ -130,26 +195,32 @@ export function NextStep({ o }: { o: Overview }) {
             </button>
           )}
         </div>
-        {batch.length > 0 && (
-          <p className="muted small">
-            {o.pending.length} {o.pending.length === 1 ? 'game is' : 'games are'} not analyzed yet.
-            {batch.length > 1 && ` The newest ${batch.length} take`}
-            {batch.length === 1 && ' It takes'} about {estimateMinutes(batch.length)} min on this
-            computer.
-          </p>
-        )}
-      </div>
+        <Today />
+        <p className="small">
+          Waiting: {describeWaiting(o.waiting)}.
+          {batch.length > 0 && (
+            <>
+              {' '}
+              {o.pending.length} {o.pending.length === 1 ? 'game is' : 'games are'} not analyzed
+              yet.
+              {batch.length > 1 ? ` The newest ${batch.length} take` : ' It takes'} about{' '}
+              {estimateMinutes(batch.length)} min on this computer.
+            </>
+          )}
+        </p>
+      </Felt>
     );
   }
 
   return (
-    <div className="card next-step" data-testid="next-step">
-      <strong>All caught up.</strong>
-      <p className="muted">
-        Play some games, then add them with &quot;Import newest games&quot; above. Puzzles you
+    <Felt>
+      <h1>All caught up</h1>
+      <p>
+        Play some games, then add them with &quot;Import newest games&quot; below. Puzzles you
         solved come back on a schedule.
       </p>
-    </div>
+      <Today />
+    </Felt>
   );
 }
 

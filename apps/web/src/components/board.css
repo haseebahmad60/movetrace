@@ -170,7 +170,6 @@ cg-board square.current-premove {
 
 .engine-pv {
   margin: 0.25rem 0 0;
-  font-family: ui-monospace, Consolas, monospace;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }

@@ -8,7 +8,13 @@ export function ProgressChip({ onOpen }: { onOpen: () => void }) {
   const { level, streak, today } = progress;
   return (
     <button type="button" className="chip" onClick={onOpen} data-testid="progress-chip">
-      Level {level.level} · {streak.current}-day streak · {today.solved}/{today.goal} today
+      <span className="chip-facts">
+        <span>Level {level.level}</span>
+        <span>{streak.current}-day streak</span>
+        <span>
+          {today.solved}/{today.goal} today
+        </span>
+      </span>
     </button>
   );
 }

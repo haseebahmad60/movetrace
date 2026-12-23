@@ -130,7 +130,7 @@ export function ImportPage() {
       )}
 
       {added !== null && pending && (
-        <div className="card next-step" data-testid="import-next">
+        <div className="panel next-step" data-testid="import-next">
           {pending.length ? (
             <>
               <strong>

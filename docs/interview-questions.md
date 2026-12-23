@@ -452,3 +452,9 @@ With a list of allowed fields, not of forbidden ones: `cleanEvent` builds a new 
 
 **Q: Your API runs migrations when it starts. What if two copies start together?**
 That happened twice after deploys, and one user request got an error each time. Now they take turns with `pg_advisory_xact_lock` (`migrateAlone`, D-201). The lock belongs to a transaction, because Neon's connection pooler may change the connection between transactions.
+
+**Q: How do you keep the design the same on 12 pages without a component library?**
+With named values and shared classes. Colors, corners and the font are CSS variables at the top of `styles.css`, and the dark theme only changes the variables. Tabs, tables and panels each have one class that every page uses (D-210). A library would save time on complex widgets, but we have few of them, and it would add code and its own look.
+
+**Q: You host the font yourself. Why not Google Fonts?**
+Three reasons. The visitor's address doesn't go to another company. Our COEP header, which Stockfish's threads need, blocks files from other sites unless they allow it. And every computer gets the same font, so the layout is the same on my laptop and on the test machine.
