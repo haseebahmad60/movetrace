@@ -14,11 +14,18 @@ import {
   repeatedPositions,
   SPOT_DEFAULTS,
   spotNews,
+  spotPhase,
+  gamePhase,
+  structureKey,
   winChanceAt,
   repeatedStructures,
   type DejaVuGame,
+  type Line,
+  type Phase,
   type RepeatedPattern,
+  type Spot,
   type SpotNews,
+  type StructureSpot,
 } from '@movetrace/core';
 import { useSyncExternalStore } from 'react';
 import Dexie, { type ObservabilitySet } from 'dexie';
@@ -290,6 +297,10 @@ async function compute(
     opening: openingFamily(g.pgn),
     sans: pgnSans(g.pgn),
   }));
+  for (const g of list) {
+    g.structures = g.fens.map(structureKey);
+    g.phases = g.fens.map(gamePhase);
+  }
   await addEngineFacts(list);
   const colorOf = new Map(list.map((g) => [g.id, g.color]));
   const mistakeKeys = mistakes.map((m) => ({
@@ -304,16 +315,30 @@ async function compute(
 
 /**
  * The Deja vu page's lists for its filters: one entry per line, costliest first (D-130,
- * D-131). A few passes over the positions, so it is quick even for 2,000 games.
+ * D-131), for the whole game and for each phase (D-160). A few passes over the positions, so
+ * it is quick even for 2,000 games.
  */
 export function dejaVuLines(data: Pick<DejaVuData, 'games'>, filter: DejaVuFilter, minGames = 3) {
   const games = filterGames(data.games, filter);
+  const opts = { ...SPOT_DEFAULTS, minGames };
+  const spots = findSpots(games, opts);
+  const byPhase = (phase?: Phase): PhaseLines => ({
+    positions: mergeLines(phase ? spots.filter((s) => spotPhase(s) === phase) : spots),
+    structures: mergeLines(findStructures(games, opts, phase)),
+  });
   return {
     games: games.length,
     analyzed: games.filter((g) => g.win).length,
-    positions: mergeLines(findSpots(games, { ...SPOT_DEFAULTS, minGames })),
-    structures: mergeLines(findStructures(games, { ...STRUCTURE_DEFAULTS, minGames })),
+    all: byPhase(),
+    opening: byPhase('opening'),
+    middlegame: byPhase('middlegame'),
+    endgame: byPhase('endgame'),
   };
+}
+
+export interface PhaseLines {
+  positions: Line<Spot>[];
+  structures: Line<StructureSpot>[];
 }
 
 export interface ImportNews {

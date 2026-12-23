@@ -24,6 +24,19 @@
   width: 2.25rem;
 }
 
+/* The main filter: always in sight, one button per phase. Two by two in the narrow column. */
+.phase-filter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.phase-filter .tab {
+  padding: 0.35rem 0.5rem;
+  white-space: nowrap;
+}
+
 /* One dot per game: filled green when it went right, red when it went wrong. */
 .visits {
   display: flex;
