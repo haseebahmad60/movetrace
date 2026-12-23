@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
 import {
+  goodAnswer,
   groupedByGame,
   isEmptyFilter,
   keepsResult,
@@ -210,6 +211,11 @@ export async function sessionChoices(now = Date.now()) {
   return { counts, topMotif: top, daily };
 }
 
+/** Themes already worked out, by everything they depend on that can change. */
+const themesOf = new Map<string, PuzzleTheme[]>();
+/** The page gets a turn after this long, so counting never freezes it (D-193). */
+const COUNT_SLICE_MS = 30;
+
 /** How many open (not retired) puzzles each theme has, for the theme picker (D-055). */
 export async function themeCounts(): Promise<Map<PuzzleTheme, number>> {
   const [mistakes, retired] = await Promise.all([
@@ -218,9 +224,20 @@ export async function themeCounts(): Promise<Map<PuzzleTheme, number>> {
   ]);
   const skip = new Set(retired);
   const counts = new Map<PuzzleTheme, number>();
+  let sliceStart = performance.now();
   for (const m of mistakes) {
     if (skip.has(m.id)) continue;
-    for (const t of puzzleThemes(m)) counts.set(t, (counts.get(t) ?? 0) + 1);
+    const key = [m.fenBefore, m.bestUci, m.winBefore, m.motifs, m.bestLine].join('|');
+    let themes = themesOf.get(key);
+    if (!themes) {
+      themes = puzzleThemes(m);
+      themesOf.set(key, themes);
+      if (performance.now() - sliceStart > COUNT_SLICE_MS) {
+        await wait(0);
+        sliceStart = performance.now();
+      }
+    }
+    for (const t of themes) counts.set(t, (counts.get(t) ?? 0) + 1);
   }
   return counts;
 }
@@ -232,7 +249,12 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** One engine kept for checking answers and playing replies. Created on first use. */
 let engine: Engine | null = null;
-export const CHECK_DEPTH = 12;
+/**
+ * Deeper than the analysis (D-190). In a test with 437 moves, 41 of the 244 accepted at depth
+ * 12 were weak according to a stronger engine, and 26 of 241 at depth 16. A check takes
+ * about a quarter of a second instead of a twentieth.
+ */
+export const CHECK_DEPTH = 16;
 
 /** For tests: check moves with a given engine (a fake worker) instead of Stockfish. */
 export function setPuzzleEngine(e: Engine | null) {
@@ -296,30 +318,28 @@ export function firstStep(p: Puzzle): LineStep {
   };
 }
 
-/** The verdict on one move: correct, or wrong with the reasons in plain sentences. */
-export type Verdict = { correct: true } | { correct: false; inGame: boolean; why: string[] };
+/**
+ * The verdict on one move: correct, or not, with the reasons in plain sentences. `close`
+ * means it keeps the result but a clearly better move exists (D-190).
+ */
+export type Verdict =
+  { correct: true } | { correct: false; close: boolean; inGame: boolean; why: string[] };
 
 /**
  * Is this move a correct answer at this step? The engine's best move always is, and so is
- * any checkmate. Any other move is checked with the engine: correct if it keeps the result
- * (see keepsResult in core), measured against this step's own baseline, not the first
- * position's (D-057).
- * The move played in the game is never correct (D-083). This check runs at a lower depth
- * than the analysis, and at that depth some real mistakes look just good enough to pass.
- * `accept` is the rule for other moves: keepsResult for puzzles, the stricter goodAnswer
- * for the mistakes in a game review (D-094).
+ * any checkmate. Any other move is checked with the engine: correct if it is nearly as good
+ * (goodAnswer in core), measured against this step's own baseline, not the first
+ * position's (D-057). A weaker move that still keeps the result is "close" (D-190).
+ * The move played in the game is never correct and never close (D-083): two searches of the
+ * same position can disagree, and a real mistake must not pass because of that.
  */
-export async function judgeMove(
-  step: LineStep,
-  uci: string,
-  accept: typeof keepsResult = keepsResult,
-): Promise<Verdict> {
+export async function judgeMove(step: LineStep, uci: string): Promise<Verdict> {
   if (uci === step.bestUci) return { correct: true };
   const chess = play(step.fen, uci);
   if (chess.isCheckmate()) return { correct: true };
   const inGame = uci === step.mistakeUci;
   const { eval: moveEval, pv } = await puzzleEngine().analyze(chess.fen(), CHECK_DEPTH);
-  if (!inGame && accept(step.ply, step.expectedWin, moveEval)) return { correct: true };
+  if (!inGame && goodAnswer(step.ply, step.expectedWin, moveEval)) return { correct: true };
   const why = explainWrongMove({
     fen: step.fen,
     uci,
@@ -328,7 +348,8 @@ export async function judgeMove(
     winAfter: winFor(moveEval, moverOf(step.ply)),
     inGame,
   });
-  return { correct: false, inGame, why };
+  const close = !inGame && keepsResult(step.ply, step.expectedWin, moveEval);
+  return { correct: false, close, inGame, why };
 }
 
 /**
@@ -371,7 +392,8 @@ export async function nextStep(
   const ply = step.ply + 2;
   if (line) {
     const next = { fen, ply, expectedWin: stepBaseline(ev, mover) };
-    const holds = line[0] === bestUci || (await judgeMove({ ...next, bestUci }, line[0]!)).correct;
+    const stored = line[0] === bestUci ? null : await judgeMove({ ...next, bestUci }, line[0]!);
+    const holds = !stored || stored.correct || stored.close;
     if (holds) return { reply, next: { ...next, bestUci: line[0]!, line } };
     return { reply, next: { ...next, bestUci } };
   }

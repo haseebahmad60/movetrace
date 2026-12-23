@@ -32,14 +32,18 @@ export function infoOf(m: StoredMistake): PuzzleInfo {
  * by themselves whenever an attempt is saved.
  */
 export async function loadProgress(now = Date.now()): Promise<Progress> {
-  const [attempts, mistakes, retired, gamesAnalyzed, goal] = await Promise.all([
+  const [attempts, retired, gamesAnalyzed, goal] = await Promise.all([
     db.attempts.toArray(),
-    db.mistakes.toArray(),
     db.reviews.filter((r) => r.retired).count(),
     db.analyses.count(),
     dailyGoal(),
   ]);
-  const info = new Map(mistakes.map((m) => [m.id, infoOf(m)]));
+  // Only old attempts that didn't record their puzzle need it looked up (D-074). Reading a
+  // puzzle's length replays its line, so doing that for every mistake froze each page for
+  // three seconds with 2,600 mistakes (D-193).
+  const bare = attempts.filter((a) => a.kind === undefined || a.length === undefined);
+  const mistakes = await db.mistakes.bulkGet([...new Set(bare.map((a) => a.puzzleId))]);
+  const info = new Map(mistakes.flatMap((m) => (m ? [[m.id, infoOf(m)] as const] : [])));
   return progressOf({
     attempts,
     puzzleInfo: (id) => info.get(id),

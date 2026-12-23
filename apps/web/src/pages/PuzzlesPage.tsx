@@ -46,6 +46,7 @@ import { flushSync } from '../sync';
  * solving: waiting for the player's move. checking: the engine is judging it.
  * replying: the move was right and the engine is playing the opponent's answer.
  * A first wrong move goes back to solving with a "try again" note; the second fails (D-055).
+ * A move that keeps the result, when a clearly better one exists, is not counted (D-190).
  */
 type Status = 'solving' | 'checking' | 'replying' | 'solved' | 'failed';
 
@@ -115,6 +116,7 @@ export function PuzzlesPage({
   /** The last wrong move and what the engine found against it (D-084). */
   const [refused, setRefused] = useState<{
     san: string;
+    close: boolean;
     inGame: boolean;
     why: string[];
   } | null>(null);
@@ -258,10 +260,10 @@ export function PuzzlesPage({
       try {
         const verdict = await judgeMove(step, uci);
         if (!verdict.correct) {
-          setRefused({ san: sanOf(step.fen, uci), inGame: verdict.inGame, why: verdict.why });
-          if (wrong === 0) {
-            // One more chance: put the piece back and say so.
-            setWrong(1);
+          setRefused({ san: sanOf(step.fen, uci), ...verdict });
+          if (verdict.close || wrong === 0) {
+            // Put the piece back and say so. Only a wrong move uses up the one more chance.
+            if (!verdict.close) setWrong(1);
             setPlayed(null);
             setLastMove(null);
             setStatus('solving');
@@ -538,8 +540,17 @@ export function PuzzlesPage({
             {engineError && <p className="error">{engineError}</p>}
             {status === 'solving' && refused && (
               <div data-testid="try-again" role="status">
-                <p className="result-draw">Not {refused.san}. Try again: one more chance.</p>
-                <Reasons why={refused.why} />
+                {refused.close ? (
+                  <p className="result-draw">
+                    {refused.san} is playable, but there is a better move. It doesn&apos;t count as
+                    a miss, so keep looking.
+                  </p>
+                ) : (
+                  <>
+                    <p className="result-draw">Not {refused.san}. Try again: one more chance.</p>
+                    <Reasons why={refused.why} />
+                  </>
+                )}
               </div>
             )}
             {status === 'checking' && <p className="muted">Checking your move...</p>}
@@ -558,7 +569,7 @@ export function PuzzlesPage({
                 xp={xp}
                 note={
                   played && played !== step.bestUci
-                    ? `${sanOf(step.fen, played)} keeps the result. Stockfish's first choice was ${sanOf(step.fen, step.bestUci)}.`
+                    ? `${sanOf(step.fen, played)} is just about as good. Stockfish's first choice was ${sanOf(step.fen, step.bestUci)}.`
                     : null
                 }
               />
