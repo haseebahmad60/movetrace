@@ -35,6 +35,8 @@ chessground draws squares of whole pixels. A board of 455 px gets squares of 56 
 - Calling `useLiveEngine` twice on one page. That starts two searches.
 - Centering the board together with its eval bar. It looks centered, but it isn't.
 
+- Letting the menu wrap to two rows. The site uses each computer's own font, and a wider font did that on GitHub's test machine: the board lost 48 px. The menu is tighter on laptop widths for this reason.
+
 ## Try changing
 
 - Remove `contain: size` from `.stage-panel` and open a long game. What happens to the page's height?

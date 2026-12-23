@@ -639,6 +639,26 @@ button.secondary:hover:not(:disabled) {
   flex-wrap: wrap;
 }
 
+/* On a laptop the menu must stay on one row, also with a wide system font: a second row
+   takes 45 px from the board (D-140). */
+@media (min-width: 76.01rem) and (max-width: 96rem) {
+  .header {
+    padding-inline: 1rem;
+  }
+
+  .nav {
+    gap: 0;
+  }
+
+  .nav .nav-link {
+    padding-inline: 0.5rem;
+  }
+
+  .chip {
+    margin-left: 0.5rem;
+  }
+}
+
 /* A link that looks like a button (Continue with Google goes to another page). */
 a.button {
   display: inline-block;
