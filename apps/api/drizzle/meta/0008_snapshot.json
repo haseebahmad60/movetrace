@@ -74,12 +74,8 @@
           "name": "chess_accounts_user_id_users_id_fk",
           "tableFrom": "chess_accounts",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -196,12 +192,8 @@
           "name": "games_account_id_chess_accounts_id_fk",
           "tableFrom": "games",
           "tableTo": "chess_accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -235,12 +227,8 @@
           "name": "mistake_tags_mistake_id_mistakes_id_fk",
           "tableFrom": "mistake_tags",
           "tableTo": "mistakes",
-          "columnsFrom": [
-            "mistake_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["mistake_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -248,12 +236,8 @@
           "name": "mistake_tags_tag_id_tags_id_fk",
           "tableFrom": "mistake_tags",
           "tableTo": "tags",
-          "columnsFrom": [
-            "tag_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["tag_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -261,10 +245,7 @@
       "compositePrimaryKeys": {
         "mistake_tags_mistake_id_tag_id_pk": {
           "name": "mistake_tags_mistake_id_tag_id_pk",
-          "columns": [
-            "mistake_id",
-            "tag_id"
-          ]
+          "columns": ["mistake_id", "tag_id"]
         }
       },
       "uniqueConstraints": {},
@@ -439,12 +420,8 @@
           "name": "mistakes_game_id_games_id_fk",
           "tableFrom": "mistakes",
           "tableTo": "games",
-          "columnsFrom": [
-            "game_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["game_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -616,12 +593,8 @@
           "name": "puzzle_attempts_user_id_users_id_fk",
           "tableFrom": "puzzle_attempts",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -629,12 +602,8 @@
           "name": "puzzle_attempts_mistake_id_mistakes_id_fk",
           "tableFrom": "puzzle_attempts",
           "tableTo": "mistakes",
-          "columnsFrom": [
-            "mistake_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["mistake_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -796,12 +765,8 @@
           "name": "puzzle_reviews_user_id_users_id_fk",
           "tableFrom": "puzzle_reviews",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -809,12 +774,8 @@
           "name": "puzzle_reviews_mistake_id_mistakes_id_fk",
           "tableFrom": "puzzle_reviews",
           "tableTo": "mistakes",
-          "columnsFrom": [
-            "mistake_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["mistake_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -939,12 +900,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -985,9 +942,7 @@
         "tags_name_unique": {
           "name": "tags_name_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "name"
-          ]
+          "columns": ["name"]
         }
       },
       "policies": {},
@@ -1045,16 +1000,12 @@
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         },
         "users_google_sub_unique": {
           "name": "users_google_sub_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "google_sub"
-          ]
+          "columns": ["google_sub"]
         }
       },
       "policies": {},
