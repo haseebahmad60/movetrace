@@ -8,7 +8,7 @@ describe('moveFacts', () => {
     expect(moveFacts(START, 'e2e4')).toEqual(['takes space in the center']);
     expect(moveFacts(START, 'g1f3')).toEqual(['develops the knight']);
     const castle = 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4';
-    expect(moveFacts(castle, 'e1g1')).toContain('gets the king to safety by castling');
+    expect(moveFacts(castle, 'e1g1')).toContain('moves the king away from the center');
   });
 
   it('tells taking back from taking a free or a bigger piece', () => {
@@ -44,6 +44,17 @@ describe('moveFacts', () => {
     expect(moveFacts('4r1k1/5ppp/8/8/3R4/8/5PPP/6K1 b - - 0 1', 'e8e1')).toEqual(['is checkmate']);
     expect(moveFacts('7k/8/5K2/6Q1/8/8/8/8 w - - 0 1', 'g5g6')).toEqual(['is stalemate']);
     expect(moveFacts(START, 'e2e5')).toEqual([]);
+  });
+
+  it('names no attack by a pinned piece, or in the middle of a trade (D-180)', () => {
+    // On e4 the knight is pinned to its king by the rook, so it can't take the queen.
+    expect(moveFacts('4r2k/8/3q4/8/8/3P4/5N2/4K3 w - - 0 1', 'f2e4').join()).not.toMatch(/attacks/);
+    expect(moveFacts('7k/8/3q4/8/8/3P4/5N2/4K3 w - - 0 1', 'f2e4')).toContain(
+      'attacks the queen on d6',
+    );
+    // Bxf6 looks at the rook on h8, but the queen takes the bishop back.
+    const trade = '3qk2r/8/5n2/6B1/8/8/5R2/4K3 w - - 0 1';
+    expect(moveFacts(trade, 'g5f6')).toEqual(['takes the knight on f6']);
   });
 
   it('joins facts into one phrase', () => {

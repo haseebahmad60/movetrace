@@ -1,4 +1,5 @@
 import type { Color } from './eval';
+import type { Exchange } from './balance';
 import { explainMistake, lineSteps, type PreviousMove } from './explain';
 import { factsText, moveFacts } from './move-facts';
 import { clockText, type MoveTime } from './move-times';
@@ -29,6 +30,21 @@ export interface MoveComment {
 
 function previousOf(review: GameReview, ply: number): (PreviousMove & ReviewedMove) | null {
   return review.moves[ply - 1] ?? null;
+}
+
+/**
+ * The exchange still going on before a move: the captures right before it, all on one
+ * square. Without it, the rook that ends a rook trade would count as a lost rook (D-180).
+ */
+function exchangeBefore(review: GameReview, ply: number): Exchange | null {
+  const out: Exchange = { lost: [], won: [] };
+  const square = review.moves[ply - 1]?.uci.slice(2, 4);
+  for (let i = ply - 1; i >= 0; i--) {
+    const m = review.moves[i]!;
+    if (!m.captured || m.uci.slice(2, 4) !== square) break;
+    ((ply - i) % 2 ? out.lost : out.won).push(m.captured);
+  }
+  return out.lost.length ? out : null;
 }
 
 function sanOf(fen: string, uci: string): string {
@@ -70,6 +86,11 @@ function onError(
       refutationLine: move.replyLine,
     },
     previousOf(review, move.ply),
+    {
+      before: exchangeBefore(review, move.ply),
+      evalBefore: move.evalBefore,
+      evalAfter: move.evalAfter,
+    },
   );
   const sentences = [...e.sentences];
   const spent = time?.spent ?? null;
@@ -123,7 +144,7 @@ function onGoodMove(review: GameReview, move: ReviewedMove, mine: boolean, name:
       previousCaptured: previous?.captured,
     }).filter((f) => !facts.includes(f));
     out.push(
-      `${sanOf(move.fenBefore, move.bestUci)} was ${Math.round(move.drop)} points better${better.length ? `: it ${factsText(better)}` : ''}.`,
+      `${sanOf(move.fenBefore, move.bestUci)} was ${Math.round(move.drop)} points better.${better.length ? ` It ${factsText(better)}.` : ''}`,
     );
   }
   if (!out.length) {

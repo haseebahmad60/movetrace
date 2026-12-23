@@ -11,6 +11,7 @@ import {
   type ReviewedMove,
 } from '@movetrace/core';
 import { LabelIcon } from './labels';
+import '../play-panel.css';
 
 /** A move of one of the two lines, shown on the review's board. */
 export interface ShownLine {
@@ -35,6 +36,7 @@ export function MoveNote({
   motifs,
   shown,
   onShow,
+  onTry,
 }: {
   move: ReviewedMove;
   comment: MoveComment;
@@ -44,6 +46,8 @@ export function MoveNote({
   motifs: Motif[] | undefined;
   shown: ShownLine | null;
   onShow: (line: ShownLine | null) => void;
+  /** Puts the position before this error on the board, to play it yourself (D-181). */
+  onTry: () => void;
 }) {
   const error = ERROR_LABELS.includes(move.label);
   return (
@@ -66,6 +70,11 @@ export function MoveNote({
           </span>
         ))}
       </p>
+      {error && move.bestUci && (
+        <button type="button" className="try-button" onClick={onTry} data-testid="try-move">
+          Try a better move
+        </button>
+      )}
       <Sentences comment={comment} list={error} />
       {error && <ErrorLines move={move} shown={shown} onShow={onShow} />}
       {error && !shown && <ArrowKey move={move} />}

@@ -1,4 +1,24 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+
+/** Drags a piece on the board with the mouse, like a player. */
+async function drag(board: Locator, uci: string, orientation: 'white' | 'black') {
+  const box = (await board.locator('cg-board').boundingBox())!;
+  const at = (square: string) => {
+    const file = square.charCodeAt(0) - 97;
+    const rank = Number(square[1]) - 1;
+    const size = box.width / 8;
+    const col = orientation === 'white' ? file : 7 - file;
+    const row = orientation === 'white' ? 7 - rank : rank;
+    return { x: box.x + (col + 0.5) * size, y: box.y + (row + 0.5) * size };
+  };
+  const mouse = board.page().mouse;
+  const [from, to] = [at(uci.slice(0, 2)), at(uci.slice(2, 4))];
+  await mouse.move(from.x, from.y);
+  await mouse.down();
+  await mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+  await mouse.move(to.x, to.y, { steps: 4 });
+  await mouse.up();
+}
 
 // Game review (D-090 to D-095): the story, key moves, lines on the board, and finding a
 // better move for each of your own errors.
@@ -49,6 +69,25 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await expect(better.nth(2)).not.toHaveAttribute('aria-current', 'step');
   await expect(note.locator('.move-note-title')).toHaveText(title!);
 
+  // The mistake is playable (D-181): the game's move is refused and punished on the board,
+  // it can be taken back, and the better move gets an answer and another turn.
+  const board = review.locator('.board-wrap');
+  await review.getByTestId('try-move').click();
+  const panel = review.getByTestId('play-panel');
+  await expect(panel).toHaveAttribute('data-status', 'find');
+  await expect(lines).toHaveCount(0);
+  await drag(board, (await panel.getAttribute('data-played'))!, 'black');
+  await expect(panel).toHaveAttribute('data-status', 'wrong', { timeout: 30_000 });
+  await expect(panel.getByTestId('play-why')).toContainText(/the move (you )?played in the game/);
+  await expect(panel.getByTestId('play-reply')).toContainText('The engine played');
+  await panel.getByTestId('play-back').click();
+  await expect(panel).toHaveAttribute('data-status', 'find');
+  await drag(board, (await panel.getAttribute('data-best'))!, 'black');
+  await expect(panel).toHaveAttribute('data-status', 'good', { timeout: 30_000 });
+  await expect(panel.getByTestId('play-reply')).toContainText('Your turn again');
+  await panel.getByTestId('play-stop').click();
+  await expect(note.locator('.move-note-title')).toHaveText(title!);
+
   // Learn: the game's own move is refused with a reason, the best move is accepted.
   await review.getByRole('button', { name: '← Summary' }).click();
   await review.getByTestId('start-learn').click();
@@ -83,4 +122,19 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
     const box = (await review.locator(part).first().boundingBox())!;
     expect(box.x + box.width, part).toBeLessThanOrEqual(390);
   }
+
+  // On the Mistakes page, moving a piece on the first position starts it too.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/#/mistakes');
+  await main.locator('tbody tr').first().getByRole('button').first().click();
+  const detail = main.getByTestId('mistake-detail');
+  await expect(detail.getByTestId('try-move')).toBeVisible();
+  const side = (await detail.getAttribute('data-side')) as 'white' | 'black';
+  await drag(detail.locator('.board-wrap'), (await detail.getAttribute('data-best'))!, side);
+  await expect(detail.getByTestId('play-panel')).toHaveAttribute('data-status', 'good', {
+    timeout: 30_000,
+  });
+  await expect(detail.getByTestId('play-reply')).toBeVisible();
+  await detail.getByTestId('play-stop').click();
+  await expect(detail.getByTestId('explanation-facts')).toBeVisible();
 });

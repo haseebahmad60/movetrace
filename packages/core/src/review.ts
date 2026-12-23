@@ -84,6 +84,7 @@ export interface ReviewedMove {
   bestLine: string[];
   /** The engine's line after the move that was played: how it can be punished. */
   replyLine: string[];
+  evalBefore: Eval;
   evalAfter: Eval;
   phase: Phase;
   /** The piece this move captured ("n"), or null. */
@@ -292,6 +293,7 @@ export function reviewGame(
       bestUci: before.bestUci,
       bestLine: before.pv ?? (before.bestUci ? [before.bestUci] : []),
       replyLine: after.pv ?? (after.bestUci ? [after.bestUci] : []),
+      evalBefore: before.eval,
       evalAfter: after.eval,
       phase: phaseOf(p.ply),
       captured: p.san.includes('x') ? capturedBy(p.fenBefore, p.uci) : null,

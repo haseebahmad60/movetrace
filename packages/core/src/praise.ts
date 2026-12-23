@@ -65,7 +65,8 @@ export function praiseFor(p: SolvedPuzzle): Praise {
   // piece that is won back a move later (heldGains) is not called won.
   const counted = onLine ? p.line.slice(0, p.moves.length + 1) : [];
   const held = onLine ? (heldGains(p.fen, p.line)[own - 1] ?? 0) : 0;
-  const balance = lineBalance(p.fen, counted, mover, p.previous?.captured);
+  const lost = p.previous?.captured;
+  const balance = lineBalance(p.fen, counted, mover, lost ? { lost: [lost], won: [] } : null);
   const gain =
     held >= 1 && balance.net >= 1 && balance.net <= held + 1 && balance.won.length
       ? exchangeText(balance.won, balance.lost)

@@ -330,6 +330,15 @@ Haseeb said solving a puzzle gives no real reaction, and long puzzles stop after
 - No database version, API or backup change.
 - Not done: sound. Another good move that lets a won piece go is still accepted when the position stays winning.
 
+## True reasons and playable mistakes (Dec 23)
+
+Haseeb's report: some moves in the review get a wrong explanation, and mistakes aren't playable.
+
+- Explanations compare your line with the better one, and say when there is no clear reason (D-180). The same text is on the Mistakes page and in puzzles.
+- "Try a better move" on every error in the review and on an opened mistake: you move, the engine judges and replies (D-181).
+- Learn note 49, glossary (+2), interview questions (+2). No database version and no API change.
+- Not done: tactic labels already saved on old mistakes are not recalculated, so an old "deflection" badge can stay.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

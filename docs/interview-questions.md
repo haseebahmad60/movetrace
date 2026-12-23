@@ -425,3 +425,9 @@ The heavy part already scales, since each user brings their own CPU. The API mos
 
 **Q: How do you keep the board centered and as big as possible on every screen?**
 One component, `BoardStage`, places the parts in a CSS grid with two equal outer columns. `Board.tsx` measures the height left in the window, and the CSS takes the smaller of that and the free width. The panels use `contain: size`, so their content can't push the row taller. An end-to-end test measures the board's center and size (`e2e/layout.spec.ts`).
+
+**Q: How do you know an automatic explanation is right?**
+We compare the line after the played move with the better line and name a loss only when the better move avoids it (`explainMistake` in `packages/core/src/explain.ts`). We read the output for 243 errors in real games and compared the material claims with a deeper engine search: 35 of 36 agreed. When the lines show no reason, the text says so.
+
+**Q: How do you handle an engine answer that arrives too late?**
+`usePlayOut` keeps a counter in a ref. Every move, take back or stop raises it. When an answer arrives, it is used only if the counter still has the value it had when the question was sent.

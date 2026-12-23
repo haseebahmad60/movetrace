@@ -1,7 +1,8 @@
-import { Chess } from 'chess.js';
-import { capturedBy, exchangeText, lineBalance, type Balance } from './balance';
-import type { Color } from './eval';
-import { factsText, moveFacts } from './move-facts';
+import { Chess, type Square } from 'chess.js';
+import { capturedBy, exchangeText, lineBalance, type Balance, type Exchange } from './balance';
+import { forColor, type Color, type Eval } from './eval';
+import { canTakeBack, couldTake, factsText, moveFacts } from './move-facts';
+import { positionKey } from './position-key';
 import type { Mistake } from './mistakes';
 import { MOTIF_LABEL, type Motif } from './motifs';
 import { lineMotifs, lineOutcome, playUci, toC, VALUE, type LineOutcome } from './tactics';
@@ -10,8 +11,8 @@ import { lineMotifs, lineOutcome, playUci, toC, VALUE, type LineOutcome } from '
  * Turns a stored mistake and its engine lines into a short, factual explanation
  * (decision D-040). Every sentence comes from the position or the engine's line:
  * what was captured, whether it was defended, how much material the line wins, whether
- * it ends in mate. Nothing is guessed. When the line wins no material, it says the
- * loss is positional instead of inventing a reason.
+ * it ends in mate. Nothing is guessed. Material is named as the reason only when the
+ * better move would have kept it, and when the line shows no reason, it says so (D-180).
  */
 
 const PIECE_NAME: Record<string, string> = {
@@ -115,19 +116,26 @@ function points(n: number): string {
  */
 function describeReply(fenBefore: string, played: MoveStep, reply: MoveStep): string {
   const mine = toC(played.color);
-  const square = reply.uci.slice(2, 4) as never;
+  const square = reply.uci.slice(2, 4) as Square;
   const after = new Chess(played.fen);
   const victim = after.get(square);
   if (victim && victim.color === mine) {
     const took = square === played.uci.slice(2, 4) ? capturedBy(fenBefore, played.uci) : null;
     if (took && VALUE[took]! >= VALUE[victim.type]!)
       return `The best answer is ${reply.san}, taking back on ${square}.`;
-    const defended = after.attackers(square, mine).length > 0;
-    return `The best answer is ${reply.san}, taking your ${PIECE_NAME[victim.type]} on ${reply.uci.slice(2, 4)}${defended ? '' : ', which nothing defended'}.`;
+    // A piece can look defended when its defender is pinned, or look undefended when
+    // another piece stands behind the attacker. Whether you can take back settles it.
+    const end = canTakeBack(new Chess(reply.fen), square)
+      ? ''
+      : after.attackers(square, mine).length
+        ? ", and you can't take back"
+        : ', which nothing defended';
+    return `The best answer is ${reply.san}, taking your ${PIECE_NAME[victim.type]} on ${square}${reply.san.endsWith('#') ? '' : end}.`;
   }
   if (reply.san.endsWith('+') || reply.san.endsWith('#'))
     return `The best answer is the check ${reply.san}.`;
-  const facts = moveFacts(played.fen, reply.uci);
+  // Answering a check says nothing about why the move is strong.
+  const facts = moveFacts(played.fen, reply.uci).filter((f) => f !== 'gets out of check');
   const side = reply.color === 'white' ? 'White' : 'Black';
   return `${side}'s best answer is ${reply.san}${facts.length ? `, which ${factsText(facts)}` : ''}.`;
 }
@@ -140,6 +148,61 @@ function lossText(b: Balance): string | null {
     return `You end up ${points(-b.net)} of material worse off in the engine's line.`;
   return `In the engine's line you lose ${exchangeText(b.lost, b.won)} (${points(-b.net)} of material).`;
 }
+
+/**
+ * How the piece the reply takes came to be lost: it was attacked already, or the played
+ * move stopped guarding it or opened the line to it. Null when none of these is plain on
+ * the board.
+ */
+function howItFell(fenBefore: string, played: MoveStep, reply: MoveStep): string | null {
+  const from = reply.uci.slice(0, 2) as Square;
+  const square = reply.uci.slice(2, 4) as Square;
+  const left = played.uci.slice(0, 2) as Square;
+  const before = new Chess(fenBefore);
+  const after = new Chess(played.fen);
+  const victim = after.get(square);
+  const taker = before.get(from);
+  if (square === played.uci.slice(2, 4) || !victim || victim.type === 'p' || !taker) return null;
+  const name = PIECE_NAME[victim.type];
+  const guards = (c: Chess) => c.attackers(square, victim.color);
+  if (couldTake(before, from, square)) {
+    if (guards(before).includes(left) && guards(after).length < guards(before).length)
+      return `${played.san} stopped guarding the ${name}.`;
+    // Guarded and not worth less than its attacker: not in danger before this move.
+    if (guards(before).length && VALUE[taker.type]! >= VALUE[victim.type]!) return null;
+    return `The ${name} was already attacked before ${played.san}.`;
+  }
+  if (between(from, square).includes(left)) return `${played.san} opened the line to the ${name}.`;
+  return null;
+}
+
+/** The squares strictly between two squares on one line, or none. */
+function between(a: string, b: string): string[] {
+  const df = b.charCodeAt(0) - a.charCodeAt(0);
+  const dr = Number(b[1]) - Number(a[1]);
+  const n = Math.max(Math.abs(df), Math.abs(dr));
+  if (df && dr && Math.abs(df) !== Math.abs(dr)) return [];
+  return Array.from({ length: Math.max(0, n - 1) }, (_, i) =>
+    String.fromCharCode(a.charCodeAt(0) + ((i + 1) * df) / n).concat(
+      String(Number(a[1]) + ((i + 1) * dr) / n),
+    ),
+  );
+}
+
+/** The line comes back to a position it already had, so it is a draw by repetition. */
+function repeats(played: MoveStep, steps: MoveStep[]): boolean {
+  const keys = [played, ...steps].map((x) => positionKey(x.fen));
+  return new Set(keys).size < keys.length;
+}
+
+/** Moves until `player` gives checkmate, when the engine sees a forced one. */
+function mateFor(e: Eval | undefined, player: Color): number | null {
+  if (e?.mate === undefined || e.mate === 0) return null;
+  const n = forColor(e.mate, player);
+  return n > 0 ? n : null;
+}
+
+const inMoves = (n: number) => `${n} ${n === 1 ? 'move' : 'moves'}`;
 
 /** A wrong answer to a puzzle, with what the engine found after it. */
 export interface WrongMove {
@@ -206,6 +269,14 @@ export function explainMistake(
    * told as taking back, and not as winning one.
    */
   previous: PreviousMove | null = null,
+  /** More that a game review knows (D-180). */
+  extra: {
+    /** The exchange still going on before the move. Without it, only `previous` counts. */
+    before?: Exchange | null;
+    /** The engine's scores before and after the move, White's view: for forced mates. */
+    evalBefore?: Eval;
+    evalAfter?: Eval;
+  } = {},
 ): Explanation {
   const mover: Color = m.fenBefore.split(' ')[1] === 'b' ? 'black' : 'white';
   const played = lineSteps(m.fenBefore, [m.playedUci])[0] ?? null;
@@ -220,15 +291,18 @@ export function explainMistake(
   const justLost = previous?.captured ?? null;
   const wb = Math.round(m.winBefore);
   const wa = Math.round(m.winAfter);
-  const bestBalance = bestLine
-    ? lineBalance(
-        m.fenBefore,
-        bestLine.steps.map((x) => x.uci),
-        mover,
-        justLost,
-      )
-    : null;
-  const bestGain = !!bestBalance && bestBalance.net >= 1 && bestBalance.won.length > 0;
+  const exchange = extra.before ?? (justLost ? { lost: [justLost], won: [] } : null);
+  const bestUcis = bestLine?.steps.map((x) => x.uci) ?? [];
+  const playedUcis = [m.playedUci, ...(refutation?.steps.map((x) => x.uci) ?? [])];
+  // What each line changes from here on, to compare the two.
+  const bestNet = bestLine ? lineBalance(m.fenBefore, bestUcis, mover).net : 0;
+  const now = lineBalance(m.fenBefore, playedUcis, mover);
+  // What the better line wins, counting the exchange it finishes.
+  const bestBalance = bestLine ? lineBalance(m.fenBefore, bestUcis, mover, exchange) : null;
+  const bestGain =
+    !!bestBalance && bestBalance.net >= 1 && bestBalance.won.length > 0 && bestNet > now.net;
+  const mated = mateFor(extra.evalAfter, mover === 'white' ? 'black' : 'white');
+  const missedMate = mateFor(extra.evalBefore, mover);
 
   sentences.push(
     m.kind === 'missed_win'
@@ -237,22 +311,50 @@ export function explainMistake(
   );
 
   // What the opponent does about it.
-  if (played && refutation) {
-    sentences.push(describeReply(m.fenBefore, played, refutation.steps[0]!));
+  if (played && new Chess(played.fen).isStalemate())
+    sentences.push(`${played.san} is stalemate, so the game is a draw.`);
+  else if (played && refutation) {
+    const reply = refutation.steps[0]!;
+    sentences.push(describeReply(m.fenBefore, played, reply));
     const n = refutation.steps.length;
-    const line = [m.playedUci, ...refutation.steps.map((x) => x.uci)];
-    const loss = lossText(lineBalance(m.fenBefore, line, mover, justLost));
+    // Only a loss that the better move avoids explains anything.
+    // One pawn deep in the line is often won back a move later, so a single point counts
+    // only when the reply takes it at once.
+    const atOnce = !!capturedBy(played.fen, reply.uci);
+    const loss = now.net < bestNet && (now.net <= -2 || atOnce) ? lossText(now) : null;
+    const how = loss ? howItFell(m.fenBefore, played, reply) : null;
+    if (how) sentences.push(how);
+    // The better move takes back, the played one doesn't: that piece is the reason.
+    const square = previous?.uci.slice(2, 4);
+    const notTaken =
+      justLost &&
+      m.bestUci.slice(2, 4) === square &&
+      m.playedUci.slice(2, 4) !== square &&
+      bestNet > now.net;
     if (refutation.outcome.mate)
-      sentences.push(
-        `The engine's line ends in checkmate after ${Math.ceil(n / 2)} ${n <= 2 ? 'move' : 'moves'}.`,
-      );
+      sentences.push(`The engine's line ends in checkmate after ${inMoves(Math.ceil(n / 2))}.`);
+    else if (mated) sentences.push(`It allows a forced checkmate in ${inMoves(mated)}.`);
     else if (loss) sentences.push(loss);
-    else
+    else if (notTaken)
       sentences.push(
-        bestGain
-          ? `${played.san} loses no material, but a chance to win some is gone.`
-          : `${played.san} loses no material in the engine's line. It gives up a better position.`,
+        `${played.san} doesn't take back the ${PIECE_NAME[justLost]} lost on ${square}.`,
       );
+    else if (missedMate || bestLine?.outcome.mate) {
+      // Said below, with the better move.
+    } else if (bestGain)
+      sentences.push(
+        now.net === 0
+          ? 'The material comes out even, but a chance to win some is gone.'
+          : now.net > 0
+            ? 'You still win some material, but less than you could.'
+            : 'A chance to win material is gone.',
+      );
+    else if (wa >= 49 && wa <= 51 && repeats(played, refutation.steps))
+      sentences.push('The opponent can repeat moves, and that is a draw.');
+    else if (now.net >= 0 && m.winBefore - m.winAfter < 20)
+      sentences.push("No material is lost in the engine's line. The position just gets worse.");
+    // A big drop with nothing to show for it: the reason lies deeper than these moves.
+    else sentences.push("The engine's first moves don't show one clear reason.");
     // Motifs found on the reply (hanging piece, fork) and on the whole line.
     const shown = [
       ...m.motifs.filter((x) => x === 'hanging_piece' || x === 'fork'),
@@ -274,24 +376,26 @@ export function explainMistake(
       previousCaptured: justLost,
     });
     const parts = [
-      `Instead, ${best.san} was better${facts.length ? `: it ${factsText(facts)}` : ''}.`,
+      `Instead, ${best.san} was better.${facts.length ? ` It ${factsText(facts)}.` : ''}`,
     ];
     if (bestLine) {
-      if (bestLine.outcome.mate && bestLine.steps.length > 1)
+      if (missedMate && missedMate > 1)
+        parts.push(`It starts a forced checkmate in ${inMoves(missedMate)}.`);
+      else if (bestLine.outcome.mate && bestLine.steps.length > 1)
         parts.push('It leads to a forced checkmate.');
       else if (bestGain)
         parts.push(`Its own line wins ${exchangeText(bestBalance.won, bestBalance.lost)}.`);
       for (const motif of bestLine.motifs)
         if (!refutation?.motifs.includes(motif))
           patterns.push(
-            `The better move uses a ${MOTIF_LABEL[motif].toLowerCase()}: ${MOTIF_MEANING[motif]}`,
+            `In the better line, ${motif === 'removing_the_defender' ? '' : 'a '}${MOTIF_LABEL[motif].toLowerCase()}: ${MOTIF_MEANING[motif]}`,
           );
     }
     sentences.push(parts.join(' '));
   }
 
   // A missed mate is an engine fact (it reported a forced mate), not an interpretation.
-  if (m.motifs.includes('missed_mate') && !bestLine?.outcome.mate)
+  if (m.motifs.includes('missed_mate') && !bestLine?.outcome.mate && !missedMate)
     sentences.push(`${MOTIF_LABEL.missed_mate}: ${MOTIF_MEANING.missed_mate}`);
   if (m.motifs.includes('back_rank') && !refutation?.motifs.length)
     patterns.push(`${MOTIF_LABEL.back_rank}: ${MOTIF_MEANING.back_rank}`);

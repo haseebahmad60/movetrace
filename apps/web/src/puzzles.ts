@@ -232,14 +232,14 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** One engine kept for checking answers and playing replies. Created on first use. */
 let engine: Engine | null = null;
-const CHECK_DEPTH = 12;
+export const CHECK_DEPTH = 12;
 
 /** For tests: check moves with a given engine (a fake worker) instead of Stockfish. */
 export function setPuzzleEngine(e: Engine | null) {
   engine = e;
 }
 
-function puzzleEngine(): Engine {
+export function puzzleEngine(): Engine {
   // A crashed or hung engine is replaced on the next move instead of failing every puzzle.
   if (!engine || engine.dead) engine = new Engine();
   return engine;

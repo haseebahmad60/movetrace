@@ -53,21 +53,29 @@ function settledLength(fen: string, line: string[]): number {
   return n;
 }
 
+/** What was taken in the exchange that was still going on when a line starts. */
+export interface Exchange {
+  /** The player's pieces taken in it. */
+  lost: string[];
+  /** The opponent's pieces taken in it. */
+  won: string[];
+}
+
 /**
- * Plays `line` from `fen` and counts what `player` wins and loses. `justLost` is a piece of
- * theirs that was captured on the move before the line starts, so that taking back counts
- * as evening things out and not as winning a piece.
+ * Plays `line` from `fen` and counts what `player` wins and loses. `before` is the exchange
+ * that was going on when the line starts, so that taking back counts as evening things out
+ * and not as winning a piece.
  */
 export function lineBalance(
   fen: string,
   line: string[],
   player: Color,
-  justLost: string | null = null,
+  before: Exchange | null = null,
 ): Balance {
   const chess = new Chess(fen);
   const me = toC(player);
-  const lost: string[] = justLost ? [justLost] : [];
-  const won: string[] = [];
+  const lost: string[] = [...(before?.lost ?? [])];
+  const won: string[] = [...(before?.won ?? [])];
   let promoted = 0;
   for (const uci of line.slice(0, settledLength(fen, line))) {
     const m = playUci(chess, uci);
