@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { sessions, users } from '../src/db/schema';
+import { createSession } from '../src/auth';
 import { createTestApp, ORIGIN, signUp } from './helpers';
 
 describe('auth routes', () => {
@@ -103,6 +104,19 @@ describe('auth routes', () => {
       { origin: 'https://evil.example' },
     );
     expect(res.statusCode).toBe(403);
+  });
+
+  it('clears expired sessions at each login, so no daily job is needed (D-262)', async () => {
+    const [user] = await t.db.select().from(users);
+    const old = { userId: user!.id, expiresAt: new Date(Date.now() - 1000) };
+    await t.db.insert(sessions).values([
+      { ...old, id: 'expired-1' },
+      { ...old, id: 'expired-2' },
+    ]);
+    await createSession(t.db, user!.id, 30);
+    const left = await t.db.select().from(sessions);
+    expect(left.some((x) => x.id.startsWith('expired'))).toBe(false);
+    expect(left.length).toBeGreaterThan(1); // the live ones stay
   });
 
   it('rate limits login attempts', async () => {

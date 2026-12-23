@@ -59,7 +59,7 @@ Movetrace is the only one of these where your own mistakes come back on a schedu
 
 ## What to do next
 
-Ranked by value against effort.
+Ranked by value against effort. Ideas 1, 3 and 4 are done since Dec 23 (D-250 to D-252).
 
 | #   | Idea                                                                                             | Value  | Effort | Kind                                                             |
 | --- | ------------------------------------------------------------------------------------------------ | ------ | ------ | ---------------------------------------------------------------- |

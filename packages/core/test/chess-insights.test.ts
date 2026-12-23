@@ -23,6 +23,10 @@ const move = (over: Partial<MoveFact> = {}): MoveFact => ({
   accuracy: 90,
   error: false,
   serious: false,
+  kind: null,
+  drop: 0,
+  hadMate: false,
+  motifs: [],
   tookChance: null,
   gotAway: null,
   winBefore: 50,
@@ -50,6 +54,7 @@ const facts = (i: number, over: Partial<GameFacts> = {}): GameFacts => ({
   iWasWinning: true,
   theyWereWinning: false,
   moves: [],
+  tagged: false,
   ...over,
 });
 

@@ -1,22 +1,30 @@
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import {
   describeWaiting,
   filterToParams,
   MOTIF_LABEL,
+  type MistakeFilter,
   recommendNext,
   sessionFilter,
   SESSIONS,
-  type Motif,
   type SessionId,
   type SessionSummary,
 } from '@movetrace/core';
 import { go } from '../nav';
+import { isWeakness, loadPlan, planHref, useReport } from '../priority';
 import { sessionChoices } from '../puzzles';
+import { planText } from './plan-text';
 
 /** Opens a training session: its id and its filter go in the address. */
-export function startSession(id: SessionId, topMotif: Motif | null) {
-  go('puzzles', { session: id, ...filterToParams(sessionFilter(id, topMotif) ?? {}) });
+export function startSession(id: SessionId, focus: MistakeFilter | null) {
+  go('puzzles', { session: id, ...filterToParams(sessionFilter(id, focus) ?? {}) });
+}
+
+/** The counts of every session, and the training priority behind the first two. */
+async function loadChoices() {
+  const plan = await loadPlan();
+  const focus = plan && isWeakness(plan) ? plan.priority.insight.filter : null;
+  return { plan, focus, ...(await sessionChoices(focus)) };
 }
 
 /**
@@ -24,7 +32,7 @@ export function startSession(id: SessionId, topMotif: Motif | null) {
  * short set with one purpose and a summary at the end (decision D-044).
  */
 export function SessionPicker() {
-  const choices = useLiveQuery(() => sessionChoices(), []);
+  const choices = useReport(loadChoices, 'Training sessions');
   return (
     <div className="card" data-testid="sessions">
       <h2>Training sessions</h2>
@@ -33,22 +41,29 @@ export function SessionPicker() {
       <ul className="sessions">
         {SESSIONS.map((s) => {
           const n = choices?.counts[s.id];
-          const top = s.id === 'tactics' && choices?.topMotif ? choices.topMotif : null;
+          // The priority can also be one repeated mistake: then it opens that drill.
+          const plan = s.id === 'focus' ? choices?.plan : null;
           const count =
             n === undefined
               ? 'Counting...'
-              : n === 0
+              : n === 0 && !plan
                 ? 'Nothing to train yet'
                 : s.id === 'daily'
                   ? describeWaiting(choices!.daily)
-                  : `${top ? `${MOTIF_LABEL[top]}: ` : ''}${n} ${n === 1 ? 'puzzle' : 'puzzles'}`;
+                  : plan
+                    ? planText(plan).title
+                    : `${n} ${n === 1 ? 'puzzle' : 'puzzles'}`;
           return (
             <li key={s.id}>
               <button
                 type="button"
                 className="session"
-                disabled={!n}
-                onClick={() => startSession(s.id, choices?.topMotif ?? null)}
+                disabled={!n && !plan}
+                onClick={() =>
+                  plan
+                    ? (window.location.hash = planHref(plan))
+                    : startSession(s.id, choices?.focus ?? null)
+                }
               >
                 <strong>{s.title}</strong>
                 <span className="small muted">{s.description}</span>
@@ -69,13 +84,13 @@ const minutes = (s: number) =>
 export function SessionEnd({ session, summary }: { session: SessionId; summary: SessionSummary }) {
   const title = SESSIONS.find((s) => s.id === session)?.title ?? 'Session';
   const [next, setNext] = useState<ReturnType<typeof recommendNext> | undefined>(undefined);
-  const [topMotif, setTopMotif] = useState<Motif | null>(null);
+  const [focus, setFocus] = useState<MistakeFilter | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void sessionChoices().then((c) => {
+    void loadChoices().then((c) => {
       if (cancelled) return;
-      setTopMotif(c.topMotif);
+      setFocus(c.focus);
       setNext(recommendNext(summary, session, c.counts));
     });
     return () => {
@@ -123,7 +138,7 @@ export function SessionEnd({ session, summary }: { session: SessionId; summary: 
             onClick={() =>
               next.filter
                 ? go('puzzles', { session: next.session, ...filterToParams(next.filter) })
-                : startSession(next.session, topMotif)
+                : startSession(next.session, focus)
             }
           >
             Start {SESSIONS.find((s) => s.id === next.session)?.title.toLowerCase()}

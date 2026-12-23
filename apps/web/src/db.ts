@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import {
   maxPuzzleMoves,
+  type ErrorTactics,
   readClocks,
   retagMotifs,
   type MistakeKind,
@@ -42,6 +43,15 @@ export interface GameAnalysis {
 export interface StoredMistake extends Mistake {
   /** "<gameId>:<ply>" */
   id: string;
+}
+
+/**
+ * A puzzle's schedule in this browser. `revision` is the server's version it was built on
+ * (D-261), missing until the server has it. review() keeps it, so it stays the last version
+ * this browser saw while the player goes on practicing.
+ */
+export interface StoredReview extends ReviewState {
+  revision?: number;
 }
 
 /** One try at one puzzle. Kept forever: stats and later gamification are built from it. */
@@ -88,6 +98,11 @@ export interface GameReviewAnalysis {
 export interface GameKeys {
   gameId: string;
   keys: string[];
+  /**
+   * The tactics in both players' errors, for the comparison with opponents (D-250), and the
+   * analysis they were read from. A cache like the keys: it can always be made again.
+   */
+  tactics?: { analyzedAt: number; byPly: ErrorTactics };
 }
 
 /** A small key-value store for user settings, such as the daily goal. */
@@ -115,7 +130,7 @@ export const db = new Dexie('movetrace') as Dexie & {
   analyses: EntityTable<GameAnalysis, 'gameId'>;
   mistakes: EntityTable<StoredMistake, 'id'>;
   syncQueue: EntityTable<SyncItem, 'id'>;
-  reviews: EntityTable<ReviewState, 'puzzleId'>;
+  reviews: EntityTable<StoredReview, 'puzzleId'>;
   attempts: EntityTable<PuzzleAttempt, 'id'>;
   settings: EntityTable<Setting, 'key'>;
   gameKeys: EntityTable<GameKeys, 'gameId'>;

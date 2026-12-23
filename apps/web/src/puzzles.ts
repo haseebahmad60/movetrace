@@ -13,9 +13,8 @@ import {
   puzzleFromMistake,
   review,
   shuffledOrder,
-  mistakeInsights,
   sessionFilter,
-  SESSION_LENGTH,
+  sessionLength,
   SESSIONS,
   attemptMoves,
   attemptXp,
@@ -229,28 +228,27 @@ export async function loadPuzzleQueue(
 }
 
 /**
- * How many puzzles each training session has right now, and the tactic the "Tactical
- * weakness" session would drill (the top tactic in your weak spots).
+ * How many puzzles each training session has right now. `focus` is the filter of the
+ * training priority (priority.ts), or null when there is none to make puzzles from.
  */
-export async function sessionChoices(now = Date.now()) {
+export async function sessionChoices(focus: MistakeFilter | null = null, now = Date.now()) {
   const c = await puzzleContext(true, now);
-  const top = mistakeInsights(c.mistakes).find((i) => i.filter.motif)?.filter.motif ?? null;
   const counts: Partial<Record<SessionId, number>> = {};
   for (const s of SESSIONS) {
-    const filter = sessionFilter(s.id, top);
+    const filter = sessionFilter(s.id, focus);
     if (s.id !== 'daily' && !filter) {
       counts[s.id] = 0;
       continue;
     }
     const n = choose(c, filter ?? {}, now).length;
-    counts[s.id] = s.id === 'daily' ? n : Math.min(n, SESSION_LENGTH);
+    counts[s.id] = s.id === 'daily' ? n : Math.min(n, sessionLength(s.id));
   }
   const daily = countWaiting(
     onePerPosition(c.mistakes, c.reviews).map((m) => m.id),
     c.reviews,
     now,
   );
-  return { counts, topMotif: top, daily };
+  return { counts, daily };
 }
 
 /** Themes already worked out, by everything they depend on that can change. */

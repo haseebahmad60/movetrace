@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { ProgressChip } from './components/ProgressChip';
 import { SyncChip } from './components/SyncStatus';
+import { useRestoring } from './sync';
 import { minutesLeft, useAnalysisRun } from './engine/run';
 import { BUY_ME_A_COFFEE_URL } from './links';
 import { go, useRoute, type PageId } from './nav';
@@ -9,8 +10,8 @@ import {
   countWaiting,
   filterFromParams,
   filterToParams,
-  isSessionId,
   onePerPosition,
+  toSessionId,
 } from '@movetrace/core';
 import { db } from './db';
 import { reportError } from './errors';
@@ -127,15 +128,15 @@ export function App() {
   const run = useAnalysisRun();
   const dbProblem = useDbProblem();
   const account = useScopeAccount();
-  const due = useLiveQuery(() => puzzlesDue(), [account]);
+  const paused = useRestoring();
+  const due = useLiveQuery(() => (paused ? undefined : puzzlesDue()), [account, paused]);
   /** On narrow screens the page list folds behind a Menu button. */
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Keyed on the query text: `params` is a new object on every render.
   const query = params.toString();
   const filter = useMemo(() => filterFromParams(new URLSearchParams(query)), [query]);
-  const sessionParam = params.get('session');
-  const session = isSessionId(sessionParam) ? sessionParam : null;
+  const session = toSessionId(params.get('session'));
 
   let content;
   switch (page) {
@@ -164,8 +165,9 @@ export function App() {
     case 'dejavu':
       content = (
         <DejaVuPage
-          key={params.get('opening') ?? ''}
+          key={query}
           opening={params.get('opening') ?? undefined}
+          drill={params.get('drill') ?? undefined}
           onPractice={(pattern) => go('puzzles', filterToParams({ pattern }))}
         />
       );

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { go } from '../nav';
-import { useSyncStatus } from '../sync';
+import { percent, useSyncStatus } from '../sync';
 
 /** "3 minutes ago", for the last sync time. */
 export function timeAgo(t: number, now = Date.now()): string {
@@ -29,7 +29,8 @@ export function SyncChip() {
   if (!s.signedIn) return null;
   let label: string;
   let cls = 'chip chip-sync';
-  if (s.syncing) label = 'Syncing...';
+  if (s.restoring) label = `Restoring ${percent(s.restoring)}%`;
+  else if (s.syncing) label = 'Syncing...';
   else if (s.error) {
     label = pending ? `Not synced (${pending})` : 'Sync problem';
     cls += ' chip-warn';
@@ -62,6 +63,13 @@ export function SyncDetails() {
             : 'Everything is synced.'}{' '}
         {s.lastSyncedAt && <span className="muted">Last synced {timeAgo(s.lastSyncedAt)}.</span>}
       </p>
+      {s.restoring && (
+        <label className="small restoring">
+          Bringing your progress to this browser: {s.restoring.done.toLocaleString()} of{' '}
+          {s.restoring.total.toLocaleString()}. You can already use the app.
+          <progress value={s.restoring.done} max={s.restoring.total} />
+        </label>
+      )}
       {s.waiting > 0 && !s.syncing && (
         <p className="muted small">
           {s.waiting} puzzle {s.waiting === 1 ? 'result is' : 'results are'} waiting for a game that

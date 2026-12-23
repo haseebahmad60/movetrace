@@ -10,7 +10,7 @@ import type { Phase } from './phase';
  * schedule exactly as before.
  */
 
-export type SessionId = 'daily' | 'tactics' | 'recent' | 'time' | 'dejavu' | 'blunders';
+export type SessionId = 'daily' | 'focus' | 'recent' | 'time' | 'dejavu' | 'blunders';
 
 export interface SessionDef {
   id: SessionId;
@@ -25,9 +25,9 @@ export const SESSIONS: readonly SessionDef[] = [
     description: 'Reviews whose date has come, with new puzzles mixed in.',
   },
   {
-    id: 'tactics',
-    title: 'Tactical weakness',
-    description: 'Your most costly tactic, the one at the top of your weak spots.',
+    id: 'focus',
+    title: 'Training priority',
+    description: 'One weakness at a time: what the home page tells you to work on.',
   },
   {
     id: 'recent',
@@ -55,12 +55,12 @@ export const SESSIONS: readonly SessionDef[] = [
 export const SESSION_LENGTH = 15;
 export const RECENT_GAMES = 20;
 
-/** The filter behind a session. Null for the daily review (the due queue), and for
- * "tactics" when no tactic has enough examples yet. */
-export function sessionFilter(id: SessionId, topMotif: Motif | null): MistakeFilter | null {
+/** The filter behind a session. Null for the daily review (the due queue), and for the
+ * training priority when no weakness is clear. */
+export function sessionFilter(id: SessionId, focus: MistakeFilter | null): MistakeFilter | null {
   switch (id) {
-    case 'tactics':
-      return topMotif ? { motif: topMotif } : null;
+    case 'focus':
+      return focus;
     case 'recent':
       return { recent: RECENT_GAMES };
     case 'time':
@@ -74,8 +74,14 @@ export function sessionFilter(id: SessionId, topMotif: Motif | null): MistakeFil
   }
 }
 
-export function isSessionId(x: string | null): x is SessionId {
-  return SESSIONS.some((s) => s.id === x);
+/** Puzzles in one session. The training priority is short enough to do every day (D-251). */
+export const FOCUS_LENGTH = 10;
+export const sessionLength = (id: SessionId) => (id === 'focus' ? FOCUS_LENGTH : SESSION_LENGTH);
+
+/** Reads a session from the address. "tactics" is the old name of the training priority. */
+export function toSessionId(x: string | null): SessionId | null {
+  if (x === 'tactics') return 'focus';
+  return SESSIONS.find((s) => s.id === x)?.id ?? null;
 }
 
 /** One finished puzzle in a session. */
@@ -149,7 +155,7 @@ export function recommendNext(
   const worst = summary.missedMotifs[0];
   if (worst && worst.count >= 2) {
     return {
-      session: 'tactics',
+      session: 'focus',
       filter: { motif: worst.motif },
       reason: `You missed ${worst.count} ${MOTIF_LABEL[worst.motif].toLowerCase()} puzzles in this session.`,
     };

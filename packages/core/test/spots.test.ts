@@ -244,11 +244,13 @@ describe('the drill', () => {
   it('needs clean rounds in a row, and remembers when it was finished', () => {
     let s: DrillState | undefined;
     for (const clean of [true, true, false, true, true]) s = drillRound(s, clean, 1);
-    expect(s).toMatchObject({ clean: 2, rounds: 5, doneAt: null });
+    expect(s).toMatchObject({ clean: 2, rounds: 5, firstAt: 1, doneAt: null });
     s = drillRound(s, true, 9);
     expect(s).toMatchObject({ clean: DRILL_ROUNDS, doneAt: 9 });
     // Doing it again starts from zero but keeps the date.
-    expect(drillRound(s, true, 20)).toMatchObject({ clean: 1, doneAt: 9 });
+    expect(drillRound(s, true, 20)).toMatchObject({ clean: 1, firstAt: 1, doneAt: 9 });
+    // A drill saved before the first round was kept (D-253).
+    expect(drillRound({ clean: 0, rounds: 1, lastAt: 5, doneAt: null }, true, 7).firstAt).toBe(5);
   });
 
   it('counts the games after a drill', () => {

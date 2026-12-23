@@ -178,9 +178,13 @@ export function TutorReport({ games, timeClass }: { games: GameFacts[]; timeClas
         {r.games} {timeClass} games against players within {PEER_RATING_GAP} points of you. Your
         average rating was {r.yourRating}, theirs {r.theirRating}.
       </p>
+      <p>
+        This is the whole comparison. The one thing to work on now is on{' '}
+        <a href={hrefFor('overview')}>the home page</a>.
+      </p>
       <div className="tutor-plan">
         <div data-testid="tutor-weak">
-          <h3>Work on next</h3>
+          <h3>Where you are behind</h3>
           {behind.length === 0 ? (
             <p>Nothing is clearly behind. The gaps are within the usual swing between games.</p>
           ) : (

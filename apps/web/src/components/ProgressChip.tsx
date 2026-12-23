@@ -1,9 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { loadProgress } from '../progress';
+import { useRestoring } from '../sync';
 
 /** Level, streak and today's goal in the header. Updates by itself after every attempt. */
 export function ProgressChip({ onOpen }: { onOpen: () => void }) {
-  const progress = useLiveQuery(() => loadProgress(), []);
+  const paused = useRestoring();
+  const progress = useLiveQuery(() => (paused ? undefined : loadProgress()), [paused]);
   if (!progress) return null;
   const { level, streak, today } = progress;
   return (

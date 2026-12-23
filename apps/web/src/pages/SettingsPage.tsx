@@ -11,12 +11,15 @@ import { dailyGoal, setDailyGoal } from '../progress';
 import { BackupCard, DataLocation } from '../components/Backup';
 import { SyncDetails } from '../components/SyncStatus';
 import { setTheme, themeChoice, type ThemeChoice } from '../theme';
-import { pullState, setSignedIn, syncNow } from '../sync';
+import { setSignedIn, syncNow, type SyncResult } from '../sync';
 
 const GOOGLE_ERRORS: Record<string, string> = {
   google: "Google sign-in didn't work. Try again, or use your email and password.",
   'google-state': 'Google sign-in took too long or was started from another tab. Try again.',
 };
+
+const restoredText = ({ restored: r, games }: SyncResult) =>
+  `Restored ${r.mistakes} mistakes and ${r.reviews} reviews, sent ${games} games.`;
 
 /**
  * Everything the user can change, on one page: account and sign-in, password, training,
@@ -57,10 +60,9 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
     if (signedInWith !== 'google') return;
     void run(async () => {
       await setSignedIn(true);
-      const pulled = await pullState();
-      const pushed = await syncNow();
+      const synced = await syncNow();
       go('settings');
-      return `Signed in with Google. Restored ${pulled.mistakes} mistakes and ${pulled.reviews} reviews, sent ${pushed.games} games.`;
+      return `Signed in with Google. ${restoredText(synced)}`;
     });
   }, [signedInWith]);
 
@@ -83,9 +85,7 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
       setUser(await currentUser());
       setPassword('');
       await setSignedIn(true);
-      const pulled = await pullState();
-      const pushed = await syncNow();
-      return `Logged in. Restored ${pulled.mistakes} mistakes and ${pulled.reviews} reviews, sent ${pushed.games} games.`;
+      return `Logged in. ${restoredText(await syncNow())}`;
     });
   }
 

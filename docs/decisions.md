@@ -114,7 +114,7 @@ One entry per technical decision: what we chose, why, and what else we looked at
 
 ## D-019: Sessions in the database, token hashed
 
-**Chose:** Login creates a random 32-byte token. The cookie holds the token; the `sessions` table holds its SHA-256 hash. Cookies are `httpOnly`, `SameSite=Lax`, and `Secure` in production. Sessions last 30 days. Logout deletes the row. A daily job deletes expired rows.
+**Chose:** Login creates a random 32-byte token. The cookie holds the token; the `sessions` table holds its SHA-256 hash. Cookies are `httpOnly`, `SameSite=Lax`, and `Secure` in production. Sessions last 30 days. Logout deletes the row. Each login deletes expired rows (D-262; first a daily job).
 **Why:** The plan picks server sessions over JWT because they can be revoked: delete the row and the cookie is dead. Hashing the token means a stolen database backup can't be used to log in. SHA-256 is enough here (unlike passwords) because the token is long and random, so it can't be guessed.
 **Considered:** JWT (can't be revoked before it expires); storing the raw token (simpler, but a database leak becomes an account takeover).
 
@@ -879,3 +879,65 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** `closeAnswer`: the move keeps the result, or loses less than 15 points. It goes back with "there is a better move". Adds to D-190; what counts as right stays the same.
 **Why:** Of 240 moves counted as a miss, 12 were good according to the stronger engine, often because 32% to 26% crossed the line from "draw" to "loss". Of the 29 that lost under 15 points for the app, only 1 was really bad.
 **Considered:** A deeper search for close cases (slower, and it only moves the line).
+
+## D-250: Every weakness is compared with the opponents, tactics too
+
+**Chose:** Each possible weak spot is a rate for both players of the same games: nine tactics, three phases, time trouble and winning games not won (`compareWeaknesses` in `packages/core/src/insights.ts`). It is a weak spot only when your rate is clearly higher. The newest 500 games against players within 100 rating points count. A missed mate counts only over moves where a mate was there.
+**Why:** The page said "you leave pieces hanging" to nearly everyone, because it counted only your own mistakes. In one test the player had 17 and the opponents 41. That is not a weakness.
+**Checked on:** 290 public Lichess games of four players, analyzed with our engine. With about 72 games each, none of them had a clear weakness. Opponents are picked to be as strong as you, so real gaps are small.
+**Considered:** Averages for a rating level (needs a new analysis of many games for each tactic). A lower bar for "clearly" (then chance would name weaknesses).
+**Trade-off:** Most players see "nothing stands out" until they have many games. With 14 comparisons, one can still look clear by chance now and then. Naming the opponents' tactics takes about 25 to 60 ms a game, once. The result is saved with the game, in the browser only.
+
+## D-251: One recommendation on the home page
+
+**Chose:** The top of the home page names one thing to work on, why, how much evidence there is, whether it gets better, and one button to the exercise. `pickPriority` compares two kinds in the same unit, game points per 20 games: a weakness against the opponents, and a mistake you repeat in the same position. The bigger one wins. After ten puzzles of it in a day, or a finished drill, the page goes on. The full list of weak spots moved to the Mistakes page. The session "Tactical weakness" is now "Training priority" and opens the same exercise.
+**Why:** Weak spots, Tutor, Insights and the sessions each gave their own advice. A player should get one answer.
+**Considered:** A new coaching page (one more place with advice). Merging Weak spots into the Tutor (the Tutor compares results, not mistakes to practice).
+**Trade-off:** The two costs are not quite the same. A weakness counts only what you lose more than your opponents, a repeated mistake counts all of it. Points are win chance lost, which is an estimate. With thousands of games the first visit needs some seconds, so the page shows the daily puzzle until the answer is ready.
+
+## D-252: Your last 7 days, inside the app
+
+**Chose:** A short part on the home page: games and results, puzzles solved, both next to the week before, and old mistakes that came up again, right or wrong. One line names what improved most, only when the change is clear.
+**Why:** A weekly summary shows if the work leads anywhere. It gives no advice, because the top of the page does.
+**Considered:** An email each week (needs an email service and permission to write). Calendar weeks (on Monday the page would be empty).
+
+## D-253: Does practice show in later games?
+
+**Chose:** Take every position where you once went wrong. Look only at the later games that reached it again. Compare those after you practiced it with those without practice in between (`carryOver` in `packages/core/src/priority.ts`). It says "better" only with 10 games on each side and a clear difference. The home page also shows the rate of the current weakness before and after you started to practice it.
+**Why:** Solving a puzzle twice proves that you remember the puzzle. The goal is to play better.
+**Considered:** Comparing with the mistakes themselves. That always looks like progress: a position is on the list because it went wrong, so the next time is better by chance alone.
+**Trade-off:** This is no experiment. You choose what to practice, and you learn in other ways too. So the app says what happened, not that practice caused it.
+
+## D-260: The account is read in pages, by revision
+
+**Chose:** Every upload gets a number from one Postgres sequence, and each row it writes stores it as `revision`. `GET /api/sync/changes` returns up to 1,000 rows of each kind after a cursor. The browser writes each page and the new cursor in one transaction. A restore is the same thing without a cursor. Large restores show how far they are, and one that broke off goes on from its last page. The app also asks for changes when it opens and when you come back to the tab after 5 minutes.
+**Why:** `/api/sync/state` sent everything in one answer, and only after a login. With 30,000 mistakes, 18,000 reviews and 36,000 attempts that was 17.7 MB. Vercel stops answers above 4.5 MB, so such an account could not be restored at all. The browser needed 59 seconds; now 12, and the largest page is 0.4 MB (both measured on the same machine with a local Postgres). A second device that was already signed in never got the first one's progress.
+**Considered:** Page numbers (rows move between pages while you read). One counter per user (then the same number means different things in two accounts used in one browser). Sending changes live over a socket (Vercel functions don't keep connections open).
+**Trade-off:** What a device uploads comes back to it once, and is skipped. A mistake archived on one device is not removed from another that already has it. `/api/sync/state` stays for a while, for pages opened before the update.
+
+## D-261: Reviews are settled by version, not by clock
+
+**Chose:** A device sends the revision its review was built on, and a random id for the browser (`settleReview` in `apps/api/src/routes/sync.ts`). If the server still has that revision, or the stored review came from this same browser, the new one is taken. If not, both devices practiced the puzzle without knowing of each other, and the more careful state wins (`mergeReviews`): not retired, then the shorter streak, then the earlier date.
+**Why:** The time on the device decided before. A phone whose clock runs ahead would win every time. Being careful is cheap: one extra look at a puzzle. A puzzle retired by mistake never comes back.
+**Considered:** The server's time of arrival (then the device that syncs last wins, also with old progress). Replaying all attempts of both devices (attempts carry the same device clocks, and extra practice would have to be told apart).
+**Trade-off:** When both devices solved the puzzle, only one solve counts for the schedule. All attempts are still kept, so XP is right. Rows from before this change, and old open pages, still compare clocks once.
+
+## D-262: Expired sessions are cleared at login
+
+**Chose:** `createSession` deletes expired sessions first, with an index on `expires_at`. The daily timer in `server.ts` is gone.
+**Why:** The timer never ran on Vercel, because there is no server that stays on. Sessions are only added at a login, so that is also where cleaning keeps the table small.
+**Considered:** A Vercel cron job (one more public address, one more secret, and only for one host).
+**Trade-off:** Without logins, old rows stay. They are refused anyway.
+
+## D-263: Login limits are counted in the database
+
+**Chose:** The routes with their own limit (sign up, log in, password, Google) count in a `rate_limits` table (`apps/api/src/rate-limit.ts`). The general limit of 300 requests a minute stays in memory. The key is a hash of the route and the IP address, made with `PROXY_SECRET`.
+**Why:** Vercel can run several copies of the API, each with its own memory, so "10 a minute" became 10 per copy.
+**Considered:** Redis from Upstash (one more account and one more service that can fail). Vercel's firewall (its settings live outside the code). Counting everything in the database (a write for every request).
+**Trade-off:** One more short query per login. If the database is down the limit fails too, but then nobody can log in either.
+
+## D-264: Cookies are HTTPS-only unless switched off
+
+**Chose:** `COOKIE_SECURE` is `true` when nobody sets it. `.env.example`, `compose.yaml` and the browser tests switch it off for plain http.
+**Why:** The live site had it on; checked on Dec 23 in a real answer (`Secure` on the cookie). But forgetting it on a new host would have failed silently, and the README did not mention it.
+**Trade-off:** A local setup without `.env` can't log in with Safari over http.

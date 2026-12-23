@@ -395,6 +395,29 @@ Haseeb shared an outside review. This part covers its points 1 and 6: accuracy p
 - Learn note 56. No database, API or backup change.
 - Not done: a button to report a wrong Deja vu group. It would need a place to collect the reports.
 
+## One recommendation on the home page (Dec 23)
+
+From an outside review: compare tactics with opponents, give one clear answer to "what should I work on?", a weekly summary, and check if practice shows in later games.
+
+- Weak spots compare you with your opponents in everything, tactics too (D-250). The full table is on the Mistakes page.
+- The home page names one priority with its evidence and one exercise (D-251), and tells your last 7 days (D-252).
+- The Progress page compares practiced with unpracticed positions in your later games (D-253). It shows only after a practiced position came back.
+- Checked on 290 public games of four Lichess players: no clear weakness in any of them, and a repeated mistake in all four. So most players will first get "stop playing this move here".
+- Learn note 57. No API change and no new database version. A backup can hold one new optional date.
+- Not checked with Haseeb's own games.
+
+## Sync and accounts, more reliable (Dec 23)
+
+From sections 4 and 5 of the outside review Haseeb pasted. Each claim was checked first; all were right.
+
+- Large accounts are restored in pages, with progress, and go on after a broken connection (D-260).
+- Two devices no longer decide by their clocks which review is newer (D-261). Signed-in devices now also fetch each other's progress when the app opens.
+- Expired sessions are cleared at login (D-262). Login limits are shared by all copies of the API (D-263).
+- `COOKIE_SECURE` was already on for the live site. It is now also the default (D-264).
+- Migration 0007: new columns, a table and a sequence. Nothing is changed or removed. Learn note 58.
+- The error report right after PR 19: Sentry has none from that time and dropped none, so it never arrived. Cause unknown.
+- Left for later: password reset (needs an email service), offline use.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

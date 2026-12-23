@@ -1,9 +1,11 @@
+import { Chess } from 'chess.js';
 import { moveAccuracy } from './accuracy';
-import { classifyMove, moverOf } from './classify';
+import { classifyMove, moverOf, type MistakeKind } from './classify';
 import { reachedWinning } from './conversion';
 import { toCentipawns, winPercent, type Color, type Eval } from './eval';
 import { readClocks, type Game, type GameResult, type TimeClass } from './game';
 import type { PositionAnalysis } from './mistakes';
+import { detectMotifs, type Motif } from './motifs';
 import { moveTimes, parseTimeControl } from './move-times';
 import { openingFamily, pgnSans } from './opening';
 import { gamePhase, type Phase } from './phase';
@@ -30,6 +32,14 @@ export interface MoveFact {
   error: boolean;
   /** An error that was a blunder or a missed win. */
   serious: boolean;
+  /** The same verdict in full, null for a fine move. */
+  kind: MistakeKind | null;
+  /** Win chance the mover lost with an error, 0 for a fine move. */
+  drop: number;
+  /** Did the mover have a forced mate before the move? */
+  hadMate: boolean;
+  /** The tactics in an error (see errorTactics). Empty for a fine move or an untagged game. */
+  motifs: readonly Motif[];
   /**
    * Set when the move before was the other side's error: did this move keep what the
    * error gave away? Null when there was nothing to punish.
@@ -75,7 +85,12 @@ export interface GameFacts {
   iWasWinning: boolean;
   theyWereWinning: boolean;
   moves: MoveFact[];
+  /** Are the tactics of both players' errors known? Working them out is slow (D-250). */
+  tagged: boolean;
 }
+
+/** The tactics in each error of a game, both players', by ply. */
+export type ErrorTactics = Record<number, Motif[]>;
 
 /** A reply that gives back less than this much win chance still counts as taking a chance. */
 export const CHANCE_KEPT_DROP = 10;
@@ -166,6 +181,46 @@ export function gameEnding(pgn: string, result: GameResult): Ending | null {
   return null;
 }
 
+/**
+ * Names the tactics in every error of both players, with the same rules as the Mistakes page
+ * (`detectMotifs`), so that "you leave pieces hanging" can be compared with the opponents
+ * (D-250). It replays engine lines with chess.js, a few milliseconds per error, so the
+ * caller keeps the result.
+ */
+export function errorTactics(
+  facts: GameFacts,
+  pgn: string,
+  positions: readonly PositionAnalysis[],
+  keys: readonly string[],
+): ErrorTactics {
+  const out: ErrorTactics = {};
+  const sans = pgnSans(pgn);
+  facts.moves.forEach((m, ply) => {
+    if (!m.error) return;
+    const fenBefore = `${keys[ply]} 0 1`;
+    try {
+      const move = new Chess(fenBefore).move(sans[ply]!);
+      const before = positions[ply]!;
+      const after = positions[ply + 1]!;
+      out[ply] = detectMotifs({
+        fenBefore,
+        playedUci: move.from + move.to + (move.promotion ?? ''),
+        mover: moverOf(ply),
+        evalBefore: before.eval,
+        evalAfter: after.eval,
+        refutationUci: after.bestUci,
+        refutationLine: after.pv,
+        bestLine: before.pv,
+        missedWin: m.kind === 'missed_win',
+      });
+    } catch {
+      // A position chess.js refuses: no proof, no label.
+      out[ply] = [];
+    }
+  });
+  return out;
+}
+
 function whiteWin(e: Eval, ply: number): number {
   // Mate 0: the side to move is checkmated. White moves on even plies.
   if (e.mate === 0) return ply % 2 === 0 ? 0 : 100;
@@ -175,12 +230,14 @@ function whiteWin(e: Eval, ply: number): number {
 /**
  * Reads the facts of one game. `keys` are the position keys before every ply (saved by
  * the analysis). Returns null when the moves, the positions and the keys don't line up,
- * because then a number could be put on the wrong move.
+ * because then a number could be put on the wrong move. `tactics` are the saved tactics of
+ * the errors, when they are known.
  */
 export function gameFacts(
   game: Game,
   analysis: { depth: number; positions: PositionAnalysis[] },
   keys: readonly string[],
+  tactics: ErrorTactics | null = null,
 ): GameFacts | null {
   const { positions } = analysis;
   const sans = pgnSans(game.pgn);
@@ -226,6 +283,10 @@ export function gameFacts(
       accuracy: moveAccuracy(before, after),
       error,
       serious: found !== null && found.kind !== 'mistake',
+      kind: found?.kind ?? null,
+      drop: found?.drop ?? 0,
+      hadMate: (positions[ply]!.eval.mate ?? 0) * (mover === 'white' ? 1 : -1) > 0,
+      motifs: tactics?.[ply] ?? [],
       tookChance,
       gotAway: null,
       winBefore: before,
@@ -255,5 +316,6 @@ export function gameFacts(
     iWasWinning: reachedWinning(positions, game.color),
     theyWereWinning: reachedWinning(positions, game.color === 'white' ? 'black' : 'white'),
     moves,
+    tagged: tactics !== null,
   };
 }

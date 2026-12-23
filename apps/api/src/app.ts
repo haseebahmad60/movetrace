@@ -6,6 +6,7 @@ import { SESSION_COOKIE, userForToken } from './auth';
 import type { Config } from './config';
 import type { Db } from './db/client';
 import { reportError, safeError } from './errors';
+import { rateLimitStore } from './rate-limit';
 import { authRoutes } from './routes/auth';
 import { statsRoutes } from './routes/stats';
 import { syncRoutes } from './routes/sync';
@@ -69,6 +70,8 @@ export async function buildApp({ db, config, logger = false }: AppDeps) {
     max: 300,
     timeWindow: '1 minute',
     keyGenerator: (req) => clientIp(req, config.PROXY_SECRET),
+    // The routes with their own limit count in the database (D-263).
+    store: rateLimitStore(db, config.PROXY_SECRET),
   });
 
   app.decorateRequest('user', null);

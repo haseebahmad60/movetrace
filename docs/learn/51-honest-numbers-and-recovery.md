@@ -1,5 +1,7 @@
 # 51. Honest numbers, and a site that recovers
 
+> Changed later: tactics are now compared with the opponents too, and the home page picks one. See [note 57](57-one-recommendation.md).
+
 Decisions D-190 to D-197. The review behind them is in docs/critical-review.md.
 
 ## What it does
@@ -57,5 +59,5 @@ Decisions D-190 to D-197. The review behind them is in docs/critical-review.md.
 ## Try changing
 
 - Set the limit in `goodAnswer` to 5 and solve ten puzzles. Which moves are refused now?
-- In `rates`, remove `isClear` and look at the Overview. How many weak spots appear?
+- In `compareWeaknesses`, remove `isClear` and look at the Mistakes page. How many weak spots appear?
 - Set `RELOAD_GAP_MS` to 0 and think about what happens when a file never loads.

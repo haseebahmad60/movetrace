@@ -1,7 +1,17 @@
-import { and, eq, inArray, isNull, notInArray, sql, type AnyColumn } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNull,
+  notInArray,
+  sql,
+  type AnyColumn,
+  type SQL,
+} from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { DAILY_GOALS, MOTIFS } from '@movetrace/core';
+import { DAILY_GOALS, mergeReviews, MOTIFS, type ReviewState } from '@movetrace/core';
 import { requireUser } from '../auth';
 import type { Db } from '../db/client';
 import {
@@ -11,6 +21,7 @@ import {
   mistakeTags,
   puzzleAttempts,
   puzzleReviews,
+  syncRevision,
   tags,
   users,
 } from '../db/schema';
@@ -82,6 +93,8 @@ const puzzleId = z.string().regex(/^chesscom:[^:]+:\d+$/, 'Unknown puzzle id for
 const clientId = z.number().int().nonnegative().optional();
 
 const progressBody = z.object({
+  /** A random id the browser made for itself. Older clients leave it out (D-261). */
+  device: z.uuid().optional(),
   reviews: z
     .array(
       z.object({
@@ -92,7 +105,9 @@ const progressBody = z.object({
         ease: z.number().min(1).max(5),
         successStreak: z.number().int().min(0),
         retired: z.boolean(),
-        /** When the client changed this review. An older state never overwrites a newer one. */
+        /** The server's revision this state was built on. Missing: none was seen yet. */
+        baseRevision: z.number().int().nonnegative().optional(),
+        /** The device's clock. Only decides for older clients and rows (D-261). */
         updatedAt: z.number().int().positive().optional(),
       }),
     )
@@ -138,6 +153,255 @@ function stampFill(a: {
   };
 }
 
+/**
+ * Starts an upload: locks the user's row and takes the next revision (D-260). The lock
+ * makes one user's uploads take turns, so their revisions become visible in order. Without
+ * it a device could read revision 8, miss a 7 that is saved a moment later, and never ask
+ * for it again.
+ */
+async function nextRevision(tx: Pick<Db, 'select' | 'execute'>, userId: string): Promise<number> {
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
+  const res = (await tx.execute(
+    sql`SELECT nextval(${syncRevision.seqName!}::regclass)::int AS revision`,
+  )) as unknown as { rows: { revision: number }[] };
+  return res.rows[0]!.revision;
+}
+
+type StoredReview = typeof puzzleReviews.$inferSelect;
+
+/**
+ * Decides between the review the server has and the one a device sent (D-261):
+ * - 'sent': the device built on exactly this version, or this version is its own (then it
+ *   knew it, even if our last answer got lost). It goes on from there.
+ * - a merged state: both devices went on from an older version. See mergeReviews.
+ * - 'stored': keep what is here. Only for older clients and for rows from before revisions,
+ *   where the time on the device is all there is to compare.
+ */
+export function settleReview(
+  stored: StoredReview | undefined,
+  sent: ReviewState & { baseRevision?: number | undefined; updatedAt: number },
+  device: string | undefined,
+): 'sent' | 'stored' | ReviewState {
+  if (!stored) return 'sent';
+  if (!device || (sent.baseRevision === undefined && stored.revision === 0))
+    return sent.updatedAt >= stored.updatedAt.getTime() ? 'sent' : 'stored';
+  if (sent.baseRevision === stored.revision || stored.writer === device) return 'sent';
+  return mergeReviews(toReviewState(sent.puzzleId, stored), sent);
+}
+
+function toReviewState(
+  puzzleId: string,
+  r: Pick<StoredReview, 'dueAt' | 'intervalDays' | 'ease' | 'successStreak' | 'retired'>,
+): ReviewState {
+  return {
+    puzzleId,
+    dueAt: r.dueAt.getTime(),
+    intervalDays: r.intervalDays,
+    ease: r.ease,
+    successStreak: r.successStreak,
+    retired: r.retired,
+  };
+}
+
+const puzzleIdOf = (r: { platformGameId: string; ply: number }) =>
+  `chesscom:${r.platformGameId}:${r.ply}`;
+
+/** The revision and id of the last row a device has seen in one table. */
+type Position = [revision: number, id: string];
+/** Before the first row. Rows from before revisions have revision 0, so it starts below. */
+const START: Position = [-1, '00000000-0000-0000-0000-000000000000'];
+
+const position = z.tuple([z.number().int().min(-1).max(2_147_483_647), z.uuid()]);
+const cursorSchema = z.object({
+  userId: z.string(),
+  mistakes: position,
+  reviews: position,
+  attempts: position,
+});
+type Cursor = z.infer<typeof cursorSchema>;
+
+const changesQuery = z.object({
+  cursor: z.string().max(1000).optional(),
+  limit: z.coerce.number().int().min(1).max(1000).default(1000),
+  /** "1" adds `total`: how many rows are left. */
+  count: z.literal('1').optional(),
+});
+
+function writeCursor(c: Cursor): string {
+  return Buffer.from(JSON.stringify(c)).toString('base64url');
+}
+
+/**
+ * An unreadable cursor, or one from another account used in the same browser, means
+ * starting over. That is always safe: a browser skips what it already has.
+ */
+function readCursor(text: string | undefined, userId: string): Cursor {
+  const start: Cursor = { userId, mistakes: START, reviews: START, attempts: START };
+  if (!text) return start;
+  try {
+    const c = cursorSchema.parse(JSON.parse(Buffer.from(text, 'base64url').toString('utf8')));
+    return c.userId === userId ? c : start;
+  } catch {
+    return start;
+  }
+}
+
+/** "This row comes after that position", in the order the pages are read. */
+const after = (table: { revision: AnyColumn; id: AnyColumn }, [revision, id]: Position): SQL =>
+  sql`(${table.revision}, ${table.id}) > (${revision}::int, ${id}::uuid)`;
+
+/** The user's active mistakes after a position, with their tactic names. */
+function selectMistakes(db: Db, userId: string, from: Position) {
+  return db
+    .select({
+      id: mistakes.id,
+      revision: mistakes.revision,
+      platformGameId: games.platformGameId,
+      ply: mistakes.ply,
+      fenBefore: mistakes.fenBefore,
+      playedUci: mistakes.playedMove,
+      playedSan: mistakes.playedSan,
+      bestUci: mistakes.bestMove,
+      winBefore: mistakes.winPctBefore,
+      winAfter: mistakes.winPctAfter,
+      kind: mistakes.kind,
+      phase: mistakes.phase,
+      clockSeconds: mistakes.clockSeconds,
+      positionKey: mistakes.positionKey,
+      structureKey: mistakes.structureKey,
+      // A subquery, not a join: it runs only for the rows of the page.
+      motifs: sql<string[]>`array(
+        SELECT ${tags.name} FROM ${mistakeTags}
+        JOIN ${tags} ON ${tags.id} = ${mistakeTags.tagId}
+        WHERE ${mistakeTags.mistakeId} = ${mistakes.id} ORDER BY ${tags.id})`,
+    })
+    .from(mistakes)
+    .innerJoin(games, eq(games.id, mistakes.gameId))
+    .innerJoin(chessAccounts, eq(chessAccounts.id, games.accountId))
+    .where(activeMistakes(userId, from))
+    .orderBy(asc(mistakes.revision), asc(mistakes.id))
+    .$dynamic();
+}
+
+const activeMistakes = (userId: string, from: Position) =>
+  and(eq(chessAccounts.userId, userId), isNull(mistakes.archivedAt), after(mistakes, from));
+
+function selectReviews(db: Db, userId: string, from: Position) {
+  return db
+    .select({
+      id: puzzleReviews.id,
+      revision: puzzleReviews.revision,
+      platformGameId: games.platformGameId,
+      ply: mistakes.ply,
+      dueAt: puzzleReviews.dueAt,
+      intervalDays: puzzleReviews.intervalDays,
+      ease: puzzleReviews.ease,
+      successStreak: puzzleReviews.successStreak,
+      retired: puzzleReviews.retired,
+    })
+    .from(puzzleReviews)
+    .innerJoin(mistakes, eq(mistakes.id, puzzleReviews.mistakeId))
+    .innerJoin(games, eq(games.id, mistakes.gameId))
+    .where(
+      and(
+        eq(puzzleReviews.userId, userId),
+        isNull(mistakes.archivedAt),
+        after(puzzleReviews, from),
+      ),
+    )
+    .orderBy(asc(puzzleReviews.revision), asc(puzzleReviews.id))
+    .$dynamic();
+}
+
+/**
+ * Attempts come back too, so XP, streaks and achievements follow the user. Attempts at
+ * archived puzzles are history and come back as well (D-060).
+ */
+function selectAttempts(db: Db, userId: string, from: Position) {
+  return db
+    .select({
+      id: puzzleAttempts.id,
+      revision: puzzleAttempts.revision,
+      platformGameId: games.platformGameId,
+      ply: mistakes.ply,
+      solved: puzzleAttempts.solved,
+      secondsTaken: puzzleAttempts.secondsTaken,
+      attemptedAt: puzzleAttempts.attemptedAt,
+      moves: puzzleAttempts.moves,
+      kind: puzzleAttempts.kind,
+      puzzleLength: puzzleAttempts.puzzleLength,
+      usedHelp: puzzleAttempts.usedHelp,
+      puzzleRating: puzzleAttempts.puzzleRating,
+    })
+    .from(puzzleAttempts)
+    .innerJoin(mistakes, eq(mistakes.id, puzzleAttempts.mistakeId))
+    .innerJoin(games, eq(games.id, mistakes.gameId))
+    .where(and(eq(puzzleAttempts.userId, userId), after(puzzleAttempts, from)))
+    .orderBy(asc(puzzleAttempts.revision), asc(puzzleAttempts.id))
+    .$dynamic();
+}
+
+function toClientMistake({
+  id: _id,
+  revision: _revision,
+  ...m
+}: Awaited<ReturnType<typeof selectMistakes>>[number]) {
+  return { ...m, gameId: `chesscom:${m.platformGameId}` };
+}
+
+function toClientAttempt(a: Awaited<ReturnType<typeof selectAttempts>>[number]) {
+  return {
+    puzzleId: puzzleIdOf(a),
+    solved: a.solved,
+    secondsTaken: a.secondsTaken,
+    attemptedAt: a.attemptedAt.getTime(),
+    ...(a.moves !== null && { moves: a.moves }),
+    ...(a.kind !== null && { kind: a.kind }),
+    ...(a.puzzleLength !== null && { length: a.puzzleLength }),
+    ...(a.usedHelp !== null && { usedHelp: a.usedHelp }),
+    ...(a.puzzleRating !== null && { puzzleRating: a.puzzleRating }),
+  };
+}
+
+/** The small things that go with every page. */
+async function accountState(db: Db, userId: string) {
+  const accounts = await db
+    .select({ platform: chessAccounts.platform, username: chessAccounts.username })
+    .from(chessAccounts)
+    .where(eq(chessAccounts.userId, userId));
+  const [settings] = await db
+    .select({ dailyGoal: users.dailyGoal })
+    .from(users)
+    .where(eq(users.id, userId));
+  return { accounts, settings };
+}
+
+async function countChanges(db: Db, userId: string, from: Cursor): Promise<number> {
+  const count = sql<number>`count(*)::int`;
+  const [m] = await db
+    .select({ n: count })
+    .from(mistakes)
+    .innerJoin(games, eq(games.id, mistakes.gameId))
+    .innerJoin(chessAccounts, eq(chessAccounts.id, games.accountId))
+    .where(activeMistakes(userId, from.mistakes));
+  const [r] = await db
+    .select({ n: count })
+    .from(puzzleReviews)
+    .innerJoin(mistakes, eq(mistakes.id, puzzleReviews.mistakeId))
+    .where(
+      and(
+        eq(puzzleReviews.userId, userId),
+        isNull(mistakes.archivedAt),
+        after(puzzleReviews, from.reviews),
+      ),
+    );
+  const [a] = await db
+    .select({ n: count })
+    .from(puzzleAttempts)
+    .where(and(eq(puzzleAttempts.userId, userId), after(puzzleAttempts, from.attempts)));
+  return m!.n + r!.n + a!.n;
+}
+
 export function syncRoutes(app: FastifyInstance, db: Db) {
   /**
    * Uploads games and their mistakes. Everything happens in one transaction: if any
@@ -155,6 +419,7 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
     const userId = req.user!.id;
 
     const counts = await db.transaction(async (tx) => {
+      const revision = await nextRevision(tx, userId);
       const [account] = await tx
         .insert(chessAccounts)
         .values({ userId, platform: body.account.platform, username: body.account.username })
@@ -201,6 +466,7 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
             positionKey: m.positionKey,
             structureKey: m.structureKey,
             archivedAt: null,
+            revision,
           };
           const [row] = await tx
             .insert(mistakes)
@@ -246,7 +512,9 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
    * it, and its client id is listed in `rejectedIds`, so the client stops sending it. Everything else is in one
    * transaction: either all the saved items are stored, or the request fails and the
    * client keeps everything. Repeats are harmless: attempts are unique per user, puzzle
-   * and time, and a review only replaces an older one.
+   * and time, and reviews are settled by settleReview (D-261). `reviews` in the answer
+   * gives each stored review's new revision, and the server's state when it is not the one
+   * that was sent.
    */
   app.post('/api/sync/progress', { preHandler: requireUser }, async (req, reply) => {
     const body = parseBody(progressBody, req.body, reply);
@@ -277,28 +545,61 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
       if (item.clientId !== undefined) savedIds.push(item.clientId);
     };
 
+    const settled: { puzzleId: string; revision: number; state?: ReviewState }[] = [];
     await db.transaction(async (tx) => {
+      const revision = await nextRevision(tx, userId);
+      const reviewed = body.reviews.flatMap((r) => mistakeIds.get(r.puzzleId)?.id ?? []);
+      const rows = reviewed.length
+        ? await tx
+            .select()
+            .from(puzzleReviews)
+            .where(
+              and(eq(puzzleReviews.userId, userId), inArray(puzzleReviews.mistakeId, reviewed)),
+            )
+        : [];
+      const stored = new Map(rows.map((r) => [r.mistakeId, r]));
+
       for (const r of body.reviews) {
         const mistakeId = target(r);
         if (!mistakeId) continue;
+        saved(r);
+        const sent = { ...r, updatedAt: r.updatedAt ?? Date.now() };
+        const before = stored.get(mistakeId);
+        const result = settleReview(before, sent, body.device);
+        if (result === 'stored') {
+          settled.push({
+            puzzleId: r.puzzleId,
+            revision: before!.revision,
+            state: toReviewState(r.puzzleId, before!),
+          });
+          continue;
+        }
+        const state = result === 'sent' ? sent : result;
         const values = {
-          dueAt: new Date(r.dueAt),
-          intervalDays: r.intervalDays,
-          ease: r.ease,
-          successStreak: r.successStreak,
-          retired: r.retired,
-          updatedAt: r.updatedAt ? new Date(r.updatedAt) : new Date(),
+          dueAt: new Date(state.dueAt),
+          intervalDays: state.intervalDays,
+          ease: state.ease,
+          successStreak: state.successStreak,
+          retired: state.retired,
+          updatedAt: new Date(sent.updatedAt),
+          revision,
+          writer: result === 'sent' ? (body.device ?? null) : null,
         };
-        await tx
+        const [row] = await tx
           .insert(puzzleReviews)
           .values({ userId, mistakeId, ...values })
           .onConflictDoUpdate({
             target: [puzzleReviews.userId, puzzleReviews.mistakeId],
             set: values,
-            // A late sync from another device must not undo newer progress.
-            setWhere: sql`${puzzleReviews.updatedAt} <= ${values.updatedAt.toISOString()}`,
-          });
-        saved(r);
+          })
+          .returning();
+        // The same puzzle can come twice in one request.
+        stored.set(mistakeId, row!);
+        settled.push({
+          puzzleId: r.puzzleId,
+          revision,
+          ...(result !== 'sent' && { state: toReviewState(r.puzzleId, row!) }),
+        });
       }
       for (const a of body.attempts) {
         // An attempt already stored on a puzzle that is archived now may still bring its
@@ -307,7 +608,7 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
         if (archived?.archived) {
           const filled = await tx
             .update(puzzleAttempts)
-            .set(stampFill(a))
+            .set({ ...stampFill(a), revision })
             .where(
               and(
                 eq(puzzleAttempts.userId, userId),
@@ -336,12 +637,13 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
             puzzleLength: a.length ?? null,
             usedHelp: a.usedHelp ?? null,
             puzzleRating: a.puzzleRating ?? null,
+            revision,
           })
           // The same attempt again (a retry, or re-sent with its puzzle stamped, D-074):
           // fill in what the stored row lacks, never change what it already has.
           .onConflictDoUpdate({
             target: [puzzleAttempts.userId, puzzleAttempts.mistakeId, puzzleAttempts.attemptedAt],
-            set: stampFill(a),
+            set: { ...stampFill(a), revision },
           });
         // Already stored counts as saved: the client can drop it from its queue.
         saved(a);
@@ -355,111 +657,70 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
       savedIds,
       skippedIds,
       rejectedIds,
+      reviews: settled,
     };
   });
 
-  /** Everything a fresh browser needs to restore the user's progress. */
+  /**
+   * What changed on the server since the cursor, a page at a time (D-260). A new browser
+   * starts without a cursor and reads until `more` is false; that is a restore. Later it
+   * sends its last cursor and gets only what other devices added. The cursor holds the
+   * last row of each table it has seen, so a restore that broke off goes on from there.
+   *
+   * Reviews and attempts come after the last mistake: a browser needs the puzzle first.
+   */
+  app.get('/api/sync/changes', { preHandler: requireUser }, async (req, reply) => {
+    const query = parseBody(changesQuery, req.query, reply);
+    if (!query) return;
+    const userId = req.user!.id;
+    const { limit } = query;
+    const cursor = readCursor(query.cursor, userId);
+
+    // How much is left, for a progress bar. Asked once per restore.
+    const total = query.count ? await countChanges(db, userId, cursor) : undefined;
+    const mistakeRows = await selectMistakes(db, userId, cursor.mistakes).limit(limit);
+    const mistakesLeft = mistakeRows.length === limit;
+    const reviewRows = mistakesLeft
+      ? []
+      : await selectReviews(db, userId, cursor.reviews).limit(limit);
+    const attemptRows = mistakesLeft
+      ? []
+      : await selectAttempts(db, userId, cursor.attempts).limit(limit);
+
+    const last = (rows: { id: string; revision: number }[], before: Position): Position => {
+      const row = rows.at(-1);
+      return row ? [row.revision, row.id] : before;
+    };
+    return {
+      ...(await accountState(db, userId)),
+      mistakes: mistakeRows.map(toClientMistake),
+      reviews: reviewRows.map((r) => ({
+        ...toReviewState(puzzleIdOf(r), r),
+        revision: r.revision,
+      })),
+      attempts: attemptRows.map(toClientAttempt),
+      cursor: writeCursor({
+        userId,
+        mistakes: last(mistakeRows, cursor.mistakes),
+        reviews: last(reviewRows, cursor.reviews),
+        attempts: last(attemptRows, cursor.attempts),
+      }),
+      more: mistakesLeft || reviewRows.length === limit || attemptRows.length === limit,
+      ...(total !== undefined && { total }),
+    };
+  });
+
+  /**
+   * The same in one answer, for pages opened before /sync/changes existed. Remove it once
+   * those are gone.
+   */
   app.get('/api/sync/state', { preHandler: requireUser }, async (req) => {
     const userId = req.user!.id;
-    const accounts = await db
-      .select({ platform: chessAccounts.platform, username: chessAccounts.username })
-      .from(chessAccounts)
-      .where(eq(chessAccounts.userId, userId));
-
-    const mistakeRows = await db
-      .select({
-        mistakeId: mistakes.id,
-        platformGameId: games.platformGameId,
-        ply: mistakes.ply,
-        fenBefore: mistakes.fenBefore,
-        playedUci: mistakes.playedMove,
-        playedSan: mistakes.playedSan,
-        bestUci: mistakes.bestMove,
-        winBefore: mistakes.winPctBefore,
-        winAfter: mistakes.winPctAfter,
-        kind: mistakes.kind,
-        phase: mistakes.phase,
-        clockSeconds: mistakes.clockSeconds,
-        positionKey: mistakes.positionKey,
-        structureKey: mistakes.structureKey,
-        motifs: sql<
-          string[]
-        >`coalesce(array_agg(${tags.name}) filter (where ${tags.name} is not null), '{}')`,
-      })
-      .from(mistakes)
-      .innerJoin(games, eq(games.id, mistakes.gameId))
-      .innerJoin(chessAccounts, eq(chessAccounts.id, games.accountId))
-      .leftJoin(mistakeTags, eq(mistakeTags.mistakeId, mistakes.id))
-      .leftJoin(tags, eq(tags.id, mistakeTags.tagId))
-      .where(and(eq(chessAccounts.userId, userId), isNull(mistakes.archivedAt)))
-      .groupBy(mistakes.id, games.platformGameId);
-
-    const reviewRows = await db
-      .select({
-        platformGameId: games.platformGameId,
-        ply: mistakes.ply,
-        dueAt: puzzleReviews.dueAt,
-        intervalDays: puzzleReviews.intervalDays,
-        ease: puzzleReviews.ease,
-        successStreak: puzzleReviews.successStreak,
-        retired: puzzleReviews.retired,
-      })
-      .from(puzzleReviews)
-      .innerJoin(mistakes, eq(mistakes.id, puzzleReviews.mistakeId))
-      .innerJoin(games, eq(games.id, mistakes.gameId))
-      .where(and(eq(puzzleReviews.userId, userId), isNull(mistakes.archivedAt)));
-
-    // Attempts come back too, so XP, streaks and achievements follow the user. Attempts
-    // at archived puzzles are history and come back as well (D-060).
-    const attemptRows = await db
-      .select({
-        platformGameId: games.platformGameId,
-        ply: mistakes.ply,
-        solved: puzzleAttempts.solved,
-        secondsTaken: puzzleAttempts.secondsTaken,
-        attemptedAt: puzzleAttempts.attemptedAt,
-        moves: puzzleAttempts.moves,
-        kind: puzzleAttempts.kind,
-        puzzleLength: puzzleAttempts.puzzleLength,
-        usedHelp: puzzleAttempts.usedHelp,
-        puzzleRating: puzzleAttempts.puzzleRating,
-      })
-      .from(puzzleAttempts)
-      .innerJoin(mistakes, eq(mistakes.id, puzzleAttempts.mistakeId))
-      .innerJoin(games, eq(games.id, mistakes.gameId))
-      .where(eq(puzzleAttempts.userId, userId));
-
-    const [settings] = await db
-      .select({ dailyGoal: users.dailyGoal })
-      .from(users)
-      .where(eq(users.id, userId));
-
     return {
-      settings,
-      attempts: attemptRows.map((a) => ({
-        puzzleId: `chesscom:${a.platformGameId}:${a.ply}`,
-        solved: a.solved,
-        secondsTaken: a.secondsTaken,
-        attemptedAt: a.attemptedAt.getTime(),
-        ...(a.moves !== null && { moves: a.moves }),
-        ...(a.kind !== null && { kind: a.kind }),
-        ...(a.puzzleLength !== null && { length: a.puzzleLength }),
-        ...(a.usedHelp !== null && { usedHelp: a.usedHelp }),
-        ...(a.puzzleRating !== null && { puzzleRating: a.puzzleRating }),
-      })),
-      accounts,
-      mistakes: mistakeRows.map(({ mistakeId: _id, ...m }) => ({
-        ...m,
-        gameId: `chesscom:${m.platformGameId}`,
-      })),
-      reviews: reviewRows.map((r) => ({
-        puzzleId: `chesscom:${r.platformGameId}:${r.ply}`,
-        dueAt: r.dueAt.getTime(),
-        intervalDays: r.intervalDays,
-        ease: r.ease,
-        successStreak: r.successStreak,
-        retired: r.retired,
-      })),
+      ...(await accountState(db, userId)),
+      mistakes: (await selectMistakes(db, userId, START)).map(toClientMistake),
+      reviews: (await selectReviews(db, userId, START)).map((r) => toReviewState(puzzleIdOf(r), r)),
+      attempts: (await selectAttempts(db, userId, START)).map(toClientAttempt),
     };
   });
 
