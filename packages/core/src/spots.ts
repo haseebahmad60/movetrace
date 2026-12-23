@@ -581,6 +581,8 @@ export interface DrillState {
   clean: number;
   /** Rounds played in all. */
   rounds: number;
+  /** The first round. Missing on drills from before Dec 24, 2026; lastAt stands in. */
+  firstAt?: number;
   lastAt: number;
   /** When it was last finished. Null until then. */
   doneAt: number | null;
@@ -600,6 +602,7 @@ export function drillRound(
   return {
     clean,
     rounds: (state?.rounds ?? 0) + 1,
+    firstAt: state ? (state.firstAt ?? state.lastAt) : now,
     lastAt: now,
     doneAt: clean >= DRILL_ROUNDS ? now : (state?.doneAt ?? null),
   };

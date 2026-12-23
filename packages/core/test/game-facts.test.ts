@@ -4,7 +4,14 @@ import fixture from './fixtures/chesscom-month.json';
 import type { Eval } from '../src/eval';
 import { pliesFromPgn, type Game } from '../src/game';
 import { findMistakes, type PositionAnalysis } from '../src/mistakes';
-import { gameEnding, gameFacts, isSameMove, materialBalance, pieceOfSan } from '../src/game-facts';
+import {
+  errorTactics,
+  gameEnding,
+  gameFacts,
+  isSameMove,
+  materialBalance,
+  pieceOfSan,
+} from '../src/game-facts';
 import { positionKey } from '../src/position-key';
 import { seededRng } from '../src/random';
 
@@ -168,5 +175,50 @@ describe('gameFacts', () => {
 
   it('gives nothing when the pieces do not line up', () => {
     expect(facts([0, 0, 0])).toBe(null);
+  });
+});
+
+describe('errorTactics (D-250)', () => {
+  // White throws the queen away for a pawn; Black takes it. Then Black hangs a knight.
+  const PGN = '1. e4 e5 2. Qh5 Nc6 3. Qxe5+ Nxe5 4. d4 Nf3+ 5. gxf3 *';
+  const plies = pliesFromPgn(PGN);
+  const keys = plies.map((p) => positionKey(p.fenBefore));
+  const at = (cp: number, pv: string[]) => ({ eval: { cp }, bestUci: pv[0]!, pv });
+  const positions = [
+    at(20, ['e2e4']),
+    at(20, ['e7e5']),
+    at(20, ['g1f3']),
+    at(0, ['b8c6']),
+    at(0, ['f1c4']),
+    at(-500, ['c6e5', 'd2d4', 'e5g6']), // after the queen took
+    at(-500, ['d2d4', 'e5g6']),
+    at(-500, ['e5g6']),
+    at(-100, ['g2f3', 'd7d5']), // after the knight went to f3
+    at(-100, ['d7d5']),
+  ];
+
+  it('names the tactics of both players exactly as the Mistakes page names yours', () => {
+    const g = game(PGN);
+    const plain = gameFacts(g, { depth: 14, positions }, keys)!;
+    expect(plain.tagged).toBe(false);
+    const tactics = errorTactics(plain, PGN, positions, keys);
+    const facts = gameFacts(g, { depth: 14, positions }, keys, tactics)!;
+    expect(facts.tagged).toBe(true);
+    const mistakes = [
+      ...findMistakes('g', plies, positions, 'white'),
+      ...findMistakes('g', plies, positions, 'black'),
+    ];
+    expect(mistakes.map((m) => m.ply)).toEqual([4, 7]);
+    for (const m of mistakes)
+      expect(facts.moves[m.ply]).toMatchObject({ kind: m.kind, drop: m.drop, motifs: m.motifs });
+    expect(facts.moves[4]!.motifs).toContain('hanging_piece');
+    expect(facts.moves[7]!.motifs).toContain('hanging_piece');
+    expect(facts.moves[5]).toMatchObject({ kind: null, drop: 0, motifs: [] });
+  });
+
+  it('labels nothing when a move does not fit its position', () => {
+    const plain = gameFacts(game(PGN), { depth: 14, positions }, keys)!;
+    const wrong = keys.map(() => keys[0]!);
+    expect(errorTactics(plain, PGN, positions, wrong)).toEqual({ 4: [], 7: [] });
   });
 });

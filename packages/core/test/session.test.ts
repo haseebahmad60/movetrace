@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  isSessionId,
   recommendNext,
   sessionFilter,
+  toSessionId,
   summarizeSession,
   type SessionResult,
 } from '../src/session';
@@ -37,7 +37,7 @@ describe('sessions', () => {
       r({ solved: false, motifs: ['skewer'] }),
     ]);
     expect(recommendNext(s, 'recent', { daily: 5 })).toMatchObject({
-      session: 'tactics',
+      session: 'focus',
       filter: { motif: 'skewer' },
     });
   });
@@ -50,12 +50,14 @@ describe('sessions', () => {
   });
 
   it('maps sessions to filters', () => {
-    expect(sessionFilter('daily', 'fork')).toBeNull();
-    expect(sessionFilter('tactics', 'fork')).toEqual({ motif: 'fork' });
-    expect(sessionFilter('tactics', null)).toBeNull();
+    expect(sessionFilter('daily', { motif: 'fork' })).toBeNull();
+    expect(sessionFilter('focus', { motif: 'fork' })).toEqual({ motif: 'fork' });
+    expect(sessionFilter('focus', null)).toBeNull();
     expect(sessionFilter('recent', null)).toEqual({ recent: 20 });
     expect(sessionFilter('dejavu', null)).toEqual({ dejaVu: true });
-    expect(isSessionId('time')).toBe(true);
-    expect(isSessionId('nope')).toBe(false);
+    expect(toSessionId('time')).toBe('time');
+    expect(toSessionId('nope')).toBeNull();
+    // The old name of the training priority, in saved links.
+    expect(toSessionId('tactics')).toBe('focus');
   });
 });
