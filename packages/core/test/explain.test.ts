@@ -150,8 +150,8 @@ describe('trades are not losses (D-090)', () => {
   });
 });
 
-// Positions from real games where the old explanation gave a wrong reason (D-160).
-describe('only true reasons (D-160)', () => {
+// Positions from real games where the old explanation gave a wrong reason (D-180).
+describe('only true reasons (D-180)', () => {
   const base = { kind: 'mistake' as const, motifs: [], clockSeconds: null };
   const text = (...a: Parameters<typeof explainMistake>) =>
     explainMistake(...a).sentences.join(' ');

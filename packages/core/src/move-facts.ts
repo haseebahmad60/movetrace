@@ -30,7 +30,7 @@ function enPrise(chess: Chess, square: Square): boolean {
 
 /**
  * Can this piece take on that square, if it were its side's turn? Unlike `attackers`, this
- * knows that a pinned piece can't (D-160).
+ * knows that a pinned piece can't (D-180).
  */
 export function couldTake(chess: Chess, from: Square, to: Square): boolean {
   const piece = chess.get(from);

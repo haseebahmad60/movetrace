@@ -21,9 +21,12 @@ function useEngineSwitch(): [boolean, (on: boolean) => void] {
 /**
  * The live engine on one position. <EngineBoard> and <EngineLine> both show it, so a page
  * calls this once and can put the two in different places (D-140).
+ * `paused` turns it off for a while without touching the player's switch: while you look
+ * for a move yourself, the engine must not show it (D-181).
  */
-export function useLiveEngine(fen: string) {
-  const [on, setOn] = useEngineSwitch();
+export function useLiveEngine(fen: string, paused = false) {
+  const [wanted, setOn] = useEngineSwitch();
+  const on = wanted && !paused;
   return { fen, on, setOn, live: useLiveEval(fen, on) };
 }
 type LiveEngine = ReturnType<typeof useLiveEngine>;

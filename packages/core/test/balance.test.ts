@@ -26,7 +26,7 @@ describe('lineBalance', () => {
       won: [],
       net: 0,
     });
-    // A rook trade that just ended is not a lost rook (D-160).
+    // A rook trade that just ended is not a lost rook (D-180).
     const traded = { lost: ['r'], won: ['r'] };
     expect(lineBalance(fen, ['e8e7'], 'black', traded)).toMatchObject({ lost: [], net: 0 });
   });

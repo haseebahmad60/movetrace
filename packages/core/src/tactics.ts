@@ -246,7 +246,7 @@ export function isRemovingTheDefender(fen: string, line: string[]): boolean {
 /**
  * Deflection: the attacker's first move (a check or a capture) forces a victim piece to
  * move away from a square it was guarding, and the attacker's next move lands there and
- * wins material or mates. The gain must come after the piece was dragged away (D-160): a
+ * wins material or mates. The gain must come after the piece was dragged away (D-180): a
  * capture that wins a queen by itself is no deflection, whatever the reply is.
  */
 export function isDeflection(fen: string, line: string[]): boolean {

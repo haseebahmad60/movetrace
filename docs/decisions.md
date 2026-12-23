@@ -697,3 +697,16 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Why:** It was the last page with a small board, so every board page now looks and works the same.
 **Considered:** Keeping the seven-column table under the big board (the board would be far from the row you clicked). Putting the filters beside the board too (they would push the list down; they are one click away in the table).
 **Trade-off:** Each mistake you open is a step in the browser's history, so Back goes through them one by one. "Back to the table" goes there directly.
+
+## D-180: An explanation names material only when the better move keeps it
+
+**Chose:** `explainMistake` now compares two lines: the one after your move and the better one. "You lose a knight" is said only when the better move avoids that loss. A single pawn counts only when the reply takes it at once. The captures right before the move are counted as one exchange, so the end of a rook trade is not a lost rook. It adds reasons the board proves: the piece was already attacked, your move stopped guarding it, or your move opened the line to it. Forced mates come from the engine's score. A deflection must win something after the guard was dragged away. When the line shows no reason, the text says so.
+**Why:** Haseeb saw wrong explanations in the review. We read the notes for 243 errors in 26 real games. Of 119 "you lose ..." sentences, 44 were dropped and 17 changed. 22 more said "it gives up a better position" to a player who wasn't better. The labels themselves were fine: at depth 19, 66 of 68 mistakes, blunders and missed wins still lost 20 points or more.
+**Considered:** A deeper search for every review (slow on a laptop, and the labels were not the problem). Text from an AI model (rejected in D-040: it can't be checked).
+**Trade-off:** More errors now say "The engine's first moves don't show one clear reason." That is less helpful, but true, and you can play the position out (D-181). The rules were checked on the same games they were made with, so another kind of position can still surprise us.
+
+## D-181: Every mistake can be played on the board, and the engine answers
+
+**Chose:** "Try a better move" on every error in the review, the opponent's too, and on an opened mistake. The board goes back to the position before it. Your move is judged like in "Learn from your mistakes" (`goodAnswer`), then the engine plays its reply, also after a bad move. You can take back or play on. On the Mistakes page, moving a piece on the first position starts it as well. The live engine pauses meanwhile. Nothing is saved and no puzzle changes.
+**Why:** Haseeb wrote that mistakes aren't playable. The boards there only showed positions. The one place to try a move was "Learn from your mistakes", behind the summary, and it never moved back.
+**Considered:** A link to the analysis board (it doesn't judge or answer, and you lose your place). Making every review position playable (the board after an error has the other side to move, so a piece you grab would often not move).

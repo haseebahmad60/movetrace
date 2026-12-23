@@ -34,7 +34,7 @@ function previousOf(review: GameReview, ply: number): (PreviousMove & ReviewedMo
 
 /**
  * The exchange still going on before a move: the captures right before it, all on one
- * square. Without it, the rook that ends a rook trade would count as a lost rook (D-160).
+ * square. Without it, the rook that ends a rook trade would count as a lost rook (D-180).
  */
 function exchangeBefore(review: GameReview, ply: number): Exchange | null {
   const out: Exchange = { lost: [], won: [] };

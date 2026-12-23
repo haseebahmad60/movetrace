@@ -13,12 +13,15 @@ import {
   type Color,
   type Eval,
   type Game,
+  type ReviewedMove,
 } from '@movetrace/core';
 import { Board } from '../components/Board';
 import { BoardStage } from '../components/BoardStage';
 import { EvalBar } from '../components/EvalBar';
 import { EvalGraph, MARKED } from '../components/review/EvalGraph';
 import { BADGE_FILL, ICON } from '../components/review/labels';
+import { PlayPanel } from '../components/PlayPanel';
+import { usePlayOut } from '../components/usePlayOut';
 import { LearnPanel } from '../components/review/LearnPanel';
 import { MoveList } from '../components/review/MoveList';
 import { errorArrows, errorLines, MoveNote, type ShownLine } from '../components/review/MoveNote';
@@ -174,6 +177,7 @@ function ReviewReport({
     [review, you],
   );
   const learn = useLearn(yourErrors);
+  const playOut = usePlayOut();
 
   const last = review.moves.length - 1;
   const [view, setView] = useState<View>(initialPly === null || last < 0 ? 'summary' : 'moves');
@@ -195,6 +199,7 @@ function ReviewReport({
   };
 
   function go(ply: number) {
+    playOut.stop();
     setShown(null);
     setAt(Math.min(last, Math.max(-1, ply)));
   }
@@ -202,7 +207,19 @@ function ReviewReport({
     go(ply);
     setView('moves');
   }
+  /** The position before an error, for you to play (D-181). */
+  function tryMove(m: ReviewedMove) {
+    setShown(null);
+    playOut.begin({
+      fen: m.fenBefore,
+      ply: m.ply,
+      bestUci: m.bestUci!,
+      expectedWin: m.winBefore,
+      mistakeUci: m.uci,
+    });
+  }
   function startLearning() {
+    playOut.stop();
     setShown(null);
     if (!learn.move) learn.restart();
     setView('learn');
@@ -233,6 +250,14 @@ function ReviewReport({
   const asking = view === 'learn' && !!learn.move && !['solved', 'shown'].includes(learn.status);
   const board = useMemo(() => {
     const startFen = review.moves[0]?.fenBefore ?? START_FEN;
+    if (playOut.fen && move)
+      return {
+        fen: playOut.fen,
+        lastMove: playOut.lastMove ?? review.moves[move.ply - 1]?.uci ?? null,
+        arrows: playOut.turns.length ? [] : [{ uci: move.uci, brush: 'red' as const }],
+        badge: null,
+        label: `Playing on from before ${move.moveLabel} ${move.san}`,
+      };
     if (step)
       return {
         fen: step.fen,
@@ -274,22 +299,36 @@ function ReviewReport({
       badge: null,
       label: 'Starting position',
     };
-  }, [step, nextStep, view, move, review, learn.status, learn.tried]);
+  }, [
+    step,
+    nextStep,
+    view,
+    move,
+    review,
+    learn.status,
+    learn.tried,
+    playOut.fen,
+    playOut.lastMove,
+    playOut.turns.length,
+  ]);
 
   // An engine line keeps the score it was found with: the better line that of the position
   // before the move, the other one that of the position after it.
   const evalAt = !move
     ? 0
-    : shown?.line === 'best' || view === 'learn'
+    : shown?.line === 'best' || view === 'learn' || playOut.active
       ? shown?.line === 'game'
         ? move.ply + 1
         : move.ply
       : move.ply + 1;
-  const evalNow: Eval | null = analysis.positions[evalAt]?.eval ?? null;
+  const evalNow: Eval | null = playOut.score ?? analysis.positions[evalAt]?.eval ?? null;
 
   function onKey(ev: KeyboardEvent) {
     if (view === 'summary') return;
-    if (ev.key === 'Escape' && shown) setShown(null);
+    // While you type a move, the arrows belong to the text box.
+    if (ev.target instanceof HTMLInputElement) return;
+    if (ev.key === 'Escape' && playOut.active) playOut.stop();
+    else if (ev.key === 'Escape' && shown) setShown(null);
     else if (shown && lines) {
       const end = lines[shown.line].length - 1;
       if (ev.key === 'ArrowRight') setShown({ ...shown, index: Math.min(end, shown.index + 1) });
@@ -342,7 +381,10 @@ function ReviewReport({
               badge={board.badge}
               hint={asking && learn.hint ? (move?.bestUci?.slice(0, 2) ?? null) : null}
               onMove={
-                asking && learn.status !== 'checking' ? (uci) => void learn.answer(uci) : undefined
+                playOut.onMove ??
+                (asking && learn.status !== 'checking'
+                  ? (uci) => void learn.answer(uci)
+                  : undefined)
               }
               label={board.label}
             />
@@ -371,6 +413,7 @@ function ReviewReport({
                   type="button"
                   className="secondary small-button"
                   onClick={() => {
+                    playOut.stop();
                     setShown(null);
                     setView('summary');
                   }}
@@ -455,7 +498,15 @@ function ReviewReport({
                     Next key move →
                   </button>
                 </div>
-                {move && comment ? (
+                {move && playOut.active ? (
+                  <PlayPanel
+                    playOut={playOut}
+                    playedSan={`${move.moveLabel} ${move.san}`}
+                    gameWin={move.winAfter}
+                    mine={move.color === you}
+                    onStop={playOut.stop}
+                  />
+                ) : move && comment ? (
                   <MoveNote
                     move={move}
                     comment={comment}
@@ -464,6 +515,7 @@ function ReviewReport({
                     motifs={motifsByPly.get(move.ply)}
                     shown={shown}
                     onShow={setShown}
+                    onTry={() => tryMove(move)}
                   />
                 ) : (
                   <div className="move-note" data-testid="move-note">

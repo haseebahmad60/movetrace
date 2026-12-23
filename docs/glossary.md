@@ -413,3 +413,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **CSS grid areas**: Names for the cells of a page's grid. A media query can move a part of the page by changing the names, without touching the HTML.
 
 **CSS containment (`contain: size`)**: Tells the browser that an element's content does not affect its size. Our side panels use it, so a long move list never makes the page taller (D-140).
+
+**Deflection**: Forcing a piece away from the square it guards. The gain must come after it has moved away, or it is no deflection (D-180).
+
+**Counterfactual**: What would have happened otherwise. An explanation compares your move with the better one: only a difference between the two can be the reason (D-180).

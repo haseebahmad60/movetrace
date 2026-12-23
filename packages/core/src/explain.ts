@@ -12,7 +12,7 @@ import { lineMotifs, lineOutcome, playUci, toC, VALUE, type LineOutcome } from '
  * (decision D-040). Every sentence comes from the position or the engine's line:
  * what was captured, whether it was defended, how much material the line wins, whether
  * it ends in mate. Nothing is guessed. Material is named as the reason only when the
- * better move would have kept it, and when the line shows no reason, it says so (D-160).
+ * better move would have kept it, and when the line shows no reason, it says so (D-180).
  */
 
 const PIECE_NAME: Record<string, string> = {
@@ -269,7 +269,7 @@ export function explainMistake(
    * told as taking back, and not as winning one.
    */
   previous: PreviousMove | null = null,
-  /** More that a game review knows (D-160). */
+  /** More that a game review knows (D-180). */
   extra: {
     /** The exchange still going on before the move. Without it, only `previous` counts. */
     before?: Exchange | null;

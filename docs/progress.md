@@ -312,6 +312,15 @@ Haseeb approved all five changes. Branch `claude/project-thread-bopkyt`.
 - Learn note 44, glossary (+5), interview questions (+3). No database version and no API change.
 - Not done: drill results are not synced to the account. A first import after this update shows no news for games imported before it.
 
+## True reasons and playable mistakes (Dec 23)
+
+Haseeb's report: some moves in the review get a wrong explanation, and mistakes aren't playable.
+
+- Explanations compare your line with the better one, and say when there is no clear reason (D-180). The same text is on the Mistakes page and in puzzles.
+- "Try a better move" on every error in the review and on an opened mistake: you move, the engine judges and replies (D-181).
+- Learn note 49, glossary (+2), interview questions (+2). No database version and no API change.
+- Not done: tactic labels already saved on old mistakes are not recalculated, so an old "deflection" badge can stay.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

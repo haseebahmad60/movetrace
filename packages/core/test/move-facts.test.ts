@@ -46,7 +46,7 @@ describe('moveFacts', () => {
     expect(moveFacts(START, 'e2e5')).toEqual([]);
   });
 
-  it('names no attack by a pinned piece, or in the middle of a trade (D-160)', () => {
+  it('names no attack by a pinned piece, or in the middle of a trade (D-180)', () => {
     // On e4 the knight is pinned to its king by the rook, so it can't take the queen.
     expect(moveFacts('4r2k/8/3q4/8/8/3P4/5N2/4K3 w - - 0 1', 'f2e4').join()).not.toMatch(/attacks/);
     expect(moveFacts('7k/8/3q4/8/8/3P4/5N2/4K3 w - - 0 1', 'f2e4')).toContain(
