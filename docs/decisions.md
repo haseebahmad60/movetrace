@@ -635,6 +635,22 @@ Each account keeps `importedUntil`: per time control, the moment up to which eve
 **Why:** All moves of a game share that game's good or bad day. Counting 800 moves as 800 independent facts would call most random differences clear; a test shows it. The bar is 2.5 instead of 2 because many groups are compared at once.
 **Considered:** Filters on top of the split, as Lichess has (most cells would hold too few moves for one player). Storing the facts in the database (they are read in under a second for hundreds of games and kept in memory).
 
+## D-150: Insights gets filters, more splits and "Look closer"
+
+**Chose:** Explore is now called Insights and is closer to Lichess's Chess Insights. New splits: how you stood (win chance before the move), material, queens on or off, opening, side the opponent castled, game length. New measures: errors not punished, clock left. Any split can also be a filter, like "only endgames" or "only as Black". "Look closer" on a bar turns that bar into a filter and splits it again. The score shows wins, draws and losses. Questions and filters sit beside the answer. Old addresses (`view=explore`, `view=opponents`) still open.
+**Why:** Haseeb likes Lichess's insights and wants them for his Chess.com games. D-112 left filters out because most cells would hold too few moves. The rule against small groups (10 games and 50 moves) already handles that: a thin bar is faded and never called clear.
+**Considered:** Copying lila's code. It is AGPL and MoveTrace is GPL-3, so it is allowed with credit. But their insights run on a Scala server with MongoDB, and ours runs in the browser on other data, so there was no part to reuse. Only the idea is theirs.
+**Trade-off:** With several filters you try many combinations, and some will look clear by luck. The 2.5 standard error bar makes that rarer, not impossible.
+
+## D-151: Lichess averages by level, measured with our own engine
+
+**Chose:** The Tutor (the old Opponents view) also compares the player with Lichess players of about the same level. The numbers are in `apps/web/src/data/lichess-levels.json`, made by `apps/web/scripts/build-levels.ts`: a random sample of rated games from database.lichess.org (CC0), per time control and 200-point band, analyzed with the app's own Stockfish file at depth 14 and judged by `gameFacts`. A straight line is fitted through the bands of each row. Both sides' uncertainty counts in the verdict.
+**Why:** This changes D-111, which had refused Lichess numbers because engine, depth, site and rating would all differ. Analyzing the games ourselves removes engine and depth. The evaluations inside Lichess's files are not used: another engine setup, and only games that somebody chose to analyze.
+The sample is 1,080 games, 45 per band, from the start of the September, October and November 2026 files, so all were played on the first day of a month. Where the bands scatter around the line more than expected, the uncertainty is widened. Clock left is not compared, because it depends on the exact time control.
+**What stays approximate:** The rating. Chess.com ratings are turned into Lichess ratings with published averages of people who play on both (`rating-sites.ts`). One person can be far from that, so the page says "approximate" and the player can pick another band.
+**Considered:** Asking Lichess's API for averages (it has none for this). A band alone instead of a line (one band swings by chance, so 1400 could look better than 1600).
+**Trade-off:** The averages only fit analyses at depth 14. At another depth the page leaves them out and says why. If the engine file or a rule in `gameFacts` changes, the script has to run again.
+
 ## D-130: Deja vu ranks positions by points lost
 
 **Chose:** The page lists repeated positions where it is your move, sorted by what your moves there cost. A move that loses 10 or more points of win chance (an inaccuracy or worse) is a slip. The cost is the win chance lost by all slips there, divided by 100, so 1.0 is one whole game. Positions you play well come after, and fixed ones come last. Early positions (before move 6) appear only if they cost something. The code is `packages/core/src/spots.ts`.

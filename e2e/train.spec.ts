@@ -149,9 +149,9 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   // Every view is honest about sample size: 4 games are not enough for a comparison.
   await main.getByRole('link', { name: 'Trends' }).click();
   await expect(main.getByTestId('improvement')).toContainText('A comparison starts at 20 games');
-  await main.getByRole('link', { name: 'Opponents' }).click();
+  await main.getByRole('link', { name: 'Tutor' }).click();
   await expect(main.getByTestId('peers')).toContainText('It needs 20 analyzed');
-  await main.getByRole('link', { name: 'Explore' }).click();
+  await main.getByRole('link', { name: 'Insights' }).click();
   await main.getByRole('button', { name: 'Do I err more when low on time?' }).click();
   await expect(main.getByRole('heading', { name: /^Errors per 100 moves by/ })).toBeVisible();
   await expect(main.getByTestId('finding')).toContainText('Too few games');

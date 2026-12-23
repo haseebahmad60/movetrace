@@ -3,7 +3,7 @@ import { db } from './db';
 import { scopedGames } from './scope';
 
 /*
- * The per-move facts behind "You and your opponents" and "Explore" (D-111, D-112).
+ * The per-move facts behind the Tutor and Insights views (D-111, D-112).
  * Everything comes from analyses already in this browser; the engine doesn't run again.
  */
 
