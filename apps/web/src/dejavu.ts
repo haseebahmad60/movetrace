@@ -29,8 +29,7 @@ import {
   type SpotNews,
   type StructureSpot,
 } from '@movetrace/core';
-import { useSyncExternalStore } from 'react';
-import Dexie, { type ObservabilitySet } from 'dexie';
+import { dataGeneration } from './generation';
 import { latestImport } from './latest-import';
 import { db, type GameKeys, type StoredMistake } from './db';
 import { scopeAccount, scopedGames, scopedMistakes } from './scope';
@@ -59,39 +58,6 @@ export interface DejaVuData {
 
 // ---------------------------------------------------------------------------
 // Knowing when the data changed (D-061).
-
-/**
- * Goes up every time the games, mistakes or analyses tables change, in this tab or another one.
- * Dexie's "storagemutated" event reports every committed write, with the tables it
- * touched, also from other tabs. Counting rows (the old check) missed a game whose PGN
- * changed or a reanalysis that found the same number of different mistakes.
- */
-let generation = 0;
-const generationListeners = new Set<() => void>();
-const WATCHED = /^idb:\/\/movetrace\/(games|mistakes|analyses)\//;
-
-Dexie.on('storagemutated', (parts: ObservabilitySet) => {
-  if (!Object.keys(parts).some((k) => WATCHED.test(k))) return;
-  generation++;
-  generationListeners.forEach((l) => l());
-});
-
-export function dataGeneration(): number {
-  return generation;
-}
-
-/** The generation as React state, so a page can reload when the data changes. */
-export function useDataGeneration(): number {
-  return useSyncExternalStore(
-    (l) => {
-      generationListeners.add(l);
-      return () => {
-        generationListeners.delete(l);
-      };
-    },
-    () => generation,
-  );
-}
 
 /** The deja vu key of a mistake, in the same "color|key" form as the patterns. */
 export function mistakeKey(
@@ -233,7 +199,7 @@ let cache: { stamp: number; account: string; data: Promise<DejaVuData> } | null 
 export async function loadDejaVu(
   onProgress?: (done: number, total: number) => void,
 ): Promise<DejaVuData> {
-  const stamp = generation;
+  const stamp = dataGeneration();
   const account = scopeAccount();
   if (cache?.stamp !== stamp || cache.account !== account) {
     // A newer run replaces an older one; the older one stops replaying games.

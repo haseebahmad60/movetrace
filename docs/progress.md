@@ -437,6 +437,11 @@ Haseeb pasted a second review and asked to do it phase by phase. All five claims
 - No database change. Learn note 60.
 - Found by a browser test on GitHub: a skipped puzzle could come back when the page was reloaded at once. The skip is now saved before the next puzzle shows.
 
+## Second outside review, phase 3: performance (Dec 23)
+
+- After an update, browsers download 76 kB of app code and not 180 kB (compressed). React and Dexie are in a file of their own (D-276).
+- Measured and not changed: puzzle order, the reports, and saving in the middle of a game (D-277).
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.
