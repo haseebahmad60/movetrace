@@ -24,11 +24,11 @@ import {
   dejaVuLines,
   loadDejaVu,
   loadImportNews,
-  useDataGeneration,
   type DejaVuData,
   type ImportNews as News,
   type PatternKind,
 } from '../dejavu';
+import { useDataGeneration } from '../generation';
 import { loadMoveTests, openTests, runMoveTests } from '../move-tests';
 import { reportError } from '../errors';
 

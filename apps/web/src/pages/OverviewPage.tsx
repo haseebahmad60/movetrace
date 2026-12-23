@@ -5,8 +5,11 @@ import { NextStep } from '../components/NextStep';
 import { StatTiles } from '../components/StatTiles';
 import { WeekCard } from '../components/WeekCard';
 import { hrefFor } from '../nav';
-import { loadPlan, useReport } from '../priority';
+import { useReport } from '../report';
 import { loadOverview, type Overview } from '../stats';
+
+/** The sums load after the page is up (D-276). */
+const loadPlan = () => import('../priority').then((m) => m.loadPlan());
 
 /** The home page: what to do next on a board, the headline numbers, and your week. */
 export function OverviewPage() {

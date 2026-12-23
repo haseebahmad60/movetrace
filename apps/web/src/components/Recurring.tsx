@@ -8,7 +8,8 @@ import {
   type RepeatedSpot,
 } from '@movetrace/core';
 import { hrefFor } from '../nav';
-import { loadCarryOver, useReport } from '../priority';
+import { loadCarryOver } from '../priority';
+import { useReport } from '../report';
 import { loadRecurring } from '../reports';
 
 const TONE_CLASS: Record<ChangeText['tone'], string> = {

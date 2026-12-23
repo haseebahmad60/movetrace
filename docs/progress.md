@@ -436,6 +436,11 @@ Haseeb pasted a second review and asked to do it phase by phase. All five claims
 - New check with 300 known sacrifices: none is called a mistake (D-275). Missed mistakes were measured in D-240 already (about 1 in 5), so that part was not done twice.
 - No database change. Learn note 60.
 
+## Second outside review, phase 3: performance (Dec 23)
+
+- After an update, browsers download 76 kB of app code and not 180 kB (compressed). React and Dexie are in a file of their own (D-276).
+- Measured and not changed: puzzle order, the reports, and saving in the middle of a game (D-277).
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

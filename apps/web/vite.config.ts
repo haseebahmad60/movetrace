@@ -15,7 +15,26 @@ export default defineConfig({
   define: { __RELEASE__: JSON.stringify(process.env.CF_PAGES_COMMIT_SHA ?? 'local') },
   // Source maps turn "index-a1b2.js:1:4242" in a report back into a file and a line. The code
   // is public anyway, and browsers only fetch them with the developer tools open.
-  build: { sourcemap: true },
+  build: {
+    sourcemap: true,
+    rolldownOptions: {
+      output: {
+        // React and Dexie change only when we update them. In a file of their own they stay in
+        // the browser's cache after most updates of the app (D-276).
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor',
+              test: /node_modules[\\/](react|react-dom|scheduler|dexie)[\\/]/,
+              priority: 2,
+            },
+            // The rest of the first screen stays one file, not thirty small ones.
+            { name: 'app', tags: ['$initial'], priority: 1 },
+          ],
+        },
+      },
+    },
+  },
   server: {
     headers: isolationHeaders,
     // /api/* goes to the local API, so the session cookie is same-site (decision D-018).

@@ -7,7 +7,7 @@ import {
   type Puzzle,
 } from '@movetrace/core';
 import { db, type StoredMistake } from './db';
-import { DEFAULT_DEPTH } from './engine/analyze';
+import { DEFAULT_DEPTH } from './engine/settings';
 import { Engine } from './engine/engine';
 import { play, startFromGames } from './puzzles';
 import { queueSync } from './sync';

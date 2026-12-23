@@ -1,6 +1,6 @@
 import './dejavu/dejavu.css';
 import type { SpotNews } from '@movetrace/core';
-import { loadWeek, useReport } from '../priority';
+import { useReport } from '../report';
 import { hrefFor } from '../nav';
 import { plural } from './dejavu/text';
 
@@ -8,6 +8,8 @@ function change(now: number, before: number): string {
   if (now === before) return 'the same as the week before';
   return `${before} the week before`;
 }
+
+const loadWeek = () => import('../priority').then((m) => m.loadWeek());
 
 /** One old mistake that came up again, with a link to that game. */
 function News({ n }: { n: SpotNews }) {

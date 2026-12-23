@@ -1,10 +1,7 @@
-import { useEffect, useState } from 'react';
 import {
   carryOver,
   compareWeaknesses,
-  FOCUS_LENGTH,
   findSpots,
-  filterToParams,
   matchesFilter,
   mistakeInsights,
   onePerPosition,
@@ -16,18 +13,14 @@ import {
   type CarryOver,
   type GameFacts,
   type MistakeFilter,
-  type Priority,
   type Spot,
-  type WeaknessTrend,
-  type WeekSummary,
 } from '@movetrace/core';
 import { db, type PuzzleAttempt, type StoredMistake } from './db';
-import { loadDejaVu, useDataGeneration, type DejaVuData } from './dejavu';
+import { loadDejaVu, type DejaVuData } from './dejavu';
 import { drillOf, loadDrills, type Drills } from './drills';
-import { reportError } from './errors';
 import { loadGameFacts, tagTactics } from './facts';
 import { loadMoveTests } from './move-tests';
-import { hrefFor } from './nav';
+import type { Plan, Week } from './plan';
 import { scopedMistakes } from './scope';
 import { skippedPuzzles } from './skips';
 import { nextPuzzle } from './stats';
@@ -39,26 +32,6 @@ import { nextPuzzle } from './stats';
 
 /** Tries at one kind of mistake before a "since you practiced" comparison makes sense. */
 const MIN_TRIES = 5;
-
-export interface WeaknessPlan {
-  priority: Extract<Priority, { kind: 'weakness' }>;
-  /** The position to start with. */
-  first: StoredMistake;
-  /** Puzzles of this kind tried today; at FOCUS_LENGTH the day's work on it is done. */
-  today: number;
-  /** Every try at this kind of mistake. */
-  tries: number;
-  /** When the first one was, or null when it was never practiced enough. */
-  since: number | null;
-  trend: WeaknessTrend;
-}
-
-export interface RepeatPlan {
-  priority: Extract<Priority, { kind: 'repeat' }>;
-}
-
-export type Plan = WeaknessPlan | RepeatPlan;
-export const isWeakness = (p: Plan): p is WeaknessPlan => p.priority.kind === 'weakness';
 
 const startOfToday = (now: number) => new Date(now).setHours(0, 0, 0, 0);
 
@@ -156,21 +129,6 @@ function middleOf(facts: readonly GameFacts[]): number {
   return dates[Math.floor((dates.length - 1) / 2)] ?? 0;
 }
 
-/** The address of the exercise of a priority: a short puzzle set, or the drill of one position. */
-export function planHref(p: Plan): string {
-  if (!isWeakness(p)) return hrefFor('dejavu', { drill: p.priority.spot.key });
-  const params = filterToParams(p.priority.insight.filter);
-  return hrefFor('puzzles', { session: 'focus', ...params, first: p.first.id });
-}
-
-export const doneToday = (p: Plan) => isWeakness(p) && p.today >= FOCUS_LENGTH;
-
-export interface Week {
-  summary: WeekSummary;
-  /** The weakness that became clearly rarer between the older and newer half of your games. */
-  improved: { label: string; unit: string; trend: WeaknessTrend } | null;
-}
-
 export async function loadWeek(now = Date.now()): Promise<Week> {
   const dejaVu = await loadDejaVu();
   const [facts, attempts] = await Promise.all([taggedFacts(), db.attempts.toArray()]);
@@ -223,33 +181,4 @@ export async function loadComparison() {
     rows: compareWeaknesses(facts),
     insights: mistakeInsights(await scopedMistakes(), facts),
   };
-}
-
-/**
- * Loads one of the reports above and loads it again when games or mistakes change. Not a
- * live query, because these save what they worked out (position keys, tactics).
- */
-export function useReport<T>(load: () => Promise<T>, where: string): T | undefined {
-  const [data, setData] = useState<T | undefined>(undefined);
-  const generation = useDataGeneration();
-  const loaded = data !== undefined;
-  useEffect(() => {
-    let cancelled = false;
-    // After the first load, wait a moment: an analysis changes mistakes game after game.
-    const timer = setTimeout(
-      () =>
-        load().then(
-          (d) => !cancelled && setData(d),
-          (err: unknown) => reportError(err, where),
-        ),
-      loaded ? 1_000 : 0,
-    );
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-    // `loaded` is left out on purpose: the first result must not trigger a second load.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [generation, load, where]);
-  return data;
 }
