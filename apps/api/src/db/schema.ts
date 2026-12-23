@@ -137,6 +137,11 @@ export const mistakes = pgTable(
      * to other devices, but its reviews and attempts stay as history. Null means active.
      */
     archivedAt: timestamp('archived_at', { withTimezone: true }),
+    /** The engine's lines, moves separated by spaces, so a new device needs no engine (D-278). */
+    bestLine: text('best_line'),
+    refutationLine: text('refutation_line'),
+    /** The rule that made the game a draw with this move (D-274). */
+    drawnBy: text('drawn_by', { enum: ['repetition', 'fifty_moves'] }),
     /** The upload that last wrote this row (D-260). 0: from before revisions. */
     revision: integer('revision').notNull().default(0),
   },
