@@ -13,14 +13,13 @@ import {
   openingFamily,
   type MistakeFilter,
 } from '@movetrace/core';
-import { MistakeDetail } from '../components/MistakeDetail';
+import { KIND_LABEL, MistakeDetail } from '../components/MistakeDetail';
+import { MistakeList, moveLabel } from '../components/MistakeList';
 import { WeakSpots } from '../components/WeakSpots';
-import { type StoredMistake } from '../db';
-import { go, hrefFor, revealDetail } from '../nav';
+import { go, hrefFor } from '../nav';
 import { scopedGames, scopedMistakes } from '../scope';
 import { loadPhaseMoves } from '../stats';
 
-const KIND_LABEL = { blunder: 'Blunder', mistake: 'Mistake', missed_win: 'Missed win' } as const;
 const SHOWN = 300;
 
 /** "e2e4" to "e4" in the mistake's position, so moves read like they do on Chess.com. */
@@ -41,10 +40,6 @@ export function clock(seconds: number): string {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function moveLabel(m: StoredMistake): string {
-  return `${Math.floor(m.ply / 2) + 1}${m.ply % 2 ? '...' : '.'}`;
-}
-
 /** Mistakes plus each game's opening family (from its PGN), for the opening filter. */
 async function loadMistakes() {
   const [mistakes, games, phaseMoves] = await Promise.all([
@@ -61,7 +56,8 @@ async function loadMistakes() {
 export function MistakesPage({ params }: { params: URLSearchParams }) {
   const filter = useMemo(() => filterFromParams(params), [params]);
   const data = useLiveQuery(() => loadMistakes(), []);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The open mistake is in the address, so Back closes it and a refresh keeps it.
+  const selectedId = params.get('id');
   const [shown, setShown] = useState(SHOWN);
 
   const view = useMemo(() => {
@@ -89,10 +85,43 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
   for (const m of sorted) counts[m.kind]++;
 
   function setFilter(next: MistakeFilter) {
-    setSelectedId(null);
     setShown(SHOWN);
     go('mistakes', filterToParams(next));
   }
+
+  function open(id: string) {
+    go('mistakes', { ...filterToParams(filter), id });
+  }
+
+  const summary = (
+    <>
+      {sorted.length} {describeFilter({ ...filter, gameId: undefined, opening: undefined })}
+      {filter.opening ? ` in the ${filter.opening}` : ''}
+    </>
+  );
+
+  if (selected)
+    return (
+      <MistakeDetail
+        key={selected.id}
+        mistake={selected}
+        showGameLink={!filter.gameId}
+        top={
+          <div className="stage-title">
+            <h1>Mistakes</h1>
+            <p className="small">
+              <span className="muted">
+                {sorted.indexOf(selected) + 1} of {summary}
+              </span>{' '}
+              · <a href={hrefFor('mistakes', filterToParams(filter))}>Back to the table</a>
+            </p>
+          </div>
+        }
+        side={
+          <MistakeList mistakes={sorted.slice(0, shown)} selected={selected.id} onSelect={open} />
+        }
+      />
+    );
 
   return (
     <section>
@@ -215,9 +244,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
 
           <div className="row">
             <p aria-live="polite">
-              {sorted.length} {describeFilter({ ...filter, gameId: undefined, opening: undefined })}
-              {filter.opening ? ` in the ${filter.opening}` : ''}:{' '}
-              {plural(counts.blunder, 'blunder')} · {plural(counts.mistake, 'mistake')} ·{' '}
+              {summary}: {plural(counts.blunder, 'blunder')} · {plural(counts.mistake, 'mistake')} ·{' '}
               {plural(counts.missed_win, 'missed win')}
             </p>
             {sorted.length > 0 && (
@@ -234,7 +261,8 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
                 : 'No mistakes match these filters.'}
             </p>
           ) : (
-            <div className="mistakes-layout">
+            <>
+              <p className="muted">Choose a mistake to see why it was wrong.</p>
               <div className="table-scroll">
                 <table className="table">
                   <caption className="sr-only">
@@ -257,17 +285,9 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
                   </thead>
                   <tbody>
                     {sorted.slice(0, shown).map((m) => (
-                      <tr key={m.id} className={selected?.id === m.id ? 'selected-row' : undefined}>
+                      <tr key={m.id}>
                         <td className={`kind-${m.kind}`}>
-                          <button
-                            type="button"
-                            className="row-button"
-                            aria-pressed={selected?.id === m.id}
-                            onClick={() => {
-                              setSelectedId(m.id);
-                              revealDetail('mistake-detail');
-                            }}
-                          >
+                          <button type="button" className="row-button" onClick={() => open(m.id)}>
                             {KIND_LABEL[m.kind]}
                           </button>
                         </td>
@@ -300,12 +320,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
                   </p>
                 )}
               </div>
-              {selected ? (
-                <MistakeDetail key={selected.id} mistake={selected} showGameLink={!filter.gameId} />
-              ) : (
-                <p className="muted mistake-hint">Choose a mistake to see why it was wrong.</p>
-              )}
-            </div>
+            </>
           )}
         </>
       )}

@@ -204,8 +204,9 @@ Haseeb likes that Lichess's board is big and in the middle in review, analysis a
 - `components/BoardStage.tsx` is the shared layout. From 1280 px wide the board is exactly in the middle, with the tools on its right and the graph or related games on its left.
 - Nothing sits under the board, so it gets the height. On a 1366 x 650 window the board went from 455 to 544 px in the review, from 358 to 544 on the analysis board, and from 344 to 544 in the explorer.
 - Between 960 and 1280 px the board is on the left with the tools beside it. Below that everything is one column, and on a phone the board takes nearly the full width.
-- The Mistakes page is unchanged. Deja vu got the same layout with D-130 to D-133.
+- Deja vu got the same layout with D-130 to D-133.
 - Later the same day Haseeb asked for it in Puzzles too (D-141). On a 1366 x 650 window the puzzle board is 544 px and in the middle; before, it was never more than 480. The question and the buttons are on the right, the filters and training sessions on the left. On a phone the question stays above the board.
+- The Mistakes page has it too (D-142). A mistake opens on a 544 px board (1366 x 650 window), with why it was wrong on the right and the other mistakes on the left. Its address has the mistake in it, so Back returns to the table.
 
 ## Open-source study and puzzle feedback (Dec 22)
 

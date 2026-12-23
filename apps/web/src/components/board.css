@@ -89,10 +89,6 @@ cg-board square.current-premove {
 }
 
 /* Live engine view (D-050): eval bar to the right of the board, the best line below. */
-.engine-view {
-  width: min(512px, 100%);
-}
-
 .engine-board {
   display: flex;
   gap: 0.5rem;

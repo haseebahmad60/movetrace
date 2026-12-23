@@ -25,8 +25,21 @@ test('sample games, boards that fit, no sideways scroll, typed moves', async ({ 
   await main.getByTestId('try-sample').click();
   await expect(main.getByText(/All \d+ games are analyzed\./)).toBeVisible({ timeout: 240_000 });
 
-  // The review board and the player strip under it fit in a laptop window.
+  // A mistake opens on a big board, with the other mistakes beside it. Back closes it.
   await page.getByRole('navigation').getByRole('button', { name: 'Mistakes' }).click();
+  await main.locator('tbody .row-button').first().click();
+  const detail = main.getByTestId('mistake-detail');
+  await expect(detail.locator('piece').first()).toBeVisible();
+  await expectBigCenteredBoard(page);
+  await page.keyboard.press('ArrowRight');
+  await expect(detail.getByRole('button', { name: 'Start' })).not.toHaveAttribute('aria-current');
+  await detail.getByRole('list', { name: 'Your mistakes' }).getByRole('button').nth(1).click();
+  await expect(detail.getByText(/^2 of/)).toBeVisible();
+  await page.goBack();
+  await page.goBack();
+  await expect(main.locator('tbody .row-button').first()).toBeVisible();
+
+  // The review board and the player strip under it fit in a laptop window.
   await main.locator('tbody .row-button').first().click();
   await main.getByRole('link', { name: 'Review the whole game' }).click();
   await expect(main.getByTestId('arrow-key')).toBeVisible({ timeout: 120_000 });

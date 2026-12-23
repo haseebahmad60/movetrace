@@ -73,29 +73,3 @@ export function EngineLine({ engine: { fen, on, setOn, live } }: { engine: LiveE
     </div>
   );
 }
-
-/**
- * A board with a live engine next to it, like the analysis board on Lichess or
- * Chess.com (decision D-050): an eval bar on the right, and below it the score, the
- * depth and the engine's best line written out. The search runs in a Web Worker.
- */
-export function EngineView({
-  fen,
-  orientation,
-  children,
-}: {
-  fen: string;
-  orientation: 'white' | 'black';
-  /** The board. */
-  children: React.ReactNode;
-}) {
-  const engine = useLiveEngine(fen);
-  return (
-    <div className="engine-view" data-testid="engine-view">
-      <EngineBoard engine={engine} orientation={orientation}>
-        {children}
-      </EngineBoard>
-      <EngineLine engine={engine} />
-    </div>
-  );
-}

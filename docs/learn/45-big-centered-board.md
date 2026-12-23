@@ -1,10 +1,10 @@
 # 45. A big board in the middle
 
-Decisions D-140 and D-141.
+Decisions D-140, D-141 and D-142.
 
 ## What it does
 
-The game review, the analysis board, the opening explorer, Deja vu and Puzzles share one layout. The board is in the middle of the window and as tall as the window allows. The tools are on the right. Extra things (the graph, key moments, related games) are on the left.
+The game review, the analysis board, the opening explorer, Deja vu, Puzzles and an opened mistake share one layout. The board is in the middle of the window and as tall as the window allows. The tools are on the right. Extra things (the graph, key moments, related games) are on the left.
 
 ## How it works, step by step
 
@@ -17,6 +17,7 @@ The game review, the analysis board, the opening explorer, Deja vu and Puzzles s
 7. Two media queries change only the grid areas for smaller windows. The HTML stays the same, so nothing is drawn twice.
 
 8. One thing needs JavaScript. A puzzle's question belongs in the panel on a laptop, but above the board on a phone. `useRoomBesideBoard` listens to the same media query as the CSS and says which one it is.
+9. On the Mistakes page the address decides what you see. Without an `id` it is the table. With one, it is that mistake on the big board. So Back and refresh work without extra code.
 
 ## What to read, in order
 
@@ -25,7 +26,8 @@ The game review, the analysis board, the opening explorer, Deja vu and Puzzles s
 3. The `fit` function in `apps/web/src/components/Board.tsx`.
 4. `apps/web/src/components/EngineView.tsx`: `useLiveEngine` runs the engine once. `EngineBoard` and `EngineLine` show it in two places.
 5. `apps/web/src/pages/AnalysisPage.tsx`: the shortest page that uses it all.
-6. `expectBigCenteredBoard` in `e2e/layout.spec.ts`: the test.
+6. `apps/web/src/pages/MistakesPage.tsx`, `components/MistakeDetail.tsx` and `components/MistakeList.tsx`: one page with two views.
+7. `expectBigCenteredBoard` in `e2e/layout.spec.ts`: the test.
 
 ## Behind the scenes
 
