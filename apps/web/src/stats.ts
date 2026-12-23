@@ -2,6 +2,7 @@ import {
   conversion,
   countWaiting,
   onePerPosition,
+  firstMoverOf,
   gameAccuracy,
   openingFamily,
   openingVariation,
@@ -75,7 +76,7 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
     const a = analysisOf.get(game.id);
     return {
       game,
-      accuracy: a ? gameAccuracy(a.positions, game.color) : null,
+      accuracy: a ? gameAccuracy(a.positions, game.color, firstMoverOf(game.pgn)) : null,
       ...(counts.get(game.id) ?? { blunders: 0, mistakes: 0 }),
       moves: moveCount(game.pgn),
       opening: openingFamily(game.pgn),
@@ -109,7 +110,16 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
     conversion: conversion(
       games.flatMap((g) => {
         const a = analysisOf.get(g.id);
-        return a ? [{ positions: a.positions, color: g.color, result: g.result }] : [];
+        return a
+          ? [
+              {
+                positions: a.positions,
+                color: g.color,
+                result: g.result,
+                first: firstMoverOf(g.pgn),
+              },
+            ]
+          : [];
       }),
     ),
     rows,
@@ -158,7 +168,7 @@ export async function loadGameStats(): Promise<GameStat[]> {
       timeClass: g.timeClass,
       color: g.color,
       result: g.result,
-      accuracy: a ? gameAccuracy(a.positions, g.color) : null,
+      accuracy: a ? gameAccuracy(a.positions, g.color, firstMoverOf(g.pgn)) : null,
       depth: a ? a.depth : null,
       blunders: ms.filter((m) => m.kind === 'blunder').length,
       errors: ms.length,

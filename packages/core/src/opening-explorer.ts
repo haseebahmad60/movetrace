@@ -1,3 +1,4 @@
+import { moverOf } from './classify';
 import { Chess } from 'chess.js';
 import { toCentipawns, winPercent, type Color, type Eval } from './eval';
 import type { GameResult, TimeClass } from './game';
@@ -41,11 +42,8 @@ export interface OpeningGame {
 }
 
 /** The win chance of `color` for an eval at `ply`. A checkmate belongs to who gave it. */
-export function winChanceAt(e: Eval, ply: number, color: Color): number {
-  if (e.mate === 0) {
-    const mated: Color = ply % 2 === 0 ? 'white' : 'black';
-    return mated === color ? 0 : 100;
-  }
+export function winChanceAt(e: Eval, ply: number, color: Color, first: Color = 'white'): number {
+  if (e.mate === 0) return moverOf(ply, first) === color ? 0 : 100;
   const white = winPercent(toCentipawns(e));
   return color === 'white' ? white : 100 - white;
 }

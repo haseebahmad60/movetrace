@@ -32,6 +32,7 @@ const move = (over: Partial<MoveFact> = {}): MoveFact => ({
   winBefore: 50,
   material: 0,
   queens: true,
+  clockBefore: 105,
   clock: 100,
   clockShare: 50,
   spent: 5,
@@ -154,7 +155,12 @@ describe('insight', () => {
   });
 
   it('leaves out moves without a clock, and games without a rating', () => {
-    const list = [facts(1, { playerRating: null, moves: [move({ clock: null, spent: null })] })];
+    const list = [
+      facts(1, {
+        playerRating: null,
+        moves: [move({ clockBefore: null, clock: null, spent: null })],
+      }),
+    ];
     expect(insight(list, 'accuracy', 'timeLeft').groups).toEqual([]);
     expect(insight(list, 'score', 'opponent').games).toBe(0);
     expect(insight(list, 'moveTime', 'phase')).toMatchObject({ groups: [], overall: null });

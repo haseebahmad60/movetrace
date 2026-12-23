@@ -52,8 +52,8 @@ export function ClockPage() {
     <section>
       <h1>Clock report</h1>
       <p className="muted">
-        Errors (blunders, mistakes and missed wins) by the time left on your clock when you moved. A
-        rate counts errors per 100 of your moves made with that much time left, so ranges with many
+        Errors (blunders, mistakes and missed wins) by the time on your clock when your turn began.
+        A rate counts errors per 100 of your moves begun with that much time, so ranges with many
         moves and ranges with few can be compared.
       </p>
 
@@ -210,7 +210,7 @@ export function ClockPage() {
               {r.gamesUnaligned > 0 &&
                 ` ${r.gamesUnaligned} analyzed games had clock times that could not be matched to their moves (the move numbers or comments did not line up), so they are left out rather than guessed.`}
               {r.movesWithoutClock > 0 &&
-                ` ${r.movesWithoutClock} of your moves had no clock comment and are left out of both the moves and the errors.`}
+                ` ${r.movesWithoutClock} of your moves began at an unknown time and are left out of both the moves and the errors.`}
               {r.errorsWithoutClock > 0 &&
                 ` ${r.errorsWithoutClock} errors had no clock reading and are left out.`}
             </li>

@@ -56,6 +56,7 @@ function moves(
     winBefore: 50,
     material: 0,
     queens: true,
+    clockBefore: 300,
     clock: 300,
     clockShare: null,
     spent: null,
@@ -202,12 +203,12 @@ describe('weak phases against the opponents (D-191)', () => {
 
 describe('time pressure and winning positions', () => {
   it('compares moves under a minute with the opponents under a minute', () => {
-    const facts = games([...both(20, 0, 0, {}), ...both(10, 2, 1, { clock: 20 })]);
+    const facts = games([...both(20, 0, 0, {}), ...both(10, 2, 1, { clockBefore: 20 })]);
     expect(row(facts, 'time')).toMatchObject({ you: 20, them: 10, verdict: 'worse' });
   });
 
   it('says nothing about one-minute games, where every move is under a minute', () => {
-    expect(row(games(both(30, 5, 1, { clock: 20 })), 'time')).toBeUndefined();
+    expect(row(games(both(30, 5, 1, { clockBefore: 20 })), 'time')).toBeUndefined();
   });
 
   it('counts the winning positions that were not won', () => {

@@ -260,7 +260,7 @@ export function explainMistake(
     | 'winAfter'
     | 'kind'
     | 'motifs'
-    | 'clockSeconds'
+    | 'clockBefore'
     | 'bestLine'
     | 'refutationLine'
   >,
@@ -399,8 +399,8 @@ export function explainMistake(
     sentences.push(`${MOTIF_LABEL.missed_mate}: ${MOTIF_MEANING.missed_mate}`);
   if (m.motifs.includes('back_rank') && !refutation?.motifs.length)
     patterns.push(`${MOTIF_LABEL.back_rank}: ${MOTIF_MEANING.back_rank}`);
-  if (m.clockSeconds !== null && m.clockSeconds < 60)
-    sentences.push(`You had ${Math.round(m.clockSeconds)} seconds left on your clock.`);
+  if (m.clockBefore != null && m.clockBefore < 60)
+    sentences.push(`You had ${Math.round(m.clockBefore)} seconds on your clock for this move.`);
 
   return { mover, played, best, refutation, bestLine, sentences, patterns };
 }

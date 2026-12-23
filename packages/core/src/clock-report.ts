@@ -9,8 +9,10 @@ import { PHASES, type Phase } from './phase';
  * left on their clock.
  *
  * Honesty rules:
- * - A rate needs a denominator. "Moves" are the player's own moves whose clock reading
- *   falls in the range, read from the PGN's [%clk] comments of analyzed games. The rate is
+ * - The time is what the player had when their turn began, not what was left afterwards
+ *   (D-271): a move that took 40 of 45 seconds was not played with 5 on the clock.
+ * - A rate needs a denominator. "Moves" are the player's own moves that began with a clock
+ *   in the range, read from the PGN's [%clk] comments of analyzed games. The rate is
  *   errors per 100 such moves.
  * - The phase split has no per-move denominator (a move's phase needs the position, which
  *   would mean replaying every game), so it shows counts and shares only, and says so.
@@ -49,7 +51,7 @@ export const MIN_CLOCK_ERRORS = 5;
 export type SampleSize = 'none' | 'small' | 'enough';
 
 export interface ClockCell {
-  /** The player's moves made with this much time left (the denominator). */
+  /** The player's moves begun with this much time (the denominator). */
   moves: number;
   /** All errors: blunders, mistakes and missed wins. */
   errors: number;
@@ -70,8 +72,8 @@ export interface ClockGame {
   timeClass: TimeClass;
   color: Color;
   /**
-   * Clock after each ply, both players, from readClocks: null for a move without a clock
-   * comment. Empty when the PGN has none.
+   * The clock when each ply began, both players, from clocksBefore: null when it can't be
+   * known. Empty when the PGN has none.
    */
   clocks: (number | null)[];
   /** Who made ply 0. White unless the game was set up with Black to move. */
@@ -92,7 +94,7 @@ export interface ClockReport {
    * of every rate, moves and errors alike. Counted in gamesWithoutClocks too.
    */
   gamesUnaligned: number;
-  /** The player's moves, in games with clocks, that had no clock comment. Not counted. */
+  /** The player's moves, in games with clocks, whose time can't be known. Not counted. */
   movesWithoutClock: number;
   /** Errors in analyzed games whose move had no clock reading. Left out of every table. */
   errorsWithoutClock: number;
@@ -154,8 +156,7 @@ export function clockReport(
   ) as ClockReport['byPhase'];
   const gameOf = new Map(games.map((g) => [g.id, g]));
   const usable = (g: ClockGame) => !g.clockProblem && g.clocks.some((c) => c !== null);
-  const mover = (g: ClockGame, ply: number) =>
-    (g.firstMover ?? 'white') === 'white' ? moverOf(ply) : moverOf(ply + 1);
+  const mover = (g: ClockGame, ply: number) => moverOf(ply, g.firstMover);
   let gamesWithClocks = 0;
   let gamesUnaligned = 0;
   let movesWithoutClock = 0;

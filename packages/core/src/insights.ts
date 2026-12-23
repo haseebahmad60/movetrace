@@ -142,9 +142,9 @@ const phaseWeakness = (phase: Phase): Weakness => ({
   practiceLabel: `Practice ${phase} errors`,
 });
 
-const hurried = (m: MoveFact) => m.clock !== null && m.clock < TIME_TROUBLE_SECONDS;
+const hurried = (m: MoveFact) => m.clockBefore !== null && m.clockBefore < TIME_TROUBLE_SECONDS;
 /** In a one-minute game every move is under a minute, which says nothing about hurry. */
-const hadTime = (g: GameFacts) => g.moves.some((m) => m.clock !== null && !hurried(m));
+const hadTime = (g: GameFacts) => g.moves.some((m) => m.clockBefore !== null && !hurried(m));
 const NOTHING: Part = { sum: 0, n: 0 };
 const conversion = PEER_ROWS.find((r) => r.id === 'conversion')!;
 

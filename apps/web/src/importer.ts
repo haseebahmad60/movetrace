@@ -1,12 +1,17 @@
 import {
   fromChessCom,
   importChessCom,
+  plainId,
   PoliteFetcher,
   type ChessComGame,
   type Game,
   type TimeClass,
 } from '@movetrace/core';
 import { db, type Account } from './db';
+import { scheduleSync } from './sync';
+
+/** Loaded when needed: it can read chess moves, which the first page doesn't need (D-068). */
+const saveGames = async (games: Game[]) => (await import('./game-views')).saveGames(games);
 
 /** One fetcher for the whole app, so every import shares the same request queue. */
 const fetcher = new PoliteFetcher();
@@ -30,7 +35,8 @@ async function stored(username: string, account: Account | undefined) {
     .where('account')
     .equals(username)
     .each((g) => {
-      ids.add(g.id);
+      // Without the account: Chess.com's own id is what an import compares (D-272).
+      ids.add(plainId(g.id));
       newest[g.timeClass] = Math.max(newest[g.timeClass] ?? 0, g.playedAt);
     });
   return { ids, covered: { ...newest, ...account?.importedUntil } as Covered };
@@ -68,7 +74,7 @@ export async function importAccount(
     // Months arrive newest first. Writing the old limits before the first new game means an
     // import that stops halfway can't make a newer game look like the limit.
     if (!added) await db.accounts.put(account);
-    await db.games.bulkPut(batch);
+    await saveGames(batch);
     added += batch.length;
   }
 
@@ -81,6 +87,7 @@ export async function importAccount(
         importedUntil[c] = startedAt;
     }
   await db.accounts.put({ ...account, importedUntil, lastImportedAt: Date.now() });
+  if (added) scheduleSync();
   return added;
 }
 
@@ -133,7 +140,7 @@ export async function importSample(): Promise<Game[]> {
   const games = month.games
     .map((g) => fromChessCom(g, SAMPLE_ACCOUNT))
     .filter((g): g is Game => g !== null);
-  await db.games.bulkPut(games);
+  await saveGames(games);
   // Never over a real import of the same account.
   const id = `chesscom:${SAMPLE_ACCOUNT}`;
   if (!(await db.accounts.get(id)))

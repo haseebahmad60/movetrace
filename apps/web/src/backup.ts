@@ -6,10 +6,12 @@ import {
   type Setting,
   type StoredMistake,
 } from './db';
-import type { Game, ReviewState } from '@movetrace/core';
+import { otherViewId, plainId, type Game, type ReviewState } from '@movetrace/core';
 import { stampAttempts } from './attempt-stamps';
 import { migratePuzzleRating } from './puzzles';
+import { settleViews, VIEW_TABLES } from './game-views';
 import { queueSync } from './sync';
+import { gameOfPuzzle, plyOfPuzzle } from './view-ids';
 import {
   checkBackupTables,
   LOCAL_ONLY_SETTINGS,
@@ -29,9 +31,10 @@ export const BACKUP_FORMAT = 'movetrace-backup';
 /**
  * 2 since D-057/D-062: attempts may carry the moves completed. 3 since D-074: attempts
  * may carry their puzzle's kind, length, difficulty and whether help was used.
- * Versions 1 and 2 still import.
+ * 4 since D-272: a game can be there twice, once for each player.
+ * Versions 1 to 3 still import.
  */
-export const BACKUP_VERSION = 3;
+export const BACKUP_VERSION = 4;
 
 export interface Backup {
   format: typeof BACKUP_FORMAT;
@@ -102,6 +105,8 @@ const MIGRATIONS: Record<number, (d: Record<string, unknown>) => Record<string, 
   // Version 2 to 3: the attempt stamps are optional (D-074). Nothing is invented for old
   // attempts; the import stamps them from the puzzles that are here.
   2: (d) => ({ ...d, version: 3 }),
+  // Version 3 to 4: more ids are allowed; older files have none of them (D-272).
+  3: (d) => ({ ...d, version: 4 }),
 };
 
 /**
@@ -139,7 +144,7 @@ export async function parseBackup(text: string): Promise<CheckedImport> {
   }
   const t = checked.tables;
   return {
-    backup: {
+    backup: await placeViews({
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
       exportedAt: typeof d.exportedAt === 'number' ? d.exportedAt : 0,
@@ -150,7 +155,7 @@ export async function parseBackup(text: string): Promise<CheckedImport> {
       attempts: t.attempts as unknown as PuzzleAttempt[],
       reviews: t.reviews as unknown as ReviewState[],
       settings: t.settings as unknown as Setting[],
-    },
+    }),
     duplicateAttempts: checked.duplicateAttempts,
     ignoredSettings: checked.ignoredSettings,
   };
@@ -217,6 +222,35 @@ function keyOf(table: (typeof TABLES)[number], row: Record<string, unknown>): st
   }
 }
 
+/**
+ * Which player's view has the plain id depends on who was imported first, so it can differ
+ * between the file and this browser (D-272). This gives the file's rows the ids used here.
+ */
+async function placeViews(backup: Backup): Promise<Backup> {
+  const plain = [...new Set(backup.games.map((g) => plainId(g.id)))];
+  const owner = new Map<string, string>();
+  for (const g of backup.games)
+    if (!owner.has(plainId(g.id)) || g.id === plainId(g.id)) owner.set(plainId(g.id), g.account);
+  for (const g of await db.games.bulkGet(plain)) if (g) owner.set(g.id, g.account);
+  const idHere = new Map(
+    backup.games.map((g) => [
+      g.id,
+      owner.get(plainId(g.id)) === g.account ? plainId(g.id) : otherViewId(g.id, g.account),
+    ]),
+  );
+  if ([...idHere].every(([from, to]) => from === to)) return backup;
+  const game = (id: string) => idHere.get(id) ?? id;
+  const puzzle = (id: string) => `${game(gameOfPuzzle(id))}:${plyOfPuzzle(id)}`;
+  return {
+    ...backup,
+    games: backup.games.map((g) => ({ ...g, id: game(g.id) })),
+    analyses: backup.analyses.map((a) => ({ ...a, gameId: game(a.gameId) })),
+    mistakes: backup.mistakes.map((m) => ({ ...m, id: puzzle(m.id), gameId: game(m.gameId) })),
+    attempts: backup.attempts.map((a) => ({ ...a, puzzleId: puzzle(a.puzzleId) })),
+    reviews: backup.reviews.map((r) => ({ ...r, puzzleId: puzzle(r.puzzleId) })),
+  };
+}
+
 /** What an import would do, for the confirmation screen. Writes nothing. */
 export async function planImport(backup: Backup): Promise<ImportPlan> {
   const have = await existingKeys();
@@ -251,22 +285,10 @@ export async function planImport(backup: Backup): Promise<ImportPlan> {
  * another tab meanwhile can't slip between the check and the write.
  */
 export async function applyImport(backup: Backup, mode: ImportMode) {
-  const tables = [
-    db.accounts,
-    db.games,
-    db.analyses,
-    db.mistakes,
-    db.attempts,
-    db.reviews,
-    db.settings,
-    db.syncQueue,
-    db.gameKeys,
-    db.gameReviews,
-  ];
-  return db.transaction('rw', tables, () => writeImport(backup, mode));
+  const tables = [...VIEW_TABLES(), db.settings, db.gameReviews];
+  return db.transaction('rw', tables, async () => writeImport(await placeViews(backup), mode));
 }
 
-const gameOfPuzzle = (id: string) => id.slice(0, id.lastIndexOf(':'));
 /** Same puzzle: same position and same move played. */
 const samePuzzle = (a: StoredMistake, b: StoredMistake) =>
   a.fenBefore === b.fenBefore && a.playedUci === b.playedUci;
@@ -338,6 +360,8 @@ async function writeImport(backup: Backup, mode: ImportMode) {
     );
   for (const a of attempts) if (!stamped.has(attemptKey(a))) await queueSync('attempt', a);
   for (const r of reviews) await queueSync('review', r);
+  // The file can come from before both players of a game were kept apart (D-271, D-272).
+  await settleViews([...games.map((g) => g.id), ...mistakes.map((m) => m.gameId)]);
   // A puzzle rating from an old backup moves to the current scale here, once (D-075).
   await migratePuzzleRating();
   const goal = settings.find((s) => s.key === 'dailyGoal');

@@ -38,6 +38,11 @@ export interface GameAnalysis {
   positions: PositionAnalysis[];
   analyzedAt: number;
   ms: number;
+  /**
+   * Set when the mistakes here were replaced by those of a newer analysis, made on another
+   * device at this moment (D-273). The positions are still this device's.
+   */
+  supersededAt?: number;
 }
 
 export interface StoredMistake extends Mistake {

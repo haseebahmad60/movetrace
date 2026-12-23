@@ -1,8 +1,16 @@
 import { useSyncExternalStore } from 'react';
-import type { ReviewState } from '@movetrace/core';
+import { plainId, type ReviewState } from '@movetrace/core';
 import { api, ApiError } from './api';
 import { stampAttempts } from './attempt-stamps';
-import { db, type PuzzleAttempt, type StoredMistake, type StoredReview, type SyncItem } from './db';
+import {
+  db,
+  type PuzzleAttempt,
+  type GameAnalysis,
+  type StoredMistake,
+  type StoredReview,
+  type SyncItem,
+} from './db';
+import { gameOfPuzzle, localGameIds, plyOfPuzzle, type LocalGameId } from './view-ids';
 
 /*
  * The sync queue (learn note 11, decision D-038).
@@ -268,16 +276,77 @@ async function sendGames(): Promise<number> {
           };
         }),
       );
-      await api('POST', '/sync/games', {
+      const res = await api<GamesResponse>('POST', '/sync/games', {
         account: { platform: 'chesscom', username },
         games: payloadGames,
       });
+      await takeNewer(chunk, res.newer ?? []);
       // Delete only the rows read above: a game analyzed again meanwhile queues a new row.
       await db.syncQueue.bulkDelete(chunk.flatMap((g) => queueIds.get(g.id)!));
       sent += chunk.length;
     }
   }
   return sent;
+}
+
+type ServerMistake = Omit<StoredMistake, 'id' | 'drop'> & { platformGameId: string };
+
+interface GamesResponse {
+  /**
+   * Games where the server has a newer analysis than the one sent (D-273). It kept its own,
+   * and gives all of its mistakes, so this browser can catch up.
+   */
+  newer?: { platformGameId: string; analyzedAt: number; mistakes: ServerMistake[] }[];
+}
+
+/** Replaces the mistakes of games that were analyzed again on another device, all at once. */
+async function takeNewer(
+  sent: readonly { id: string; platformGameId: string }[],
+  newer: NonNullable<GamesResponse['newer']>,
+) {
+  if (!newer.length) return;
+  const idOf = new Map(sent.map((g) => [g.platformGameId, g.id]));
+  const tables = [db.analyses, db.mistakes, db.attempts, db.syncQueue];
+  await db.transaction('rw', tables, async () => {
+    for (const { platformGameId, analyzedAt, mistakes } of newer) {
+      const gameId = idOf.get(platformGameId);
+      const analysis = gameId ? await db.analyses.get(gameId) : undefined;
+      // Analyzed again here since it was sent: that one is newer still, and is in the queue.
+      if (!gameId || !isOlder(analysis, analyzedAt)) continue;
+      const old = await db.mistakes.where('gameId').equals(gameId).toArray();
+      const before = new Map(old.map((m) => [m.id, m]));
+      const next = mistakes.map((m) => fromServer(m, gameId, before.get(`${gameId}:${m.ply}`)));
+      await stampAttempts(before.keys());
+      await db.mistakes.bulkDelete([...before.keys()]);
+      await db.mistakes.bulkPut(next);
+      if (analysis) await db.analyses.put({ ...analysis, supersededAt: analyzedAt });
+    }
+  });
+}
+
+const isOlder = (analysis: GameAnalysis | undefined, serverAnalyzedAt: number) =>
+  !analysis || Math.max(analysis.analyzedAt, analysis.supersededAt ?? 0) < serverAnalyzedAt;
+
+/**
+ * A mistake from the server as it is stored here. The server has no engine lines, so those
+ * of `before` stay when it is still the same mistake with the same best move.
+ */
+function fromServer(m: ServerMistake, gameId: string, before?: StoredMistake): StoredMistake {
+  const { platformGameId: _p, ...rest } = m;
+  const same =
+    before?.fenBefore === m.fenBefore &&
+    before.playedUci === m.playedUci &&
+    before.bestUci === m.bestUci;
+  return {
+    ...rest,
+    gameId,
+    id: `${gameId}:${m.ply}`,
+    drop: Math.round((m.winBefore - m.winAfter) * 10) / 10,
+    // Null when the other device ran an older version: the clock here is right.
+    clockBefore: m.clockBefore ?? (same ? before.clockBefore : null) ?? null,
+    ...(same && before.bestLine && { bestLine: before.bestLine }),
+    ...(same && before.refutationLine && { refutationLine: before.refutationLine }),
+  };
 }
 
 interface Outgoing {
@@ -320,7 +389,7 @@ export function planProgress(items: SyncItem[]): { reviews: Outgoing[]; attempts
         puzzleId: a.puzzleId,
         body: {
           clientId: item.id!,
-          puzzleId: a.puzzleId,
+          puzzleId: plainId(a.puzzleId),
           solved: a.solved,
           secondsTaken: a.secondsTaken,
           attemptedAt: a.attemptedAt,
@@ -422,9 +491,14 @@ async function sendProgress(): Promise<{ saved: number; skipped: number; queuedG
       done = res.skipped === 0 ? chunk : [];
       if (res.skipped) for (const x of chunk) skippedPuzzles.add(x.puzzleId);
     }
+    const localOf = new Map(reviews.map((x) => [plainId(x.puzzleId), x.puzzleId]));
+    const settled = (res.reviews ?? []).map((r) => {
+      const puzzleId = localOf.get(r.puzzleId) ?? r.puzzleId;
+      return { ...r, puzzleId, ...(r.state && { state: { ...r.state, puzzleId } }) };
+    });
     await db.transaction('rw', db.syncQueue, db.reviews, async () => {
       await db.syncQueue.bulkDelete(done.flatMap((x) => x.rows));
-      await applySettled(res.reviews ?? []);
+      await applySettled(settled);
     });
     saved += done.length;
   }
@@ -440,7 +514,7 @@ async function sendProgress(): Promise<{ saved: number; skipped: number; queuedG
  */
 async function queueMissingGames(puzzleIds: Set<string>): Promise<boolean> {
   if (!puzzleIds.size) return false;
-  const gameIds = [...new Set([...puzzleIds].map((id) => id.slice(0, id.lastIndexOf(':'))))];
+  const gameIds = [...new Set([...puzzleIds].map(gameOfPuzzle))];
   const queued = new Set(
     (await db.syncQueue.toArray())
       .filter((i) => i.kind === 'game')
@@ -476,6 +550,7 @@ function toServerMistake(m: StoredMistake) {
     kind: m.kind,
     phase: m.phase,
     clockSeconds: m.clockSeconds,
+    ...(m.clockBefore !== undefined && { clockBefore: m.clockBefore }),
     positionKey: m.positionKey,
     structureKey: m.structureKey,
     motifs: m.motifs,
@@ -484,7 +559,7 @@ function toServerMistake(m: StoredMistake) {
 
 function toServerReview(r: ReviewState) {
   return {
-    puzzleId: r.puzzleId,
+    puzzleId: plainId(r.puzzleId),
     dueAt: r.dueAt,
     intervalDays: r.intervalDays,
     ease: r.ease,
@@ -590,7 +665,12 @@ export function resetSyncForTests() {
 
 interface ServerChanges {
   accounts: { platform: 'chesscom'; username: string }[];
-  mistakes: (Omit<StoredMistake, 'id' | 'drop'> & { platformGameId: string })[];
+  mistakes: (ServerMistake & {
+    /** When the game was analyzed that this comes from. */
+    analyzedAt?: number | null;
+    /** A newer analysis no longer finds this mistake (D-060, D-273). */
+    archived?: boolean;
+  })[];
   reviews: (ReviewState & { revision: number })[];
   attempts: Omit<PuzzleAttempt, 'id'>[];
   settings: { dailyGoal: number };
@@ -620,7 +700,7 @@ async function pullChanges() {
   let total = 0;
   for (let first = true, more = true; more; first = false) {
     const saved = (await db.settings.get('syncCursor'))?.value;
-    const query = new URLSearchParams({ limit: String(PULL_PAGE) });
+    const query = new URLSearchParams({ limit: String(PULL_PAGE), archived: '1' });
     if (typeof saved === 'string') query.set('cursor', saved);
     if (first) query.set('count', '1');
     const page = await api<ServerChanges>('GET', `/sync/changes?${query}`);
@@ -644,12 +724,22 @@ const attemptKey = (a: { puzzleId: string; attemptedAt: number }) =>
   `${a.puzzleId}@${a.attemptedAt}`;
 
 /**
- * Writes one page. A mistake or attempt that is already here stays as it is. A review is
+ * Writes one page. An attempt that is already here stays as it is. A mistake that is here
+ * changes only when it comes from a newer analysis than this browser's (D-273). A review is
  * replaced by the server's, unless this browser has a newer one still to send: the server
  * settles that when it arrives. `have` holds the keys of the attempts here, between pages.
  */
 async function applyChanges(page: ServerChanges, have: Set<string>) {
-  const tables = [db.accounts, db.mistakes, db.reviews, db.attempts, db.settings, db.syncQueue];
+  const tables = [
+    db.accounts,
+    db.games,
+    db.analyses,
+    db.mistakes,
+    db.reviews,
+    db.attempts,
+    db.settings,
+    db.syncQueue,
+  ];
   return db.transaction('rw', tables, async () => {
     for (const a of page.accounts) {
       const id = `chesscom:${a.username}`;
@@ -662,17 +752,19 @@ async function applyChanges(page: ServerChanges, have: Set<string>) {
         });
     }
 
-    const mistakes = page.mistakes.map(({ platformGameId: _p, ...m }) => ({
-      ...m,
-      id: `${m.gameId}:${m.ply}`,
-      drop: Math.round((m.winBefore - m.winAfter) * 10) / 10,
-    }));
-    const haveMistakes = await db.mistakes.bulkGet(mistakes.map((m) => m.id));
-    const newMistakes = mistakes.filter((_, k) => !haveMistakes[k]);
-    await db.mistakes.bulkPut(newMistakes);
+    // The server's names for games, as this browser has them (D-272).
+    const localGame = await localGameIds([
+      ...page.mistakes.map((m) => m.gameId),
+      ...[...page.reviews, ...page.attempts].map((x) => gameOfPuzzle(x.puzzleId)),
+    ]);
+    const localPuzzle = <T extends { puzzleId: string }>(x: T): T => {
+      const ply = plyOfPuzzle(x.puzzleId);
+      return { ...x, puzzleId: `${localGame(gameOfPuzzle(x.puzzleId), ply)}:${ply}` };
+    };
+    const newMistakes = await applyMistakes(page.mistakes, localGame);
 
     const unsent = page.reviews.length ? await unsentReviews() : new Set<string>();
-    const reviews = page.reviews.filter((r) => !unsent.has(r.puzzleId));
+    const reviews = page.reviews.map(localPuzzle).filter((r) => !unsent.has(r.puzzleId));
     const haveReviews = await db.reviews.bulkGet(reviews.map((r) => r.puzzleId));
     const here = new Set(haveReviews.flatMap((r) => r?.puzzleId ?? []));
     // What this browser sent itself comes back once, with the revision it already has.
@@ -686,13 +778,17 @@ async function applyChanges(page: ServerChanges, have: Set<string>) {
       have.clear();
       for (const a of await db.attempts.toArray()) have.add(attemptKey(a));
     }
-    const newAttempts = page.attempts.filter((a) => !have.has(attemptKey(a)));
+    const newAttempts = page.attempts.map(localPuzzle).filter((a) => {
+      const key = attemptKey(a);
+      if (have.has(key)) return false;
+      have.add(key);
+      return true;
+    });
     await db.attempts.bulkAdd(newAttempts);
-    for (const a of newAttempts) have.add(attemptKey(a));
     // Attempts from older clients have no stamps: take them from the puzzles here (D-074).
     // The server sends all mistakes before the first attempt, so the puzzles are here.
     const stamped = await stampAttempts(
-      page.attempts.filter((a) => a.kind === undefined).map((a) => a.puzzleId),
+      page.attempts.filter((a) => a.kind === undefined).map((a) => localPuzzle(a).puzzleId),
     );
 
     // The server's goal only fills in when this browser never set one.
@@ -700,10 +796,53 @@ async function applyChanges(page: ServerChanges, have: Set<string>) {
       await db.settings.put({ key: 'dailyGoal', value: page.settings.dailyGoal });
     await db.settings.put({ key: 'syncCursor', value: page.cursor });
     return {
-      mistakes: newMistakes.length,
+      mistakes: newMistakes,
       reviews: newReviews.filter((r) => !here.has(r.puzzleId)).length,
       attempts: newAttempts.length,
       stamped: stamped.size > 0,
     };
   });
+}
+
+/**
+ * Writes the mistakes of one page and returns how many are new here. One made by an older
+ * analysis than this browser's is skipped. From a newer one it replaces the mistake here, or
+ * takes it away if that analysis no longer finds it.
+ */
+async function applyMistakes(
+  rows: ServerChanges['mistakes'],
+  localGame: LocalGameId,
+): Promise<number> {
+  if (!rows.length) return 0;
+  const gameIds = rows.map((m) => localGame(m.gameId, m.ply));
+  const ids = rows.map((m, k) => `${gameIds[k]!}:${m.ply}`);
+  const here = await db.mistakes.bulkGet(ids);
+  const unique = [...new Set(gameIds)];
+  const analyses = new Map(
+    (await db.analyses.bulkGet(unique)).flatMap((a) => (a ? [[a.gameId, a] as const] : [])),
+  );
+  const put: StoredMistake[] = [];
+  const gone: string[] = [];
+  const superseded = new Map<string, GameAnalysis>();
+  let added = 0;
+  rows.forEach(({ analyzedAt, archived, ...m }, k) => {
+    const gameId = gameIds[k]!;
+    const analysis = analyses.get(gameId);
+    const newer = analyzedAt != null && isOlder(analysis, analyzedAt);
+    // Every row of one newer analysis counts, also the ones on the next page.
+    const sameNewer = analyzedAt != null && analysis?.supersededAt === analyzedAt;
+    const take = newer || sameNewer;
+    if (archived) {
+      if (here[k] && take) gone.push(ids[k]!);
+    } else if (!here[k] ? !analysis || take : take) {
+      put.push(fromServer(m, gameId, here[k]));
+      if (!here[k]) added++;
+    } else return;
+    if (analysis && newer) superseded.set(gameId, { ...analysis, supersededAt: analyzedAt });
+  });
+  await stampAttempts([...put.map((m) => m.id), ...gone]);
+  await db.mistakes.bulkDelete(gone);
+  await db.mistakes.bulkPut(put);
+  await db.analyses.bulkPut([...superseded.values()]);
+  return added;
 }

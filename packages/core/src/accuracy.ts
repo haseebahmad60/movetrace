@@ -1,5 +1,6 @@
 import { toCentipawns, winPercent } from './eval';
 import type { Color } from './eval';
+import { moverOf } from './classify';
 import type { PositionAnalysis } from './mistakes';
 import { PHASES, type Phase } from './phase';
 
@@ -22,10 +23,10 @@ export function moveAccuracy(winBefore: number, winAfter: number): number {
 }
 
 /** White's win chance in each analyzed position. positions[i] is before ply i. */
-function whiteWins(positions: PositionAnalysis[]): number[] {
+function whiteWins(positions: PositionAnalysis[], first: Color): number[] {
   return positions.map((p, i) => {
-    // Mate 0: the side to move is checkmated. White moves on even plies.
-    if (p.eval.mate === 0) return i % 2 === 0 ? 0 : 100;
+    // Mate 0: the side to move is checkmated.
+    if (p.eval.mate === 0) return moverOf(i, first) === 'white' ? 0 : 100;
     return winPercent(toCentipawns(p.eval));
   });
 }
@@ -38,7 +39,7 @@ function standardDeviation(xs: number[]): number {
 }
 
 /**
- * Game accuracy for one color, or null if they made no moves.
+ * Game accuracy for one color, or null if they made no moves. `first` made the first move.
  *
  * Step by step:
  * 1. Turn every eval into White's win chance.
@@ -50,8 +51,12 @@ function standardDeviation(xs: number[]): number {
  *    average the two. The harmonic mean drags the score down hard for a single blunder,
  *    which matches how a blunder feels.
  */
-export function gameAccuracy(positions: PositionAnalysis[], color: Color): number | null {
-  return average(weightedMoves(positions, color));
+export function gameAccuracy(
+  positions: PositionAnalysis[],
+  color: Color,
+  first: Color = 'white',
+): number | null {
+  return average(weightedMoves(positions, color, first));
 }
 
 interface WeightedMove {
@@ -61,8 +66,8 @@ interface WeightedMove {
 }
 
 /** Steps 1 to 3: each move of one color with its accuracy and its weight. */
-function weightedMoves(positions: PositionAnalysis[], color: Color): WeightedMove[] {
-  const wins = whiteWins(positions);
+function weightedMoves(positions: PositionAnalysis[], color: Color, first: Color): WeightedMove[] {
+  const wins = whiteWins(positions, first);
   const n = wins.length;
   if (n < 2) return [];
 
@@ -75,7 +80,7 @@ function weightedMoves(positions: PositionAnalysis[], color: Color): WeightedMov
 
   const out: WeightedMove[] = [];
   for (let i = 0; i < n - 1; i++) {
-    const mover: Color = i % 2 === 0 ? 'white' : 'black';
+    const mover = moverOf(i, first);
     if (mover !== color) continue;
     const before = mover === 'white' ? wins[i]! : 100 - wins[i]!;
     const after = mover === 'white' ? wins[i + 1]! : 100 - wins[i + 1]!;
@@ -109,8 +114,9 @@ export function phaseAccuracy(
   positions: PositionAnalysis[],
   color: Color,
   phaseOf: (ply: number) => Phase,
+  first: Color = 'white',
 ): Record<Phase, number | null> {
-  const moves = weightedMoves(positions, color);
+  const moves = weightedMoves(positions, color, first);
   return Object.fromEntries(
     PHASES.map((p) => {
       const mine = moves.filter((m) => phaseOf(m.ply) === p);

@@ -325,9 +325,9 @@ async function answers(from: string, out: string) {
         level: t.level,
         timeClass: t.timeClass,
         uci,
-        verdict: goodAnswer(t.ply, t.appWin, quick)
+        verdict: goodAnswer(mover, t.appWin, quick)
           ? 'right'
-          : closeAnswer(t.ply, t.appWin, quick)
+          : closeAnswer(mover, t.appWin, quick)
             ? 'close'
             : 'wrong',
         drop: Math.max(0, win - winFor(deep, mover)),

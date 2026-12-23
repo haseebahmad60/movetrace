@@ -1,3 +1,4 @@
+import { moverOf } from './classify';
 import type { Color } from './eval';
 import type { GameResult } from './game';
 import { clockText, type MoveTime } from './move-times';
@@ -118,9 +119,9 @@ export interface TimeUse {
 }
 
 /** How one player used their clock, or null without clock readings. */
-export function timeUse(times: MoveTime[], color: Color): TimeUse | null {
+export function timeUse(times: MoveTime[], color: Color, first: Color = 'white'): TimeUse | null {
   const own = times.flatMap((t, ply) =>
-    t.spent !== null && ply % 2 === (color === 'white' ? 0 : 1) ? [{ ply, spent: t.spent }] : [],
+    t.spent !== null && moverOf(ply, first) === color ? [{ ply, spent: t.spent }] : [],
   );
   if (!own.length) return null;
   return {

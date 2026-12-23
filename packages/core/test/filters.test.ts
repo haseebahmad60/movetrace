@@ -21,7 +21,8 @@ const base: Mistake = {
   winAfter: 20,
   drop: 40,
   phase: 'endgame',
-  clockSeconds: 45,
+  clockSeconds: 3,
+  clockBefore: 45,
   positionKey: 'pk',
   structureKey: 'sk',
   motifs: ['fork'],
@@ -40,8 +41,9 @@ describe('matchesFilter', () => {
     expect(matchesFilter(base, { kind: 'blunder', serious: true })).toBe(true);
     expect(matchesFilter({ ...base, kind: 'mistake' }, { serious: true })).toBe(false);
     expect(matchesFilter(base, { timePressure: true })).toBe(true);
-    expect(matchesFilter({ ...base, clockSeconds: null }, { timePressure: true })).toBe(false);
-    expect(matchesFilter({ ...base, clockSeconds: 61 }, { timePressure: true })).toBe(false);
+    expect(matchesFilter({ ...base, clockBefore: null }, { timePressure: true })).toBe(false);
+    expect(matchesFilter({ ...base, clockBefore: undefined }, { timePressure: true })).toBe(false);
+    expect(matchesFilter({ ...base, clockBefore: 61 }, { timePressure: true })).toBe(false);
     expect(matchesFilter(base, { gameId: 'chesscom:2' })).toBe(false);
   });
 

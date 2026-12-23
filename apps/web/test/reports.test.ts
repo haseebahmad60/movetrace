@@ -49,8 +49,10 @@ describe('reports read analyzed games only', () => {
     await db.mistakes.bulkAdd([mistake('chesscom:1', 2, 5), mistake('chesscom:2', 0, 8)]);
     const r = await loadClockReport();
     expect(r.analyzed).toBe(1);
-    expect(r.all.lt10).toMatchObject({ moves: 2, errors: 1, blunders: 1, rate: 50 });
-    expect(r.byTimeClass.blitz.lt10.moves).toBe(2);
+    // Move 1 began with 3:00 and left 0:08. Only move 2 began in time trouble (D-271).
+    expect(r.all.lt10).toMatchObject({ moves: 1, errors: 1, blunders: 1, rate: 100 });
+    expect(r.all.gt60).toMatchObject({ moves: 1, errors: 0 });
+    expect(r.byTimeClass.blitz.lt10.moves).toBe(1);
   });
 
   it('keeps readings on their moves when a clock comment is missing (D-072)', async () => {
@@ -61,8 +63,9 @@ describe('reports read analyzed games only', () => {
     await db.analyses.add({ gameId: 'chesscom:1', depth: 12, positions: [], analyzedAt: 1, ms: 1 });
     await db.mistakes.bulkAdd([mistake('chesscom:1', 4, 5), mistake('chesscom:1', 2, null)]);
     const r = await loadClockReport();
-    expect(r.all.lt10).toMatchObject({ moves: 1, errors: 1 });
-    expect(r.all.gt60).toMatchObject({ moves: 1, errors: 0 });
+    // Move 2 began with 1:30. Nobody knows what move 3 began with.
+    expect(r.all.lt10).toMatchObject({ moves: 0, errors: 0 });
+    expect(r.all.gt60).toMatchObject({ moves: 2, errors: 1 });
     expect(r.movesWithoutClock).toBe(1);
     expect(r.errorsWithoutClock).toBe(1);
   });

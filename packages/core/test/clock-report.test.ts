@@ -167,12 +167,12 @@ describe('clockReport with incomplete clock data (D-072)', () => {
 });
 
 describe('clock filters', () => {
-  const m = { gameId: 'g1', clockSeconds: 7, motifs: [], kind: 'mistake' } as unknown as Mistake;
+  const m = { gameId: 'g1', clockBefore: 7, motifs: [], kind: 'mistake' } as unknown as Mistake;
 
   it('matches by clock range and time control', () => {
     expect(matchesFilter(m, { clock: 'lt10' })).toBe(true);
     expect(matchesFilter(m, { clock: '10to30' })).toBe(false);
-    expect(matchesFilter({ ...m, clockSeconds: null }, { clock: 'lt10' })).toBe(false);
+    expect(matchesFilter({ ...m, clockBefore: null }, { clock: 'lt10' })).toBe(false);
     const ctx = { timeClassOf: () => 'blitz' as const };
     expect(matchesFilter(m, { timeClass: 'blitz' }, ctx)).toBe(true);
     expect(matchesFilter(m, { timeClass: 'rapid' }, ctx)).toBe(false);

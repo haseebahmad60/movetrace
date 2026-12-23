@@ -1,5 +1,5 @@
-import { winPercent, forColor, toCentipawns, type Eval } from './eval';
-import { MISTAKE_DROP, moverOf, type MistakeKind } from './classify';
+import { winPercent, forColor, toCentipawns, type Color, type Eval } from './eval';
+import { MISTAKE_DROP, type MistakeKind } from './classify';
 import type { Mistake } from './mistakes';
 import type { Rng } from './random';
 import { INACCURACY_DROP } from './review';
@@ -264,9 +264,9 @@ const RANK: Record<Outcome, number> = { loss: 0, draw: 1, win: 2 };
  * `moveEval` is the engine's eval after the player's move, White's view.
  * `moveEval` with mate 0 means the player's move delivered checkmate.
  */
-export function keepsResult(ply: number, expectedWin: number, moveEval: Eval): boolean {
+export function keepsResult(mover: Color, expectedWin: number, moveEval: Eval): boolean {
   if (moveEval.mate === 0) return true;
-  const moveWin = winFor(moveEval, moverOf(ply));
+  const moveWin = winFor(moveEval, mover);
   const sameOrBetter = RANK[outcomeOfWin(moveWin)] >= RANK[outcomeOfWin(expectedWin)];
   const notAMistake = expectedWin - moveWin < MISTAKE_DROP;
   return sameOrBetter && notAMistake;
@@ -277,9 +277,9 @@ export function keepsResult(ply: number, expectedWin: number, moveEval: Eval): b
  * does (INACCURACY_DROP). One rule for puzzles (D-190), "Learn from your mistakes" (D-094),
  * drills and mistakes you play out, so the same move gets the same verdict everywhere.
  */
-export function goodAnswer(ply: number, expectedWin: number, moveEval: Eval): boolean {
+export function goodAnswer(mover: Color, expectedWin: number, moveEval: Eval): boolean {
   if (moveEval.mate === 0) return true;
-  return expectedWin - winFor(moveEval, moverOf(ply)) < INACCURACY_DROP;
+  return expectedWin - winFor(moveEval, mover) < INACCURACY_DROP;
 }
 
 /** A move that loses less than this is never a miss (D-244). */
@@ -290,10 +290,9 @@ export const CLOSE_DROP = 15;
  * little that a stronger engine might accept it. The result alone is a hard line: 32% to 21%
  * "loses" a draw, 29% to 18% doesn't.
  */
-export function closeAnswer(ply: number, expectedWin: number, moveEval: Eval): boolean {
+export function closeAnswer(mover: Color, expectedWin: number, moveEval: Eval): boolean {
   return (
-    keepsResult(ply, expectedWin, moveEval) ||
-    expectedWin - winFor(moveEval, moverOf(ply)) < CLOSE_DROP
+    keepsResult(mover, expectedWin, moveEval) || expectedWin - winFor(moveEval, mover) < CLOSE_DROP
   );
 }
 

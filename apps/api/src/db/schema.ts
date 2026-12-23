@@ -126,7 +126,9 @@ export const mistakes = pgTable(
     winPctAfter: real('win_pct_after').notNull(),
     kind: text('kind', { enum: ['blunder', 'mistake', 'missed_win'] }).notNull(),
     phase: text('phase', { enum: ['opening', 'middlegame', 'endgame'] }).notNull(),
+    /** Left after the move. `clock_before` is what the turn began with (D-271). */
     clockSeconds: real('clock_seconds'),
+    clockBefore: real('clock_before'),
     positionKey: text('position_key').notNull(),
     structureKey: text('structure_key').notNull(),
     /**

@@ -27,7 +27,7 @@ describe('explainMistake', () => {
     winAfter: 12,
     kind: 'blunder' as const,
     motifs: ['hanging_piece' as const],
-    clockSeconds: 42,
+    clockBefore: 42,
     refutationLine: ['d8d4', 'g1f1'],
     bestLine: ['g1g2', 'e8e7'],
   };
@@ -43,7 +43,7 @@ describe('explainMistake', () => {
     // Pattern names are kept apart from the facts (D-065).
     expect(e.sentences.join(' ')).not.toMatch(/Hanging piece/);
     expect(e.patterns.join(' ')).toMatch(/Hanging piece/);
-    expect(e.sentences).toContain('You had 42 seconds left on your clock.');
+    expect(e.sentences).toContain('You had 42 seconds on your clock for this move.');
   });
 
   it('does not invent a reason when the line wins no material', () => {
@@ -81,7 +81,7 @@ describe('explainMistake', () => {
       winAfter: 55,
       kind: 'missed_win',
       motifs: ['skewer'],
-      clockSeconds: null,
+      clockBefore: null,
       bestLine: ['d3e4', 'c6d6', 'e4a8'],
       refutationLine: ['h7h6'],
     });
@@ -101,7 +101,7 @@ describe('explainMistake', () => {
       winAfter: 0,
       kind: 'blunder',
       motifs: ['back_rank'],
-      clockSeconds: null,
+      clockBefore: null,
       refutationLine: ['e8e1'],
     });
     expect(e.sentences).toContain('The best answer is the check Re1#.');
@@ -115,7 +115,7 @@ describe('trades are not losses (D-090)', () => {
     winAfter: 49,
     kind: 'mistake' as const,
     motifs: [],
-    clockSeconds: null,
+    clockBefore: null,
   };
 
   it('counts what the played move captured', () => {
@@ -152,7 +152,7 @@ describe('trades are not losses (D-090)', () => {
 
 // Positions from real games where the old explanation gave a wrong reason (D-180).
 describe('only true reasons (D-180)', () => {
-  const base = { kind: 'mistake' as const, motifs: [], clockSeconds: null };
+  const base = { kind: 'mistake' as const, motifs: [], clockBefore: null };
   const text = (...a: Parameters<typeof explainMistake>) =>
     explainMistake(...a).sentences.join(' ');
 

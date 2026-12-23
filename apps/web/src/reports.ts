@@ -1,5 +1,6 @@
 import {
   clockReport,
+  clocksBefore,
   readClocks,
   recurringWeaknesses,
   type ClockReport,
@@ -24,13 +25,13 @@ export async function loadClockReport(): Promise<ClockReport & { analyzed: numbe
   const [games, mistakes] = await Promise.all([analyzedGames(), scopedMistakes()]);
   const report = clockReport(
     games.map((g) => {
-      // Per-ply readings, so a missing comment can't shift later moves (D-072).
+      // The time each move began with (D-271). Per-ply readings, so a missing comment can't shift later moves (D-072).
       const r = readClocks(g.pgn);
       return {
         id: g.id,
         timeClass: g.timeClass,
         color: g.color,
-        clocks: r.byPly,
+        clocks: r.byPly.length ? clocksBefore(r.byPly, g.timeControl) : [],
         firstMover: r.firstMover,
         clockProblem: r.problem,
       };

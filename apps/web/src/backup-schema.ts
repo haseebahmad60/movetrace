@@ -1,4 +1,4 @@
-import { DAILY_GOALS, DRILL_ROUNDS, MOTIFS } from '@movetrace/core';
+import { DAILY_GOALS, DRILL_ROUNDS, MOTIFS, otherViewId } from '@movetrace/core';
 
 /*
  * The strict check of a backup file (decision D-062). Every row of every table is checked
@@ -118,7 +118,7 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
     sample: optional(oneOf([true, false])),
   },
   games: {
-    id: string(60),
+    id: string(110),
     platform: optional(oneOf(['chesscom'])),
     platformGameId: string(40),
     account: string(50),
@@ -135,7 +135,7 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
     openingEco: nullable(string(10, 0)),
   },
   analyses: {
-    gameId: string(60),
+    gameId: string(110),
     depth: number(1, 60, true),
     positions: listOf((p) => {
       if (!isObj(p)) return 'should be an analyzed position';
@@ -143,10 +143,11 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
     }, MAX_PLIES + 1),
     analyzedAt: MILLIS,
     ms: optional(number(0, 86_400_000 * 7)),
+    supersededAt: optional(MILLIS),
   },
   mistakes: {
-    id: string(80),
-    gameId: string(60),
+    id: string(120),
+    gameId: string(110),
     ply: number(0, MAX_PLIES, true),
     fenBefore: fen,
     playedSan: string(12),
@@ -158,6 +159,7 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
     drop: number(-100, 100),
     phase: oneOf(['opening', 'middlegame', 'endgame']),
     clockSeconds: nullable(number(0, 1_000_000)),
+    clockBefore: optional(nullable(number(0, 10_000_000))),
     positionKey: string(100),
     structureKey: string(100),
     motifs: listOf(oneOf(MOTIFS), MOTIFS.length),
@@ -165,7 +167,7 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
     refutationLine: line,
   },
   attempts: {
-    puzzleId: string(80),
+    puzzleId: string(120),
     solved: bool,
     secondsTaken: number(0, 86_400 * 30),
     attemptedAt: MILLIS,
@@ -176,7 +178,7 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
     puzzleRating: optional(number(0, 4_000)),
   },
   reviews: {
-    puzzleId: string(80),
+    puzzleId: string(120),
     dueAt: MILLIS,
     intervalDays: number(0, 100_000),
     ease: number(1, 5),
@@ -228,6 +230,7 @@ export const LOCAL_ONLY_SETTINGS = new Set([
   'lastSyncedAt',
   'syncCursor',
   'syncDevice',
+  'viewsSettled',
   'latestImport',
   'skippedPuzzles',
   'moveTests',
@@ -292,7 +295,10 @@ export function checkBackupTables(d: Row, localGameIds: ReadonlySet<string>): Ch
     if (r.id !== `chesscom:${r.username as string}`) throw at('accounts', i, 'has the wrong id');
   });
   tables.games.forEach((r, i) => {
-    if (r.id !== `chesscom:${r.platformGameId as string}`) throw at('games', i, 'has the wrong id');
+    // The second view of a game has the account in its id (D-272).
+    const plain = `chesscom:${r.platformGameId as string}`;
+    if (r.id !== plain && r.id !== otherViewId(plain, r.account as string))
+      throw at('games', i, 'has the wrong id');
   });
   tables.mistakes.forEach((r, i) => {
     if (!GAME_ID.test(r.gameId as string) || r.id !== `${r.gameId as string}:${r.ply as number}`)

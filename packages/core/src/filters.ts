@@ -6,7 +6,7 @@ import { PHASES, type Phase } from './phase';
 import { CLOCK_BUCKETS, clockBucket, isClockBucket, type ClockBucket } from './clock-report';
 import type { TimeClass } from './game';
 
-/** Under this many seconds on your clock counts as time trouble. */
+/** Starting a move with under this many seconds on your clock counts as time trouble. */
 export const TIME_TROUBLE_SECONDS = 60;
 
 export type PatternKind = 'positions' | 'structures';
@@ -56,7 +56,7 @@ export function matchesFilter(m: Mistake, f: MistakeFilter, ctx: FilterContext =
   if (f.phase && m.phase !== f.phase) return false;
   if (f.kind && m.kind !== f.kind) return false;
   if (f.serious && m.kind === 'mistake') return false;
-  if (f.timePressure && (m.clockSeconds === null || m.clockSeconds >= TIME_TROUBLE_SECONDS))
+  if (f.timePressure && (m.clockBefore == null || m.clockBefore >= TIME_TROUBLE_SECONDS))
     return false;
   if (f.gameId && m.gameId !== f.gameId) return false;
   if (f.opening && ctx.openingOf?.(m.gameId) !== f.opening) return false;
@@ -64,7 +64,7 @@ export function matchesFilter(m: Mistake, f: MistakeFilter, ctx: FilterContext =
   if (f.recent && !ctx.recentGameIds?.has(m.gameId)) return false;
   if (f.dejaVu && !ctx.isDejaVu?.(m)) return false;
   if (f.theme && !puzzleThemes(m).includes(f.theme)) return false;
-  if (f.clock && (m.clockSeconds === null || clockBucket(m.clockSeconds) !== f.clock)) return false;
+  if (f.clock && (m.clockBefore == null || clockBucket(m.clockBefore) !== f.clock)) return false;
   if (f.timeClass && ctx.timeClassOf?.(m.gameId) !== f.timeClass) return false;
   return true;
 }

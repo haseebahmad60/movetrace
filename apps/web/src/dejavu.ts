@@ -17,6 +17,7 @@ import {
   spotPhase,
   gamePhase,
   structureKey,
+  sideToMove,
   winChanceAt,
   repeatedStructures,
   type DejaVuGame,
@@ -263,7 +264,8 @@ async function addEngineFacts(games: DejaVuGame[]) {
     const analyses = await db.analyses.bulkGet(part.map((g) => g.id));
     part.forEach((g, n) => {
       const positions = analyses[n]?.positions;
-      g.win = positions?.map((p, ply) => winChanceAt(p.eval, ply, g.color)) ?? null;
+      const first = sideToMove(g.fens[0] ?? '');
+      g.win = positions?.map((p, ply) => winChanceAt(p.eval, ply, g.color, first)) ?? null;
       g.best = positions?.map((p) => p.bestUci) ?? null;
       g.drops = moveDrops(g);
       g.lostPlies = lostEndgamePlies(
