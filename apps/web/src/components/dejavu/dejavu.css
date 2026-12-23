@@ -58,11 +58,12 @@
 .spot-moves th[scope='row'] {
   color: var(--text);
   font-weight: 600;
-  white-space: nowrap;
 }
 
+/* Wraps instead of being cut off: some system fonts are much wider than others. */
 .spot-score {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
 }
