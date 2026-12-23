@@ -151,7 +151,7 @@ export function App() {
       );
       break;
     case 'openings':
-      content = <OpeningsPage />;
+      content = <OpeningsPage params={params} />;
       break;
     case 'progress':
       content = <ProgressPage />;
@@ -189,6 +189,12 @@ export function App() {
     default:
       content = <OverviewPage />;
   }
+
+  /** Pages with a large board use the whole window. */
+  const wide =
+    page === 'review' ||
+    page === 'analysis' ||
+    (page === 'openings' && params.get('view') === 'explorer');
 
   const left = run.progress ? minutesLeft(run.progress) : null;
   /** A game review belongs under Games in the menu. */
@@ -254,11 +260,7 @@ export function App() {
         </nav>
       </header>
 
-      <main
-        id="main"
-        className={page === 'review' || page === 'analysis' ? 'main wide' : 'main'}
-        tabIndex={-1}
-      >
+      <main id="main" className={wide ? 'main wide' : 'main'} tabIndex={-1}>
         {dbProblem === 'blocked' && (
           <p className="notice" role="alert">
             Movetrace was updated. Close any other Movetrace tabs, then this one will load.

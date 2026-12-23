@@ -362,6 +362,18 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Idempotent**: Doing it twice gives the same result as doing it once. Reading a month again is safe because known game ids are skipped.
 
+**Transposition**: Reaching the same position through a different order of moves (D-100).
+
+**Repertoire**: The openings a player chooses to play as White and as Black.
+
+**Shrinkage**: Pulling a score from a small sample toward the usual average, so a few games can't look like a strong pattern (D-100).
+
+**OAuth**: A way to let an app use your account on another site without giving it your password. You approve it on that site, and the app gets a token.
+
+**PKCE**: An addition to OAuth for apps without a server. The app sends the hash of a secret first and the secret itself later, so a stolen code can't be used (D-101).
+
+**Bearer token**: A string sent in the `Authorization` header. Whoever holds it is treated as logged in, so it must stay private.
+
 **Book move**: An opening move that leads to a known, named position. No engine judgment is needed for it.
 
 **Material balance**: What each side has won and lost in pieces. A knight for a bishop is even, a rook for a bishop is 2 points.

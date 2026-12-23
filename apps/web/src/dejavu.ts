@@ -162,9 +162,9 @@ function replayInWorker(worker: KeysWorker, games: { id: string; pgn: string }[]
  * `stillWanted` says whether anyone still needs this run; if not, it stops early.
  * Returns how many games were skipped.
  */
-async function fillKeyCache(
-  onProgress: ((done: number, total: number) => void) | undefined,
-  stillWanted: () => boolean,
+export async function fillKeyCache(
+  onProgress?: (done: number, total: number) => void,
+  stillWanted: () => boolean = () => true,
 ): Promise<number> {
   const [gameIds, cached] = await Promise.all([
     db.games.toCollection().primaryKeys(),

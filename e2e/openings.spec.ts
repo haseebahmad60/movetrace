@@ -96,6 +96,7 @@ test('opening highlights follow both filters and each opens its details', async 
   await expect(main.getByTestId('backup')).toContainText('Imported.');
 
   await page.getByRole('navigation').getByRole('button', { name: 'Openings' }).click();
+  await main.getByRole('link', { name: 'All openings' }).click();
   await expect(main.getByTestId('opening-highlights')).toBeVisible();
 
   await filters(page, 'white', '');

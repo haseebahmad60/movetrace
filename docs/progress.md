@@ -223,6 +223,16 @@ Haseeb asked for these four. Branch `claude/project-thread-kkzz6u`, from main.
 - No new database version, no API change.
 - Not tested: a live import from Chess.com (the cloud machine can't reach it).
 
+## Opening explorer and insights (Dec 22)
+
+Haseeb asked for useful opening insights and an explorer as good as Lichess's. Learn note 39.
+
+- Openings has three views: Insights, Explorer, All openings (D-100).
+- Insights: opening mistakes you repeat, lines that go badly or well, your repertoire.
+- Explorer: play any move, see your games, Lichess players near your level and masters. Lichess players need a free Lichess login; masters don't (D-101).
+- No database version, API or backup change.
+- Tests use a fake Lichess. Against the real one, master data and the cross-site headers were checked; a full login was not, because it needs an account.
+
 ## Better game review (Dec 22)
 
 Haseeb said the game review needs a lot of work. An earlier pass the same day had found nothing wrong with it, so this one read the comment of every move in the four sample games and compared the page with Lichess, Chess.com and Chessiro.

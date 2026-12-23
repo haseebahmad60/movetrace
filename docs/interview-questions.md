@@ -368,6 +368,15 @@ It has no denominator. A longer phase collects more errors even if you play it w
 **Q: How do you fetch only new data without missing any?**
 Keep a high-water mark and move it only when an import finishes. Movetrace saves `importedUntil` per time control. The newest stored game is a bad mark: months arrive newest first, so an import that stops halfway would hide the hole behind it. It also starts a little early and skips known ids, because Chess.com publishes some games late (`importNewest` in importer.ts, D-087).
 
+**Q: How do you log in to another service from an app that can't keep a secret?**
+OAuth with PKCE. The browser makes a random verifier, sends only its SHA-256 hash, and shows the verifier when it swaps the code for a token. `state` is checked too, so a forged return link is ignored. Movetrace asks Lichess for no permissions at all (`startLichessLogin` and `finishLichessLogin`, D-101).
+
+**Q: How do you respect an API that allows one request at a time?**
+Chain the requests on one promise, drop the ones nobody waits for with an `AbortSignal`, wait 300 ms before asking, and cache answers by address. After a 429 the client sends nothing for a minute (`fetchReference`, D-101).
+
+**Q: A player lost all 4 games in one line and scored 14% in 14 games in another. Which is the bigger problem?**
+The second. Four games can be bad luck. Movetrace adds four "usual" games to each line before comparing, then ranks by gap times games (`openingLines`, D-100).
+
 **Q: How does the review explain a move without an AI model?**
 It makes the move on a board and asks questions with yes or no answers: is a piece attacked now that wasn't before, was this piece in danger, does it take back (`moveFacts` in packages/core/src/move-facts.ts). Then it adds what the engine's numbers show, such as the gap to the second-best move. Each sentence can be checked, and it runs in the browser for free. The cost is that it can't talk about plans.
 

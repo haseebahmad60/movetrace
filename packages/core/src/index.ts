@@ -37,5 +37,7 @@ export * from './rating';
 export * from './opening-insights';
 export * from './clock-report';
 export * from './recurring';
+export * from './opening-explorer';
+export * from './lichess-explorer';
 export * from './game-facts';
 export * from './chess-insights';

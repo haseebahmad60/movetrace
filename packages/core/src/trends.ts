@@ -33,8 +33,6 @@ export interface GameStat {
   opening: string | null;
   /** The opening with its variation, from Chess.com's link (D-056). Optional for old callers. */
   variation?: string | null;
-  /** The first moves in SAN, up to OPENING_PLIES (D-056). */
-  sans?: string[];
   playerRating?: number | null;
   opponentRating?: number | null;
   /** The ply (0-based) of the player's first error, null when there was none or no analysis. */
