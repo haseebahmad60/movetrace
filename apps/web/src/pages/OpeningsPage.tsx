@@ -125,12 +125,12 @@ function Openings({
   const top = (
     <div className="openings-top">
       <h1>Openings</h1>
-      <nav className="replay-tabs view-tabs" aria-label="Openings views">
+      <nav className="views" aria-label="Openings views">
         {VIEWS.map((v) => (
           <a
             key={v.id}
             href={hrefWith({ view: v.id, line: '' })}
-            className={`tab${v.id === view ? ' active' : ''}`}
+            className={`view${v.id === view ? ' active' : ''}`}
             aria-current={v.id === view ? 'page' : undefined}
           >
             {v.label}

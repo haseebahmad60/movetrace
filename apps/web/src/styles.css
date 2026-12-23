@@ -1,63 +1,73 @@
 /*
-  Theme. Rule from CLAUDE.md: no blue anywhere.
-  Warm neutrals with a green accent (like a felt chess table).
+  The look (decision D-210). A club table: the header is green felt, the page is pale and
+  quiet, and the wooden board is the only strong thing on it. Rule from CLAUDE.md: no blue.
+  Boxes are kept for what you act on (a form, the panel beside a board). Everything else is
+  separated by space and one thin line.
 */
 :root {
-  --bg: #faf8f4;
+  --bg: #f1f3ee;
   --surface: #ffffff;
-  --text: #1f1d1a;
-  --muted: #6b655c;
-  --border: #e4dfd6;
+  --text: #1b1f1c;
+  --muted: #5b635c;
+  --border: #d9ddd4;
+  /* The edge of a field: strong enough to see where to click. */
+  --field: #8d958b;
   --accent: #2f6b4f;
   --accent-strong: #234f3b;
-  --danger: #b3412f;
-  --warning: #946012;
+  --danger: #a93a29;
+  --warning: #875610;
   /* Text on an accent background. */
   --on-accent: #ffffff;
-  /* Soft fills for chips, badges and hover states. */
-  --accent-soft: #eef3ec;
-  --accent-soft-border: #cfdcc9;
-  --gold-soft: #fbf3df;
-  --gold-badge: #f3e6c8;
-  --gold-text: #7a4f12;
-  --gold-border: #e8d3a2;
-  --gold-strong-border: #d9b96a;
-  --danger-soft: #f7e6e2;
-  --danger-soft-border: #efc4ba;
+  /* The felt: the header, and the top of the home page. */
+  --felt: #1f4534;
+  --felt-raised: #2c5844;
+  --on-felt: #f3f1e4;
+  --on-felt-muted: #b9cbbd;
+  /* The dotted gold trace of the logo: where you are, and how far you got today. */
+  --trace: #e0ab49;
+  /* Soft fills for hover states and the picked item of a list. */
+  --accent-soft: #e6ede5;
+  --accent-soft-border: #c4d3c4;
+  --gold-soft: #f7efdc;
+  --gold-badge: #f0e4c8;
+  --gold-text: #74490e;
+  --gold-border: #dfc894;
+  --gold-strong-border: #c9a656;
+  --danger-soft: #f6e4df;
+  --danger-soft-border: #e9bfb4;
   --heat-1: #b9d3b0;
   --heat-2: #6fa077;
 
+  --radius: 4px;
+
   color-scheme: light;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+  /* One family in three widths: wide for titles, normal for text, narrow where room is
+     short. It comes with the app, so every computer lays the pages out the same way. */
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  line-height: 1.5;
   color: var(--text);
   background: var(--bg);
 }
 
-/*
-  Dark theme (decision D-046): warm charcoal with the same green accent, lightened so it
-  reads on a dark background. Still no blue. Chosen in Settings; "System" follows the
-  operating system.
-*/
+/* Dark theme (D-046): the same felt in a dim room. */
 :root[data-theme='dark'] {
-  --bg: #1b1916;
-  --surface: #25221e;
-  --text: #ece6dc;
-  --muted: #a8a093;
-  --border: #3b372f;
+  --bg: #181a18;
+  --surface: #212421;
+  --text: #e8e9e2;
+  --muted: #a3a99f;
+  --border: #373c36;
+  --field: #737a71;
   --accent: #6fb08a;
   --accent-strong: #8fc7a4;
-  --danger: #e57a63;
+  --danger: #e87f69;
   --warning: #dcaa4c;
-  --on-accent: #12201a;
-  --accent-soft: #23352b;
+  --on-accent: #10201a;
+  --felt: #17342a;
+  --felt-raised: #234738;
+  --accent-soft: #24332b;
   --accent-soft-border: #35503f;
-  --gold-soft: #3a2f1c;
-  --gold-badge: #4a3a1e;
+  --gold-soft: #332b1b;
+  --gold-badge: #46391f;
   --gold-text: #f0cf8a;
   --gold-border: #6b5428;
   --gold-strong-border: #8a6c32;
@@ -75,6 +85,39 @@
 
 body {
   margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h1 {
+  margin-top: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  font-stretch: 116%;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: 1.25rem;
+  font-weight: 650;
+  font-stretch: 110%;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+/* Running text stops at a width that reads well, whatever the page is. */
+p,
+.main ul:not([class]),
+.main ol:not([class]) {
+  max-width: 46rem;
 }
 
 a {
@@ -101,25 +144,27 @@ a:hover {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem 1.5rem;
-  border-color: var(--border);
-  border-style: solid;
-  border-width: 0;
+  padding: 0.6rem 1.5rem;
 }
 
 .header {
-  border-bottom-width: 1px;
+  background: var(--felt);
+  color: var(--on-felt);
+}
+
+.header :focus-visible {
+  outline-color: var(--trace);
 }
 
 .footer {
-  border-top-width: 1px;
+  padding-block: 1.25rem;
   color: var(--muted);
   font-size: 0.9rem;
 }
 
 .logo {
   font-weight: 700;
-  letter-spacing: 0.02em;
+  font-stretch: 116%;
 }
 
 .main {
@@ -127,7 +172,7 @@ a:hover {
   width: 100%;
   max-width: 64rem;
   margin: 0 auto;
-  padding: 3rem 1.5rem;
+  padding: 2rem 1.5rem 3rem;
   /* Nothing on a page may make the whole page scroll sideways; tables scroll in their own box. */
   overflow-x: clip;
 }
@@ -144,7 +189,7 @@ a:hover {
   padding: 1rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 .status dt {
@@ -163,8 +208,9 @@ a:hover {
 
 button {
   font: inherit;
+  font-weight: 600;
   padding: 0.45rem 0.9rem;
-  border-radius: 6px;
+  border-radius: var(--radius);
   border: 1px solid var(--accent);
   background: var(--accent);
   color: var(--on-accent);
@@ -180,37 +226,67 @@ button:disabled {
   cursor: default;
 }
 
+/* A quiet button inside a page: "Clear filters", "End session". */
 .nav-link {
   background: transparent;
   border-color: transparent;
-  color: var(--text);
+  color: var(--accent);
+  font-weight: 500;
 }
 
-/* Hover only underlines, so a hovered (or, on a phone, last-tapped) item never looks like
-   a second selected page. The current page alone gets the box. */
 .nav-link:hover:not(:disabled) {
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
+.header .nav-link {
+  color: var(--on-felt);
+  font-stretch: 92%;
+}
+
+/* The page you are on is marked with the trace from the logo. Hover only underlines, so a
+   hovered (or, on a phone, last-tapped) item never looks like a second selected page. */
+.header .nav-link.active {
+  position: relative;
+  font-weight: 700;
+}
+
+.header .nav-link.active::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.5rem 0;
+  height: 6px;
+  background: radial-gradient(circle, var(--trace) 2px, transparent 2.5px) 0 0 / 9px 6px repeat-x;
+}
+
 .nav-link.active:hover:not(:disabled) {
-  background: var(--surface);
   text-decoration: none;
 }
 
-.nav-link.active {
-  border-color: var(--border);
-  background: var(--surface);
-  font-weight: 600;
+/* A section of a page: a heading, its content, and a line above it. No box. */
+.card {
+  margin: 2rem 0 0;
+  padding: 1.25rem 0 0;
+  border-top: 1px solid var(--border);
 }
 
-.card {
+/* The first section under a page's tabs: the tabs already separate it. */
+.progress-bar + .card,
+.openings-top + .opening-insights > .card:first-child {
+  margin-top: 1rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* A box, for what you act on. */
+.panel,
+.card.form {
+  margin: 1.25rem 0;
+  padding: 1.25rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 1rem;
-  margin: 1rem 0;
+  border-radius: var(--radius);
 }
 
 .form {
@@ -248,9 +324,9 @@ input[type='email'],
 input[type='password'] {
   font: inherit;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--surface);
   color: var(--text);
 }
 
@@ -286,19 +362,25 @@ progress {
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.92rem;
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .table th,
 .table td {
   text-align: left;
-  padding: 0.4rem 0.5rem;
+  padding: 0.55rem 0.75rem 0.55rem 0;
   border-bottom: 1px solid var(--border);
 }
 
 .table th {
   color: var(--muted);
   font-weight: 500;
+}
+
+.table thead th {
+  font-size: 0.875rem;
+  vertical-align: bottom;
 }
 
 .result-win {
@@ -318,9 +400,9 @@ progress {
 select {
   font: inherit;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
+  border: 1px solid var(--field);
+  border-radius: var(--radius);
+  background: var(--surface);
   color: var(--text);
 }
 
@@ -374,22 +456,17 @@ select {
 
 /* The success moment beside the board (D-171). */
 .solved-card {
-  margin: 0.5rem 0 0.75rem;
-  padding: 0.75rem 1rem;
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-soft-border);
-  border-left: 5px solid var(--accent);
-  border-radius: 6px;
-}
-
-.solved-card.helped {
-  border-left-color: var(--warning);
+  margin: 0;
 }
 
 .solved-card h2 {
   margin: 0 0 0.35rem;
-  color: var(--accent-strong);
-  font-size: 1.35rem;
+  color: var(--accent);
+  font-size: 1.6rem;
+}
+
+.solved-card.helped h2 {
+  color: var(--warning);
 }
 
 .solved-card p {
@@ -460,7 +537,7 @@ select {
 
 .clickable-row:hover,
 .selected-row {
-  background: var(--border);
+  background: var(--accent-soft);
 }
 
 .badge {
@@ -477,12 +554,37 @@ select {
 .chip {
   margin-right: auto;
   margin-left: 1rem;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  border: 1px solid var(--accent-soft-border);
-  border-radius: 999px;
-  font-size: 0.85rem;
   padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.header .chip {
+  border-color: transparent;
+  background: var(--felt-raised);
+  color: var(--on-felt);
+  font-stretch: 92%;
+}
+
+.header .menu-toggle,
+.header .menu-toggle:hover:not(:disabled) {
+  border-color: var(--on-felt-muted);
+  background: transparent;
+  color: var(--on-felt);
+}
+
+.header .chip:hover {
+  background: var(--felt-raised);
+  border-color: var(--on-felt-muted);
+}
+
+.chip-facts {
+  display: inline-flex;
+  gap: 0.9rem;
 }
 
 .xp-gain {
@@ -502,16 +604,22 @@ select {
   gap: 0.4rem;
 }
 
+.stat.card {
+  margin-top: 1.25rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .stat-label {
   color: var(--muted);
-  font-size: 0.85rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 0.9rem;
 }
 
 .stat-value {
-  font-size: 1.8rem;
+  font-size: 2rem;
   font-weight: 700;
+  font-stretch: 112%;
+  line-height: 1.15;
 }
 
 .bar {
@@ -559,27 +667,42 @@ select {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  gap: 0.75rem;
+  gap: 1.25rem 2rem;
 }
 
+/* A ring for each one: empty until it is earned, then filled with the logo's gold. */
 .achievement {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.75rem;
-  border: 1px dashed var(--border);
-  border-radius: 8px;
+  gap: 0.1rem;
+  padding-left: 1.6rem;
   color: var(--muted);
 }
 
+.achievement::before {
+  content: '';
+  position: absolute;
+  top: 0.25rem;
+  left: 0;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
 .achievement.earned {
-  border: 1px solid var(--gold-strong-border);
-  background: var(--gold-soft);
   color: var(--text);
 }
 
+.achievement.earned::before {
+  border-color: var(--trace);
+  background: var(--trace);
+}
+
 button.secondary {
-  background: transparent;
+  border-color: var(--accent-soft-border);
+  background: var(--surface);
   color: var(--accent-strong);
 }
 
@@ -587,17 +710,16 @@ button.secondary:hover:not(:disabled) {
   background: var(--accent-soft);
 }
 
-.logo.nav-link {
-  font-size: 1rem;
+.header .logo.nav-link {
   padding-left: 0;
+  font-size: 1.1rem;
+  font-stretch: 116%;
 }
 
-.chip-busy {
+.header .chip-busy {
   margin-left: 0.5rem;
   margin-right: 0;
-  background: var(--gold-soft);
-  color: var(--gold-text);
-  border-color: var(--gold-border);
+  color: var(--trace);
 }
 
 .chip-busy + .nav {
@@ -610,46 +732,43 @@ button.secondary:hover:not(:disabled) {
   min-width: 1.2rem;
   padding: 0 0.35rem;
   border-radius: 999px;
-  background: var(--warning);
-  color: var(--on-accent);
+  background: var(--trace);
+  color: #2a1f08;
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.5;
   text-align: center;
-}
-
-.next-step {
-  border-left: 4px solid var(--accent);
 }
 
 .next-step strong {
   display: block;
   margin-bottom: 0.25rem;
+  font-size: 1.15rem;
 }
 
+/* Headline numbers in one line, like the totals under a score sheet. */
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 0.75rem;
-  margin: 1rem 0;
+  gap: 1.25rem 1.5rem;
+  margin: 1.5rem 0;
 }
 
 .tile {
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.75rem 1rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  gap: 0.1rem;
 }
 
 .tile-value {
-  font-size: 1.5rem;
+  font-size: 1.75rem;
   font-weight: 700;
+  font-stretch: 112%;
+  line-height: 1.15;
 }
 
 .small {
-  font-size: 0.8rem;
+  font-size: 0.875rem;
 }
 
 .cap {
@@ -690,8 +809,8 @@ button.secondary:hover:not(:disabled) {
   flex-wrap: wrap;
 }
 
-/* On a laptop the menu must stay on one row, also with a wide system font: a second row
-   takes 45 px from the board (D-140). */
+/* On a laptop the menu must stay on one row: a second row takes 45 px from the board
+   (D-140). */
 @media (min-width: 76.01rem) and (max-width: 96rem) {
   .header {
     padding-inline: 1rem;
@@ -714,7 +833,7 @@ button.secondary:hover:not(:disabled) {
 a.button {
   display: inline-block;
   padding: 0.45rem 0.9rem;
-  border-radius: 6px;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -766,10 +885,9 @@ p.error {
   margin-right: 0.5rem;
 }
 
-.chip-warn {
+.header .chip-warn {
   background: var(--danger-soft);
   color: var(--danger);
-  border-color: var(--danger-soft-border);
 }
 
 .failures {
@@ -792,14 +910,6 @@ p.error {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  align-items: end;
-  margin: 1rem 0;
 }
 
 label.check {
@@ -852,11 +962,18 @@ label.check {
   flex-wrap: wrap;
 }
 
+/* A choice inside a page, such as a phase or a number of games. */
 .tab {
   background: transparent;
   color: var(--text);
   border-color: var(--border);
   font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.tab:hover:not(:disabled, .active) {
+  background: var(--accent-soft);
+  color: var(--text);
 }
 
 .tab.active {
@@ -875,20 +992,21 @@ label.check {
 }
 
 .move {
-  background: var(--surface);
+  background: transparent;
   color: var(--text);
   border-color: var(--border);
   padding: 0.2rem 0.5rem;
   font-size: 0.9rem;
+  font-weight: 500;
 }
 
 .move:hover:not(:disabled) {
-  background: var(--border);
+  background: var(--accent-soft);
 }
 
 .move.current {
   border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-soft);
   font-weight: 700;
 }
 
@@ -934,15 +1052,28 @@ label.check {
 }
 
 .weak-spots {
-  padding-left: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .weak-spots li {
-  margin-bottom: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
 }
 
 .weak-spots p {
-  margin: 0 0 0.35rem;
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.weak-spots p > span {
+  display: block;
 }
 
 /* Phase 3: trends, openings, training sessions. */
@@ -983,8 +1114,8 @@ label.check {
   padding: 0;
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0 1.5rem;
 }
 
 .session {
@@ -993,16 +1124,25 @@ label.check {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.25rem;
-  text-align: left;
-  background: var(--surface);
+  gap: 0.1rem;
+  padding: 0.65rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
   color: var(--text);
-  border: 1px solid var(--border);
+  font-weight: 400;
+  text-align: left;
 }
 
 .session:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--bg);
+  background: transparent;
+}
+
+.session:hover:not(:disabled) strong {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .session:disabled {
@@ -1017,7 +1157,7 @@ label.check {
 .file-button {
   display: inline-block;
   padding: 0.45rem 0.9rem;
-  border-radius: 6px;
+  border-radius: var(--radius);
   border: 1px solid var(--accent);
   color: var(--accent-strong);
   cursor: pointer;
@@ -1053,7 +1193,7 @@ label.check {
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--radius);
   z-index: 10;
 }
 
@@ -1107,7 +1247,7 @@ label.check {
     flex-direction: column;
     gap: 0.15rem;
     padding-top: 0.5rem;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--felt-raised);
   }
 
   .nav.open {
@@ -1115,8 +1255,9 @@ label.check {
   }
 
   .nav .nav-link {
+    align-self: flex-start;
+    padding: 0.6rem 0.5rem;
     text-align: left;
-    padding: 0.6rem 0.75rem;
   }
 
   .main {
@@ -1125,6 +1266,29 @@ label.check {
 }
 
 @media (max-width: 30rem) {
+  /* Logo, today and Menu share one row. The level is on the Progress page. */
+  .header .chip-facts > :first-child {
+    display: none;
+  }
+
+  .header {
+    gap: 0.35rem;
+  }
+
+  .header .logo.nav-link {
+    gap: 0.4rem;
+    padding-right: 0;
+    font-size: 1rem;
+  }
+
+  .header .menu-toggle {
+    padding-inline: 0.7rem;
+  }
+
+  .header .chip-facts {
+    gap: 0.6rem;
+  }
+
   .chip {
     font-size: 0.75rem;
     padding: 0.2rem 0.55rem;
@@ -1192,7 +1356,7 @@ label.check {
   height: 8rem;
   cursor: pointer;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 .eval-graph-black {
@@ -1255,11 +1419,7 @@ label.check {
 }
 
 .move-note {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.75rem 1rem;
-  background: var(--surface);
-  margin-bottom: 1rem;
+  padding: 0.25rem 0;
 }
 
 .review-moves {
@@ -1312,25 +1472,6 @@ label.check {
 
 .move-note-label {
   font-weight: 700;
-}
-
-.note-blunder {
-  border-color: var(--danger-soft-border);
-  background: var(--danger-soft);
-}
-
-.note-mistake,
-.note-missed_win,
-.note-brilliant,
-.note-great {
-  border-color: var(--gold-border);
-  background: var(--gold-soft);
-}
-
-.note-best,
-.note-excellent {
-  border-color: var(--accent-soft-border);
-  background: var(--accent-soft);
 }
 
 .eval-graph.small svg {
@@ -1404,7 +1545,7 @@ label.check {
 .player-accuracy {
   margin-left: auto;
   padding: 0.1rem 0.6rem;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--surface);
   border: 1px solid var(--border);
   font-weight: 700;
@@ -1429,6 +1570,7 @@ label.check {
 
 .review-counts {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   margin: 0.5rem 0 1rem;
 }
@@ -1440,7 +1582,17 @@ label.check {
   font-weight: 600;
 }
 
+/* Move type, then a narrow column for the mark. The two players share the rest. */
+.review-counts th:first-child {
+  width: 36%;
+}
+
+.review-counts th:nth-child(3) {
+  width: 2rem;
+}
+
 .review-counts thead th {
+  overflow-wrap: anywhere;
   font-size: 0.85rem;
   color: var(--muted);
 }
@@ -1451,7 +1603,7 @@ label.check {
 }
 
 .review-counts .accuracy-row td {
-  font-size: 1.5rem;
+  font-size: 1.2rem;
   font-weight: 800;
 }
 
@@ -1460,7 +1612,7 @@ label.check {
   width: 100%;
   margin: 0.75rem 0;
   padding: 0.8rem 1rem;
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-weight: 700;
 }
 
@@ -1557,11 +1709,10 @@ label.check {
 
 /* A problem with the whole app, above the page (D-054). */
 .notice {
-  margin: 0 0 1rem;
+  margin: 1rem 0;
   padding: 0.75rem 1rem;
-  border: 1px solid var(--gold-border);
-  background: var(--gold-soft);
-  border-radius: 8px;
+  border: 1px solid var(--gold-strong-border);
+  border-radius: var(--radius);
 }
 
 /* Puzzles: try again, rating, themes (D-055). */
@@ -1593,14 +1744,26 @@ label.check {
 }
 
 .highlight-tile {
-  text-align: left;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--text);
-  cursor: pointer;
-  font: inherit;
+  font-weight: 400;
+  text-align: left;
 }
 
-.highlight-tile:hover {
-  border-color: var(--accent);
+.highlight-tile > strong {
+  font-size: 1.25rem;
+  font-stretch: 110%;
+}
+
+.highlight-tile:hover:not(:disabled) {
+  background: none;
+}
+
+.highlight-tile:hover > strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 .explorer-path {
@@ -1665,7 +1828,7 @@ label.check {
 a.tab {
   padding: 0.4rem 0.9rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   text-decoration: none;
 }
 
@@ -1844,20 +2007,25 @@ a.tab {
 }
 
 .view {
-  padding: 0.5rem 0;
+  padding: 0.4rem 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
   color: var(--muted);
+  font-weight: 500;
   text-decoration: none;
-  border-bottom: 2px solid transparent;
 }
 
-.view:hover {
+.view:hover:not(:disabled) {
+  background: none;
   color: var(--text);
 }
 
 .view.active {
-  color: var(--text);
-  font-weight: 600;
   border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 700;
 }
 
 .inline-label {
@@ -1888,14 +2056,6 @@ a.tab {
 .tile-label {
   font-size: 0.9rem;
   color: var(--muted);
-}
-
-.trend-tile {
-  background: var(--bg);
-}
-
-.trend-tile .tile-value {
-  font-size: 1.9rem;
 }
 
 .trend-change {
@@ -1943,7 +2103,7 @@ a.tab {
   padding: 0.35rem 0.6rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   font-size: 0.8rem;
   white-space: nowrap;
   pointer-events: none;
@@ -2051,12 +2211,6 @@ a.tab {
   margin: 1rem 0;
 }
 
-.tutor-plan > div {
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
 .tutor-plan h3 {
   margin: 0 0 0.4rem;
 }
@@ -2080,10 +2234,6 @@ a.tab {
   margin-top: 1rem;
 }
 
-.insights > .card {
-  margin: 0;
-}
-
 .insight-side h3 {
   margin: 1rem 0 0.25rem;
   font-size: 0.85rem;
@@ -2103,6 +2253,7 @@ a.tab {
   background: transparent;
   color: var(--text);
   font-size: 0.92rem;
+  font-weight: 400;
   text-align: left;
 }
 
@@ -2261,10 +2412,207 @@ button.question:hover:not(:disabled) {
   border: 0;
   background: none;
   color: var(--accent);
+  font-weight: 400;
   text-decoration: underline;
 }
 
 button.link-button:hover:not(:disabled) {
   background: none;
   color: var(--accent-strong);
+}
+
+/* The home page (D-210): the header's felt goes on under it, with one of the player's own
+   positions on it. The rest of the page is quiet. */
+.main.home {
+  max-width: none;
+  padding: 0;
+}
+
+.felt {
+  background: var(--felt);
+  color: var(--on-felt);
+}
+
+.felt :focus-visible {
+  outline-color: var(--trace);
+}
+
+.felt-inner,
+.home-body {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 3rem;
+}
+
+.felt-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+  gap: 2rem 4rem;
+  align-items: center;
+}
+
+.felt-inner.no-board {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.felt-text {
+  display: grid;
+  gap: 1.25rem;
+  justify-items: start;
+}
+
+.felt-text > * {
+  margin: 0;
+}
+
+.felt h1 {
+  max-width: 16ch;
+  font-size: clamp(2.1rem, 4.4vw, 3.4rem);
+  font-stretch: 122%;
+  line-height: 1.06;
+}
+
+.felt p {
+  max-width: 34rem;
+}
+
+.felt p.small {
+  color: var(--on-felt-muted);
+}
+
+.felt button {
+  border-color: var(--on-felt);
+  background: var(--on-felt);
+  color: #1b3327;
+}
+
+.felt button:hover:not(:disabled) {
+  border-color: #ffffff;
+  background: #ffffff;
+}
+
+.felt button.big {
+  padding: 0.7rem 1.5rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.felt button.secondary {
+  border-color: var(--on-felt-muted);
+  background: transparent;
+  color: var(--on-felt);
+}
+
+.felt button.secondary:hover:not(:disabled) {
+  background: var(--felt-raised);
+}
+
+.felt .row {
+  align-items: center;
+}
+
+.felt progress {
+  max-width: 34rem;
+  accent-color: var(--trace);
+}
+
+.felt-board a {
+  display: block;
+}
+
+.felt-board .board-frame,
+.felt-board .board-wrap {
+  width: 100%;
+}
+
+.felt-board a .board-wrap {
+  pointer-events: none;
+}
+
+.felt-today {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.9rem;
+  min-height: 1.5rem;
+}
+
+.trace {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.trace > span {
+  width: 0.7rem;
+  height: 0.7rem;
+  border: 2px solid var(--on-felt-muted);
+  border-radius: 50%;
+}
+
+.trace > .done {
+  border-color: var(--trace);
+  background: var(--trace);
+}
+
+.home-body h2 {
+  margin: 0;
+}
+
+.home-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: 0 4rem;
+  align-items: start;
+}
+
+.home-columns h2 {
+  margin-bottom: 0.5rem;
+}
+
+.how {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem 3rem;
+  margin: 1.25rem 0;
+  padding-left: 1.25rem;
+}
+
+/* Settings (D-210): what it is about on the left, the choice on the right. */
+.setting {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 0.5rem 2rem;
+  padding: 1.75rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.setting > h2 {
+  margin: 0;
+}
+
+.setting > div > :first-child,
+.setting > div > .card:first-child > :first-child {
+  margin-top: 0;
+}
+
+.setting .card:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+@media (max-width: 44rem) {
+  .setting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .felt-inner,
+  .home-body {
+    padding: 1.5rem 1rem 2rem;
+  }
+
+  .felt-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

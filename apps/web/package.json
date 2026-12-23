@@ -12,6 +12,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p functions/tsconfig.json"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
     "@movetrace/core": "workspace:*",
     "@sentry/browser": "^11.29.0",
     "chess.js": "^1.4.0",

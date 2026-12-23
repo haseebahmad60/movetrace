@@ -793,3 +793,17 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Why:** Vercel's error list for the last 7 days had two failed starts, on Dec 17 and Dec 22, both right after a deploy with a database change: "column already exists". Two copies had started at once and both ran the same migration. Tried against a real Postgres with three copies at once, ten times: 20 of 30 starts failed before, none after. Previews share the live database, so opening one could have applied a change that was not approved. The third error in the list was only a warning about `sslmode`, 74 times, which hid the real ones.
 **Considered:** Running migrations in the build (then a build that fails later has already changed the live database). A lock on the connection (Neon's pooler can give the connection to someone else).
 **Trade-off:** A start needs four more short questions to the database. Previews of a pull request with a migration show errors until it is merged.
+
+## D-210: One look for every page, the club table
+
+**Chose:** A green felt header, a pale quiet page, and the wooden board as the only strong thing on it. The gold dots of the logo mark the page you are on and count today's puzzles. One typeface, Archivo, in three widths: wide for titles, normal for text, narrow for the menu. A box is only for things you act on, like a form or the panel beside a board. All colors are variables at the top of `styles.css`, for the light and the dark theme.
+**Why:** Pages were built one at a time and had drifted apart. Tabs looked different on three pages, and nearly everything sat in the same white rounded box, so nothing stood out.
+**Considered:** A component library like MUI (a lot of code, and it brings its own look). A second typeface for titles (one more file to load). Keeping the system font (each computer has a different one, and the wider one on GitHub's test machine broke layout tests before).
+**Trade-off:** The font has to be downloaded once. It is served from our own site, so no other company sees the visit, and `index.html` asks for it early so the text doesn't jump.
+
+## D-211: The home page shows the puzzle that comes first
+
+**Chose:** With puzzles waiting, the home page shows one position from the player's own games with "Find a better move for White". "Start training" opens exactly that puzzle (`?first=<mistake id>`). It is the most overdue review, or else the new mistake that cost the most.
+**Why:** The old page described the training in words. A position from your own game says it at once.
+**Considered:** Letting the player move the pieces on the home page (a second puzzle page to keep correct). A random position (then the button would open something else than the picture).
+**Trade-off:** The first puzzle of a shuffled session is no longer random when you start from the home page.

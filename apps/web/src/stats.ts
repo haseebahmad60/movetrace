@@ -5,14 +5,16 @@ import {
   mistakeInsights,
   openingFamily,
   openingVariation,
+  puzzleStage,
   moveCount,
   type Conversion,
   type GameStat,
   type Game,
   type Insight,
+  type ReviewState,
   type Waiting,
 } from '@movetrace/core';
-import { db } from './db';
+import { db, type StoredMistake } from './db';
 import { loadGameFacts } from './facts';
 import { scopedGames, scopedGamesNewestFirst, scopedMistakes } from './scope';
 
@@ -40,6 +42,8 @@ export interface Overview {
   mistakesTotal: number;
   /** Reviews that are due, and puzzles never tried (D-081). */
   waiting: Waiting;
+  /** The puzzle to start with: the most overdue review, else the most expensive new one. */
+  next: StoredMistake | null;
   /** Analyzed games where you were winning at some point, and how many you won. */
   conversion: Conversion;
   insights: Insight[];
@@ -103,6 +107,7 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
       : null,
     mistakesTotal: mistakes.length,
     waiting,
+    next: nextPuzzle(mistakes, reviewed, now),
     conversion: conversion(
       games.flatMap((g) => {
         const a = analysisOf.get(g.id);
@@ -112,6 +117,19 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
     insights: mistakeInsights(mistakes, facts.games),
     rows,
   };
+}
+
+function nextPuzzle(
+  mistakes: StoredMistake[],
+  reviews: ReadonlyMap<string, ReviewState>,
+  now: number,
+): StoredMistake | null {
+  const stage = (m: StoredMistake) => puzzleStage(reviews.get(m.id), now);
+  const due = mistakes.filter((m) => stage(m) === 'due');
+  const dueAt = (m: StoredMistake) => reviews.get(m.id)!.dueAt;
+  if (due.length) return due.reduce((a, b) => (dueAt(b) < dueAt(a) ? b : a));
+  const fresh = mistakes.filter((m) => stage(m) === 'new');
+  return fresh.length ? fresh.reduce((a, b) => (b.drop > a.drop ? b : a)) : null;
 }
 
 /**

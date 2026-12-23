@@ -123,6 +123,8 @@ export interface QueueOptions {
   limit?: number;
   /** Most damaging first instead of the usual order (the blunder recovery session). */
   worstFirst?: boolean;
+  /** The id of a puzzle to put in front, if it is waiting. */
+  first?: string | null;
   now?: number;
 }
 
@@ -183,7 +185,9 @@ export async function loadPuzzleQueue(
     order === 'shuffled' ? mixReviewsAndNew(first, second) : [...first, ...second]
   ).slice(0, limit);
   const rest = arrange(sampleWeighted(extra, limit - main.length, Math.random));
-  return build([...main, ...rest]);
+  const picked = [...main, ...rest];
+  const front = light.find((x) => x.id === opts.first);
+  return build(front ? [front, ...picked.filter((x) => x !== front)].slice(0, limit) : picked);
 }
 
 /**

@@ -92,7 +92,7 @@ function ReviewLoader({
   if (state.status === 'analyzing') {
     const { done, total, restarts } = state.progress;
     return (
-      <section className="review-loading" data-testid="review-progress">
+      <section className="page-column review-loading" data-testid="review-progress">
         <h1>Game review</h1>
         <div className="card">
           <h2>Reviewing the game</h2>

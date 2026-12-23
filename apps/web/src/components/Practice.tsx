@@ -30,7 +30,11 @@ export function Practice() {
           <span className="stat-value" data-testid="level">
             {level.level}
           </span>
-          <div className="bar" aria-label={`${level.into} of ${level.span} XP to the next level`}>
+          <div
+            className="bar"
+            role="img"
+            aria-label={`${level.into} of ${level.span} XP to the next level`}
+          >
             <div className="bar-fill" style={{ width: `${(level.into / level.span) * 100}%` }} />
           </div>
           <span className="muted">
