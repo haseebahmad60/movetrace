@@ -321,6 +321,15 @@ Haseeb asked for simple Opening, Middlegame and Endgame filters for pawn structu
 - Pawn keys and phases are worked out once per game, so changing a filter takes about as long as before.
 - Learn note 44 updated. No database, API or backup change.
 
+## Puzzles: the whole line and a clear success (Dec 23)
+
+Haseeb said solving a puzzle gives no real reaction, and long puzzles stop after one move. Branch `claude/project-thread-bqobo9`, learn note 50.
+
+- A puzzle lasts as long as its idea, and the opponent answers from the engine's line (D-170).
+- A success moment on the board and a card that says what you did well (D-171).
+- No database version, API or backup change.
+- Not done: sound. Another good move that lets a won piece go is still accepted when the position stays winning.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.
@@ -336,7 +345,7 @@ Haseeb asked for simple Opening, Middlegame and Endgame filters for pawn structu
 ## Known limitations so far
 
 - Tactic detection proves tactics from the engine line; a tactic may start on the line's first, second or third attacker move (D-079).
-- Puzzles are at most 5 moves long (a forced mate up to 4, the length of the stored line).
+- Puzzles are at most 4 moves long, the length of the stored line.
 - Puzzle difficulty is an estimate from one game rating and the position, not a rating calibrated from many players.
 - Old attempts did not record hints or retries, so a rebuilt rating counts their solves as clean. Attempts since D-074 record them.
 - Attempts whose mistake was already gone before D-074 have no record of their puzzle; their XP uses the fallback (a one-move mistake, 10 XP) and they are left out of a rating replay.

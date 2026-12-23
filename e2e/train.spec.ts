@@ -98,7 +98,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
 
   // Solve it: the puzzle element carries the current position and the engine's best move.
   // Play it with two clicks (chessground accepts click-click). A puzzle from a winning
-  // position goes on for up to 5 moves (a mate to the mate), the engine replying in between.
+  // position goes on until its idea is played out, the opponent answering in between.
   const puzzle = main.getByTestId('puzzle');
   const clickMove = async (fen: string, uci: string) => {
     const board = main.locator('cg-board');
@@ -134,7 +134,11 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
       .not.toBe('waiting');
     if ((await puzzle.getAttribute('data-status')) !== 'solving') break;
   }
-  await expect(main.getByText('Correct.')).toBeVisible();
+  // The success moment: on the board, and in words that name the game move (D-171).
+  await expect(main.getByTestId('board-cheer')).toBeVisible();
+  const solved = main.getByTestId('puzzle-solved');
+  await expect(solved.getByRole('heading')).toHaveText(/You found|Checkmate!/);
+  await expect(solved).toContainText(/In the game you played .+ This time you got it right\./);
   await expect(main.getByTestId('rating-change')).toContainText('+');
   await expect(main.getByTestId('theme-picker')).toBeVisible();
 

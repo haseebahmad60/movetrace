@@ -13,6 +13,7 @@ import {
   recordAttempt,
   setPuzzleEngine,
 } from '../src/puzzles';
+import { preparePuzzle, setExplainEngine } from '../src/explain';
 import { resetSyncForTests } from '../src/sync';
 
 /**
@@ -23,7 +24,7 @@ class ScriptedWorker implements WorkerLike {
   onmessage: ((e: MessageEvent) => void) | null = null;
   onerror: ((e: ErrorEvent) => void) | null = null;
   private fen = '';
-  constructor(private readonly table: Map<string, { cp: number; best: string }>) {}
+  constructor(private readonly table: Map<string, { cp: number; best: string; pv?: string }>) {}
   private send(data: string) {
     setTimeout(() => this.onmessage?.({ data } as MessageEvent), 0);
   }
@@ -33,8 +34,8 @@ class ScriptedWorker implements WorkerLike {
     else if (cmd.startsWith('position fen ')) this.fen = cmd.slice(13);
     else if (cmd.startsWith('go')) {
       const key = this.fen.split(' ').slice(0, 4).join(' ');
-      const hit = this.table.get(key) ?? { cp: 0, best: '0000' };
-      this.send(`info depth 12 score cp ${hit.cp} pv ${hit.best}`);
+      const hit = this.table.get(key) ?? { cp: 0, best: '0000', pv: undefined };
+      this.send(`info depth 12 score cp ${hit.cp} pv ${hit.pv ?? hit.best}`);
       this.send(`bestmove ${hit.best}`);
     }
   }
@@ -99,7 +100,7 @@ describe('judgeMove and nextStep judge each step against its own baseline (D-057
     const p = puzzleFromMistake(mistake({ winBefore: 90 }));
     const step1 = firstStep(p);
     expect(step1.expectedWin).toBe(90);
-    expect(p.moves).toBe(5);
+    expect(p.moves).toBe(3);
 
     const afterBest = play(START, 'a2a7');
     const afterReply = play(afterBest.fen(), 'e8d8');
@@ -138,6 +139,75 @@ describe('judgeMove and nextStep judge each step against its own baseline (D-057
     const p = puzzleFromMistake(mistake({ winBefore: 60 }));
     expect(p.moves).toBe(1);
     expect(await nextStep(firstStep(p), 'a2a7', 1, p.moves)).toBeNull();
+  });
+});
+
+describe('nextStep plays the stored line to its end (D-170)', () => {
+  // Nc7+ forks king and rook.
+  const FORK = 'r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1';
+  const line = ['b5c7', 'e8d7', 'c7a8', 'd7d6'];
+  const p = puzzleFromMistake(
+    mistake({ fenBefore: FORK, bestUci: 'b5c7', bestLine: line, winBefore: 60 }),
+  );
+  const afterReply = play(play(FORK, 'b5c7').fen(), 'e8d7');
+  const use = (rows: [string, { cp: number; best: string }][]) =>
+    setPuzzleEngine(new Engine({ createWorker: () => new ScriptedWorker(new Map(rows)) }));
+
+  it('answers from the line and goes on even when the position is already won', async () => {
+    expect(p.moves).toBe(2);
+    // +9 for the player: before D-170 the puzzle stopped here, before the rook was taken.
+    use([[key(afterReply.fen()), { cp: 900, best: 'c7a8' }]]);
+    const res = await nextStep(firstStep(p), 'b5c7', 1, p.moves);
+    expect(res).toMatchObject({ reply: 'e8d7', next: { bestUci: 'c7a8', line: ['c7a8', 'd7d6'] } });
+  });
+
+  it('keeps the stored answer when the engine now likes another move equally well', async () => {
+    use([
+      [key(afterReply.fen()), { cp: 300, best: 'c7d5' }],
+      [key(play(afterReply.fen(), 'c7a8').fen()), { cp: -300, best: 'd7d6' }],
+    ]);
+    expect((await nextStep(firstStep(p), 'b5c7', 1, 2))!.next.bestUci).toBe('c7a8');
+  });
+
+  it("drops the line when its next move doesn't hold up", async () => {
+    use([
+      [key(afterReply.fen()), { cp: 300, best: 'c7d5' }],
+      [key(play(afterReply.fen(), 'c7a8').fen()), { cp: 300, best: 'd7d6' }],
+    ]);
+    const { next } = (await nextStep(firstStep(p), 'b5c7', 1, 2))!;
+    expect(next.bestUci).toBe('c7d5');
+    expect(next.line).toBeUndefined();
+  });
+
+  it('after another good move the engine answers, and a won position ends the puzzle', async () => {
+    const other = play(FORK, 'b5d6');
+    use([
+      [key(other.fen()), { cp: -900, best: 'e8d7' }],
+      [key(play(other.fen(), 'e8d7').fen()), { cp: 900, best: 'd6e4' }],
+    ]);
+    expect(await nextStep(firstStep(p), 'b5d6', 1, 2)).toBeNull();
+  });
+});
+
+describe('preparePuzzle (D-170)', () => {
+  const FORK = 'r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1';
+  const m = mistake({ fenBefore: FORK, bestUci: 'b5c7', winBefore: 60 });
+
+  it('finds the missing engine line, saves it, and sets the length by it', async () => {
+    await db.mistakes.put(m);
+    const pv = 'b5c7 e8d7 c7a8 d7d6';
+    const table = new Map([[key(FORK), { cp: 100, best: 'b5c7', pv }]]);
+    setExplainEngine(new Engine({ createWorker: () => new ScriptedWorker(table) }));
+    const before = { ...puzzleFromMistake(m), weight: 99, dejaVu: true };
+    expect(before).toMatchObject({ moves: 1, line: [] });
+    const ready = await preparePuzzle(before);
+    expect(ready).toMatchObject({ moves: 2, line: pv.split(' '), weight: 99, dejaVu: true });
+    expect((await db.mistakes.get(m.id))!.bestLine).toEqual(pv.split(' '));
+    setExplainEngine(null);
+  });
+
+  it('still gives a playable puzzle when the mistake is gone', async () => {
+    expect(await preparePuzzle(puzzleFromMistake(m))).toMatchObject({ moves: 1, line: ['b5c7'] });
   });
 });
 

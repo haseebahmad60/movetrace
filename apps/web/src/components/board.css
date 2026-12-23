@@ -210,3 +210,89 @@ cg-board square.current-premove {
 .cg-wrap coords.files coord {
   padding-right: 3px;
 }
+
+/* A solved puzzle (D-171): the board glows and a check mark pops up, then gets out of the
+   way so the final position can be read. The glow stays. */
+.board-cheer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px var(--accent);
+  animation: cheer-glow 1.4s ease-out;
+}
+
+.board-cheer svg {
+  width: 34%;
+  opacity: 0;
+  animation: cheer-pop 1.4s ease-out;
+}
+
+.board-cheer circle {
+  fill: #2f6b4f;
+}
+
+.board-cheer path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 65;
+  animation: cheer-draw 0.35s 0.2s ease-out backwards;
+}
+
+@keyframes cheer-glow {
+  0% {
+    box-shadow: 0 0 0 0 var(--accent);
+  }
+  30% {
+    box-shadow:
+      0 0 0 6px var(--accent),
+      0 0 40px 14px var(--accent);
+  }
+  100% {
+    box-shadow: 0 0 0 4px var(--accent);
+  }
+}
+
+@keyframes cheer-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  20% {
+    opacity: 0.95;
+    transform: scale(1.12);
+  }
+  30%,
+  65% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes cheer-draw {
+  from {
+    stroke-dashoffset: 65;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Without motion the glow and the message beside the board say it. */
+@media (prefers-reduced-motion: reduce) {
+  .board-cheer,
+  .board-cheer svg,
+  .board-cheer path {
+    animation: none;
+  }
+}

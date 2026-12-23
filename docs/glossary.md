@@ -413,3 +413,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **CSS grid areas**: Names for the cells of a page's grid. A media query can move a part of the page by changing the names, without touching the HTML.
 
 **CSS containment (`contain: size`)**: Tells the browser that an element's content does not affect its size. Our side panels use it, so a long move list never makes the page taller (D-140).
+
+**Held gain**: Material a line wins and never gives back. It decides how long a puzzle is (D-170).
+
+**prefers-reduced-motion**: A system setting for people who don't want animations. CSS can read it and turn them off.

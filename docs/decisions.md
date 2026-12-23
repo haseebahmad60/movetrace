@@ -704,3 +704,16 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Why:** Haseeb asked for simple phase filters to browse pawn structures. The same pawns often stay from the middlegame into the endgame, and what goes wrong there is a different thing to learn.
 **Considered:** Putting each structure in one phase only (its cost would mix two phases). Removing the other filters (time control and opening are still useful, and they are out of the way). A phase drop-down (one more click, and no counts).
 **Trade-off:** One structure can be listed under several phases, so the numbers don't add up to All.
+
+## D-170: A puzzle is as long as its idea
+
+**Chose:** `maxPuzzleMoves` reads the length from the engine's stored line. A mate runs to the mate. A line that wins material runs to the move that wins it (`ideaLength`), and only material the rest of the line never gives back counts (`heldGains`). A line that wins nothing asks for 3 moves at 85% or more, 2 at 70%, else 1. While the player follows the line, the opponent answers with the line's own moves and the puzzle runs to its end. The old stop at +6 only applies after another good move. The page now says "Move 1 of 3", not "up to 5". A mistake without a stored line (synced from another device) gets one before its puzzle starts (`preparePuzzle`).
+**Why:** Haseeb saw long puzzles end after one move. Two causes, measured on 202 mistakes from 51 Lichess games (rated 800 to 1600), assuming the best move is always played: 22 of the 86 puzzles that promised more moves stopped after the first, because the position was already "won enough"; and 39 puzzles ended after one move although their idea needs two or more, mostly because length came from the win chance alone. One-move puzzles went from 138 to 104.
+**Considered:** A higher stop limit (the fork would still end before the rook is taken in some positions). Lichess's rule, where only one move may be good at each step (much more engine work, and D-057 accepts every good move). Longer lines than 8 half-moves (more storage, and the tail of a line is searched less deeply).
+**Trade-off:** 16 of the 202 puzzles got shorter, for example a five-move conversion after a piece already won. Attempts keep the length they were made with (D-074), so XP does not change.
+
+## D-171: Solving a puzzle is a moment
+
+**Chose:** On a solve the board glows and a check mark pops up over it for 1.4 seconds, then only the glow stays. A card beside the board says what you did ("You won a rook with a fork."), and what you played in the game with the win chance it cost. Each right move on the way gets a check mark on its square and fills a dot. Solves without help in a row are counted. With a hint or a second try the card is calmer. The text comes from `praiseFor`, which only claims material on the engine's line, where the next moves are known.
+**Why:** The page said "Correct." in one word, below the prompt. Haseeb didn't notice that he had done well.
+**Considered:** Sound (needs a setting and can annoy; easy to add later) and confetti (hides the final position). `prefers-reduced-motion` turns the animation off and keeps the glow.
