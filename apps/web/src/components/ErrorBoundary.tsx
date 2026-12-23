@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { isLoadError } from '../update';
+import { reportError } from '../errors';
 
 /**
  * Catches an error while a page draws, so one broken page shows a message instead of
@@ -13,7 +14,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   }
 
   override componentDidCatch(error: Error) {
-    console.error(error);
+    reportError(error, 'Drawing a page');
   }
 
   override render() {

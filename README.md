@@ -98,7 +98,7 @@ The end-to-end tests build the web app, start the API on an in-memory database, 
 ## Deploying
 
 - **Database**: Neon. Copy the connection string.
-- **API**: Vercel, as one function (decision D-031). Root directory `apps/api`; `apps/api/vercel.json` sets the build. Set `DATABASE_URL`, `ALLOWED_ORIGINS` (the pages.dev address) and `PROXY_SECRET`, plus the three `GOOGLE_*` variables for Google sign-in. Migrations run when a new instance starts. `render.yaml` and the Dockerfile are kept for running the API as a normal server (Render, Docker), but the live API is on Vercel.
+- **API**: Vercel, as one function (decision D-031). Root directory `apps/api`; `apps/api/vercel.json` sets the build. Set `DATABASE_URL`, `ALLOWED_ORIGINS` (the pages.dev address) and `PROXY_SECRET`, plus the three `GOOGLE_*` variables for Google sign-in and `SENTRY_DSN` for error reports (D-200). Migrations run when a new instance starts. `render.yaml` and the Dockerfile are kept for running the API as a normal server (Render, Docker), but the live API is on Vercel.
 - **Web**: Cloudflare Pages. Root directory `apps/web`, build command `pnpm build`, output `dist`. Variables: `NODE_VERSION=24`, `API_ORIGIN` (the Vercel address) and `PROXY_SECRET` (the same value as on the API).
 
 Both deploy from GitHub: a push to `main` redeploys the web app and the API.

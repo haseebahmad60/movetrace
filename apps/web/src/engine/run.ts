@@ -3,6 +3,7 @@ import type { Game } from '@movetrace/core';
 import { MAX_ENGINES } from '../backup-schema';
 import { db } from '../db';
 import { analyzeGames, defaultPoolSize, type AnalysisProgress } from './analyze';
+import { reportError } from '../errors';
 
 /**
  * How many engines to run at once: the user's choice in Settings, else one per spare core.
@@ -75,7 +76,7 @@ export function startAnalysis(games: Game[]) {
     })
     .catch((err: unknown) => {
       // analyzeGames reports per-game failures itself; this is for anything unexpected.
-      console.error('Analysis run failed', err);
+      reportError(err, 'Analysis run');
     })
     .finally(() => set({ running: false, progress: state.progress }));
 }

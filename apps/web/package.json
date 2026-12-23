@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@movetrace/core": "workspace:*",
+    "@sentry/browser": "^11.29.0",
     "chess.js": "^1.4.0",
     "chessground": "^9.2.1",
     "dexie": "^4.4.7",

@@ -5,6 +5,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { SESSION_COOKIE, userForToken } from './auth';
 import type { Config } from './config';
 import type { Db } from './db/client';
+import { reportError, safeError } from './errors';
 import { authRoutes } from './routes/auth';
 import { statsRoutes } from './routes/stats';
 import { syncRoutes } from './routes/sync';
@@ -56,7 +57,11 @@ export interface AppDeps {
  * The database is passed in, so tests can give it an in-memory PGlite database.
  */
 export async function buildApp({ db, config, logger = false }: AppDeps) {
-  const app = Fastify({ logger, bodyLimit: 2 * 1024 * 1024 });
+  const app = Fastify({
+    // A failed query's message holds its values (an email, say): keep those out of the logs.
+    logger: logger && { serializers: { err: safeError } },
+    bodyLimit: 2 * 1024 * 1024,
+  });
 
   await app.register(cookie);
   // Global limit is generous; signup and login set their own stricter limit.
@@ -93,11 +98,16 @@ export async function buildApp({ db, config, logger = false }: AppDeps) {
     req.user = token ? await userForToken(db, token) : null;
   });
 
-  /** Unexpected errors: log the details, send the client a plain message. */
-  app.setErrorHandler((err: { statusCode?: number; message: string }, req, reply) => {
+  /** Unexpected errors: log and report the details, send the client a plain message. */
+  app.setErrorHandler(async (err: Error & { statusCode?: number }, req, reply) => {
     const status = err.statusCode ?? 500;
-    if (status >= 500) req.log.error(err);
-    void reply.code(status).send({ error: status >= 500 ? 'Something went wrong' : err.message });
+    if (status >= 500) {
+      // With its own text: without one, the log would repeat the uncleaned message.
+      req.log.error({ err }, 'Unexpected error');
+      // Sent before the answer: Vercel may pause this process right after it.
+      await reportError(err, `${req.method} ${req.routeOptions.url ?? 'unknown route'}`);
+    }
+    return reply.code(status).send({ error: status >= 500 ? 'Something went wrong' : err.message });
   });
 
   app.get('/health', async () => ({ status: 'ok' }));

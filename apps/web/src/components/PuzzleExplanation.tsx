@@ -3,6 +3,7 @@ import { explainMistake, type MoveStep } from '@movetrace/core';
 import { db, type StoredMistake } from '../db';
 import { ensureLines, hasLines } from '../explain';
 import { hrefFor } from '../nav';
+import { reportError } from '../errors';
 
 /** A position to put on the puzzle's board: after this move of a line. */
 export interface ShownMove {
@@ -41,7 +42,7 @@ export function PuzzleExplanation({
         if (!cancelled) setMistake(full);
       }
     })()
-      .catch((err: unknown) => console.error(err))
+      .catch((err: unknown) => reportError(err, 'Puzzle explanation'))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;

@@ -9,6 +9,7 @@ import {
 import { db } from './db';
 import { loadOpeningNames } from './opening-names';
 import { scopedGames } from './scope';
+import { reportError } from './errors';
 
 /**
  * Every game reduced to its opening: the first moves, the positions they pass through and,
@@ -45,7 +46,7 @@ export async function loadOpeningGames(): Promise<OpeningGame[]> {
  */
 export function loadOpeningBook(): Promise<OpeningBook> {
   return loadOpeningNames().catch((err: unknown) => {
-    console.warn('Opening names could not load', err);
+    reportError(err, 'Opening names');
     return {};
   });
 }

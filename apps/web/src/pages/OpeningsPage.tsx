@@ -26,6 +26,7 @@ import { ENGINE_NAME } from '../engine/engine';
 import { hrefFor, revealDetail } from '../nav';
 import { loadOpeningBook, loadOpeningGames } from '../openings';
 import { loadGameStats } from '../stats';
+import { reportError } from '../errors';
 
 const RELIABILITY: Record<OpeningRow['reliability'], string> = {
   low: 'few games, treat as a hint',
@@ -61,7 +62,7 @@ export function OpeningsPage({ params }: { params: URLSearchParams }) {
   useEffect(() => {
     let wanted = true;
     fillKeyCache(undefined, () => wanted)
-      .catch((err: unknown) => console.warn('Openings: positions could not be read', err))
+      .catch((err: unknown) => reportError(err, 'Positions for openings'))
       .finally(() => wanted && setReading(false));
     return () => {
       wanted = false;

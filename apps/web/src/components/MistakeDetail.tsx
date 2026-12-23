@@ -8,6 +8,7 @@ import { BoardStage } from './BoardStage';
 import { PlayPanel } from './PlayPanel';
 import { usePlayOut } from './usePlayOut';
 import { EngineBoard, EngineLine, useLiveEngine } from './EngineView';
+import { reportError } from '../errors';
 
 type LineId = 'played' | 'best';
 
@@ -52,7 +53,7 @@ export function MistakeDetail({
     ensureLines(mistake)
       .then((x) => !cancelled && setFetched(x))
       .catch((err: unknown) => {
-        console.error(err);
+        reportError(err, 'Lines of a mistake');
         if (!cancelled)
           setError("Stockfish couldn't work out the lines for this one. Try again later.");
       });

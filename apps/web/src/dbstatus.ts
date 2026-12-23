@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { db } from './db';
+import { reportError } from './errors';
 
 /*
  * What can stop the local database from opening (decision D-054):
@@ -27,7 +28,10 @@ export function watchDatabase() {
   db.on('blocked', () => set('blocked'));
   db.open()
     .then(() => set(null))
-    .catch((err: unknown) => set({ failed: err instanceof Error ? err.message : String(err) }));
+    .catch((err: unknown) => {
+      reportError(err, 'Opening the database');
+      set({ failed: err instanceof Error ? err.message : String(err) });
+    });
 }
 
 export function useDbProblem(): DbProblem {

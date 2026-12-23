@@ -16,6 +16,7 @@ import { loadDejaVu } from '../dejavu';
 import { loadGameFacts } from '../facts';
 import { hrefFor, useRoute } from '../nav';
 import { loadGameStats } from '../stats';
+import { reportError } from '../errors';
 
 const VIEWS = [
   { id: 'trends', label: 'Trends' },
@@ -116,7 +117,7 @@ function FactsView({
   const missing = (data?.missingKeys ?? 0) > 0;
   // Loading deja vu saves the missing position keys, and then the query above runs again.
   useEffect(() => {
-    if (missing) loadDejaVu().catch((err: unknown) => console.warn('Position keys:', err));
+    if (missing) loadDejaVu().catch((err: unknown) => reportError(err, 'Position keys'));
   }, [missing]);
   if (!data) return <p className="muted">Reading your games...</p>;
   // One engine depth, like the trends: accuracy depends on it (D-042).

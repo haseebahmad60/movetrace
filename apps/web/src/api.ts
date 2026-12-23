@@ -1,3 +1,4 @@
+import { reportError } from './errors';
 /**
  * Small wrapper around fetch for our API.
  * The API is served under the same site as the web app (/api/...), through Vite's proxy
@@ -26,7 +27,12 @@ export async function api<T>(
   });
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => ({}))) as { error?: string };
-  if (!res.ok) throw new ApiError(res.status, data.error ?? `Request failed (${res.status})`);
+  if (!res.ok) {
+    const err = new ApiError(res.status, data.error ?? `Request failed (${res.status})`);
+    // The server reports its own bugs. This also catches a server that never answered.
+    if (res.status >= 500) reportError(err, `API ${method} ${path.split('?')[0]} (${res.status})`);
+    throw err;
+  }
   return data as T;
 }
 

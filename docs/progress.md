@@ -348,6 +348,16 @@ Haseeb asked for a thorough critical analysis with improvements. Findings, numbe
 - After the deploy: check that `/assets/nope.js` answers 404 on the live site.
 - Next: compare tactics with opponents.
 
+## Error reports and safer starts (Dec 23)
+
+Haseeb connected Sentry and Vercel and asked to improve the app with them. Branch `claude/project-thread-qep2xa`.
+
+- Vercel's error list (7 days): two failed API starts after deploys, from two copies running the same migration. Fixed with a lock (D-201).
+- Errors of the site and the API go to Sentry, without personal data (D-200). Projects `movetrace-web` and `movetrace-api`. `SENTRY_DSN` is set in Vercel for production.
+- A page that needs over 10 seconds to load is reported too, to find the cause of the slow Import page on Dec 23. It loaded in about 0.9 seconds in 6 tries, so that cause is not known yet.
+- Privacy page updated. Learn note 52, glossary (+6), interview questions (+3). No database change.
+- After the deploy: check that a test error arrives in Sentry with a readable file and line.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.
