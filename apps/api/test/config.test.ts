@@ -7,7 +7,9 @@ describe('loadConfig', () => {
   it('uses defaults when only DATABASE_URL is set', () => {
     const c = loadConfig(DB);
     expect(c.PORT).toBe(3000);
-    expect(c.COOKIE_SECURE).toBe(false);
+    // Safe when nobody sets it (D-264).
+    expect(c.COOKIE_SECURE).toBe(true);
+    expect(loadConfig({ ...DB, COOKIE_SECURE: 'false' }).COOKIE_SECURE).toBe(false);
     expect(c.ALLOWED_ORIGINS).toContain('http://localhost:5173');
   });
 

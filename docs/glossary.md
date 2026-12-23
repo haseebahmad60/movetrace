@@ -459,3 +459,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Near position**: A position that differs from another in a few squares only. One moved piece changes two squares. Deja vu uses it to see the same mistake in slightly different games (D-230).
 
 **Neutral visit**: In Deja vu, a game where you played your usual mistake in a nearby position where it happens to be fine. It counts as a game, but it is no proof that you learned something.
+
+**Cursor**: A bookmark in a long list from the server. The browser sends it back to get the rows after it (D-260).
+
+**Revision**: A number that goes up with every upload. It says which version of a row you have, without using a clock (D-260).
+
+**Lost update**: Two people change the same thing, and the second save wipes out the first. Comparing revisions prevents it (D-261).
+
+**Clock skew**: Two devices disagree about the time. A reason not to let timestamps decide which change is newer.
+
+**Sequence**: A counter in Postgres that never gives the same number twice, even to two requests at once.

@@ -7,7 +7,7 @@ import { analyzeGame } from '../src/engine/analyze';
 import { applyImport, buildBackup, parseBackup } from '../src/backup';
 import { loadProgress } from '../src/progress';
 import { recordAttempt } from '../src/puzzles';
-import { pullState, resetSyncForTests } from '../src/sync';
+import { resetSyncForTests, syncNow } from '../src/sync';
 
 /*
  * Historical XP (D-074): an attempt's XP must not change when its mistake is removed,
@@ -185,10 +185,12 @@ describe('historical XP (D-074)', () => {
           reviews: [],
           attempts: [sent],
           settings: { dailyGoal: 5 },
+          cursor: 'c',
+          more: false,
         }),
       ),
     );
-    await pullState();
+    await syncNow();
     expect(await xp()).toBe(before);
   });
 

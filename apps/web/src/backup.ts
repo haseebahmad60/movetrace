@@ -66,7 +66,8 @@ export async function buildBackup(now = Date.now()): Promise<Backup> {
     mistakes,
     // The local auto-increment id means nothing on another device.
     attempts: attempts.map(({ id: _id, ...a }) => a),
-    reviews,
+    // The server's revision belongs to this browser's sync, not to the backup (D-261).
+    reviews: reviews.map(({ revision: _revision, ...r }) => r),
     settings: settings.filter((s) => !LOCAL_ONLY_SETTINGS.has(s.key)),
   };
 }
