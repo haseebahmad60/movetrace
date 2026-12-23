@@ -153,7 +153,7 @@ export function Board({
     const fit = () => {
       // On a phone the page scrolls anyway, and the width is what limits the board.
       if (window.innerWidth < 768) {
-        node.style.removeProperty('--fit-h');
+        column.style.removeProperty('--fit-h');
         return;
       }
       const box = board.getBoundingClientRect();
@@ -161,7 +161,8 @@ export function Board({
       const top = box.top + window.scrollY;
       const room = window.innerHeight - top - below - 16;
       // A multiple of 8: chessground needs whole pixels per square.
-      node.style.setProperty('--fit-h', `${Math.max(256, Math.floor(room / 8) * 8)}px`);
+      // On the column, so it is still there while a page swaps one board for another.
+      column.style.setProperty('--fit-h', `${Math.max(256, Math.floor(room / 8) * 8)}px`);
     };
     fit();
     window.addEventListener('resize', fit);

@@ -668,3 +668,9 @@ Each account keeps `importedUntil`: per time control, the moment up to which eve
 **Why:** Haseeb asked for it after using Lichess. A laptop window is wide and low, so height limits the board, and every line above or below it made it smaller. On a 1366 x 650 window the analysis board grew from 358 to 544 px.
 **Considered:** Lichess's own layout code (AGPL, and tied to their page; ours is about 200 lines of CSS). A handle to resize the board (the board already takes the height there is). Three columns on small laptops too (the side columns would be too narrow for the move tables).
 **Trade-off:** Some things moved. In the review, the graph and the key moments are now left of the board, and on a phone they come last.
+
+## D-141: Puzzles use the big board layout too
+
+**Chose:** The Puzzles page uses `BoardStage` (D-140). The question, the buttons and the explanation are in the panel on the right. The filters and the training sessions are on the left. There is no eval bar, because it would give the answer away. Below 1280 px the filters fold behind a button, so the board keeps its height. On a phone the question is above the board: `useRoomBesideBoard` tells the page which of the two places to use.
+**Why:** Haseeb asked for a bigger board in Puzzles as well.
+**Considered:** Drawing the question twice and hiding one with CSS (a screen reader or a test could find both). Moving it with CSS grid alone (its row would get the height of the filters next to it).

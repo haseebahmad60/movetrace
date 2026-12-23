@@ -324,36 +324,58 @@ select {
   color: var(--text);
 }
 
-/* Board on the left; the prompt and the controls on its right. On a phone the prompt
-   ("Find the best move") goes above the board and the controls below it. */
-.puzzle {
-  display: grid;
-  grid-template-columns: auto minmax(14rem, 1fr);
-  grid-template-areas:
-    'board prompt'
-    'board side';
-  grid-template-rows: auto 1fr;
-  column-gap: 1.5rem;
-  align-items: start;
-  margin-top: 1rem;
+/* Puzzles (D-141): the page's title and filters, above the board or left of it. */
+.puzzle-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
 }
 
-.puzzle > .board-frame {
-  grid-area: board;
-  /* A set width: in an auto grid column a percentage would shrink to the typing box. */
-  width: min(480px, calc(100vw - 3rem));
+.puzzle-top > * {
+  margin: 0;
 }
 
-.puzzle-prompt {
-  grid-area: prompt;
+.puzzle-top > .card {
+  flex-basis: 100%;
 }
 
-.puzzle-prompt p:first-child {
-  margin-top: 0;
+.puzzle-prompt p {
+  margin: 0 0 0.35rem;
 }
 
-.puzzle > .puzzle-side {
-  grid-area: side;
+.puzzle .stage-panel .row {
+  gap: 0.5rem;
+}
+
+.puzzle .stage-panel .puzzle-prompt {
+  font-size: 1.1rem;
+}
+
+.puzzle .stage-top .puzzle-prompt {
+  margin-top: 0.75rem;
+}
+
+@media (min-width: 80rem) {
+  .puzzle .puzzle-filters {
+    flex: 1 0 100%;
+    flex-wrap: nowrap;
+  }
+
+  .puzzle .puzzle-filters label {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .puzzle .puzzle-filters select {
+    width: 100%;
+  }
+}
+
+/* A wide page with no board on it right now: text stays at a width that reads well. */
+.page-column {
+  max-width: 64rem;
+  margin: 0 auto;
 }
 
 .board-placeholder {
@@ -368,17 +390,8 @@ select {
   margin: 0;
 }
 
-@media (max-width: 44rem) {
-  .puzzle {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'prompt' 'board' 'side';
-    grid-template-rows: auto;
-  }
-
-  .puzzle-prompt p {
-    margin: 0 0 0.35rem;
-  }
-
+/* Until the filters have a column of their own, they fold away, so the board keeps its height. */
+@media (max-width: 79.99rem) {
   .filters-toggle {
     display: inline-block;
   }
@@ -391,16 +404,6 @@ select {
     flex-basis: 100%;
     order: 1;
   }
-}
-
-.puzzle > .table {
-  flex: 1;
-  min-width: 18rem;
-}
-
-.puzzle-side {
-  flex: 1;
-  min-width: 14rem;
 }
 
 .clickable-row {
