@@ -24,7 +24,7 @@ const VIEWS = [
   { id: 'practice', label: 'Practice' },
 ] as const;
 type ViewId = (typeof VIEWS)[number]['id'];
-/** The names these views had before D-140, so old bookmarks still open. */
+/** The names these views had before D-150, so old bookmarks still open. */
 const OLD_VIEWS: Record<string, ViewId> = { explore: 'insights', opponents: 'tutor' };
 
 function toView(x: string | null): ViewId {

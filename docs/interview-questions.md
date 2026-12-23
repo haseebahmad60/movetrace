@@ -393,7 +393,7 @@ Every analyzed game already has a second player of about the same rating, and th
 Moves of one game share that game's good or bad day, so they are clustered. `compareRatios` gives each game one number and measures the spread between games. In a test with no real difference, the naive way calls more than half of the results clear; this way under 4% (D-112).
 
 **Q: How do you give a new user a benchmark when your app has no user data?**
-From public data, measured with my own tools. I sampled Lichess's CC0 games per rating band and analyzed them with the app's engine, depth and rules (`build-levels.ts`), so only the site and the rating scale differ. The page calls the level approximate and lets the player change it. The averages are a small static file, so it costs nothing to serve (D-141).
+From public data, measured with my own tools. I sampled Lichess's CC0 games per rating band and analyzed them with the app's engine, depth and rules (`build-levels.ts`), so only the site and the rating scale differ. The page calls the level approximate and lets the player change it. The averages are a small static file, so it costs nothing to serve (D-151).
 
 **Q: How do you take a random sample from a file too big for memory?**
 Reservoir sampling. Keep the first k items; item n then replaces a random kept one with chance k/n. One pass, constant memory, and every item has the same chance (`pick` in build-levels.ts).

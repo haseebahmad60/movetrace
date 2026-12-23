@@ -1,6 +1,6 @@
 # 40. Progress insights
 
-Decisions D-110 to D-112. Since D-140 the views Opponents and Explore are called Tutor and Insights; note 45 covers what changed.
+Decisions D-110 to D-112. Since D-150 the views Opponents and Explore are called Tutor and Insights; note 45 covers what changed.
 
 ## What it does
 

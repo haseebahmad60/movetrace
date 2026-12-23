@@ -2098,7 +2098,7 @@ a.tab {
   opacity: 0.55;
 }
 
-/* Lichess players of the chosen level (D-141): gold, apart from the opponents' grey. */
+/* Lichess players of the chosen level (D-151): gold, apart from the opponents' grey. */
 .peer-bar.level {
   background: var(--warning);
 }
@@ -2130,7 +2130,7 @@ a.tab {
   margin-top: 0.5rem;
 }
 
-/* Insights (D-140): questions or filters on the left, the answer on the right. */
+/* Insights (D-150): questions or filters on the left, the answer on the right. */
 .insights {
   display: grid;
   grid-template-columns: 16rem minmax(0, 1fr);

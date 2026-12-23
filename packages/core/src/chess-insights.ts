@@ -721,7 +721,7 @@ export interface LevelRow {
 }
 
 /**
- * The player next to the average of a Lichess rating band (decision D-141). The two sides
+ * The player next to the average of a Lichess rating band (decision D-151). The two sides
  * come from different games, so their errors add up as squares. Only games against
  * opponents of about the same rating count, because the sample holds only such games.
  */

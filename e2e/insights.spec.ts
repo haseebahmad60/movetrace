@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 /*
- * The Insights and Tutor views on the Progress page (D-140, D-141): questions, filters,
+ * The Insights and Tutor views on the Progress page (D-150, D-151): questions, filters,
  * "Look closer", and the comparison with opponents and with Lichess averages. The moves are
  * the sample games'; the engine scores are made up, so that the player slips late in the game.
  */

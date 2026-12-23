@@ -209,7 +209,7 @@ describe('peerReport', () => {
   });
 });
 
-describe('filters and new splits (D-140)', () => {
+describe('filters and new splits (D-150)', () => {
   const list = times(24, (i) =>
     facts(i, {
       color: i % 2 ? 'white' : 'black',
@@ -269,7 +269,7 @@ describe('filters and new splits (D-140)', () => {
   });
 });
 
-describe('levelReport (D-141)', () => {
+describe('levelReport (D-151)', () => {
   const list = times(24, (i) =>
     facts(i, { moves: times(8, () => move({ accuracy: 80 + (i % 5) })) }),
   );

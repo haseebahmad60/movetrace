@@ -1,5 +1,5 @@
 // Builds src/data/lichess-levels.json: how Lichess players of each rating band play, for
-// the Tutor view (decision D-141).
+// the Tutor view (decision D-151).
 //
 // Source: https://database.lichess.org, monthly files of all rated games (CC0, public
 // domain). Only a small random sample is used. The evaluations inside those files are

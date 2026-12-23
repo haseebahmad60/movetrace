@@ -1,6 +1,6 @@
 # 45. Insights with filters, and the Tutor
 
-Decisions D-140 and D-141. Read note 40 first.
+Decisions D-150 and D-151. Read note 40 first.
 
 ## What it does
 

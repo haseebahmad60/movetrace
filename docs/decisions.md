@@ -635,14 +635,14 @@ Each account keeps `importedUntil`: per time control, the moment up to which eve
 **Why:** All moves of a game share that game's good or bad day. Counting 800 moves as 800 independent facts would call most random differences clear; a test shows it. The bar is 2.5 instead of 2 because many groups are compared at once.
 **Considered:** Filters on top of the split, as Lichess has (most cells would hold too few moves for one player). Storing the facts in the database (they are read in under a second for hundreds of games and kept in memory).
 
-## D-140: Insights gets filters, more splits and "Look closer"
+## D-150: Insights gets filters, more splits and "Look closer"
 
 **Chose:** Explore is now called Insights and is closer to Lichess's Chess Insights. New splits: how you stood (win chance before the move), material, queens on or off, opening, side the opponent castled, game length. New measures: errors not punished, clock left. Any split can also be a filter, like "only endgames" or "only as Black". "Look closer" on a bar turns that bar into a filter and splits it again. The score shows wins, draws and losses. Questions and filters sit beside the answer. Old addresses (`view=explore`, `view=opponents`) still open.
 **Why:** Haseeb likes Lichess's insights and wants them for his Chess.com games. D-112 left filters out because most cells would hold too few moves. The rule against small groups (10 games and 50 moves) already handles that: a thin bar is faded and never called clear.
 **Considered:** Copying lila's code. It is AGPL and MoveTrace is GPL-3, so it is allowed with credit. But their insights run on a Scala server with MongoDB, and ours runs in the browser on other data, so there was no part to reuse. Only the idea is theirs.
 **Trade-off:** With several filters you try many combinations, and some will look clear by luck. The 2.5 standard error bar makes that rarer, not impossible.
 
-## D-141: Lichess averages by level, measured with our own engine
+## D-151: Lichess averages by level, measured with our own engine
 
 **Chose:** The Tutor (the old Opponents view) also compares the player with Lichess players of about the same level. The numbers are in `apps/web/src/data/lichess-levels.json`, made by `apps/web/scripts/build-levels.ts`: a random sample of rated games from database.lichess.org (CC0), per time control and 200-point band, analyzed with the app's own Stockfish file at depth 14 and judged by `gameFacts`. A straight line is fitted through the bands of each row. Both sides' uncertainty counts in the verdict.
 **Why:** This changes D-111, which had refused Lichess numbers because engine, depth, site and rating would all differ. Analyzing the games ourselves removes engine and depth. The evaluations inside Lichess's files are not used: another engine setup, and only games that somebody chose to analyze.

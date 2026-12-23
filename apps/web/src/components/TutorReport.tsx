@@ -139,7 +139,7 @@ function clearest(rows: PeerRow[], levelOf: Map<string, LevelRow>, side: 'ahead'
 
 /**
  * The Tutor view: the player next to the opponents they met (decision D-111) and next to
- * an average of Lichess players of about the same level (decision D-141). The idea comes
+ * an average of Lichess players of about the same level (decision D-151). The idea comes
  * from Lichess's Tutor.
  */
 export function TutorReport({ games, timeClass }: { games: GameFacts[]; timeClass: TimeClass }) {

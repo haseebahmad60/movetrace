@@ -1,7 +1,7 @@
 import type { TimeClass } from './game';
 
 /*
- * About which Lichess rating goes with a Chess.com rating (decision D-141).
+ * About which Lichess rating goes with a Chess.com rating (decision D-151).
  *
  * The two sites count from different starting points, so 1200 on one is not 1200 on the
  * other. The pairs below are averages over people who play on both sites, published at

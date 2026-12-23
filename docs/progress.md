@@ -282,8 +282,8 @@ Haseeb said the page doesn't look good, 10 games is too few, and asked for somet
 
 Haseeb wants Lichess's Insights and Tutor for his Chess.com games. Branch `claude/project-thread-o9nqb9`, learn note 45.
 
-- Insights (was Explore): filters, "Look closer", 6 new splits, 2 new measures, 18 questions, wins/draws/losses in the score (D-140).
-- Tutor (was Opponents): "Work on next", strengths, and a comparison with Lichess players at about your level (D-141).
+- Insights (was Explore): filters, "Look closer", 6 new splits, 2 new measures, 18 questions, wins/draws/losses in the score (D-150).
+- Tutor (was Opponents): "Work on next", strengths, and a comparison with Lichess players at about your level (D-151).
 - The Lichess averages come from 1,080 random rated games, played on the first day of September, October and November 2026 (45 per time control and 200-point band), analyzed here with the app's engine at depth 14. More games would make them sharper: run `build-levels.ts` again.
 - No database, API or backup change.
 - Tests: core 446, web 152, API 65, e2e 13. Not tested on Haseeb's own games.

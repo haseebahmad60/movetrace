@@ -193,7 +193,7 @@ function Bar({ g, r, max }: { g: InsightGroup; r: InsightResult; max: number }) 
 
 /**
  * Pick a measure and what to split it by, narrow it with filters, or start from a question
- * (decisions D-112 and D-140). The
+ * (decisions D-112 and D-150). The
  * choice lives in the address, so Back and bookmarks work.
  */
 export function InsightExplorer({
