@@ -354,7 +354,7 @@ Haseeb installed the frontend-design plugin and asked to use it to improve the a
 
 - Built: one set of colors and one font for all pages (D-210), and a home page that shows the first puzzle (D-211). Learn note 52.
 - Same features as before. No database or API change.
-- Checked on every page: laptop and phone width, light and dark theme, text contrast.
+- Checked on every page: laptop and phone width, and text contrast in both themes.
 - Not done: `docs/demo.gif` in the README still shows the old look.
 
 ## Open asks for Haseeb
