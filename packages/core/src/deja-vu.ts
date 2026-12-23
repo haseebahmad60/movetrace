@@ -1,6 +1,6 @@
 import { forColor, toCentipawns, winPercent, type Color, type Eval } from './eval';
 import type { GameResult, TimeClass } from './game';
-import { gamePhase } from './phase';
+import { gamePhase, type Phase } from './phase';
 import { positionKey } from './position-key';
 import { structureKey } from './structure-key';
 
@@ -11,6 +11,9 @@ export interface DejaVuGame {
   color: Color;
   result: GameResult;
   fens: string[];
+  /** The pawn structure key and the phase of each entry of `fens`, worked out once so filters stay quick. */
+  structures?: string[];
+  phases?: Phase[];
   /** For the filters. Optional so older callers and tests still work. */
   timeClass?: TimeClass;
   playedAt?: number;

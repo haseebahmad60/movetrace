@@ -67,13 +67,13 @@ const backup = {
   settings: [],
 };
 
-async function load(page: Page) {
+async function load(page: Page, data: object = backup) {
   await page.goto('/#/settings');
   const main = page.getByRole('main');
   await main.getByLabel('Import a backup').setInputFiles({
     name: 'dejavu.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify(backup)),
+    buffer: Buffer.from(JSON.stringify(data)),
   });
   await main.getByRole('button', { name: "Add what's new" }).click();
   await expect(main.getByTestId('backup')).toContainText('Imported.');
@@ -89,6 +89,13 @@ test('deja vu shows the habit, the better move and a drill that remembers rounds
   await expect(main.getByTestId('dejavu-list').getByRole('button').first()).toContainText(
     '4. Nxe5',
   );
+  // Nothing reaches an endgame here. The page says so and keeps the buttons.
+  const phases = main.getByRole('group', { name: 'Game phase' });
+  await phases.getByRole('button', { name: 'Endgame' }).click();
+  await expect(main.getByTestId('dejavu-empty')).toContainText(
+    'No position repeats in 3 or more of your endgames.',
+  );
+  await phases.getByRole('button', { name: 'All' }).click();
   const spot = main.getByTestId('spot');
   await expect(spot).toHaveAttribute('data-status', 'open');
   await expect(main.getByTestId('spot-summary')).toContainText('Better: Nxd4');
@@ -136,4 +143,45 @@ test('deja vu shows the habit, the better move and a drill that remembers rounds
   await expect(drill).toContainText('Drill done.');
   await main.getByRole('button', { name: 'Back to the position' }).click();
   await expect(main.getByTestId('since-drill')).toBeVisible();
+});
+
+/*
+ * The phase buttons (D-160). Three games with the same pawns from move 9 to the endgame.
+ */
+const LONG =
+  '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6 dxc6 5. d4 exd4 6. Qxd4 Qxd4 7. Nxd4 Bd7 8. Be3 O-O-O ' +
+  '9. Nd2 Nf6 10. O-O-O Re8 11. Rhe1 Bb4 12. a3 Bxd2+ 13. Bxd2 Rd8 14. Bg5 Rhe8 15. Bxf6 gxf6 ' +
+  '16. Kb1 Kb8 17. Ka2 Ka7 18. Kb1 Kb8';
+
+test('the phase buttons narrow pawn structures and positions down', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const long = [5, 6, 7].map((n) => game(n, LONG, 'win'));
+  await load(page, {
+    ...backup,
+    games: long,
+    analyses: long.map((g) => {
+      const a = analysis(g);
+      // 17. Ka2 (ply 32) goes wrong every time, in the endgame.
+      a.positions = a.positions.map((p, i) => ({ ...p, eval: { cp: i > 32 ? -100 : 60 } }));
+      return a;
+    }),
+  });
+  const main = page.getByRole('main');
+  const phase = (name: string) =>
+    main.getByRole('group', { name: 'Game phase' }).getByRole('button', { name });
+
+  await main.getByRole('button', { name: 'Pawn structures' }).click();
+  await phase('Endgame').click();
+  await expect(phase('Endgame')).toHaveAttribute('aria-pressed', 'true');
+  const structure = main.getByTestId('structure');
+  await expect(structure).toContainText('in the endgame');
+  await expect(structure).toContainText('17. Ka2');
+  await phase('Opening').click();
+  await expect(structure).toContainText('None of your moves went wrong');
+  await expect(structure).toContainText('in the opening');
+
+  // The phase stays when the tab changes.
+  await main.getByRole('button', { name: 'Positions', exact: true }).click();
+  await expect(phase('Opening')).toHaveAttribute('aria-pressed', 'true');
+  await expect(main.getByTestId('spot')).toBeVisible();
 });

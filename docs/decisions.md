@@ -698,6 +698,13 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Considered:** Keeping the seven-column table under the big board (the board would be far from the row you clicked). Putting the filters beside the board too (they would push the list down; they are one click away in the table).
 **Trade-off:** Each mistake you open is a step in the browser's history, so Back goes through them one by one. "Back to the table" goes there directly.
 
+## D-160: Game phase is the main filter in Deja vu
+
+**Chose:** Four buttons, All, Opening, Middlegame and Endgame, always visible on both tabs, each with its number of entries. The older filters stay folded under "More filters and sorting". A pawn structure is counted per phase: the Endgame button shows only the games, moves and points from the endgame. A position belongs to one phase, the one it was in the earliest time it was reached. The phase rule is the app's usual one (D-011). Pawn structures now start at move 6 like positions, not move 11, because the opening ends at move 12 and the Opening button would have been almost empty.
+**Why:** Haseeb asked for simple phase filters to browse pawn structures. The same pawns often stay from the middlegame into the endgame, and what goes wrong there is a different thing to learn.
+**Considered:** Putting each structure in one phase only (its cost would mix two phases). Removing the other filters (time control and opening are still useful, and they are out of the way). A phase drop-down (one more click, and no counts).
+**Trade-off:** One structure can be listed under several phases, so the numbers don't add up to All.
+
 ## D-170: A puzzle is as long as its idea
 
 **Chose:** `maxPuzzleMoves` reads the length from the engine's stored line. A mate runs to the mate. A line that wins material runs to the move that wins it (`ideaLength`), and only material the rest of the line never gives back counts (`heldGains`). A line that wins nothing asks for 3 moves at 85% or more, 2 at 70%, else 1. While the player follows the line, the opponent answers with the line's own moves and the puzzle runs to its end. The old stop at +6 only applies after another good move. The page now says "Move 1 of 3", not "up to 5". A mistake without a stored line (synced from another device) gets one before its puzzle starts (`preparePuzzle`).

@@ -3,6 +3,7 @@ import { dejaVuKey, type DejaVuGame, type Record3 } from './deja-vu';
 import { winPercent, type Color } from './eval';
 import type { GameResult } from './game';
 import { isPlayersTurn } from './opening-explorer';
+import { gamePhase, type Phase } from './phase';
 import { INACCURACY_DROP } from './review';
 import { structureKey } from './structure-key';
 
@@ -355,6 +356,9 @@ export function mergeLines<T extends Ranked>(list: readonly T[]): Line<T>[] {
   return lines;
 }
 
+/** The phase a position belongs to: the one it was in the earliest time it was reached. */
+export const spotPhase = (s: Ranked): Phase => gamePhase(s.exampleFen, s.ply);
+
 // ---------------------------------------------------------------------------
 // Pawn structures.
 
@@ -368,8 +372,15 @@ const WORST_SHOWN = 3;
 /**
  * Repeated pawn structures. One structure covers many positions, so there is no single
  * better move: the cost is every slip made while these pawns were on the board.
+ *
+ * With a phase, only the moves of that phase count (D-160). The same pawns can stay from the
+ * middlegame into the endgame, and what they cost in each is a different thing to learn.
  */
-export function findStructures(games: readonly DejaVuGame[], opts: SpotOptions): StructureSpot[] {
+export function findStructures(
+  games: readonly DejaVuGame[],
+  opts: SpotOptions,
+  phase?: Phase,
+): StructureSpot[] {
   interface Visit {
     game: DejaVuGame;
     ply: number;
@@ -379,7 +390,8 @@ export function findStructures(games: readonly DejaVuGame[], opts: SpotOptions):
   for (const game of games)
     game.fens.forEach((fen, ply) => {
       if (ply < opts.minPly || game.lostPlies?.has(ply)) return;
-      const key = dejaVuKey(game.color, structureKey(fen));
+      if (phase && (game.phases?.[ply] ?? gamePhase(fen, ply)) !== phase) return;
+      const key = dejaVuKey(game.color, game.structures?.[ply] ?? structureKey(fen));
       const entry = byKey.get(key) ?? { fen, visits: new Map<string, Visit>() };
       byKey.set(key, entry);
       const visit = entry.visits.get(game.id) ?? { game, ply, slips: [] };

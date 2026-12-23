@@ -148,7 +148,7 @@ describe(`with ${GAMES} analyzed games`, () => {
     const lines = await timed('dejaVuLines', async () => dejaVuLines(data, {}));
     expect(lines.analyzed).toBe(GAMES);
     // Every game is the same one here, so each color is one line.
-    expect(lines.positions).toHaveLength(2);
+    expect(lines.all.positions).toHaveLength(2);
   }, 60_000);
 
   it('builds the deja vu-aware puzzle queue', async () => {
