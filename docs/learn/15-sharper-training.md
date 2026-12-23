@@ -1,5 +1,7 @@
 # 15. Sharper training: multi-move puzzles, deja vu puzzles, insights
 
+> The puzzle length rule described here was replaced: see note 50 (D-170).
+
 ## What it does
 
 Three upgrades to the core feature (plan-v2, phase E):

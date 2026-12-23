@@ -23,6 +23,8 @@ export interface BoardProps {
   hint?: string | null;
   /** A mark in the corner of a square, like "??" on the move just played (D-095). */
   badge?: { square: string; text: string; fill: string } | null;
+  /** Plays a short "well done" over the board: a green glow and a check mark (D-171). */
+  celebrate?: boolean;
   /** Read by screen readers, since the board itself is a picture. */
   label?: string;
   /** "large" fills the space it is given, up to the window height (review and analysis). */
@@ -65,6 +67,7 @@ export function Board({
   hint,
   badge,
   lastMove,
+  celebrate = false,
   label,
   size = 'normal',
   fitHeight = size === 'large',
@@ -202,6 +205,14 @@ export function Board({
         role={onMove ? 'region' : 'img'}
         aria-label={label ?? `Chess board, position ${fen}`}
       />
+      {celebrate && (
+        <div className="board-cheer" data-testid="board-cheer" aria-hidden="true">
+          <svg viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="46" />
+            <path d="M29 52 L44 67 L72 36" />
+          </svg>
+        </div>
+      )}
       {onMove && moveInput && <MoveInput fen={fen} onMove={onMove} />}
       {picking && (
         <div

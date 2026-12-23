@@ -1,6 +1,6 @@
 # 44. Deja vu that fixes mistakes
 
-Decisions D-130 to D-133. Read note 12 first for position keys.
+Decisions D-130 to D-133 and D-160. Read note 12 first for position keys.
 
 ## What it does
 
@@ -16,6 +16,7 @@ The page finds positions you reach again and again, and puts the ones that cost 
 6. **Merge.** `mergeLines` puts positions from mostly the same games under one entry.
 7. **Drill.** `useDrill` asks for a move, checks it with `judgeMove`, and lets the engine answer with `nextStep`. These are the same functions the puzzles use.
 8. **News.** `import-run.ts` saves which games an import added. `spotNews` looks for old slips in positions those games reached again.
+9. **Phases.** The buttons All, Opening, Middlegame and Endgame call the same functions with less input. `findStructures` skips every move outside the phase, so a structure's points are only from that phase. A position has one phase, from `spotPhase`. `dejaVuLines` makes all four lists at once, because each button shows its count.
 
 ## Files to read, in this order
 
@@ -33,10 +34,13 @@ The page finds positions you reach again and again, and puts the ones that cost 
 - **Late engine answers:** `useDrill` raises a counter for each question. An answer with an old number is dropped.
 - **Two tabs:** `saveDrillRound` reads and writes in one transaction, so no round is lost.
 
+- **Work done once:** `compute` in `dejavu.ts` stores each game's pawn keys and phases. Four lists would otherwise read every board four times. With 2,000 games of 80 moves by either side, the three phase lists went from about 750 ms to about 80 ms.
+
 ## Common mistakes
 
 - Sorting visits by import order. Old games can be imported later, so sort by the date played.
 - Merging when one set of games is inside the other. A small branch with its own mistake would vanish.
+- Expecting the phase counts to add up to All. The same pawns can be in the middlegame and the endgame.
 - Calling a position fixed because a drill went well.
 
 ## Try this
@@ -44,3 +48,4 @@ The page finds positions you reach again and again, and puts the ones that cost 
 1. Change `SAME_LINE` to 0.9 and run the tests. Which one fails, and why?
 2. Change `FIXED_AFTER` to 2. What happens to the "Getting better" texts in `text.ts`?
 3. Make the engine sometimes play its second-best answer in a drill. What would that teach that the current drill doesn't?
+4. In `gamePhase`, let the opening last 15 moves instead of 12. Which tests fail, and which other pages change?

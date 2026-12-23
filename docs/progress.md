@@ -312,6 +312,24 @@ Haseeb approved all five changes. Branch `claude/project-thread-bopkyt`.
 - Learn note 44, glossary (+5), interview questions (+3). No database version and no API change.
 - Not done: drill results are not synced to the account. A first import after this update shows no news for games imported before it.
 
+## Phase buttons in Deja vu (Dec 23)
+
+Haseeb asked for simple Opening, Middlegame and Endgame filters for pawn structures. Branch `claude/project-thread-7o66nu`.
+
+- All, Opening, Middlegame and Endgame buttons on both tabs, with counts; the other filters stay folded (D-160).
+- A pawn structure's games, slips and points are counted per phase.
+- Pawn keys and phases are worked out once per game, so changing a filter takes about as long as before.
+- Learn note 44 updated. No database, API or backup change.
+
+## Puzzles: the whole line and a clear success (Dec 23)
+
+Haseeb said solving a puzzle gives no real reaction, and long puzzles stop after one move. Branch `claude/project-thread-bqobo9`, learn note 50.
+
+- A puzzle lasts as long as its idea, and the opponent answers from the engine's line (D-170).
+- A success moment on the board and a card that says what you did well (D-171).
+- No database version, API or backup change.
+- Not done: sound. Another good move that lets a won piece go is still accepted when the position stays winning.
+
 ## True reasons and playable mistakes (Dec 23)
 
 Haseeb's report: some moves in the review get a wrong explanation, and mistakes aren't playable.
@@ -336,7 +354,7 @@ Haseeb's report: some moves in the review get a wrong explanation, and mistakes 
 ## Known limitations so far
 
 - Tactic detection proves tactics from the engine line; a tactic may start on the line's first, second or third attacker move (D-079).
-- Puzzles are at most 5 moves long (a forced mate up to 4, the length of the stored line).
+- Puzzles are at most 4 moves long, the length of the stored line.
 - Puzzle difficulty is an estimate from one game rating and the position, not a rating calibrated from many players.
 - Old attempts did not record hints or retries, so a rebuilt rating counts their solves as clean. Attempts since D-074 record them.
 - Attempts whose mistake was already gone before D-074 have no record of their puzzle; their XP uses the fallback (a one-move mistake, 10 XP) and they are left out of a rating replay.

@@ -9,6 +9,7 @@ import {
   findSpots,
   findStructures,
   mergeLines,
+  spotPhase,
   moveDrops,
   sameMove,
   spotNews,
@@ -183,6 +184,37 @@ describe('findStructures', () => {
     expect(top).toMatchObject({ games: 3, slips: 6, cost: 0.9, analyzed: 3 });
     expect(top.worst).toHaveLength(3);
     expect(top.worst[0]).toMatchObject({ ply: 10, san: 'Ng5', drop: 20 });
+  });
+});
+
+describe('game phases (D-160)', () => {
+  const FULL = 'rnbqkbnr/pp3ppp/8/3p4/3P4/8/PP3PPP/RNBQKBNR w KQkq - 0 1';
+  const ENDING = '4k3/pp3ppp/8/3p4/3P4/8/PP3PPP/R3K3 w - - 0 1';
+  /** The same pawns in all three phases, with a slip in the middlegame and in the endgame. */
+  const long = (id: string): DejaVuGame => {
+    const fens = [...Array.from({ length: 30 }, () => FULL), ENDING, ENDING];
+    const drops: (number | null)[] = fens.map(() => 0);
+    drops[24] = 20;
+    drops[30] = 40;
+    const sans = fens.map((_, ply) => (ply < 10 ? '' : 'Kd2'));
+    return { id, color: 'white', result: 'win', fens, sans, drops, win: [50] };
+  };
+  const games = ['a', 'b', 'c'].map(long);
+
+  it('counts a pawn structure in each phase with only the slips made there', () => {
+    const of = (phase?: 'opening' | 'middlegame' | 'endgame') =>
+      findStructures(games, opts, phase).map((s) => [s.ply, s.slips, s.cost]);
+    expect(of()).toEqual([[10, 6, 1.8]]);
+    expect(of('opening')).toEqual([[10, 0, 0]]);
+    expect(of('middlegame')).toEqual([[24, 3, 0.6]]);
+    expect(of('endgame')).toEqual([[30, 3, 1.2]]);
+    // The board shows a position from the chosen phase.
+    expect(findStructures(games, opts, 'endgame')[0]!.exampleFen).toBe(ENDING);
+  });
+
+  it('puts a position in the phase where it was first reached', () => {
+    const phases = findSpots(games, opts).map(spotPhase);
+    expect(phases.sort()).toEqual(['endgame', 'opening']);
   });
 });
 

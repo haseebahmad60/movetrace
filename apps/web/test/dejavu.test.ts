@@ -241,14 +241,18 @@ describe('what positions cost, and news after an import (D-130, D-133)', () => {
     for (const id of ['1', '2']) await add(id, TRAP);
     await add('3', GOOD);
     await db.games.put(game('4', TRAP));
-    const { positions, games, analyzed } = dejaVuLines(await loadDejaVu(), {});
+    const { all, games, analyzed } = dejaVuLines(await loadDejaVu(), {});
     expect([games, analyzed]).toEqual([4, 3]);
-    const { lead } = positions[0]!;
+    const { lead } = all.positions[0]!;
     expect(lead).toMatchObject({ ply: 6, games: 4, analyzed: 3, slips: 2, bestUci: 'f3d4' });
     expect(lead.habit?.san).toBe('Nxe5');
     // Two slips from 55.5% to 32.4%.
     expect(lead.cost).toBeCloseTo(0.46, 1);
-    expect(dejaVuLines(await loadDejaVu(), { color: 'black' }).positions).toEqual([]);
+    // Move 4 is the opening, so the other phases have nothing.
+    const { opening, middlegame, endgame } = dejaVuLines(await loadDejaVu(), {});
+    expect(opening.positions).toEqual(all.positions);
+    expect([...middlegame.positions, ...endgame.positions]).toEqual([]);
+    expect(dejaVuLines(await loadDejaVu(), { color: 'black' }).all.positions).toEqual([]);
   });
 
   it('says whether a new game repeated the mistake, and nothing on the first import', async () => {

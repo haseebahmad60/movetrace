@@ -1,8 +1,15 @@
-import { lineMotifs, LINE_LENGTH, MOTIFS, type Motif } from '@movetrace/core';
+import {
+  lineMotifs,
+  LINE_LENGTH,
+  MOTIFS,
+  puzzleFromMistake,
+  type Motif,
+  type Puzzle,
+} from '@movetrace/core';
 import { db, type StoredMistake } from './db';
 import { DEFAULT_DEPTH } from './engine/analyze';
 import { Engine } from './engine/engine';
-import { play } from './puzzles';
+import { play, startFromGames } from './puzzles';
 import { queueSync } from './sync';
 
 /** One engine for explanations, created on first use and replaced if it breaks. */
@@ -10,6 +17,11 @@ let engine: Engine | null = null;
 function explainEngine(): Engine {
   if (!engine || engine.dead) engine = new Engine();
   return engine;
+}
+
+/** For tests: use a given engine (a fake worker) instead of Stockfish. */
+export function setExplainEngine(e: Engine | null) {
+  engine = e;
 }
 
 /** A mistake has what the explanation needs: the best line and the refutation. */
@@ -65,4 +77,29 @@ export async function ensureLines(m: StoredMistake): Promise<StoredMistake> {
     if (changed) await queueSync('game', { gameId: m.gameId });
   });
   return updated;
+}
+
+/**
+ * A puzzle with the engine's line it needs to play out in full (D-170). Mistakes synced
+ * from another device, or found before lines were kept, have none, so their length is only
+ * a guess until this has run. The line is saved, so it is searched once per mistake.
+ * If the engine fails, the puzzle still works, with that guess.
+ */
+export async function preparePuzzle(p: Puzzle): Promise<Puzzle> {
+  if (p.line.length) return p;
+  try {
+    const m = await db.mistakes.get(p.id);
+    if (m) {
+      const [full, game, usual] = await Promise.all([
+        ensureLines(m),
+        db.games.get(m.gameId),
+        startFromGames(),
+      ]);
+      const built = puzzleFromMistake(full, game?.playerRating ?? null, usual.rating);
+      return { ...built, weight: p.weight, dejaVu: p.dejaVu };
+    }
+  } catch (err) {
+    console.error(err);
+  }
+  return { ...p, line: [p.solutionUci] };
 }

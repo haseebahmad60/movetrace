@@ -55,7 +55,10 @@ One pass over all positions with a hash map from key to games (`findRepeated` in
 `keepsResult` in `packages/core/src/puzzles.ts`: the engine evaluates the player's move. It's accepted if the expected result (win, draw or loss, from win percentage) is the same or better than with the best move, and the move doesn't itself lose 20+ points. The second rule stops the original mistake from slipping through.
 
 **Q: How do multi-move puzzles decide when a move is right?**
-The length comes from the win chance with the best move: 3 moves at 85% or more, 2 at 70%, otherwise 1 (`puzzleLength`). At each step the engine's best move is accepted at once. Any other move is analyzed at depth 12 and accepted if `keepsResult` says it keeps the same expected result as the puzzle's starting position and loses less than a mistake's worth. Judging every step against the start stops a player from letting a win slip one small step at a time. `apps/web/src/puzzles.ts`, decision D-027.
+The length comes from the engine's stored line (`maxPuzzleMoves`, D-170): to the mate, or to the move that wins material the line never gives back. While the player follows the line, the opponent's replies come from it. At each step the engine's move is accepted at once. Any other move is analyzed at depth 12 and accepted if `keepsResult` says it keeps the result, measured against that step's own baseline (D-057). After such a move Stockfish plays the replies. `nextStep` in `apps/web/src/puzzles.ts`.
+
+**Q: Users said long puzzles stopped after one move. How did you find the cause?**
+I measured before changing the rule: 202 real mistakes, replayed with the old code. 22 of 86 longer puzzles ended after the first move because the position already counted as won, and 39 puzzles ended after one move although their line needed more. So the fix was to read the length from the line, not to raise a limit. D-170.
 
 **Q: How do the deja vu positions feed into training?**
 Each mistake has a position key and a pawn-structure key. If either, prefixed with the player's color, is a pattern seen in 3 or more games, `markDejaVu` doubles the puzzle's weight. The weighted shuffle then shows it more often. The Deja vu page can also open a practice set for one pattern. Decision D-028.
@@ -279,7 +282,7 @@ Authorization code flow on the server (`apps/api/src/routes/google.ts`). Start s
 The accounts are linked: we store the Google id on the existing user. That's safe only because Google marks the email as verified; without that check, someone could make a Google account with your email and take over yours. A Google-only user has no password hash, and login with a password checks against a dummy hash, so it fails in the same time as a wrong password.
 
 **Q: How do the deja vu filters stay fast with thousands of games?**
-The expensive part, replaying PGNs into positions, happens once and is cached in IndexedDB. Filtering is a plain array filter, and finding repeats is one pass over the positions with a Map from key to games. The page wraps it in `useMemo` so it only reruns when a filter changes. The mistakes are filtered too, so the counts match the games shown. `findDejaVu` in apps/web/src/dejavu.ts.
+The expensive part, replaying PGNs into positions, happens once and is cached in IndexedDB. Filtering is a plain array filter, and finding repeats is one pass over the positions with a Map from key to games. The page wraps it in `useMemo` so it only reruns when a filter changes. The mistakes are filtered too, so the counts match the games shown. The phase buttons need four lists at once, so each game's pawn keys and phases are also worked out only once, when the data loads. `dejaVuLines` in apps/web/src/dejavu.ts.
 
 **Q: How did you decide which competitor features to copy?**
 I listed each feature we have, found which app does it best, and took what was cheap and clearly useful: Lichess Insights-style filters and Chessigma/Aimchess's conversion rate, both computable from data we already store. I left out what needs data we don't have (rating comparisons), or is out of scope (AI explanations). docs/competitor-review.md.

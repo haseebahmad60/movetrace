@@ -4,6 +4,8 @@ import {
   filterFromParams,
   filterToParams,
   matchesFilter,
+  heldGains,
+  ideaLength,
   mateLength,
   maxPuzzleMoves,
   puzzleFromMistake,
@@ -115,21 +117,20 @@ describe('puzzle length: one rule everywhere (D-057)', () => {
     expect(puzzleFromMistake(mateIn3).moves).toBe(3);
   });
 
-  it('a five-move conversion is labeled long everywhere, not as three moves', () => {
+  it('a winning position with no clear gain asks for three good moves', () => {
     const m = mistake({ winBefore: 90 });
-    expect(maxPuzzleMoves(m)).toBe(5);
-    expect(puzzleFromMistake(m).moves).toBe(5);
-    expect(puzzleThemes(m)).toContain('veryLong');
-    expect(puzzleThemes(m)).not.toContain('long');
+    expect(maxPuzzleMoves(m)).toBe(3);
+    expect(puzzleFromMistake(m).moves).toBe(3);
+    expect(puzzleThemes(m)).toContain('long');
   });
 
   it('difficulty grows with the same length the puzzle uses', () => {
     const one = estimatePuzzleRating(mistake({ winBefore: 60 }), [], 1500);
     const two = estimatePuzzleRating(mistake({ winBefore: 75 }), [], 1500);
-    const five = estimatePuzzleRating(mistake({ winBefore: 90 }), [], 1500);
+    const three = estimatePuzzleRating(mistake({ winBefore: 90 }), [], 1500);
     expect(one).toBe(1500);
     expect(two).toBe(1620);
-    expect(five).toBe(1860);
+    expect(three).toBe(1740);
   });
 });
 
@@ -160,5 +161,54 @@ describe('theme filter', () => {
     const params = filterToParams({ theme: 'mateIn2' });
     expect(filterFromParams(params_(params))).toEqual({ theme: 'mateIn2' });
     expect(filterFromParams(params_({ theme: 'nonsense' }))).toEqual({});
+  });
+});
+
+describe('ideaLength: a puzzle runs to the move that wins the material (D-170)', () => {
+  // Nc7+ forks the king on e8 and the rook on a8.
+  const FORK = 'r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1';
+  const forkLine = ['b5c7', 'e8d7', 'c7a8', 'd7d6'];
+
+  it('a fork takes two moves: the check and the rook', () => {
+    expect(heldGains(FORK, forkLine)).toEqual([0, 5]);
+    expect(ideaLength(FORK, forkLine)).toBe(2);
+    // Even in an equal position, where a puzzle used to stop after the first move.
+    const m = mistake({ fenBefore: FORK, bestUci: 'b5c7', bestLine: forkLine, winBefore: 55 });
+    expect(maxPuzzleMoves(m)).toBe(2);
+    expect(puzzleFromMistake(m)).toMatchObject({ moves: 2, line: forkLine });
+  });
+
+  it('a piece taken for free is one move, however winning the position is', () => {
+    const fen = '4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1';
+    const line = ['d1d5', 'e8e7', 'e1e2', 'e7e6'];
+    expect(ideaLength(fen, line)).toBe(1);
+    expect(
+      maxPuzzleMoves(mistake({ fenBefore: fen, bestUci: 'd1d5', bestLine: line, winBefore: 95 })),
+    ).toBe(1);
+  });
+
+  it('a trade wins nothing, also when the line stops before the recapture', () => {
+    const fen = '3rk3/8/8/8/8/8/8/3RK3 w - - 0 1';
+    expect(ideaLength(fen, ['d1d8', 'e8d8'])).toBeNull();
+    expect(ideaLength(fen, ['d1d8'])).toBeNull();
+  });
+
+  it('a piece that is won back a move later was not won', () => {
+    // Qxe4 takes a knight, but after the check Ra1+ the bishop takes the queen.
+    const fen = 'r5k1/7b/8/8/4n3/7P/4QPP1/6K1 w - - 0 1';
+    const line = ['e2e4', 'a8a1', 'g1h2', 'h7e4'];
+    expect(heldGains(fen, line)).toEqual([-6, -6]);
+    expect(ideaLength(fen, line)).toBeNull();
+  });
+
+  it('a lone pawn at the end of the line is not the idea', () => {
+    const fen = '4k3/7p/8/8/8/8/8/R3K3 w - - 0 1';
+    const late = ['a1a2', 'e8e7', 'a2h2', 'e7e6', 'h2h7', 'e6e5'];
+    expect(ideaLength(fen, late)).toBeNull();
+    expect(ideaLength(fen, ['a1a7', 'e8f8', 'a7h7', 'f8e8'])).toBe(2);
+  });
+
+  it('a mistake without a stored line falls back on the win chance', () => {
+    expect(puzzleFromMistake(mistake({ winBefore: 75 }))).toMatchObject({ moves: 2, line: [] });
   });
 });

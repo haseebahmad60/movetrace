@@ -32,6 +32,7 @@ import {
   pliesFromPgn,
   positionKey,
   startRating,
+  stepBaseline,
   type FirstAttempt,
   type PuzzleTheme,
   type Rating,
@@ -275,6 +276,8 @@ export function openingMove(pgn: string, p: Puzzle): { fenBefore: string; uci: s
  */
 export interface LineStep {
   mistakeUci?: string;
+  /** The engine's stored line from here on, while the player is still following it. */
+  line?: string[];
   fen: string;
   ply: number;
   bestUci: string;
@@ -289,6 +292,7 @@ export function firstStep(p: Puzzle): LineStep {
     bestUci: p.solutionUci,
     expectedWin: p.bestWin,
     mistakeUci: p.playedUci,
+    line: p.line,
   };
 }
 
@@ -328,12 +332,18 @@ export async function judgeMove(
 }
 
 /**
- * After a correct move that doesn't finish the puzzle: the engine plays the opponent's
- * best reply, then finds the player's best move in the new position and its eval, which
- * becomes the next step's baseline.
+ * After a correct move that doesn't finish the puzzle: the opponent's reply, and the next
+ * position to solve with its best move and baseline (the engine's eval there).
+ *
+ * While the player follows the engine's stored line, the reply and the next answer come
+ * from that line, so the puzzle plays the idea it was built on, to its end (D-170). The
+ * tail of a line is searched less deeply than its start, so when the engine now prefers
+ * another move, the stored one must still keep the result; otherwise the engine's own move
+ * is the answer and the stored line is dropped.
+ * After any other good move the engine answers, and the puzzle can stop early (continueLine).
+ *
  * `movesDone` counts the player's moves solved so far, including `played`; `maxMoves` is
- * the puzzle's length. Returns null when the puzzle is complete: the game is over, the
- * engine has no move, or continueLine says so (all moves made, or plainly won).
+ * the puzzle's length. Returns null when the puzzle is complete.
  */
 export async function nextStep(
   step: LineStep,
@@ -347,19 +357,27 @@ export async function nextStep(
   if (movesDone >= maxMoves) return null;
   const after = play(step.fen, played);
   if (after.isGameOver()) return null;
-  const { bestUci: reply } = await puzzleEngine().analyze(after.fen(), CHECK_DEPTH);
+  const line = step.line?.[0] === played && step.line.length > 2 ? step.line.slice(2) : null;
+  const reply = line
+    ? step.line![1]!
+    : (await puzzleEngine().analyze(after.fen(), CHECK_DEPTH)).bestUci;
   if (!reply) return null;
   const afterReply = play(after.fen(), reply);
   if (afterReply.isGameOver()) return null;
-  const { bestUci, eval: ev } = await puzzleEngine().analyze(afterReply.fen(), CHECK_DEPTH);
+  const fen = afterReply.fen();
+  const { bestUci, eval: ev } = await puzzleEngine().analyze(fen, CHECK_DEPTH);
   if (!bestUci) return null;
   const mover = afterReply.turn() === 'w' ? 'white' : 'black';
+  const ply = step.ply + 2;
+  if (line) {
+    const next = { fen, ply, expectedWin: stepBaseline(ev, mover) };
+    const holds = line[0] === bestUci || (await judgeMove({ ...next, bestUci }, line[0]!)).correct;
+    if (holds) return { reply, next: { ...next, bestUci: line[0]!, line } };
+    return { reply, next: { ...next, bestUci } };
+  }
   const go = continueLine(ev, mover, movesDone, maxMoves);
   if (!go) return null;
-  return {
-    reply,
-    next: { fen: afterReply.fen(), ply: step.ply + 2, bestUci, expectedWin: go.expectedWin },
-  };
+  return { reply, next: { fen, ply, bestUci, expectedWin: go.expectedWin } };
 }
 
 const RATING_KEY = 'puzzleRating';
@@ -373,7 +391,8 @@ function recentRatings(games: { playedAt: number; playerRating: number | null }[
     .map((g) => g.playerRating);
 }
 
-async function startFromGames(): Promise<Rating> {
+/** The player's usual rating, for puzzles from games without one (D-058). */
+export async function startFromGames(): Promise<Rating> {
   const recent = await db.games.orderBy('playedAt').reverse().limit(START_GAMES).toArray();
   return startRating(recent.map((g) => g.playerRating));
 }

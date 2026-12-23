@@ -414,6 +414,10 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **CSS containment (`contain: size`)**: Tells the browser that an element's content does not affect its size. Our side panels use it, so a long move list never makes the page taller (D-140).
 
+**Held gain**: Material a line wins and never gives back. It decides how long a puzzle is (D-170).
+
+**prefers-reduced-motion**: A system setting for people who don't want animations. CSS can read it and turn them off.
+
 **Deflection**: Forcing a piece away from the square it guards. The gain must come after it has moved away, or it is no deflection (D-180).
 
 **Counterfactual**: What would have happened otherwise. An explanation compares your move with the better one: only a difference between the two can be the reason (D-180).
