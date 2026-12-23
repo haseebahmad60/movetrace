@@ -19,6 +19,7 @@
     "@fastify/rate-limit": "^11.3.0",
     "@movetrace/core": "workspace:*",
     "@node-rs/argon2": "^2.2.2",
+    "@sentry/node": "^11.29.0",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.9",
     "pg": "^8.23.1",

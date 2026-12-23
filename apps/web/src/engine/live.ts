@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Eval } from '@movetrace/core';
 import { Engine } from './engine';
+import { reportError } from '../errors';
 
 /** Deep enough to be useful, quick enough to follow a player stepping through moves. */
 export const LIVE_DEPTH = 18;
@@ -57,7 +58,7 @@ async function pump() {
           });
         }
       } catch (err) {
-        console.error(err);
+        reportError(err, 'Live engine');
         if (wanted === job) wanted = null;
       }
     }

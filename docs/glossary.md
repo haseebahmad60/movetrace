@@ -432,6 +432,18 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Profiler**: A tool that records which functions use the time. Use it before making anything faster (D-193).
 
+**Error tracking**: A service that collects errors from real users and groups the same ones together. We use Sentry (D-200).
+
+**DSN**: The address an app sends its error reports to. It is public: it can only send (D-200).
+
+**Source map**: A file that translates squeezed JavaScript back to the original files and lines.
+
+**Redact**: To remove private parts from a text before others see it.
+
+**Race condition**: A bug that depends on which of two things happens first. Our two copies running one migration was one (D-201).
+
+**Advisory lock**: A lock in Postgres that protects whatever we say it does, not a table. Only one holder at a time (D-201).
+
 **Design token**: A named design value, like `--accent` for the green. Pages use the name, so one change updates all of them.
 
 **Variable font**: One font file that holds many weights and widths. We use Archivo's wide, normal and narrow forms from a single file.

@@ -27,6 +27,7 @@ import {
   type ImportNews as News,
   type PatternKind,
 } from '../dejavu';
+import { reportError } from '../errors';
 
 type Sort = 'cost' | 'games' | 'score';
 type Show = 'all' | 'work' | 'fixed';
@@ -156,7 +157,7 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
             setNews(latest);
           },
           (err: unknown) => {
-            console.error(err);
+            reportError(err, 'Deja vu page');
             if (!cancelled)
               setError(
                 `Deja vu could not read your games (${err instanceof Error ? err.message : String(err)}).`,

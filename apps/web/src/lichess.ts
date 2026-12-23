@@ -5,6 +5,7 @@ import {
   type ExplorerQuery,
   type ReferencePosition,
 } from '@movetrace/core';
+import { reportError } from './errors';
 
 /*
  * Lichess's opening explorer, asked straight from the browser (decision D-101).
@@ -153,7 +154,7 @@ export async function finishLichessLogin(): Promise<void> {
     if (!res.ok || typeof body.access_token !== 'string') throw new Error(`status ${res.status}`);
     setToken(body.access_token);
   } catch (err) {
-    console.warn('Lichess login failed', err);
+    reportError(err, 'Lichess login');
     setToken(null, 'Lichess did not accept the login. Please try again.');
   }
 }

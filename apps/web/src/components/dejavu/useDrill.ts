@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DRILL_MOVES, lineSteps, type DrillState, type Spot } from '@movetrace/core';
 import { saveDrillRound } from '../../drills';
 import { judgeMove, nextStep, type LineStep } from '../../puzzles';
+import { reportError } from '../../errors';
 
 export type DrillPhase = 'find' | 'checking' | 'wrong' | 'reply' | 'round-done';
 
@@ -90,7 +91,7 @@ export function useDrill(spot: Spot) {
         setPhase('find');
       } catch (err) {
         if (stale()) return;
-        console.error(err);
+        reportError(err, 'Deja vu drill');
         setProblem("Stockfish couldn't check that move. Try it again.");
         setShown({ fen: step.fen, lastMove: null });
         setPhase('find');

@@ -11,6 +11,7 @@ import { DEFAULT_DEPTH } from './engine/analyze';
 import { Engine } from './engine/engine';
 import { play, startFromGames } from './puzzles';
 import { queueSync } from './sync';
+import { reportError } from './errors';
 
 /** One engine for explanations, created on first use and replaced if it breaks. */
 let engine: Engine | null = null;
@@ -99,7 +100,7 @@ export async function preparePuzzle(p: Puzzle): Promise<Puzzle> {
       return { ...built, weight: p.weight, dejaVu: p.dejaVu };
     }
   } catch (err) {
-    console.error(err);
+    reportError(err, 'Puzzle with lines');
   }
   return { ...p, line: [p.solutionUci] };
 }

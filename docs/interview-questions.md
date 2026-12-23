@@ -444,6 +444,15 @@ By profiling, not guessing. The header's level chip replayed every puzzle to lea
 **Q: What should happen to sessions when a password changes?**
 All others must end, because the old password may have leaked. `deleteOtherSessions` in `apps/api/src/auth.ts` keeps only the current one (D-197). That works because sessions are rows in the database. With plain JWTs you would need a block list.
 
+**Q: How do you find out that something broke for a user?**
+Errors go to Sentry from the browser and the API (`errors.ts` in both, D-200). Expected problems, like a lost connection, are filtered out, and the same error counts once an hour.
+
+**Q: How do you keep personal data out of error reports?**
+With a list of allowed fields, not of forbidden ones: `cleanEvent` builds a new report, so a new field in the library can't leak. The message is free text, so `redact` removes emails, names, links and positions. Tests send a real failed query with an email in it and check the outgoing bytes.
+
+**Q: Your API runs migrations when it starts. What if two copies start together?**
+That happened twice after deploys, and one user request got an error each time. Now they take turns with `pg_advisory_xact_lock` (`migrateAlone`, D-201). The lock belongs to a transaction, because Neon's connection pooler may change the connection between transactions.
+
 **Q: How do you keep the design the same on 12 pages without a component library?**
 With named values and shared classes. Colors, corners and the font are CSS variables at the top of `styles.css`, and the dark theme only changes the variables. Tabs, tables and panels each have one class that every page uses (D-210). A library would save time on complex widgets, but we have few of them, and it would add code and its own look.
 

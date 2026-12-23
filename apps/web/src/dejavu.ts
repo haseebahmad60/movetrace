@@ -32,6 +32,7 @@ import Dexie, { type ObservabilitySet } from 'dexie';
 import { latestImport } from './latest-import';
 import { db, type GameKeys, type StoredMistake } from './db';
 import { scopeAccount, scopedGames, scopedMistakes } from './scope';
+import { reportError } from './errors';
 
 export type PatternKind = 'positions' | 'structures';
 
@@ -201,7 +202,7 @@ export async function fillKeyCache(
         try {
           keys = await replayInWorker(worker, batch);
         } catch (err) {
-          console.warn('Deja vu:', err);
+          reportError(err, 'Reading games in the worker');
           worker.terminate();
           worker = null;
         }

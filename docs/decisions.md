@@ -780,6 +780,20 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** `POST /api/auth/password` deletes all other sessions of the user (`deleteOtherSessions`). The browser that made the change stays signed in.
 **Why:** People change a password when somebody else may know it. That person stayed signed in for up to the session's full life.
 
+## D-200: Error reports go to Sentry, without personal data
+
+**Chose:** Sentry's free plan, for errors only. `reportError` (web: `apps/web/src/errors.ts`, API: `apps/api/src/errors.ts`) sends the message, the stack, the page or route, the version and the browser. `beforeSend` builds a new report from a short list of allowed fields, and `redact` (core) cleans the message. No breadcrumbs, no request data, no user, no IP address. Only the live site sends: the web app checks its address, the API needs `SENTRY_DSN`. Source maps are published, so a report shows the real file and line. API logs get the same cleaning.
+**Why:** Errors were only written to the player's own console, so nobody saw them. A list of allowed fields is safer than a list of forbidden ones: Sentry 11 collects much more by default than version 10, and a new field can't leak by surprise. A failed database query even had the email address in its message.
+**Considered:** Performance traces, logs and session replay (they record what a player does, and nothing asks for them yet). Uploading source maps (needs a secret in the Cloudflare build, and the code is public anyway). Our own table for errors (no grouping, no alerts, and it fails together with the database).
+**Trade-off:** Ad blockers can stop the reports. The web part is 32 KB (compressed), loaded 3 seconds after the page. The API loads Sentry only at its first error, so healthy starts stay fast. Cleaning can remove a word that would have helped.
+
+## D-201: Two copies of the API no longer run the migrations together
+
+**Chose:** Migrations run while holding a Postgres advisory lock (`migrateAlone` in `apps/api/src/db/client.ts`). Previews of pull requests don't run migrations. The connection pool listens for errors. `sslmode=require` is written as `verify-full`.
+**Why:** Vercel's error list for the last 7 days had two failed starts, on Dec 17 and Dec 22, both right after a deploy with a database change: "column already exists". Two copies had started at once and both ran the same migration. Tried against a real Postgres with three copies at once, ten times: 20 of 30 starts failed before, none after. Previews share the live database, so opening one could have applied a change that was not approved. The third error in the list was only a warning about `sslmode`, 74 times, which hid the real ones.
+**Considered:** Running migrations in the build (then a build that fails later has already changed the live database). A lock on the connection (Neon's pooler can give the connection to someone else).
+**Trade-off:** A start needs four more short questions to the database. Previews of a pull request with a migration show errors until it is merged.
+
 ## D-210: One look for every page, the club table
 
 **Chose:** A green felt header, a pale quiet page, and the wooden board as the only strong thing on it. The gold dots of the logo mark the page you are on and count today's puzzles. One typeface, Archivo, in three widths: wide for titles, normal for text, narrow for the menu. A box is only for things you act on, like a form or the panel beside a board. All colors are variables at the top of `styles.css`, for the light and the dark theme.

@@ -1,4 +1,5 @@
 import { analysisRunning } from './engine/run';
+import { reportAfterReload } from './errors';
 
 /*
  * A new version of the site has new file names, and the old files go away. A tab that was
@@ -25,7 +26,7 @@ export function shouldReload({ now, last, online, analyzing }: ReloadCheck): boo
 
 /** Vite sends "vite:preloadError" when a part of the app can't be loaded. */
 export function watchForUpdates() {
-  window.addEventListener('vite:preloadError', () => {
+  window.addEventListener('vite:preloadError', (event) => {
     try {
       const saved = sessionStorage.getItem(KEY);
       const check = {
@@ -40,6 +41,7 @@ export function watchForUpdates() {
       // Without sessionStorage there is no guard against a reload loop: show the error.
       return;
     }
+    reportAfterReload(event.payload);
     window.location.reload();
   });
 }

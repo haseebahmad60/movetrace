@@ -7,6 +7,7 @@ import { BUY_ME_A_COFFEE_URL } from './links';
 import { go, useRoute, type PageId } from './nav';
 import { countWaiting, filterFromParams, filterToParams, isSessionId } from '@movetrace/core';
 import { db } from './db';
+import { reportError } from './errors';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OverviewPage } from './pages/OverviewPage';
 
@@ -101,6 +102,19 @@ function AccountPicker({ account }: { account: string }) {
       </select>
     </label>
   );
+}
+
+/** Shown while a page's code loads. Taking this long is a problem worth knowing about. */
+const SLOW_LOAD_MS = 10_000;
+function PageLoading() {
+  useEffect(() => {
+    const timer = setTimeout(
+      () => reportError(new Error('A page needed over 10 seconds to load'), 'Slow page load'),
+      SLOW_LOAD_MS,
+    );
+    return () => clearTimeout(timer);
+  }, []);
+  return <p className="muted">Loading...</p>;
 }
 
 export function App() {
@@ -284,7 +298,7 @@ export function App() {
         )}
         {/* A new account choice re-mounts the page, so every loader reads it again. */}
         <ErrorBoundary key={`${page}:${account}`}>
-          <Suspense fallback={<p className="muted">Loading...</p>}>{content}</Suspense>
+          <Suspense fallback={<PageLoading />}>{content}</Suspense>
         </ErrorBoundary>
       </main>
 

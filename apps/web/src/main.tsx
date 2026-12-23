@@ -8,11 +8,13 @@ import { initTheme } from './theme';
 import { watchForUpdates } from './update';
 import '@fontsource-variable/archivo/wdth.css';
 import './styles.css';
+import { reportError, watchErrors } from './errors';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('No #root element in index.html');
 
 initTheme();
+watchErrors();
 watchForUpdates();
 watchDatabase();
 void initAutoSync();
@@ -22,7 +24,7 @@ void finishLichessLogin();
 // Loaded on its own, so the puzzle code stays out of the main bundle (D-068).
 import('./puzzles')
   .then((m) => m.migratePuzzleRating())
-  .catch((err: unknown) => console.error('Rating migration failed', err));
+  .catch((err: unknown) => reportError(err, 'Rating migration'));
 
 createRoot(root).render(
   <StrictMode>

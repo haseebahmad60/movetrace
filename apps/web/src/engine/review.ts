@@ -4,6 +4,7 @@ import { db, type GameReviewAnalysis } from '../db';
 import { DEFAULT_DEPTH } from './analyze';
 import { Engine, EngineError, type WorkerFactory } from './engine';
 import { engineCores } from './run';
+import { reportError } from '../errors';
 
 /**
  * The game review's own analysis (decision D-052). Like Chess.com's Game Review, the whole
@@ -161,7 +162,7 @@ export function useGameReview(gameId: string): ReviewState {
       if (!controller.signal.aborted) setState({ status: 'ready', game, analysis });
     })().catch((err: unknown) => {
       if (controller.signal.aborted) return;
-      console.error(err);
+      reportError(err, 'Game review');
       setState({
         status: 'failed',
         message: err instanceof Error ? err.message : String(err),
