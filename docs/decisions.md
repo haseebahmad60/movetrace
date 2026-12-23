@@ -690,3 +690,10 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** The Puzzles page uses `BoardStage` (D-140). The question, the buttons and the explanation are in the panel on the right. The filters and the training sessions are on the left. There is no eval bar, because it would give the answer away. Below 1280 px the filters fold behind a button, so the board keeps its height. On a phone the question is above the board: `useRoomBesideBoard` tells the page which of the two places to use.
 **Why:** Haseeb asked for a bigger board in Puzzles as well.
 **Considered:** Drawing the question twice and hiding one with CSS (a screen reader or a test could find both). Moving it with CSS grid alone (its row would get the height of the filters next to it).
+
+## D-142: A mistake opens on the big board, and has its own address
+
+**Chose:** Choosing a mistake replaces the table with the `BoardStage` layout (D-140): the explanation is on the right and a short list of the same mistakes on the left. The open mistake is in the address (`#/mistakes?id=...`), so the Back button returns to the table and a refresh keeps the mistake open. The table view, with its weak spots and filters, is unchanged.
+**Why:** It was the last page with a small board, so every board page now looks and works the same.
+**Considered:** Keeping the seven-column table under the big board (the board would be far from the row you clicked). Putting the filters beside the board too (they would push the list down; they are one click away in the table).
+**Trade-off:** Each mistake you open is a step in the browser's history, so Back goes through them one by one. "Back to the table" goes there directly.

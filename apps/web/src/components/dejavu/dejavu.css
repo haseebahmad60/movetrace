@@ -7,54 +7,6 @@
   margin: 1rem 0 0.25rem;
 }
 
-.spot-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-}
-
-.spot-list li + li {
-  border-top: 1px solid var(--border);
-}
-
-.spot-item {
-  display: block;
-  width: 100%;
-  padding: 0.6rem 0.75rem;
-  border: 0;
-  border-left: 3px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-}
-
-.spot-item:hover:not(:disabled) {
-  background: var(--bg);
-}
-
-.spot-item.active {
-  border-left-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.spot-item-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.1rem 0.4rem;
-}
-
-.spot-cost {
-  margin-left: auto;
-  color: var(--danger);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
 .spot-moves th[scope='row'] {
   color: var(--text);
   font-weight: 600;

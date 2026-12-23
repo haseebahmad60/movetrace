@@ -769,8 +769,6 @@ label.check {
   align-items: start;
 }
 
-.mistakes-layout > .mistake-detail,
-.mistakes-layout > .mistake-hint,
 .mistakes-layout > [data-testid='opening-detail'] {
   order: -1;
   scroll-margin-top: 1rem;
@@ -798,17 +796,6 @@ label.check {
 .row-button:hover:not(:disabled) {
   background: transparent;
   color: var(--accent-strong);
-}
-
-.mistake-detail {
-  display: grid;
-  gap: 1rem;
-}
-
-.replay {
-  display: grid;
-  gap: 0.6rem;
-  border-radius: 6px;
 }
 
 .replay-tabs {
@@ -867,6 +854,10 @@ label.check {
 
 .replay-controls button {
   min-width: 2.75rem;
+}
+
+.stage-panel .explanation > p:first-child {
+  margin-top: 0;
 }
 
 .explanation .why {

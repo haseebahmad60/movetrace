@@ -124,6 +124,62 @@
   font-size: 1rem;
 }
 
+/* A list to pick the next position from, in the left column: Deja vu and Mistakes. */
+.spot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.spot-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.spot-item {
+  display: block;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.spot-item:hover:not(:disabled) {
+  background: var(--bg);
+}
+
+.spot-item.active {
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.spot-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.4rem;
+}
+
+.spot-cost {
+  margin-left: auto;
+  color: var(--danger);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* It scrolls by itself, so the button above it stays in sight. */
+.stage-side-card > .mistake-list {
+  position: relative;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
 @media (min-width: 60rem) {
   .stage-board .board-frame.large {
     flex: none;
@@ -224,6 +280,12 @@
   .stage-side-card {
     max-height: 100%;
     overflow-y: auto;
+  }
+
+  .stage-side-card > .mistake-list {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: none;
   }
 }
 
