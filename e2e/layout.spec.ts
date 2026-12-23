@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPage } from './nav';
 
 // The live-test fixes (Dec 20): sample games without a Chess.com username, boards that fit
 // a laptop window, no sideways scrolling, and typed moves for keyboard users.
@@ -26,7 +27,7 @@ test('sample games, boards that fit, no sideways scroll, typed moves', async ({ 
   await expect(main.getByText(/All \d+ games are analyzed\./)).toBeVisible({ timeout: 240_000 });
 
   // A mistake opens on a big board, with the other mistakes beside it. Back closes it.
-  await page.getByRole('navigation').getByRole('button', { name: 'Mistakes' }).click();
+  await openPage(page, 'Mistakes');
   await main.locator('tbody .row-button').first().click();
   const detail = main.getByTestId('mistake-detail');
   await expect(detail.locator('piece').first()).toBeVisible();
@@ -57,21 +58,14 @@ test('sample games, boards that fit, no sideways scroll, typed moves', async ({ 
   await expectBigCenteredBoard(page);
 
   // And the puzzle's.
-  await page
-    .getByRole('navigation')
-    .getByRole('button', { name: /Puzzles/ })
-    .click();
+  await openPage(page, 'Puzzles');
   await expect(main.getByTestId('puzzle')).toHaveAttribute('data-status', 'solving');
   await expectBigCenteredBoard(page);
 
   // On a phone, no page scrolls sideways; tables scroll in their own box.
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const name of ['Games', 'Mistakes', 'Openings', 'Progress', 'Puzzles']) {
-    await page.getByRole('button', { name: 'Menu' }).click();
-    await page
-      .getByRole('navigation')
-      .getByRole('button', { name: new RegExp(name) })
-      .click();
+  for (const name of ['All games', 'Mistakes', 'Openings', 'Progress', 'Puzzles']) {
+    await openPage(page, name);
     await page.waitForTimeout(500);
     expect(await sideways(page), name).toBe(0);
   }

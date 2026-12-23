@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openPage } from './nav';
 import { fakeChessCom } from './chesscom';
 
 // The main flow: import games, analyze them with Stockfish, get puzzles from the
@@ -10,7 +11,6 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
 
   // A first visit lands on the Overview, which says what to do first.
   const main = page.getByRole('main');
-  const nav = page.getByRole('navigation');
   await expect(main.getByTestId('next-step')).toContainText('Step 1 of 3');
   await main.getByRole('button', { name: 'Import games' }).click();
 
@@ -35,7 +35,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(accuracyCells.first()).toHaveText(/^\d+(\.\d)?%$/);
 
   // The Overview now points to training.
-  await nav.getByRole('button', { name: 'Overview' }).click();
+  await openPage(page, 'Home');
   await expect(main.getByTestId('next-step')).toContainText('Start training');
   // It shows one of the player's own positions, and training starts with exactly that one.
   const shown = main.getByTestId('next-step').getByRole('link', { name: /Start training with/ });
@@ -46,7 +46,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(main.getByTestId('puzzle')).toBeVisible();
 
   // Mistakes page: pick the most costly mistake, read why, and step through the lines.
-  await nav.getByRole('button', { name: 'Mistakes' }).click();
+  await openPage(page, 'Mistakes');
   await main.locator('tbody .row-button').first().click();
   const detail = main.getByTestId('mistake-detail');
   await expect(detail.getByText(/dropped your winning chance|let it slip/)).toBeVisible();
@@ -88,7 +88,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   const analysis = main.getByTestId('analysis');
   await expect(analysis.getByTestId('engine-score')).toBeVisible({ timeout: 30_000 });
   await analysis.getByRole('button', { name: 'Flip board' }).click();
-  await nav.getByRole('button', { name: 'Mistakes' }).click();
+  await openPage(page, 'Mistakes');
 
   await main.getByLabel('Kind').selectOption('blunder');
   await expect(page).toHaveURL(/type=blunder/);
@@ -96,7 +96,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(main.getByText(/^Practicing blunders: \d+ puzzles?\./)).toBeVisible();
 
   // Mistakes were found and turned into puzzles.
-  await nav.getByRole('button', { name: 'Puzzles' }).click();
+  await openPage(page, 'Puzzles');
   // Wait until the filtered page is gone, or the old board could be read and then replaced.
   await expect(page).toHaveURL(/#\/puzzles$/);
   await expect(main.getByText(/^Practicing/)).toHaveCount(0);
@@ -154,7 +154,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   // Gamification: the solve earned XP (doubled on a first try), and today's goal moved.
   await expect(main.getByTestId('xp-gain')).toHaveText(/^\+\d+ XP$/);
   await expect(page.getByTestId('progress-chip')).toContainText('1/5 today');
-  await nav.getByRole('button', { name: 'Progress' }).click();
+  await openPage(page, 'Progress');
   await main.getByRole('link', { name: 'Practice', exact: true }).click();
   await expect(main.getByTestId('today')).toHaveText('1 / 5');
   await expect(main.getByText('First step')).toBeVisible();
@@ -170,7 +170,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(main.getByTestId('finding')).toContainText('Too few games');
 
   // The opening report lists the openings; one click shows its details and links.
-  await nav.getByRole('button', { name: 'Openings' }).click();
+  await openPage(page, 'Openings');
   await main.getByRole('link', { name: 'All openings' }).click();
   await main.getByTestId('openings').getByRole('button').first().click();
   await expect(main.getByTestId('opening-detail')).toContainText(/games?: \d+ won/);
@@ -184,14 +184,14 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(explorer.getByTestId('explorer-path')).toContainText('1.');
 
   // A training session: start one, end it, and get a summary with a suggestion.
-  await nav.getByRole('button', { name: 'Puzzles' }).click();
+  await openPage(page, 'Puzzles');
   await main.getByRole('button', { name: /^Blunder recovery/ }).click();
   await expect(main.getByTestId('session-banner')).toContainText('Blunder recovery.');
   await main.getByRole('button', { name: 'End session' }).click();
   await expect(main.getByTestId('session-summary')).toContainText('Blunder recovery: done');
 
   // Settings: sign up, which also sends the games and mistakes to the API.
-  await nav.getByRole('button', { name: 'Settings' }).click();
+  await openPage(page, 'Settings');
   await main.getByRole('button', { name: 'New here? Create an account' }).click();
   await main.getByLabel('Email').fill('e2e@example.com');
   await main.getByLabel(/^Password/).fill('correct horse battery');

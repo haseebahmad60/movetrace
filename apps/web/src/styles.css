@@ -764,10 +764,6 @@ button.secondary:hover:not(:disabled) {
   color: var(--trace);
 }
 
-.chip-busy + .nav {
-  margin-left: auto;
-}
-
 .count {
   display: inline-block;
   margin-left: 0.35rem;
@@ -847,8 +843,39 @@ button.secondary:hover:not(:disabled) {
   white-space: nowrap;
 }
 
-.nav {
+/* The groups, then a line and the pages of the group you are in. All in one row, so the board
+   keeps its height (D-279). */
+.nav-group {
+  display: contents;
+}
+
+.nav-pages {
+  display: none;
+  order: 1;
+  gap: 0.25rem;
+  margin-left: 0.5rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--on-felt-muted);
+}
+
+.nav-group.here .nav-pages {
+  display: flex;
+}
+
+.header .nav-pages .nav-link {
+  color: var(--on-felt-muted);
+}
+
+.header .nav-pages .nav-link.current {
+  color: var(--on-felt);
+  font-weight: 700;
+}
+
+.header-chips {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  margin-left: auto;
 }
 
 /* On a laptop the menu must stay on one row: a second row takes 45 px from the board
@@ -1277,7 +1304,15 @@ label.check {
     margin-left: auto;
   }
 
-  /* The chips sit next to the logo; the menu button goes to the right. */
+  /* Logo, chips, menu button; the open menu goes under them. */
+  .header-chips {
+    margin-left: 0;
+  }
+
+  .menu-toggle {
+    order: 1;
+  }
+
   .chip {
     margin-right: 0;
     margin-left: 0.5rem;
@@ -1285,6 +1320,7 @@ label.check {
 
   .nav {
     display: none;
+    order: 2;
     flex-basis: 100%;
     flex-direction: column;
     gap: 0.15rem;
@@ -1294,6 +1330,18 @@ label.check {
 
   .nav.open {
     display: flex;
+  }
+
+  .nav-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .nav-pages,
+  .nav-group.here .nav-pages {
+    display: flex;
+    flex-wrap: wrap;
+    margin-left: 0.5rem;
   }
 
   .nav .nav-link {

@@ -446,6 +446,10 @@ Haseeb pasted a second review and asked to do it phase by phase. All five claims
 - Mistakes are synced with their engine lines, so puzzles have full length on a new device (D-278). Migration 0009: three columns that can be empty.
 - New tests: answers that save a draw, and lines that end early. The rest of this phase existed already (D-190, D-244, D-253).
 
+## Second outside review, phase 5: navigation (Dec 23)
+
+- The menu has five groups: Home, Games, Training, Insights, Settings (D-279). All old addresses work. The clock report is in the menu now.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.
