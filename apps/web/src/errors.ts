@@ -62,6 +62,9 @@ export function cleanEvent(event: SentryEvent, names: readonly string[], ua: str
     release: event.release,
     // infer_ip "never" tells Sentry not to add the sender's IP address.
     sdk: { ...event.sdk, settings: { infer_ip: 'never' } },
+    // Even then Sentry looks up the city of the address the report came from, unless the
+    // report already has a place. An empty one stops it (tested on Dec 23, D-200).
+    user: { geo: {} },
     tags: { page: event.tags?.page, where: event.tags?.where },
     request: { headers: { 'User-Agent': ua } },
     exception: {
@@ -156,6 +159,12 @@ export function reportAfterReload(err: unknown): void {
 
 /** Errors nobody caught, and the reason of a reload that just happened. */
 export function watchErrors(): void {
+  try {
+    // The app started, so the retries in index.html begin at zero again (D-202).
+    sessionStorage.removeItem('movetrace:start-tries');
+  } catch {
+    // No sessionStorage: index.html doesn't retry either.
+  }
   window.addEventListener('error', (e) => reportError(e.error ?? e.message, 'Uncaught error'));
   window.addEventListener('unhandledrejection', (e) =>
     reportError(e.reason, 'Unhandled rejection'),

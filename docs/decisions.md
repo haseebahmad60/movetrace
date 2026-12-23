@@ -784,6 +784,7 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 
 **Chose:** Sentry's free plan, for errors only. `reportError` (web: `apps/web/src/errors.ts`, API: `apps/api/src/errors.ts`) sends the message, the stack, the page or route, the version and the browser. `beforeSend` builds a new report from a short list of allowed fields, and `redact` (core) cleans the message. No breadcrumbs, no request data, no user, no IP address. Only the live site sends: the web app checks its address, the API needs `SENTRY_DSN`. Source maps are published, so a report shows the real file and line. API logs get the same cleaning.
 **Why:** Errors were only written to the player's own console, so nobody saw them. A list of allowed fields is safer than a list of forbidden ones: Sentry 11 collects much more by default than version 10, and a new field can't leak by surprise. A failed database query even had the email address in its message.
+**Found on the live site:** Sentry works out the sender's city from the connection, even when it may not store the IP address. An empty place in the report (`user: { geo: {} }`) stops that. Four variants were sent to the real service to find out.
 **Considered:** Performance traces, logs and session replay (they record what a player does, and nothing asks for them yet). Uploading source maps (needs a secret in the Cloudflare build, and the code is public anyway). Our own table for errors (no grouping, no alerts, and it fails together with the database).
 **Trade-off:** Ad blockers can stop the reports. The web part is 32 KB (compressed), loaded 3 seconds after the page. The API loads Sentry only at its first error, so healthy starts stay fast. Cleaning can remove a word that would have helped.
 
@@ -793,6 +794,12 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Why:** Vercel's error list for the last 7 days had two failed starts, on Dec 17 and Dec 22, both right after a deploy with a database change: "column already exists". Two copies had started at once and both ran the same migration. Tried against a real Postgres with three copies at once, ten times: 20 of 30 starts failed before, none after. Previews share the live database, so opening one could have applied a change that was not approved. The third error in the list was only a warning about `sslmode`, 74 times, which hid the real ones.
 **Considered:** Running migrations in the build (then a build that fails later has already changed the live database). A lock on the connection (Neon's pooler can give the connection to someone else).
 **Trade-off:** A start needs four more short questions to the database. Previews of a pull request with a migration show errors until it is merged.
+
+## D-202: The start of the app tries again too
+
+**Chose:** A small script in `index.html` notices when the main file is missing. It reloads after 1, 2 and 3 seconds, then shows a message. The next start is reported to Sentry.
+**Why:** D-195 helps only once the app runs. While PR 15 went live, Cloudflare answered with the new page, then the old one, then the new one. A page of one version can then ask for a file of the other, and the player sees an empty page. We saw the mixed answers. That they caused the failed loads on Dec 23 is likely, not proven.
+**Considered:** Keeping old files in each new version (Cloudflare replaces all files, so the build would have to fetch the old ones). A service worker (see D-195).
 
 ## D-210: One look for every page, the club table
 

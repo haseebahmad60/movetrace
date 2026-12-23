@@ -1,6 +1,6 @@
 # 52. Error reports
 
-Decisions D-200 and D-201.
+Decisions D-200 to D-202.
 
 ## What it does
 
@@ -28,6 +28,12 @@ When something breaks for a player, we get a report with the place in the code. 
 2. Both saw "one migration is missing" and both ran it. The second one failed: the column was already there.
 3. Now each copy first asks Postgres for the same lock. The second one waits, looks again, and finds nothing to do.
 
+**When the main file is missing** (the script in `apps/web/index.html`)
+
+1. During a deploy, Cloudflare's servers switch to the new version one by one. For some seconds you can get the new page from one and a missing file from another.
+2. The page asks for `index-a1b2.js`, that server doesn't have it, and nothing starts. Our TypeScript can't help: it is in the missing file.
+3. So this script is written directly in the HTML. It waits a second and reloads, up to 3 times.
+
 ## What to read, in this order
 
 1. `packages/core/src/redact.ts` and its test
@@ -45,6 +51,7 @@ When something breaks for a player, we get a report with the place in the code. 
 ## Common mistakes
 
 - **Trusting the defaults.** Version 11 of the Sentry package sends cookies, headers and request bodies unless you say no.
+- **Not checking the real service.** Our tests showed a clean report. The live one still had a city: Sentry adds it on its side.
 - **Forgetting the message.** The fields can be clean while the text says "params: anna@example.com".
 - **Reporting everything.** If "no internet" is in the list too, nobody looks at the list.
 - **Loading the whole package.** `import('@sentry/browser')` brings 147 KB. `sentry.ts` names the two parts we use, and it becomes 32 KB.
