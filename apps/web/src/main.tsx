@@ -4,6 +4,7 @@ import { App } from './App';
 import { watchDatabase } from './dbstatus';
 import { initAutoSync } from './sync';
 import { finishLichessLogin } from './lichess';
+import { keepForOffline } from './offline';
 import { initTheme } from './theme';
 import { watchForUpdates } from './update';
 import '@fontsource-variable/archivo/wdth.css';
@@ -17,6 +18,7 @@ initTheme();
 watchErrors();
 watchForUpdates();
 watchDatabase();
+keepForOffline();
 // Coming back from the Lichess login (D-101). Fixes the address before the first render.
 void finishLichessLogin();
 // Games from older versions are put in order once (D-272), before the first sync sends them.
