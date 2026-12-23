@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Chess } from 'chess.js';
 import {
   buildExplorer,
@@ -32,7 +39,8 @@ import {
 } from '../lichess';
 import { hrefFor } from '../nav';
 import { Board, MoveInput } from './Board';
-import { EngineView } from './EngineView';
+import { BoardStage } from './BoardStage';
+import { EngineBoard, EngineLine, useLiveEngine } from './EngineView';
 import { ScoreBar } from './ScoreBar';
 
 const SOURCES = [
@@ -80,12 +88,15 @@ export function OpeningExplorer({
   timeClass,
   initialLine,
   book,
+  top,
 }: {
   games: OpeningGame[];
   color: Color;
   timeClass: TimeClass | null;
   initialLine: string[];
   book: OpeningBook;
+  /** The page's title and filters. They go beside the board, so it keeps its height. */
+  top: ReactNode;
 }) {
   /** The whole line, and how far into it the board is. Going back keeps the rest. */
   const [line, setLine] = useState(() => replay(initialLine));
@@ -120,6 +131,7 @@ export function OpeningExplorer({
     [source, line, at, ratings, rating, timeClass],
   );
   const reference = useReference(query);
+  const engine = useLiveEngine(fen);
 
   const play = useCallback(
     (move: string) => {
@@ -165,11 +177,14 @@ export function OpeningExplorer({
   }
 
   return (
-    <section className="explorer review" data-testid="explorer">
+    <section className="explorer" data-testid="explorer">
       <h2 className="sr-only">Opening explorer</h2>
-      <div className="review-layout" tabIndex={0} onKeyDown={onKey}>
-        <div className="review-board" data-board-column>
-          <EngineView fen={fen} orientation={color}>
+      <BoardStage
+        onKeyDown={onKey}
+        label="Opening explorer. Use the arrow keys to step through the line."
+        top={top}
+        board={
+          <EngineBoard engine={engine} orientation={color}>
             <Board
               size="large"
               fen={fen}
@@ -180,98 +195,101 @@ export function OpeningExplorer({
               lastMove={at ? line[at - 1]!.uci : null}
               label="Opening explorer. Move pieces for either side."
             />
-          </EngineView>
-          <MoveInput fen={fen} onMove={play} />
-          <div className="row replay-controls">
-            <button
-              type="button"
-              className="secondary"
-              disabled={!at}
-              onClick={() => {
-                setLine([]);
-                setAt(0);
-              }}
-            >
-              Start position
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              aria-label="Back one move"
-              disabled={!at}
-              onClick={() => setAt(at - 1)}
-            >
-              ◀
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              aria-label="Forward one move"
-              disabled={at >= line.length}
-              onClick={() => setAt(at + 1)}
-            >
-              ▶
-            </button>
-          </div>
-        </div>
-
-        <div className="review-side">
-          <p className="explorer-name" data-testid="explorer-name">
-            <strong>{name ?? (at ? 'Unnamed opening' : 'Start position')}</strong>{' '}
-            <span className="muted small nowrap">playing as {color}</span>
-          </p>
-          <p className="explorer-path" data-testid="explorer-path">
-            {line.length ? (
-              line.map((s, i) => (
-                <button
-                  type="button"
-                  key={i}
-                  className={`nav-link${i + 1 === at ? ' current' : ''}${i >= at ? ' muted' : ''}`}
-                  aria-current={i + 1 === at ? 'step' : undefined}
-                  onClick={() => setAt(i + 1)}
-                >
-                  {i % 2 === 0 ? `${i / 2 + 1}. ` : ''}
-                  {s.san}
-                </button>
-              ))
-            ) : (
-              <span className="muted">Click a move below, or play one on the board.</span>
-            )}
-          </p>
-
-          <div className="replay-tabs" role="group" aria-label="Whose games">
-            {SOURCES.map((s) => (
+          </EngineBoard>
+        }
+        panelLabel="Moves from here"
+        panel={
+          <>
+            <p className="explorer-name" data-testid="explorer-name">
+              <strong>{name ?? (at ? 'Unnamed opening' : 'Start position')}</strong>{' '}
+              <span className="muted small nowrap">playing as {color}</span>
+            </p>
+            <p className="explorer-path" data-testid="explorer-path">
+              {line.length ? (
+                line.map((s, i) => (
+                  <button
+                    type="button"
+                    key={i}
+                    className={`nav-link${i + 1 === at ? ' current' : ''}${i >= at ? ' muted' : ''}`}
+                    aria-current={i + 1 === at ? 'step' : undefined}
+                    onClick={() => setAt(i + 1)}
+                  >
+                    {i % 2 === 0 ? `${i / 2 + 1}. ` : ''}
+                    {s.san}
+                  </button>
+                ))
+              ) : (
+                <span className="muted">Click a move or play one.</span>
+              )}
+            </p>
+            <div className="row replay-controls">
               <button
                 type="button"
-                key={s.id}
-                className={`tab${source === s.id ? ' active' : ''}`}
-                aria-pressed={source === s.id}
-                onClick={() => setSource(s.id)}
+                className="secondary"
+                disabled={!at}
+                onClick={() => {
+                  setLine([]);
+                  setAt(0);
+                }}
               >
-                {s.label}
+                Start position
               </button>
-            ))}
-          </div>
-
-          {source === 'mine' ? (
-            <>
+              <button
+                type="button"
+                className="secondary"
+                aria-label="Back one move"
+                disabled={!at}
+                onClick={() => setAt(at - 1)}
+              >
+                ◀
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                aria-label="Forward one move"
+                disabled={at >= line.length}
+                onClick={() => setAt(at + 1)}
+              >
+                ▶
+              </button>
+            </div>
+            <EngineLine engine={engine} />
+            <div className="replay-tabs" role="group" aria-label="Whose games">
+              {SOURCES.map((s) => (
+                <button
+                  type="button"
+                  key={s.id}
+                  className={`tab${source === s.id ? ' active' : ''}`}
+                  aria-pressed={source === s.id}
+                  onClick={() => setSource(s.id)}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            {source === 'mine' ? (
               <MyMoves moves={mine} onPlay={play} />
-              <GamesHere visits={visits} />
-            </>
-          ) : (
-            <Reference
-              source={source}
-              state={reference}
-              mine={mine}
-              color={color}
-              yourTurn={isPlayersTurn(key, color)}
-              ratings={ratings ?? ratingGroupsNear(rating)}
-              onRatings={setRatings}
-              onPlay={play}
-            />
-          )}
-        </div>
-      </div>
+            ) : (
+              <Reference
+                source={source}
+                state={reference}
+                mine={mine}
+                color={color}
+                yourTurn={isPlayersTurn(key, color)}
+                ratings={ratings ?? ratingGroupsNear(rating)}
+                onRatings={setRatings}
+                onPlay={play}
+              />
+            )}
+          </>
+        }
+        side={
+          <>
+            {visits.length > 0 && <GamesHere visits={visits} />}
+            <MoveInput fen={fen} onMove={play} />
+          </>
+        }
+      />
     </section>
   );
 }
@@ -327,7 +345,6 @@ const RESULT_WORD = { win: 'Won', draw: 'Drew', loss: 'Lost' } as const;
 
 /** The latest games that reached this position, each opening its review right here. */
 function GamesHere({ visits }: { visits: Visit[] }) {
-  if (!visits.length) return null;
   const latest = [...visits].sort((a, b) => b.game.playedAt - a.game.playedAt);
   return (
     <>

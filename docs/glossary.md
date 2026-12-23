@@ -391,3 +391,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Peer comparison**: Comparing a player with others of about the same level. Here the others are the opponents in the same games (D-111).
 
 **Conversion**: Winning a game after reaching a winning position.
+
+**CSS grid areas**: Names for the cells of a page's grid. A media query can move a part of the page by changing the names, without touching the HTML.
+
+**CSS containment (`contain: size`)**: Tells the browser that an element's content does not affect its size. Our side panels use it, so a long move list never makes the page taller (D-140).

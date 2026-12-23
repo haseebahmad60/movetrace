@@ -404,3 +404,6 @@ Moves of one game share that game's good or bad day, so they are clustered. `com
 
 **Q: How would this scale to many users?**
 The heavy part already scales, since each user brings their own CPU. The API mostly does batched upserts. Next steps would be: a paid always-on API instance with two copies behind a load balancer, a shared store for rate limits (Redis) because in-memory limits are per instance, migrations as a release step, and indexes checked with `EXPLAIN ANALYZE` on real data sizes.
+
+**Q: How do you keep the board centered and as big as possible on every screen?**
+One component, `BoardStage`, places the parts in a CSS grid with two equal outer columns. `Board.tsx` measures the height left in the window, and the CSS takes the smaller of that and the free width. The panels use `contain: size`, so their content can't push the row taller. An end-to-end test measures the board's center and size (`e2e/layout.spec.ts`).

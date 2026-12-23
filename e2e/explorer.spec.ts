@@ -189,6 +189,13 @@ test('opening insights lead into the explorer, with Lichess numbers after a logi
   // Masters need no login.
   await main.getByRole('button', { name: 'Masters' }).click();
   await expect(main.getByTestId('compare')).toContainText('So do most masters');
+  // The panel beside the board is narrow; the table still fits in it.
+  await page.setViewportSize({ width: 1366, height: 650 });
+  expect(
+    await main
+      .getByTestId('reference-moves')
+      .evaluate((t) => t.scrollWidth - t.parentElement!.clientWidth),
+  ).toBeLessThanOrEqual(0);
   expect(asked.splice(0)).toEqual([{ play: 'e2e4,e7e5', auth: undefined }]);
 
   // Players do: nothing is asked before the login; after it, the same position is back.

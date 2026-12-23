@@ -160,11 +160,6 @@ cg-board square.current-premove {
   color: #f4f1ea;
 }
 
-.board-frame.large {
-  /* A fixed size, not a percentage: it sits in a grid column sized by its content. */
-  width: max(18rem, min(calc(100vh - 11rem), calc(100vw - 32rem), 760px));
-}
-
 .engine-line {
   margin-top: 0.5rem;
 }

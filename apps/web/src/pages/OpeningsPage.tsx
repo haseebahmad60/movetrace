@@ -121,47 +121,52 @@ function Openings({
   const named = stats.filter((g) => g.opening).length;
   const selected = rows.find((r) => rowId(r) === selectedId) ?? null;
 
+  const top = (
+    <div className="openings-top">
+      <h1>Openings</h1>
+      <nav className="replay-tabs view-tabs" aria-label="Openings views">
+        {VIEWS.map((v) => (
+          <a
+            key={v.id}
+            href={hrefWith({ view: v.id, line: '' })}
+            className={`tab${v.id === view ? ' active' : ''}`}
+            aria-current={v.id === view ? 'page' : undefined}
+          >
+            {v.label}
+          </a>
+        ))}
+      </nav>
+      <div className="filters">
+        <label>
+          Playing as
+          <select
+            // The explorer is about one side at a time.
+            value={view === 'explorer' ? color || 'white' : color}
+            onChange={(e) => setParam({ color: e.target.value })}
+          >
+            {view !== 'explorer' && <option value="">White and Black</option>}
+            <option value="white">White</option>
+            <option value="black">Black</option>
+          </select>
+        </label>
+        <label>
+          Time control
+          <select value={timeClass} onChange={(e) => setParam({ tc: e.target.value })}>
+            <option value="">All</option>
+            <option value="bullet">Bullet</option>
+            <option value="blitz">Blitz</option>
+            <option value="rapid">Rapid</option>
+            <option value="daily">Daily</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  );
+  const exploring = view === 'explorer' && stats.length > 0;
+
   return (
     <section>
-      <div className="openings-top">
-        <h1>Openings</h1>
-        <nav className="replay-tabs view-tabs" aria-label="Openings views">
-          {VIEWS.map((v) => (
-            <a
-              key={v.id}
-              href={hrefWith({ view: v.id, line: '' })}
-              className={`tab${v.id === view ? ' active' : ''}`}
-              aria-current={v.id === view ? 'page' : undefined}
-            >
-              {v.label}
-            </a>
-          ))}
-        </nav>
-        <div className="filters">
-          <label>
-            Playing as
-            <select
-              // The explorer is about one side at a time.
-              value={view === 'explorer' ? color || 'white' : color}
-              onChange={(e) => setParam({ color: e.target.value })}
-            >
-              {view !== 'explorer' && <option value="">White and Black</option>}
-              <option value="white">White</option>
-              <option value="black">Black</option>
-            </select>
-          </label>
-          <label>
-            Time control
-            <select value={timeClass} onChange={(e) => setParam({ tc: e.target.value })}>
-              <option value="">All</option>
-              <option value="bullet">Bullet</option>
-              <option value="blitz">Blitz</option>
-              <option value="rapid">Rapid</option>
-              <option value="daily">Daily</option>
-            </select>
-          </label>
-        </div>
-      </div>
+      {!exploring && top}
 
       {!stats.length ? (
         <div className="card">
@@ -176,6 +181,7 @@ function Openings({
           timeClass={timeClass || null}
           initialLine={line ? line.split(',') : []}
           book={book}
+          top={top}
         />
       ) : view === 'insights' ? (
         <OpeningInsights

@@ -197,6 +197,15 @@ Haseeb tested the live site on a laptop window and a phone with games from two a
 
 Free custom-domain options for item 11: `is-a.dev` (free subdomain, request by pull request on GitHub) or `js.org` (free for JavaScript projects, also by pull request). Both point a CNAME at the `pages.dev` address. A domain of your own (about $10 a year) needs Haseeb's go.
 
+## Bigger board in the middle (Dec 23)
+
+Haseeb likes that Lichess's board is big and in the middle in review, analysis and exploring. Our three board pages now work the same way (D-140, learn note 45).
+
+- `components/BoardStage.tsx` is the shared layout. From 1280 px wide the board is exactly in the middle, with the tools on its right and the graph or related games on its left.
+- Nothing sits under the board, so it gets the height. On a 1366 x 650 window the board went from 455 to 544 px in the review, from 358 to 544 on the analysis board, and from 344 to 544 in the explorer.
+- Between 960 and 1280 px the board is on the left with the tools beside it. Below that everything is one column, and on a phone the board takes nearly the full width.
+- The Puzzles, Mistakes and Deja vu pages are unchanged.
+
 ## Open-source study and puzzle feedback (Dec 22)
 
 Haseeb asked for a full analysis, ideas from open-source apps, and better existing features. The findings, the projects studied and 10 ranked recommendations are in docs/improvement-report.md. The first five are built on the branch `claude/project-thread-ik8jsr`, which starts from `claude/live-test-fixes` (still not merged). Nothing was deployed. No database version, API or backup change.
