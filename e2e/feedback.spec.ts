@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPage } from './nav';
 
 // Puzzle feedback (D-081 to D-084): a wrong move gets a reason, the game move is never
 // right, the finished puzzle is explained on its own board, and a puzzle just practiced
@@ -28,10 +29,7 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   const main = page.getByRole('main');
   await main.getByTestId('try-sample').click();
   await expect(main.getByText(/All \d+ games are analyzed\./)).toBeVisible({ timeout: 240_000 });
-  await page
-    .getByRole('navigation')
-    .getByRole('button', { name: /^Puzzles/ })
-    .click();
+  await openPage(page, 'Puzzles');
   // One of them is a win thrown away by repeating moves (D-274).
   await expect(main.getByTestId('sessions')).toContainText('8 new puzzles');
 

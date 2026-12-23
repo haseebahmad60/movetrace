@@ -1009,3 +1009,12 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Trade-off:** Mistakes already in the account get their lines only when their game is sent again. Until then the app searches them as before. If an old browser tab sends a game, its lines are cleared, because they could belong to an older best move.
 
 The other parts of the review's training phase were there already: whether practice shows in later games is D-253, and other good answers are D-190 and D-244. New tests cover answers that save a draw, and lines that end early.
+
+## D-279: Five groups in the menu, addresses unchanged
+
+**Chose:** Home, Games, Training, Insights, Settings (`GROUPS` in `apps/web/src/nav.ts`). The pages of the group you are in follow in the same row. On a phone the menu shows all pages under their group. No address changed, so old links and bookmarks work.
+**Why:** Nine equal links told a new player nothing about where to start. The clock report was not in the menu at all.
+**Considered:** A second row under the header (it takes about 45 pixels from the board on a laptop, see D-140). Menus that open on hover (hard on touch screens and with a keyboard). New addresses such as `#/training/puzzles` (they would need redirects forever and gain nothing).
+**Trade-off:** A page of another group is now two clicks away. The number of waiting puzzles shows on "Training" while you are elsewhere. With the Tab key, a group's pages come right after the group, although they are drawn at the end of the row.
+
+The review also asked for sample sizes next to advice. The advice on the home page has them already ("Measured in 40 games", D-251).

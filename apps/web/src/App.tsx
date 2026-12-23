@@ -5,7 +5,7 @@ import { SyncChip } from './components/SyncStatus';
 import { useRestoring } from './sync';
 import { minutesLeft, useAnalysisRun } from './engine/run';
 import { BUY_ME_A_COFFEE_URL } from './links';
-import { go, useRoute, type PageId } from './nav';
+import { go, GROUPS, menuPage, useRoute, type PageId } from './nav';
 import {
   countWaiting,
   filterFromParams,
@@ -55,20 +55,7 @@ const AnalysisPage = lazy(() =>
 );
 const ClockPage = lazy(() => import('./pages/ClockPage').then((m) => ({ default: m.ClockPage })));
 
-/** Navigation order follows the workflow: import, analyze (Games), review, train. */
-const LABELS: Record<Exclude<PageId, 'review' | 'analysis' | 'clock'>, string> = {
-  overview: 'Overview',
-  import: 'Import',
-  games: 'Games',
-  mistakes: 'Mistakes',
-  puzzles: 'Puzzles',
-  dejavu: 'Deja vu',
-  openings: 'Openings',
-  progress: 'Progress',
-  settings: 'Settings',
-};
-
-/** Puzzles waiting today, for the badge on the Puzzles tab. */
+/** Puzzles waiting today, for the badge on Puzzles in the menu. */
 async function puzzlesDue(now = Date.now()) {
   const [mistakes, saved] = await Promise.all([scopedMistakes(), db.reviews.toArray()]);
   const reviews = new Map(saved.map((x) => [x.puzzleId, x]));
@@ -121,6 +108,56 @@ function PageLoading() {
     return () => clearTimeout(timer);
   }, []);
   return <p className="muted">Loading...</p>;
+}
+
+/**
+ * The five groups, and the pages of the group you are in (D-279). On a phone the menu is
+ * folded, and shows the pages of every group.
+ */
+function Menu(p: { page: PageId; due: number | undefined; open: boolean; onGo: () => void }) {
+  const open = (id: PageId) => {
+    p.onGo();
+    go(id);
+  };
+  const badge = p.due ? <span className="count">{p.due}</span> : null;
+  return (
+    <nav id="site-nav" className={p.open ? 'nav open' : 'nav'} aria-label="Pages">
+      {GROUPS.map((g) => {
+        const here = g.pages.some((x) => x.id === p.page);
+        const single = g.pages.length === 1;
+        const training = g.pages.some((x) => x.id === 'puzzles');
+        return (
+          <div key={g.label} className={here ? 'nav-group here' : 'nav-group'}>
+            <button
+              type="button"
+              className={here ? 'nav-link active' : 'nav-link'}
+              aria-current={here ? (single ? 'page' : 'true') : undefined}
+              onClick={() => open(g.pages[0]!.id)}
+            >
+              {g.label}
+              {training && !here && !p.open && badge}
+            </button>
+            {!single && (
+              <div className="nav-pages">
+                {g.pages.map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    className={x.id === p.page ? 'nav-link current' : 'nav-link'}
+                    aria-current={x.id === p.page ? 'page' : undefined}
+                    onClick={() => open(x.id)}
+                  >
+                    {x.label}
+                    {x.id === 'puzzles' && badge}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </nav>
+  );
 }
 
 export function App() {
@@ -222,9 +259,6 @@ export function App() {
     (page === 'openings' && params.get('view') === 'explorer');
 
   const left = run.progress ? minutesLeft(run.progress) : null;
-  /** A game review belongs under Games in the menu. */
-  const navPage =
-    page === 'review' || page === 'analysis' ? 'games' : page === 'clock' ? 'progress' : page;
 
   return (
     <div className="page">
@@ -243,20 +277,6 @@ export function App() {
           <img src="/logo.svg" alt="" width={28} height={28} className="logo-mark" />
           Movetrace
         </button>
-        <ProgressChip onOpen={() => go('progress')} />
-        <SyncChip />
-        <AccountPicker account={account} />
-        {run.running && run.progress && (
-          <button
-            type="button"
-            className="chip chip-busy"
-            onClick={() => go('games')}
-            data-testid="analysis-chip"
-          >
-            Analyzing {run.progress.done}/{run.progress.total}
-            {left !== null && ` · ${left} min left`}
-          </button>
-        )}
         <button
           type="button"
           className="menu-toggle secondary"
@@ -266,23 +286,23 @@ export function App() {
         >
           {menuOpen ? 'Close' : 'Menu'}
         </button>
-        <nav id="site-nav" className={menuOpen ? 'nav open' : 'nav'} aria-label="Pages">
-          {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((id) => (
+        <Menu page={menuPage(page)} due={due} open={menuOpen} onGo={() => setMenuOpen(false)} />
+        <div className="header-chips">
+          <ProgressChip onOpen={() => go('progress')} />
+          <SyncChip />
+          <AccountPicker account={account} />
+          {run.running && run.progress && (
             <button
-              key={id}
               type="button"
-              className={id === navPage ? 'nav-link active' : 'nav-link'}
-              aria-current={id === navPage ? 'page' : undefined}
-              onClick={() => {
-                setMenuOpen(false);
-                go(id);
-              }}
+              className="chip chip-busy"
+              onClick={() => go('games')}
+              data-testid="analysis-chip"
             >
-              {LABELS[id]}
-              {id === 'puzzles' && due ? <span className="count">{due}</span> : null}
+              Analyzing {run.progress.done}/{run.progress.total}
+              {left !== null && ` · ${left} min left`}
             </button>
-          ))}
-        </nav>
+          )}
+        </div>
       </header>
 
       <main

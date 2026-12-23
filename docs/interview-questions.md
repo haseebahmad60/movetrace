@@ -549,3 +549,6 @@ I measured it where the app uses it. `shuffledOrder` is slow for 10,000 items, b
 
 **Q: Why store a line of moves as text and not in its own table?**
 It is always read and written as a whole, with its mistake. Nobody asks the database for "all lines with Nf3 in third place". A table would add a join and many small rows for nothing (`best_line`, D-278).
+
+**Q: How did you change the navigation without breaking links?**
+The groups exist only in the menu (`GROUPS` in `nav.ts`). The address still names only the page. A test goes through every old address and checks the page it opens (`nav.test.ts`, D-279).
