@@ -468,10 +468,21 @@ A React function remembers the values from the render that made it. After 3 seco
 ## Deja vu, round two
 
 **Q: How do you find "the same mistake" when no two positions are equal?**
-Group slips by color and move first, so only small groups are compared. Inside a group, count the squares where two boards differ (`squaresApart` in `packages/core/src/same-mistake.ts`) and stop as soon as there are more than 8. The slip with the most neighbors becomes the center of a group, then the same with what is left.
+Group slips by color and move first, so only small groups are compared. Inside a group, count the squares where two boards differ (`squaresApart` in `packages/core/src/same-mistake.ts`) and stop as soon as there are too many: more than 4, or more than 8 when the engine answers both moves the same way. The slip with the most neighbors becomes the center of a group, then the same with what is left.
 
 **Q: Isn't comparing every pair slow?**
 It is quadratic, but only inside one move and color, and most comparisons stop after a few squares. For 1,345 real games it takes about a tenth of a second. If it became a problem I would split the groups by move number first.
 
 **Q: What did testing with real data change?**
 My made-up test games repeated exactly, so the first version looked good. Real games almost never repeat exactly after move 8. The code was correct and still missed most of what it was built for. Tests check the rule; only real data checks if it is the right rule.
+
+## Checking the analysis
+
+**Q: How do you know that your mistake detection is right?**
+I let a stronger engine judge a sample, per playing level and time control (`apps/web/scripts/check-accuracy.ts`, D-240). Precision comes from the moves the app flagged. Recall comes from the moves it did not flag, scaled up, because most moves are fine and I can't judge them all. Where the two engines disagree, the judge looks again with three times more work.
+
+**Q: Your Deja vu feature had tests, and they passed. What was wrong with it?**
+The tests checked that the rule was coded correctly, not that the rule was true. With an engine I asked the real question: is this the same mistake for the same reason? At 7 or 8 different squares the answer was mostly no. And in more than half of the nearby positions the usual move was fine, so "you played it right" meant nothing. The rule now asks for evidence (D-241).
+
+**Q: Why compare chess moves by squares and not by their notation?**
+The notation depends on the other pieces. "Nbd2" becomes "Nd2" when the second knight is gone, and "Nd2" from f3 is another move than "Nd2" from b1. From-square and to-square have no such problem (`readMove`, D-242).

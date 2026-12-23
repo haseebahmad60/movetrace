@@ -471,7 +471,8 @@ export function PuzzlesPage({
   const prompt = (
     <div className="puzzle-prompt">
       <p>
-        <span className={`kind-${puzzle.kind}`}>{KIND_LABEL[puzzle.kind]}.</span>
+        {/* Said only afterwards: "You missed a win" would tell what to look for (D-243). */}
+        {over && <span className={`kind-${puzzle.kind}`}>{KIND_LABEL[puzzle.kind]}.</span>}
         {puzzle.dejaVu && (
           <span className="badge" title="You keep reaching this position or structure">
             Deja vu

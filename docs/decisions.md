@@ -848,3 +848,34 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** The page tells why the usual move is wrong, from the stored answer of the engine (`explainWrongMove`, the same text puzzles use), and what the better move does. A clean drill round moves on to the next position of the same mistake. After a miss the same position comes again.
 **Why:** "g6 is wrong" teaches little. "The best answer is Nxf6#" teaches the pattern. Drilling one picture teaches the picture; changing it teaches the idea.
 **Trade-off:** A drill is done after 3 clean rounds, also when the mistake has more positions than that.
+
+## D-240: The analysis is checked per level, with precision and recall apart
+
+**Chose:** `apps/web/scripts/check-accuracy.ts` runs the app's analysis on random Lichess games of three levels and three time controls. The full Stockfish 19 judges flagged moves, near misses and fine moves. Results in docs/accuracy-check.md. The classifier's limits stay as they are.
+**Why:** The old check had one player and looked only at moves that were already called mistakes. It could not say what was missed. 96% of the flagged moves are real mistakes, at every level. The missed ones are close calls.
+**Considered:** Limits per rating (precision is about the same at all levels, so nothing to gain). A lower limit (finds more, but calls many inaccuracies mistakes). Running it in CI (an hour of engine time).
+
+## D-241: Deja vu asks the engine before it says "same mistake" or "played it right"
+
+**Chose:** Slips are one mistake when the boards differ in at most 4 squares, or at most 8 when the engine answers both the same way (`sameReason`). Another move in a nearby position counts as right only if the usual move would have been wrong there. The page asks the engine once per position, in the background, and keeps the answer in this browser (`apps/web/src/move-tests.ts`). Changes D-230.
+**Why:** Measured with 9 real players. At 7 or 8 squares the same punishment worked in about 21% of the pairs. And in 56% of the nearby positions the usual move was fine, so playing something else there proved nothing. "Fixed" was said too easily.
+**Considered:** The same answer always (loses about a third of the good pairs within 4 squares). Counting only the exact position (hardly anybody would ever reach "fixed"). Checking during the analysis (slows down every import for a page that may never be opened).
+**Trade-off:** Deja vu finds fewer points than before: 47 instead of 82 for these players. Most of what is gone was unrelated. The first visit checks for some seconds; until then those games count as "not checked". The answers are not in backups or sync, because any browser can find them again.
+
+## D-242: Moves are compared by their squares
+
+**Chose:** `readMove` reads the move from the two boards. Notation is only for showing.
+**Why:** "Nd2" and "Nbd2" can be the same move, and "Nd2" can be two different ones. In 3,600 games, 23 pairs were missed and 6 were wrong. Few, but easy to get right. A group's move also has one spelling now, so the page counts "Nd2" and "Nd2+" together.
+**Considered:** Speeding up the search for groups too. It takes 1 second for 3,600 games, and extra tricks brought little, so the code stays simple.
+
+## D-243: A puzzle says what went wrong only afterwards
+
+**Chose:** "You missed a win here" and the like appear once the puzzle is over.
+**Why:** It tells what to look for. In a real game nobody does.
+**Considered:** A setting (one more thing to decide, for little).
+
+## D-244: A move that loses under 15 points is never a miss
+
+**Chose:** `closeAnswer`: the move keeps the result, or loses less than 15 points. It goes back with "there is a better move". Adds to D-190; what counts as right stays the same.
+**Why:** Of 240 moves counted as a miss, 12 were good according to the stronger engine, often because 32% to 26% crossed the line from "draw" to "loss". Of the 29 that lost under 15 points for the app, only 1 was really bad.
+**Considered:** A deeper search for close cases (slower, and it only moves the line).

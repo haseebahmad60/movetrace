@@ -21,6 +21,7 @@ import {
   repeatedStructures,
   type DejaVuGame,
   type Line,
+  type MoveTests,
   type Phase,
   type RepeatedPattern,
   type Spot,
@@ -319,15 +320,21 @@ async function compute(
  * D-131), for the whole game and for each phase (D-160). A few passes over the positions, so
  * it is quick even for 2,000 games.
  */
-export function dejaVuLines(data: Pick<DejaVuData, 'games'>, filter: DejaVuFilter, minGames = 3) {
+export function dejaVuLines(
+  data: Pick<DejaVuData, 'games'>,
+  filter: DejaVuFilter,
+  minGames = 3,
+  tests?: MoveTests,
+) {
   const games = filterGames(data.games, filter);
   const opts = { ...SPOT_DEFAULTS, minGames };
-  const spots = findSpots(games, opts);
+  const spots = findSpots(games, opts, tests);
   const byPhase = (phase?: Phase): PhaseLines => ({
     positions: mergeLines(phase ? spots.filter((s) => spotPhase(s) === phase) : spots),
     structures: mergeLines(findStructures(games, opts, phase)),
   });
   return {
+    spots,
     games: games.length,
     analyzed: games.filter((g) => g.win).length,
     all: byPhase(),
@@ -355,7 +362,10 @@ export interface ImportNews {
  * What the latest import says about old mistakes (D-133). Null when there was no import
  * since this was added, or when it brought every game there is: then nothing came before it.
  */
-export async function loadImportNews(data: Pick<DejaVuData, 'games'>): Promise<ImportNews | null> {
+export async function loadImportNews(
+  data: Pick<DejaVuData, 'games'>,
+  tests?: MoveTests,
+): Promise<ImportNews | null> {
   const latest = await latestImport();
   if (!latest) return null;
   const ids = new Set(latest.ids);
@@ -365,7 +375,7 @@ export async function loadImportNews(data: Pick<DejaVuData, 'games'>): Promise<I
     at: latest.at,
     games: added.length,
     analyzed: added.filter((g) => g.win).length,
-    news: spotNews(findSpots(data.games, { ...SPOT_DEFAULTS, minGames: 2 }), ids),
+    news: spotNews(findSpots(data.games, { ...SPOT_DEFAULTS, minGames: 2 }, tests), ids),
   };
 }
 

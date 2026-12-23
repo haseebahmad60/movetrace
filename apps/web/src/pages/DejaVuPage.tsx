@@ -5,6 +5,7 @@ import {
   PHASES,
   type DejaVuFilter,
   type Line,
+  type MoveTests,
   type Phase,
   type Ranked,
   type Spot,
@@ -27,6 +28,7 @@ import {
   type ImportNews as News,
   type PatternKind,
 } from '../dejavu';
+import { loadMoveTests, openTests, runMoveTests } from '../move-tests';
 import { reportError } from '../errors';
 
 type Sort = 'cost' | 'games' | 'score';
@@ -128,6 +130,8 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
   const [phase, setPhase] = useState<PhaseFilter>('all');
   const [data, setData] = useState<DejaVuData | null>(null);
   const [news, setNews] = useState<News | null>(null);
+  /** Where the usual mistake was wrong too, as far as the engine has checked (D-241). */
+  const [tests, setTests] = useState<MoveTests>(() => new Map());
   const [filters, setFilters] = useState<Filters>(() => ({
     ...DEFAULT_FILTERS,
     opening: opening ?? '',
@@ -151,8 +155,10 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
         setError(null);
         loadDejaVu((done, total) => !cancelled && setReading({ done, total })).then(
           async (d) => {
-            const latest = await loadImportNews(d);
+            const known = await loadMoveTests();
+            const latest = await loadImportNews(d, known);
             if (cancelled) return;
+            setTests(known);
             setData(d);
             setNews(latest);
           },
@@ -177,9 +183,30 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
 
   // A few passes over the positions, so it's quick enough to redo for every filter change.
   const lines = useMemo(
-    () => (data ? dejaVuLines(data, toFilter(filters, now), filters.minGames) : null),
-    [data, filters, now],
+    () => (data ? dejaVuLines(data, toFilter(filters, now), filters.minGames, tests) : null),
+    [data, filters, now, tests],
   );
+  // The questions left go to the engine in the background. The answers change `lines`.
+  const todo = useMemo(() => openTests(lines?.spots ?? []), [lines]);
+  const [checkFailed, setCheckFailed] = useState(false);
+  const checking = checkFailed ? 0 : todo.length;
+  useEffect(() => {
+    if (!data || !todo.length) return;
+    const leave = new AbortController();
+    runMoveTests(todo, leave.signal)
+      .then(async (all) => {
+        if (!all) return;
+        const latest = await loadImportNews(data, all);
+        if (leave.signal.aborted) return;
+        setTests(all);
+        setNews(latest);
+      })
+      .catch((err: unknown) => {
+        reportError(err, 'Deja vu move check');
+        if (!leave.signal.aborted) setCheckFailed(true);
+      });
+    return () => leave.abort();
+  }, [todo, data]);
   // Every phase, because each phase button says how many entries it has.
   const lists = useMemo(() => {
     const of = (p: PhaseFilter) => ({
@@ -302,6 +329,11 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
   const notes = (
     <>
       {news && <ImportNews data={news} onOpen={open} />}
+      {checking > 0 && (
+        <p className="muted small" role="status" data-testid="dejavu-checking">
+          Checking {plural(checking, 'nearby position')}: would your usual move be wrong there too?
+        </p>
+      )}
       {data && data.skippedGames > 0 && (
         <p className="muted small" data-testid="dejavu-skipped">
           {plural(data.skippedGames, 'game')} could not be read this time and are left out. They

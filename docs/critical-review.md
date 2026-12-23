@@ -68,7 +68,7 @@ Ranked by value against effort.
 | 3   | One answer to "what should I work on": merge weak spots into the Tutor                           | High   | Medium | Opinion                                                          |
 | 4   | "Your week" on the home page: played, trained, fixed                                             | Medium | Small  | Opinion                                                          |
 | 5   | Password reset                                                                                   | Medium | Medium | Proven gap. Needs an email service with a free plan.             |
-| 6   | Don't show "You made a mistake here" before the first try                                        | Small  | Small  | Opinion. In a real game nobody tells you.                        |
+| 6   | Don't show "You made a mistake here" before the first try                                        | Small  | Small  | Done (D-243).                                                    |
 | 7   | Rate limits shared by all servers, and a clean-up of old sessions on Vercel                      | Small  | Small  | Proven, harmless at this size                                    |
 
 ## What I would drop or fold away

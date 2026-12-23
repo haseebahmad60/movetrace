@@ -1,0 +1,68 @@
+# How accurate is the analysis? (Dec 23, 2026)
+
+An outside review asked for this: the earlier check used one player, rated about 1750. This one covers beginners, club players and advanced players, and three time controls. Decisions D-240 to D-244. Learn note 56 explains the method.
+
+## In short
+
+- **When Movetrace says "mistake", it is one in 96 of 100 cases,** at every level. Most of the rest are close calls.
+- **It misses about 1 real mistake in 5.** All of the missed ones we found were close to the limit, so the app called them inaccuracies. None of 270 "fine" moves was a mistake.
+- **The suggested best move was never bad,** in 345 cases.
+- **Puzzles accepted no bad answer,** in 222 accepted moves.
+- **Deja vu was less reliable than it looked.** That is fixed.
+
+## The numbers
+
+162 random rated Lichess games, 54 per level. The judge is the full Stockfish 19 with about 4 times the work per move, and more where it disagreed with the app.
+
+|                     | Mistakes judged | Real  | Mistakes found | Missed wins confirmed |
+| ------------------- | --------------- | ----- | -------------- | --------------------- |
+| Beginner, 800-1200  | 120             | 95.0% | 87%            | 32 of 35              |
+| Club, 1200-1800     | 120             | 97.5% | 83%            | 28 of 29              |
+| Advanced, 1800-2400 | 105             | 94.3% | 73%            | 35 of 41              |
+| Bullet              | 120             | 94.2% | 86%            | 33 of 37              |
+| Blitz               | 105             | 94.3% | 72%            | 25 of 29              |
+| Rapid               | 120             | 98.3% | 85%            | 37 of 39              |
+| **All**             | **345**         | 95.7% | 82%            | 95 of 105             |
+
+- **Real** (precision): the move loses 20 points of win chance or more according to the judge.
+- **Found** (recall): of all real mistakes, how many the app flags. This one is an estimate. It rests on 405 judged moves that the app did not flag, scaled up, so the differences between the rows are not certain.
+- 11 of the 15 wrong ones lose 10 to 20 points. They are inaccuracies, not good moves. 4 lose less than 10.
+
+**Why not lower the limit to find more?** The missed ones lose 11 to 20 points for the app and 21 to 39 for the judge. A lower limit would find them, and with each of them almost five moves that are only inaccuracies. For training, a wrong "mistake" is worse than a missing one.
+
+## Puzzle answers
+
+For 135 puzzles we took up to four tempting moves that are not the solution. 531 moves in all.
+
+| The app says               | Moves | The judge says                                      |
+| -------------------------- | ----- | --------------------------------------------------- |
+| Right                      | 222   | 195 lose under 10 points, 27 lose 10 to 20, 0 more  |
+| Playable, or wrong         | 309   | 26 lose under 10 points                             |
+| ...of which counted a miss | 240   | 12 lose under 10 points. With the new rule, about 5 |
+
+The new rule (D-244): a move that loses under 15 points is never a miss. It goes back with "there is a better move", without costing a try.
+
+## Deja vu
+
+9 real players from about 930 to 2340, 400 analyzed games each.
+
+| Question                                                                    | Answer                                                                   |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Same move goes wrong on two boards. Does the same punishment work for both? | Up to 4 squares apart: 54%. 5 or 6: about 31%. 7 or 8: about 21%.        |
+| You played another move nearby. Was your usual move really wrong there?     | In 44% of 726 positions. In the others, "played it right" meant nothing. |
+| Is the usual move fine where the page says so?                              | Yes, in 95%.                                                             |
+| How long does it take?                                                      | 0.3 seconds for 1,800 games, 1 second for 3,600.                         |
+
+What changed (D-241, D-242): boards more than 4 squares apart need the same answer from the engine. "Played it right" counts only where the engine says that the usual move would have been wrong. Moves are compared by their squares, not by notation. For these players, 38 mistakes were called fixed before and 28 now.
+
+## What this does not show
+
+- The games are from Lichess. Its ratings are usually higher than Chess.com ratings for the same player.
+- Within one level the numbers rest on 105 to 120 mistakes. A difference of 3 points between two rows can be luck.
+- The groups in Deja vu are better, not perfect: up to 4 squares apart, almost half may still have different reasons. The page shows each position with its own explanation.
+- The Deja vu rules were chosen and measured on the same 9 players. New players may show slightly different numbers.
+- Later moves of long puzzles were not checked.
+
+## Do it again
+
+`apps/web/scripts/check-accuracy.ts` has the steps at the top. It takes about an hour on 4 cores. Run it when the engine, the depth or the limits change.

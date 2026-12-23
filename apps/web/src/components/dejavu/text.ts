@@ -1,5 +1,6 @@
 import {
   isSlip,
+  moveName,
   type Spot,
   type SpotGroup,
   type SpotStatus,
@@ -30,7 +31,15 @@ export const GROUP_TEXT: Record<SpotGroup, string> = {
 export function visitText(v: SpotVisit): { mark: string; text: string } {
   if (v.drop === null) return { mark: '', text: 'not analyzed' };
   if (isSlip(v.drop)) return { mark: 'visit-slip', text: 'went wrong' };
-  if (v.neutral) return { mark: 'visit-neutral', text: 'your usual move, fine this time' };
+  if (v.neutral)
+    return {
+      mark: 'visit-neutral',
+      text: v.move
+        ? 'your usual move, fine this time'
+        : v.test
+          ? 'another move, not checked yet if the usual one was wrong here'
+          : 'another move, but the usual one was fine here too',
+    };
   return { mark: 'visit-right', text: 'right' };
 }
 
@@ -49,7 +58,9 @@ export function statusSentence(s: Spot): string {
       return `You played it right in all ${plural(s.analyzed, 'analyzed game')}.`;
     case 'open': {
       const last = s.visits.findLast((v) => v.drop !== null)!;
-      const before = s.visits.some((v) => v !== last && v.san === last.san && isSlip(v.drop));
+      const before = s.visits.some(
+        (v) => v !== last && moveName(v) === moveName(last) && isSlip(v.drop),
+      );
       return before
         ? `Same mistake again: you played ${last.san} the last time too.`
         : `The last time you were here you went wrong with ${last.san}.`;
