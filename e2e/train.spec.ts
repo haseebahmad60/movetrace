@@ -143,6 +143,8 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   }
   // The success moment: on the board, and in words that name the game move (D-171).
   await expect(main.getByTestId('board-cheer')).toBeVisible();
+  // Any key means "I'm reading this", so auto-next waits (D-221).
+  await page.keyboard.press('Shift');
   const solved = main.getByTestId('puzzle-solved');
   await expect(solved.getByRole('heading')).toHaveText(/You found|Checkmate!/);
   await expect(solved).toContainText(/In the game you played .+ This time you got it right\./);

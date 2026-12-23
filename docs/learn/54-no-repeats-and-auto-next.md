@@ -1,0 +1,58 @@
+# 54. No repeated puzzles, and auto-next
+
+Decisions D-220 and D-221.
+
+## What it does
+
+1. A puzzle you missed, solved or skipped stays away for the day.
+2. The same position from two games is one puzzle.
+3. Most puzzles are new. Every third one is a review, and it has a "Review" badge.
+4. After a solve, the next puzzle opens by itself.
+
+## How it works, step by step
+
+**The queue (`loadPuzzleQueue` in apps/web/src/puzzles.ts)**
+
+1. `choose` takes the mistakes that fit the filter.
+2. `onePerPosition` (core) groups them by `positionKey` and keeps one of each group. If you practiced one of them, it keeps that one, so its schedule counts for the whole group.
+3. For a practice set, positions you tried in the last 24 hours are left out. If nothing else is left, they come back, so you can still practice.
+4. The rest is split into new, due and extra. `mixReviewsAndNew` puts a due one in every third place.
+5. Skipped puzzles go to the very end.
+
+**A miss (`review` in packages/core/src/scheduler.ts)**
+
+`dueAt` is now plus one day. Before, it was now plus 10 minutes, so the next visit started with it.
+
+**Auto-next (`useAutoNext` in apps/web/src/components/AutoNext.tsx)**
+
+1. The page passes the id of the solved puzzle, or null.
+2. While there is an id, a timer of 3 seconds runs.
+3. A click, scroll or key stores that id in `stayOn`. The timer stops for this puzzle only.
+4. When the time is up, it calls the page's newest `nextPuzzle`.
+
+## Files to read, in order
+
+1. `packages/core/src/scheduler.ts`: `review`, `puzzleStage`, `onePerPosition`.
+2. `mixReviewsAndNew` in `packages/core/src/puzzles.ts`.
+3. `apps/web/src/skips.ts`.
+4. `restingPuzzles`, `choose` and `loadPuzzleQueue` in `apps/web/src/puzzles.ts`.
+5. `apps/web/src/components/AutoNext.tsx`.
+6. The last tests in `apps/web/test/puzzles.test.ts`, then `e2e/feedback.spec.ts`.
+
+## Behind the scenes
+
+- The counts on the home page and in the menu use `onePerPosition` too. Otherwise the menu would say 12 and the page would have 10.
+- Skips are in a small file of their own. The home page needs them, and importing `puzzles.ts` there would load the engine code too.
+- The timer checks `document.hidden`. In a hidden tab, the next puzzle's clock would run while you are away.
+
+## Common mistakes
+
+- **Counting in one way and listing in another.** Use the same function for both.
+- **A timer with an old function.** The queue changes in the background. The timer has to call the newest function, so it is kept in a ref.
+- **Removing repeats completely.** Reviews are how you learn. The problem was when they came, not that they came.
+
+## Try this
+
+1. Set `REVIEW_EVERY` to 1. What does the queue look like, and which test fails?
+2. In `onePerPosition`, always keep the most expensive one. Which test fails, and what would the player see?
+3. Remove the `latest` ref and call `next` directly. When does that go wrong?

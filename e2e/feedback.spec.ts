@@ -54,7 +54,7 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   await input.fill(m.playedUci);
   await input.press('Enter');
   await expect(main.getByTestId('puzzle-failed')).toBeVisible({ timeout: 30_000 });
-  await expect(main.getByTestId('schedule')).toContainText('comes back first');
+  await expect(main.getByTestId('schedule')).toContainText('again tomorrow');
   const why = main.getByTestId('puzzle-explanation');
   await expect(why).toContainText(/was better/);
 
@@ -74,4 +74,46 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   await page.keyboard.press('n');
   await expect(puzzle).not.toHaveAttribute('data-fen', fen);
   await expect(why).toHaveCount(0);
+
+  // Skip: that puzzle goes to the very end, also after a reload (D-220).
+  await expect(puzzle).toHaveAttribute('data-status', 'solving');
+  const skipped = (await puzzle.getAttribute('data-fen'))!;
+  await main.getByRole('button', { name: 'Skip', exact: true }).click();
+  await expect(puzzle).not.toHaveAttribute('data-fen', skipped);
+  await page.reload();
+  await expect(puzzle).toHaveAttribute('data-status', 'solving');
+  await expect(puzzle).not.toHaveAttribute('data-fen', skipped);
+  // The missed one waits until tomorrow, so 6 of the 7 are left.
+  await expect(main.getByText('Puzzle 1 of 6')).toBeVisible();
+
+  // Auto-next: a solved puzzle moves on by itself (D-221).
+  const solve = async () => {
+    for (let move = 0; move < 8; move++) {
+      await expect(puzzle).toHaveAttribute('data-status', /solving|solved/, { timeout: 30_000 });
+      if ((await puzzle.getAttribute('data-status')) === 'solved') return;
+      const at = (await puzzle.getAttribute('data-fen'))!;
+      await input.fill((await puzzle.getAttribute('data-best'))!);
+      await input.press('Enter');
+      await expect
+        .poll(
+          async () =>
+            (await puzzle.getAttribute('data-status')) === 'solved' ||
+            (await puzzle.getAttribute('data-fen')) !== at,
+          { timeout: 30_000 },
+        )
+        .toBe(true);
+    }
+  };
+  await solve();
+  await expect(main.getByTestId('auto-next')).toContainText('Next puzzle in a moment');
+  await expect(main.getByText('Puzzle 2 of 6')).toBeVisible();
+
+  // A key press keeps the page where it is.
+  await expect(puzzle).toHaveAttribute('data-status', 'solving');
+  await solve();
+  await page.keyboard.press('Shift');
+  await expect(main.getByTestId('auto-next')).not.toContainText('Next puzzle in a moment');
+  await page.waitForTimeout(3500);
+  await expect(puzzle).toHaveAttribute('data-status', 'solved');
+  await expect(main.getByText('Puzzle 2 of 6')).toBeVisible();
 });

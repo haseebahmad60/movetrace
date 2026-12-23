@@ -5,6 +5,7 @@ import {
   duePuzzles,
   MIN_EASE,
   newReviewState,
+  onePerPosition,
   puzzleStage,
   RETIRE_AFTER,
   review,
@@ -30,12 +31,12 @@ describe('review', () => {
     expect(s.intervalDays).toBe(Math.round(3 * ease));
   });
 
-  it('failing resets the streak, brings it back in 10 minutes, and lowers ease', () => {
+  it('failing resets the streak, brings it back in 1 day, and lowers ease', () => {
     let s = review(newReviewState('p', T0), true, T0);
     const easeBefore = s.ease;
     s = review(s, false, T0 + DAY);
     expect(s.successStreak).toBe(0);
-    expect(s.dueAt).toBe(T0 + DAY + 10 * 60_000);
+    expect(s.dueAt).toBe(T0 + 2 * DAY);
     expect(s.ease).toBeLessThan(easeBefore);
   });
 
@@ -124,5 +125,26 @@ describe('puzzleStage and countWaiting (D-081)', () => {
     expect(describeWaiting({ due: 3, fresh: 0 })).toBe('3 reviews due');
     expect(describeWaiting({ due: 0, fresh: 1 })).toBe('1 new puzzle');
     expect(describeWaiting({ due: 0, fresh: 0 })).toBe('nothing waiting');
+  });
+});
+
+describe('onePerPosition (D-220)', () => {
+  const at = (id: string, positionKey: string, drop: number) => ({ id, positionKey, drop });
+  const state = (id: string, over = {}) => [id, { ...newReviewState(id, T0), ...over }] as const;
+  const list = [at('a', 'p', 20), at('b', 'p', 40), at('c', 'q', 10)];
+
+  it('keeps the most expensive of the same position when none was tried', () => {
+    expect(onePerPosition(list, new Map()).map((m) => m.id)).toEqual(['b', 'c']);
+  });
+
+  it('keeps the one already practiced, so its schedule counts for the others', () => {
+    expect(onePerPosition(list, new Map([state('a')])).map((m) => m.id)).toEqual(['a', 'c']);
+  });
+
+  it('of several practiced ones, keeps the furthest along', () => {
+    const later = new Map([state('a', { dueAt: T0 + DAY }), state('b')]);
+    expect(onePerPosition(list, later)[0]!.id).toBe('a');
+    const retired = new Map([state('a', { dueAt: T0 + DAY }), state('b', { retired: true })]);
+    expect(onePerPosition(list, retired)[0]!.id).toBe('b');
   });
 });

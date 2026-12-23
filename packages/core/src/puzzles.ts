@@ -41,6 +41,8 @@ export interface Puzzle {
   moves: number;
   /** True when the mistake happened in a position or structure the player keeps reaching. */
   dejaVu: boolean;
+  /** True when the player has tried this puzzle before, so a repeat says that it is one. */
+  tried?: boolean;
   /** What the puzzle is about: tactics, mate in N, phase, length (D-055). */
   themes: PuzzleTheme[];
   /** Estimated difficulty, on the same scale as the player's puzzle rating (D-055). */
@@ -147,13 +149,13 @@ export function shuffledOrder<T extends Pick<Puzzle, 'gameId' | 'weight'>>(
   return out;
 }
 
-/** While reviews last, every NEW_EVERY-th puzzle of the daily queue is a new one (D-081). */
-export const NEW_EVERY = 4;
+/** While new puzzles last, every REVIEW_EVERY-th puzzle of the daily queue is a review (D-220). */
+export const REVIEW_EVERY = 3;
 
 /**
- * Puts due reviews in front of new puzzles, with a new one in every NEW_EVERY-th place, so
- * a big backlog of new puzzles can't bury the reviews and a pile of reviews can't stop
- * new ones (D-081). Both lists keep their own order. When one runs out, the other goes on.
+ * Mixes due reviews into new puzzles, with a review in every REVIEW_EVERY-th place. So most
+ * puzzles are ones the player hasn't seen (D-220), and a big backlog of new puzzles still
+ * can't bury the reviews (D-081). Both lists keep their own order. When one runs out, the other goes on.
  *
  * Each place takes the first puzzle whose game is not among the last `gap` games, from the
  * list whose turn it is, else from the other list. If every game is recent, the first
@@ -167,7 +169,7 @@ export function mixReviewsAndNew<T extends { gameId: string }>(
   const lists: [T[], T[]] = [[...reviews], [...fresh]];
   const out: T[] = [];
   while (lists[0].length || lists[1].length) {
-    const turn = (out.length + 1) % NEW_EVERY === 0 ? 1 : 0;
+    const turn = (out.length + 1) % REVIEW_EVERY === 0 ? 0 : 1;
     const order = (turn ? [lists[1], lists[0]] : lists).filter((l) => l.length > 0);
     const recent = new Set(out.slice(-gap).map((p) => p.gameId));
     let from = order[0]!;

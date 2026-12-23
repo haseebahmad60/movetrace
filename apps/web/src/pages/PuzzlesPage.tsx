@@ -22,6 +22,7 @@ import {
 } from '@movetrace/core';
 import { Board, MoveInput } from '../components/Board';
 import { BoardStage, useRoomBesideBoard } from '../components/BoardStage';
+import { AutoNextNote, useAutoNext } from '../components/AutoNext';
 import { PuzzleExplanation, type ShownMove } from '../components/PuzzleExplanation';
 import { SessionEnd, SessionPicker } from '../components/TrainingSessions';
 import { db } from '../db';
@@ -40,6 +41,7 @@ import {
   type LineStep,
   type PuzzleOrder,
 } from '../puzzles';
+import { skipPuzzle } from '../skips';
 import { flushSync } from '../sync';
 import { reportError } from '../errors';
 
@@ -338,6 +340,8 @@ export function PuzzlesPage({
     started.current = Date.now();
   }
 
+  const auto = useAutoNext(status === 'solved' ? (puzzle?.id ?? null) : null, nextPuzzle);
+
   /**
    * What the board shows: the current step, or after a correct (or being checked) move,
    * the position after it. After a wrong move we stay on the step and draw the best move.
@@ -471,6 +475,11 @@ export function PuzzlesPage({
         {puzzle.dejaVu && (
           <span className="badge" title="You keep reaching this position or structure">
             Deja vu
+          </span>
+        )}
+        {puzzle.tried && (
+          <span className="badge" title="You tried this one before. It is back so it sticks.">
+            Review
           </span>
         )}
       </p>
@@ -608,6 +617,7 @@ export function PuzzlesPage({
                 <span className="muted small">or press N</span>
               </p>
             )}
+            {over && <AutoNextNote auto={auto} solved={status === 'solved'} />}
             {over && (
               <>
                 <PuzzleExplanation
@@ -638,15 +648,18 @@ export function PuzzlesPage({
                   type="button"
                   className="secondary"
                   onClick={() => void finish(puzzle, false, true, moveNo - 1)}
-                  title="Counts as a miss, so the puzzle comes back sooner"
+                  title="Counts as a miss, so the puzzle comes back tomorrow"
                 >
                   Show the answer
                 </button>
                 <button
                   type="button"
                   className="secondary"
-                  onClick={nextPuzzle}
-                  title="Not counted; it stays in the queue"
+                  onClick={() => {
+                    void skipPuzzle(puzzle.id);
+                    nextPuzzle();
+                  }}
+                  title="Not counted; it won't come up again today"
                 >
                   Skip
                 </button>
@@ -758,7 +771,7 @@ function describeSchedule(r: ReviewState, early: boolean): string {
       : `Solved ${r.successStreak} reviews in a row, so this one is retired.`;
   if (early) return `Extra practice: its next review is still on ${on}.`;
   if (r.intervalDays) return `It comes back on ${on}.`;
-  return 'It comes back first the next time you train.';
+  return 'You will see it again tomorrow.';
 }
 
 /** The move in SAN ("Nf5"), for the "the solution was" line. */

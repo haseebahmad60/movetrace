@@ -451,3 +451,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Preload**: A line in the HTML that tells the browser to fetch a file early, before it finds out by itself that it needs it.
 
 **Contrast ratio**: How much text stands out from its background, from 1 to 21. Normal text should have at least 4.5.
+
+**Stale closure**: A function that still uses the values from when it was made, although they have changed since. Timers in React often have this problem; a ref to the newest function solves it.
+
+**Lapse**: In spaced repetition, a review you get wrong. Here the puzzle comes back after one day (D-220).

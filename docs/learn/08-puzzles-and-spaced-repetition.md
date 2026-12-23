@@ -9,7 +9,7 @@ Every mistake from your games becomes a puzzle: the position before your bad mov
 ## How it works, step by step
 
 1. **Making puzzles.** `puzzleFromMistake()` copies the position, the engine's best move, the kind, the `weight` (how much win chance the real move lost) and `bestWin` (your win chance with the best move).
-2. **What's due.** `loadPuzzleQueue()` in `apps/web/src/puzzles.ts` takes every puzzle that has never been tried, plus every one whose review is due and not retired. Since D-081 the due ones come first, with a new one in every fourth place (learn note 36).
+2. **What's due.** `loadPuzzleQueue()` in `apps/web/src/puzzles.ts` takes every puzzle that has never been tried, plus every one whose review is due and not retired. Since D-220 every third puzzle is a due one, the others are new (learn note 54).
 3. **Ordering.** Two choices:
    - `shuffledOrder()`: random, but heavier mistakes are more likely to come first, and two puzzles from the same game are never within 10 of each other. It builds the list one pick at a time: drop puzzles whose game was used in the last 10 picks, then pick at random with chance proportional to weight. A look-ahead step places games that still have many puzzles left first, so they can't pile up at the end.
    - `groupedByGame()`: all puzzles of a game together, in move order, worst game first. Good for reviewing one game like a lesson.
@@ -17,7 +17,7 @@ Every mistake from your games becomes a puzzle: the position before your bad mov
 5. **Recording.** `recordAttempt()` saves the attempt in `attempts` (kept forever), updates the review state with `review()`, and adds both to the sync queue. All in one Dexie transaction.
 6. **Scheduling** (`packages/core/src/scheduler.ts`), a simplified SM-2, the algorithm behind Anki:
    - Solved: streak + 1. Next review in 1 day, then 3 days, then previous interval x `ease`. `ease` goes up by 0.1.
-   - Failed: streak back to 0, back in 10 minutes, `ease` down by 0.2 (never below 1.3).
+   - Failed: streak back to 0, back in 1 day, `ease` down by 0.2 (never below 1.3).
    - 4 solves in a row: retired.
 
 ## Files to read, in this order
@@ -40,7 +40,7 @@ Every mistake from your games becomes a puzzle: the position before your bad mov
 
 - Checking the answer by comparing SAN strings, or only accepting the one engine move.
 - Mutating a review state object instead of returning a new one. `review()` always returns a new object, which makes it easy to test and safe to use in React state.
-- Forgetting that a failed puzzle must come back soon (10 minutes), not in a day.
+- Bringing a failed puzzle back after minutes. You then repeat a move you just read, and it feels like the app is stuck (D-220).
 
 ## Try this
 

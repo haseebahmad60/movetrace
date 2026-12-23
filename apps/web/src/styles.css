@@ -483,6 +483,48 @@ select {
   gap: 0.35rem;
 }
 
+/* The switch and the countdown to the next puzzle (D-221). */
+.auto-next {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.75rem;
+}
+
+.auto-next label {
+  display: flex;
+  flex-direction: row;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.auto-next-bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.auto-next-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  animation: auto-next-fill linear both;
+}
+
+@keyframes auto-next-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auto-next-bar {
+    display: none;
+  }
+}
+
 .line-steps span {
   width: 1.75rem;
   height: 0.4rem;

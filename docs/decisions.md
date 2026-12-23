@@ -518,6 +518,8 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 
 ## D-081: Due reviews come before new puzzles
 
+> Changed by D-220: now every third puzzle is a review, and new ones lead.
+
 **Chose:** The daily queue is built from two lists: reviews whose date has come (most overdue kept when there are too many) and puzzles never tried (picked by weight, as before). `mixReviewsAndNew` in `packages/core/src/puzzles.ts` puts reviews first with a new puzzle in every fourth place, and keeps two puzzles of one game 10 apart across both lists. In "Grouped by game" order the reviews come first, then the new ones. Practice sets add puzzles that are not due yet only at the end. The Overview and the Daily review card show both counts.
 **Why:** Reviews and new puzzles shared one pool, picked by how bad the mistake was. With 541 mistakes and 15 due reviews, 0.4 of the reviews showed up in the next 15 puzzles in a simulation. So the schedule existed, but the player almost never saw it work. Now 12 of those 15 places are reviews. En Croissant and Chess Self-Coach also keep the two apart.
 **Considered:** Only reviews until they run out (after a few days off, no puzzle from recent games would appear). A daily limit on new puzzles, like Anki (one more setting, and the player can stop when they want).
@@ -814,3 +816,16 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Why:** The old page described the training in words. A position from your own game says it at once.
 **Considered:** Letting the player move the pieces on the home page (a second puzzle page to keep correct). A random position (then the button would open something else than the picture).
 **Trade-off:** The first puzzle of a shuffled session is no longer random when you start from the home page.
+
+## D-220: The same puzzle doesn't come back the same day
+
+**Chose:** Five rules. A missed puzzle comes back after 1 day, not 10 minutes. While there are new puzzles, only every third one is a review (`REVIEW_EVERY`), and the home page starts with a new one. The same position from several games is one puzzle (`onePerPosition`), in the queue and in every count. A skipped puzzle goes to the very end for a day (`skips.ts`). A practice set leaves out what was tried in the last day, until nothing else is left. A puzzle you tried before has a "Review" badge.
+**Why:** Haseeb kept getting repeated puzzles. The old rules did that on purpose: a miss was due again after 10 minutes, and D-081 put three reviews before each new puzzle. So every visit opened with the ones just missed. Skipping was not remembered at all.
+**Considered:** Only longer gaps (skips and equal positions would still repeat). No reviews (then nothing you miss is ever learned). Counting a skip as a miss (it would lower the puzzle's ease, and you may just not feel like it).
+**Trade-off:** Changes D-081: a pile of old reviews takes longer to work through. Skips stay in this browser and don't sync. Two positions that differ by one quiet move are still two puzzles.
+
+## D-221: Auto-next after a solve
+
+**Chose:** After a solved puzzle the next one opens by itself after 3 seconds. A switch turns it off, remembered in this browser. Any click, scroll or key during the countdown keeps the page where it is. A missed puzzle always waits.
+**Why:** Haseeb asked for it. After a solve there is little to read. After a miss, the explanation is the useful part.
+**Considered:** Moving on after a miss too (it hides the explanation). Moving on at once, like some puzzle sites (then the success message is never read). Off by default (few people would find it).

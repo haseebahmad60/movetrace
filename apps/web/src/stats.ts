@@ -1,6 +1,7 @@
 import {
   conversion,
   countWaiting,
+  onePerPosition,
   gameAccuracy,
   mistakeInsights,
   openingFamily,
@@ -16,6 +17,7 @@ import {
 } from '@movetrace/core';
 import { db, type StoredMistake } from './db';
 import { loadGameFacts } from './facts';
+import { skippedPuzzles } from './skips';
 import { scopedGames, scopedGamesNewestFirst, scopedMistakes } from './scope';
 
 export interface GameRow {
@@ -42,7 +44,7 @@ export interface Overview {
   mistakesTotal: number;
   /** Reviews that are due, and puzzles never tried (D-081). */
   waiting: Waiting;
-  /** The puzzle to start with: the most overdue review, else the most expensive new one. */
+  /** The puzzle to start with: the most expensive new one, else the most overdue review. */
   next: StoredMistake | null;
   /** Analyzed games where you were winning at some point, and how many you won. */
   conversion: Conversion;
@@ -87,8 +89,9 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
   const done = rows.filter((r) => r.accuracy !== null);
   const points = games.map((g) => (g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0));
   const reviewed = new Map(reviews.map((r) => [r.puzzleId, r]));
+  const puzzles = onePerPosition(mistakes, reviewed);
   const waiting = countWaiting(
-    mistakes.map((m) => m.id),
+    puzzles.map((m) => m.id),
     reviewed,
     now,
   );
@@ -107,7 +110,7 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
       : null,
     mistakesTotal: mistakes.length,
     waiting,
-    next: nextPuzzle(mistakes, reviewed, now),
+    next: nextPuzzle(puzzles, reviewed, await skippedPuzzles(now), now),
     conversion: conversion(
       games.flatMap((g) => {
         const a = analysisOf.get(g.id);
@@ -119,17 +122,24 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
   };
 }
 
+/**
+ * The puzzle on the home page: the most expensive new one, else the most overdue review
+ * (D-220). One skipped today only when nothing else waits.
+ */
 function nextPuzzle(
-  mistakes: StoredMistake[],
+  puzzles: StoredMistake[],
   reviews: ReadonlyMap<string, ReviewState>,
+  skipped: ReadonlySet<string>,
   now: number,
 ): StoredMistake | null {
   const stage = (m: StoredMistake) => puzzleStage(reviews.get(m.id), now);
-  const due = mistakes.filter((m) => stage(m) === 'due');
+  const waiting = puzzles.filter((m) => ['due', 'new'].includes(stage(m)));
+  const unskipped = waiting.filter((m) => !skipped.has(m.id));
+  const from = unskipped.length ? unskipped : waiting;
+  const fresh = from.filter((m) => stage(m) === 'new');
+  if (fresh.length) return fresh.reduce((a, b) => (b.drop > a.drop ? b : a));
   const dueAt = (m: StoredMistake) => reviews.get(m.id)!.dueAt;
-  if (due.length) return due.reduce((a, b) => (dueAt(b) < dueAt(a) ? b : a));
-  const fresh = mistakes.filter((m) => stage(m) === 'new');
-  return fresh.length ? fresh.reduce((a, b) => (b.drop > a.drop ? b : a)) : null;
+  return from.length ? from.reduce((a, b) => (dueAt(b) < dueAt(a) ? b : a)) : null;
 }
 
 /**

@@ -367,6 +367,14 @@ Haseeb installed the frontend-design plugin and asked to use it to improve the a
 - Checked on every page: laptop and phone width, and text contrast in both themes.
 - Not done: `docs/demo.gif` in the README still shows the old look.
 
+## No repeated puzzles, and auto-next (Dec 23)
+
+- A missed puzzle comes back the next day, not after 10 minutes. New puzzles lead, every third one is a review (D-220).
+- The same position from several games is one puzzle. Skipped puzzles go to the end for a day. Practice sets leave out what you did today.
+- A "Review" badge says when you tried a puzzle before.
+- After a solve the next puzzle opens by itself after 3 seconds, with a switch (D-221).
+- Learn note 54. No database or API change.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.
