@@ -38,6 +38,46 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // For some seconds after an update, Cloudflare can send the new page with the old files,
+      // or the other way around. Then the main file is missing and the page stays empty (D-202).
+      // Try again up to 3 times, a bit later each time. main.tsx clears the count.
+      addEventListener(
+        'error',
+        function (e) {
+          var root = document.getElementById('root');
+          // Only the script and its styles. The page works without the font.
+          var file = e.target && (e.target.src || (e.target.rel === 'stylesheet' && e.target.href));
+          if (root.firstChild || !file || file.indexOf('/assets/') < 0) return;
+          var tries = 3;
+          try {
+            tries = Number(sessionStorage.getItem('movetrace:start-tries'));
+            sessionStorage.setItem('movetrace:start-tries', tries + 1);
+            sessionStorage.setItem('movetrace:reload-reason', 'The app did not start: ' + file);
+          } catch (_) {
+            // Without sessionStorage nothing stops a loop, so don't start one.
+          }
+          root.textContent =
+            tries < 3
+              ? 'Loading the newest version...'
+              : 'Movetrace could not load. Check your connection, then reload the page.';
+          if (tries < 3)
+            setTimeout(
+              function () {
+                location.reload();
+              },
+              1000 * (tries + 1),
+            );
+          else
+            try {
+              sessionStorage.removeItem('movetrace:start-tries');
+            } catch (_) {
+              // Same as above.
+            }
+        },
+        true,
+      );
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

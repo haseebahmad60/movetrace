@@ -356,7 +356,7 @@ Haseeb connected Sentry and Vercel and asked to improve the app with them. Branc
 - Errors of the site and the API go to Sentry, without personal data (D-200). Projects `movetrace-web` and `movetrace-api`. `SENTRY_DSN` is set in Vercel for production.
 - A page that needs over 10 seconds to load is reported too, to find the cause of the slow Import page on Dec 23. It loaded in about 0.9 seconds in 6 tries, so that cause is not known yet.
 - Privacy page updated. Learn note 52, glossary (+6), interview questions (+3). No database change.
-- After the deploy: check that a test error arrives in Sentry with a readable file and line.
+- Live since Dec 23 (PR 15). A test error from the live site arrived with the right file and line. It also had a city. PR 17 fixes that (D-200) and retries when the main file is missing during a deploy (D-202).
 
 ## One look for every page (Dec 23)
 

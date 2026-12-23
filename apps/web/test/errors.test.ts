@@ -36,6 +36,7 @@ describe('error reports (D-200)', () => {
     expect(sent[0]).toContain('abc123');
     expect(sent[0]).toContain('TestBrowser/1');
     expect(sent[0]).toContain('"infer_ip":"never"');
+    expect(sent[0]).toContain('"user":{"geo":{}}');
     expect(sent[0]).not.toMatch(/magnusfan|anna|1\.2\.3\.4|secret-pgn|chess\.com/i);
   });
 

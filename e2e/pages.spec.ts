@@ -68,6 +68,24 @@ test('a tab from before an update reloads itself once', async ({ page }) => {
   await expect(main.getByTestId('page-error')).toContainText('This page could not be loaded');
 });
 
+// Right after a deploy the main file itself can be missing for a moment (D-202).
+test('the app starts by itself when its main file was missing for a moment', async ({ page }) => {
+  let missing = 2;
+  await page.route('**/assets/index-*.js', (route) =>
+    missing-- > 0 ? route.fulfill({ status: 404, body: '' }) : route.continue(),
+  );
+  await page.goto('/#/settings');
+  const settings = page.getByRole('main').getByRole('heading', { name: 'Settings', level: 1 });
+  await expect(settings).toBeVisible({ timeout: 15_000 });
+
+  // Missing for good: a message after three tries, not a loop.
+  missing = 1000;
+  await page.reload();
+  await expect(page.getByText('Movetrace could not load.')).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(2_000);
+  expect(missing).toBe(996);
+});
+
 test('a wrong password is refused', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();
