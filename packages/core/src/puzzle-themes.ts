@@ -2,7 +2,7 @@ import { Chess } from 'chess.js';
 import type { Mistake } from './mistakes';
 import { MOTIF_LABEL, MOTIFS, type Motif } from './motifs';
 import { isSacrifice } from './review';
-import { playUci } from './tactics';
+import { material, playUci } from './tactics';
 
 /*
  * Puzzle themes and difficulty (decision D-055), in the spirit of Lichess's puzzle themes.
@@ -51,7 +51,7 @@ const EXTRA_LABEL: Record<ExtraTheme, string> = {
   endgame: 'Endgame',
   short: 'One move',
   long: 'Two or three moves',
-  veryLong: 'Long (up to 4 or 5 moves)',
+  veryLong: 'Long (four moves)',
 };
 
 export const THEME_LABEL: Record<PuzzleTheme, string> = { ...MOTIF_LABEL, ...EXTRA_LABEL };
@@ -121,28 +121,84 @@ const MATE_CACHE_SIZE = 20_000;
 const mateCache = new Map<string, number | null>();
 
 /**
- * How many player moves a puzzle asks for. This is the one length rule (D-057): puzzle
- * generation, theme labels, difficulty, XP and achievements all read it.
- * - A forced mate in the best line runs to the mate (up to 4 moves, the stored line's length).
- * - A crushing position (85%+) has to be converted: up to 5 moves. It ends sooner once the
- *   position is plainly won (WON_ENOUGH_CP, see continueLine).
- * - A good position (70%+) gets 2 moves: the idea and its follow-up.
- * - Anything else is about one idea: 1 move.
- * It is a maximum. What the player actually completed is saved on each attempt (`moves`).
+ * After each of the player's moves in an engine line: the material won so far that the
+ * rest of the line never gives back, in pawns. Read after the opponent's reply, so a
+ * capture that is taken back wins nothing. A line that stops in the middle of an exchange
+ * is read up to the exchange.
+ */
+export function heldGains(fen: string, line: string[]): number[] {
+  const chess = new Chess(fen);
+  const me = chess.turn();
+  const them = me === 'w' ? 'b' : 'w';
+  const lead = () => material(chess, me) - material(chess, them);
+  const start = lead();
+  const gains: number[] = [];
+  for (let i = 0; i < line.length; i += 2) {
+    let last = playUci(chess, line[i]!);
+    if (!last) break;
+    const reply = line[i + 1];
+    if (reply) last = playUci(chess, reply);
+    if (!last) break;
+    const canTakeBack = () =>
+      chess.moves({ verbose: true }).some((m) => m.captured && m.to === last.to);
+    if (i + 2 >= line.length && last.captured && canTakeBack()) break;
+    gains.push(lead() - start);
+  }
+  for (let i = gains.length - 2; i >= 0; i--) gains[i] = Math.min(gains[i]!, gains[i + 1]!);
+  return gains;
+}
+
+const PAWN_IDEA_MOVES = 2;
+
+/**
+ * How many player moves of an engine line belong to its idea: up to the move that wins the
+ * last real piece of material (D-160). Null when the line wins nothing it keeps.
+ *
+ * A win of 2 points or more makes the idea longer. A lone pawn does not. When a pawn is
+ * all the line wins, it counts only if it falls within PAWN_IDEA_MOVES: a pawn at the far
+ * end of an engine line is where that line happened to go, not an idea to find.
+ */
+export function ideaLength(fen: string, line: string[]): number | null {
+  const gains = heldGains(fen, line);
+  let end: number | null = null;
+  let banked = 0;
+  gains.forEach((gain, i) => {
+    if (gain - banked < 2) return;
+    end = i + 1;
+    banked = gain;
+  });
+  if (end !== null) return end;
+  const pawn = gains.findIndex((gain) => gain >= 1) + 1;
+  return pawn >= 1 && pawn <= PAWN_IDEA_MOVES ? pawn : null;
+}
+
+/**
+ * How many player moves a puzzle asks for. This is the one length rule (D-057, D-160):
+ * puzzle generation, theme labels, difficulty, XP and achievements all read it.
+ * - A forced mate in the best line runs to the mate.
+ * - A line that wins material runs to the move that wins it (ideaLength). One move is
+ *   enough only when the first move already wins it.
+ * - A line that wins nothing has no such end. Winning positions (85%+) ask for 3 moves of
+ *   good play, good ones (70%+) for 2, and the rest for the one move that mattered.
+ * At most 4 moves, because the stored line has LINE_LENGTH half-moves. What the player
+ * actually completed is saved on each attempt (`moves`).
  */
 export function maxPuzzleMoves(
   m: Pick<PuzzleSource, 'fenBefore' | 'bestUci' | 'bestLine' | 'winBefore'>,
 ): number {
   const mate = mateLength(m);
   if (mate) return mate;
-  if (m.winBefore >= 85) return 5;
+  const idea = m.bestLine?.[0] === m.bestUci ? ideaLength(m.fenBefore, m.bestLine) : null;
+  if (idea) return idea;
+  if (m.winBefore >= 85) return 3;
   if (m.winBefore >= 70) return 2;
   return 1;
 }
 
 /**
- * A long puzzle stops here: the side to move is up by this much (in centipawns) and is
- * not on its way to a mate, so the rest is easy. Same line as "decided" in the classifier.
+ * Once the player has left the engine's line with another good move, the puzzle stops here:
+ * they are up by this much (in centipawns) with no mate coming, so the rest is easy. Same
+ * number as "decided" in the classifier. On the line itself it never stops early (D-160).
  */
 export const WON_ENOUGH_CP = 600;
 
@@ -210,8 +266,8 @@ export function estimatePuzzleRating(
 ): number {
   let r = gameRating ?? fallbackRating;
   const moves = maxPuzzleMoves(m);
-  // The first extra moves add the most; moves 4 and 5 of a conversion are usually easier.
-  r += 120 * (Math.min(moves, 3) - 1) + 60 * Math.max(0, Math.min(moves, 5) - 3);
+  // The first extra moves add the most.
+  r += 120 * (Math.min(moves, 3) - 1) + 60 * Math.max(0, moves - 3);
   if (themes.includes('mateIn1')) r -= 250;
   if (themes.includes('quietMove')) r += 150;
   if (themes.includes('sacrifice')) r += 120;

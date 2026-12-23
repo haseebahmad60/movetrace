@@ -372,6 +372,52 @@ select {
   }
 }
 
+/* The success moment beside the board (D-161). */
+.solved-card {
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-soft-border);
+  border-left: 5px solid var(--accent);
+  border-radius: 6px;
+}
+
+.solved-card.helped {
+  border-left-color: var(--warning);
+}
+
+.solved-card h2 {
+  margin: 0 0 0.35rem;
+  color: var(--accent-strong);
+  font-size: 1.35rem;
+}
+
+.solved-card p {
+  margin: 0 0 0.35rem;
+}
+
+.solved-gains {
+  display: flex;
+  align-items: center;
+}
+
+.line-steps {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.line-steps span {
+  width: 1.75rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background 0.2s;
+}
+
+.line-steps span.done {
+  background: var(--accent);
+}
+
 /* A wide page with no board on it right now: text stays at a width that reads well. */
 .page-column {
   max-width: 64rem;
@@ -379,6 +425,8 @@ select {
 }
 
 .board-placeholder {
+  display: grid;
+  place-items: center;
   aspect-ratio: 1;
 }
 

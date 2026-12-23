@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  capturedBy,
   describeFilter,
   filterToParams,
   PROVISIONAL_RD,
@@ -10,6 +11,7 @@ import {
   type Rating,
   type ReviewState,
   isEmptyFilter,
+  praiseFor,
   SESSION_LENGTH,
   SESSIONS,
   summarizeSession,
@@ -23,6 +25,7 @@ import { BoardStage, useRoomBesideBoard } from '../components/BoardStage';
 import { PuzzleExplanation, type ShownMove } from '../components/PuzzleExplanation';
 import { SessionEnd, SessionPicker } from '../components/TrainingSessions';
 import { db } from '../db';
+import { preparePuzzle } from '../explain';
 import { go } from '../nav';
 import {
   firstStep,
@@ -64,6 +67,8 @@ const NO_FILTER: MistakeFilter = {};
 
 /** How long the position before the opponent's last move shows before it is played. */
 const INTRO_MS = 500;
+/** A right move stays on the board at least this long before the opponent answers. */
+const REPLY_MS = 600;
 
 export function PuzzlesPage({
   filter = NO_FILTER,
@@ -105,6 +110,8 @@ export function PuzzlesPage({
   const [wrong, setWrong] = useState(0);
   /** The square of the piece to move, once the player asks for a hint. */
   const [hint, setHint] = useState<string | null>(null);
+  /** A hint was used on any move of this puzzle. */
+  const [helped, setHelped] = useState(false);
   /** The last wrong move and what the engine found against it (D-084). */
   const [refused, setRefused] = useState<{
     san: string;
@@ -113,6 +120,10 @@ export function PuzzlesPage({
   } | null>(null);
   /** After the puzzle: a move of the explanation's lines, shown on the board. */
   const [shown, setShown] = useState<ShownMove | null>(null);
+  /** Every move of this puzzle so far, the opponent's replies too, for the praise. */
+  const [line, setLine] = useState<string[]>([]);
+  /** Puzzles solved in a row on this page without a hint or a second try. */
+  const [streak, setStreak] = useState(0);
   /** What happens to the puzzle's schedule, said once it ends. */
   const [schedule, setSchedule] = useState<string | null>(null);
   const [ratingChange, setRatingChange] = useState<{ before: Rating; after: Rating } | null>(null);
@@ -145,10 +156,13 @@ export function PuzzlesPage({
       setMoveNo(1);
       setPlayed(null);
       setLastMove(null);
+      setLine([]);
       setWrong(0);
       setRefused(null);
       setShown(null);
       setHint(null);
+      setHelped(false);
+      setStreak(0);
       setRatingChange(null);
       started.current = Date.now();
     });
@@ -157,8 +171,29 @@ export function PuzzlesPage({
     };
   }, [order, filter, session]);
 
+  // A puzzle without its engine line gets one before it starts (preparePuzzle), so it is
+  // as long as its idea. The next puzzle is prepared while this one is being solved.
+  const upcoming = queue?.[index + 1];
   useEffect(() => {
-    if (!puzzle) return;
+    let cancelled = false;
+    const swap = (ready: Puzzle) =>
+      !cancelled && setQueue((q) => q && q.map((p) => (p.id === ready.id ? ready : p)));
+    void (async () => {
+      if (puzzle && !puzzle.line.length) {
+        const ready = await preparePuzzle(puzzle);
+        if (cancelled) return;
+        setStep(firstStep(ready));
+        started.current = Date.now();
+        swap(ready);
+      } else if (upcoming && !upcoming.line.length) swap(await preparePuzzle(upcoming));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [puzzle, upcoming]);
+
+  useEffect(() => {
+    if (!puzzle?.line.length) return;
     let cancelled = false;
     let timer = 0;
     void db.games.get(puzzle.gameId).then((g) => {
@@ -192,6 +227,7 @@ export function PuzzlesPage({
       setRatingChange(result.rating);
       setSchedule(describeSchedule(result.review, result.early));
       setStatus(solved ? 'solved' : 'failed');
+      setStreak((n) => (solved && !usedHelp ? n + 1 : 0));
       if (session) {
         const m = await db.mistakes.get(p.id);
         setResults((r) => [
@@ -218,7 +254,7 @@ export function PuzzlesPage({
       setStatus('checking');
       setEngineError(null);
       let next: Awaited<ReturnType<typeof nextStep>>;
-      const usedHelp = wrong > 0 || hint !== null;
+      const usedHelp = wrong > 0 || helped;
       try {
         const verdict = await judgeMove(step, uci);
         if (!verdict.correct) {
@@ -234,28 +270,35 @@ export function PuzzlesPage({
           return finish(puzzle, false, true, moveNo - 1);
         }
         setRefused(null);
+        setLine((l) => [...l, uci]);
         if (moveNo >= puzzle.moves) return finish(puzzle, true, usedHelp, moveNo);
         setStatus('replying');
-        next = await nextStep(step, uci, moveNo, puzzle.moves);
+        [next] = await Promise.all([
+          nextStep(step, uci, moveNo, puzzle.moves),
+          new Promise((resolve) => setTimeout(resolve, REPLY_MS)),
+        ]);
       } catch (err) {
         // The engine broke (it is replaced on the next try). Let the player move again.
         console.error(err);
         setEngineError("The engine couldn't check that move. Try it again.");
         setPlayed(null);
         setLastMove(null);
+        setLine((l) => l.slice(0, (moveNo - 1) * 2));
         setStatus('solving');
         return;
       }
       // No reply possible (the game ended): the line is complete.
       if (!next) return finish(puzzle, true, usedHelp, moveNo);
       setHint(null);
+      const reply = next.reply;
+      setLine((l) => [...l, reply]);
       setStep(next.next);
       setMoveNo(moveNo + 1);
       setPlayed(null);
       setLastMove(next.reply);
       setStatus('solving');
     },
-    [puzzle, step, status, moveNo, finish, wrong, hint],
+    [puzzle, step, status, moveNo, finish, wrong, helped],
   );
 
   // Keyboard: N or Enter for the next puzzle once this one is over (Nielsen heuristic 7).
@@ -279,10 +322,12 @@ export function PuzzlesPage({
     setMoveNo(1);
     setPlayed(null);
     setLastMove(null);
+    setLine([]);
     setWrong(0);
     setRefused(null);
     setShown(null);
     setHint(null);
+    setHelped(false);
     setRatingChange(null);
     started.current = Date.now();
   }
@@ -411,6 +456,8 @@ export function PuzzlesPage({
       </section>
     );
 
+  const over = status === 'solved' || status === 'failed';
+  const movesDone = Math.ceil(line.length / 2);
   const prompt = (
     <div className="puzzle-prompt">
       <p>
@@ -426,11 +473,11 @@ export function PuzzlesPage({
         {puzzle.moves > 1 && (
           <span className="muted">
             {' '}
-            Move {moveNo} of {puzzle.themes.includes('mate') ? '' : 'up to '}
-            {puzzle.moves}.
+            Move {moveNo} of {puzzle.moves}.
           </span>
         )}
       </p>
+      {puzzle.moves > 1 && <LineSteps done={movesDone} total={puzzle.moves} />}
     </div>
   );
   return (
@@ -457,6 +504,12 @@ export function PuzzlesPage({
               fen={introPlaying ? intro.move!.fenBefore : boardFen(step)}
               orientation={side!}
               onMove={canMove ? onMove : undefined}
+              celebrate={status === 'solved'}
+              badge={
+                (status === 'replying' || status === 'solved') && played && !shown
+                  ? { square: played.slice(2, 4), text: '✓', fill: RIGHT_FILL }
+                  : null
+              }
               arrow={status === 'failed' && !shown ? step.bestUci : null}
               lastMove={
                 shown
@@ -473,7 +526,9 @@ export function PuzzlesPage({
               }
             />
           ) : (
-            <div className="board-frame large fit board-placeholder" aria-hidden="true" />
+            <div className="board-frame large fit board-placeholder" role="status">
+              {!puzzle.line.length && <p className="muted">Getting the puzzle ready...</p>}
+            </div>
           )
         }
         panelLabel="Puzzle"
@@ -488,20 +543,27 @@ export function PuzzlesPage({
               </div>
             )}
             {status === 'checking' && <p className="muted">Checking your move...</p>}
-            {status === 'replying' && <p className="muted">Good. Your opponent replies...</p>}
-            {status === 'solved' && (
-              <p>
-                <span className="result-win">Correct.</span>
-                {played && played !== step.bestUci && (
-                  <span className="muted" data-testid="also-good">
-                    {' '}
-                    {sanOf(step.fen, played)} keeps the result. Stockfish&apos;s first choice was{' '}
-                    {sanOf(step.fen, step.bestUci)}.
-                  </span>
-                )}
+            {status === 'replying' && (
+              <p className="result-win" role="status">
+                Right! Your opponent answers...
               </p>
             )}
-            {(status === 'solved' || status === 'failed') && xp !== null && (
+            {status === 'solved' && (
+              <Solved
+                puzzle={puzzle}
+                moves={line}
+                previous={intro?.move ?? null}
+                usedHelp={wrong > 0 || helped}
+                streak={streak}
+                xp={xp}
+                note={
+                  played && played !== step.bestUci
+                    ? `${sanOf(step.fen, played)} keeps the result. Stockfish's first choice was ${sanOf(step.fen, step.bestUci)}.`
+                    : null
+                }
+              />
+            )}
+            {status === 'failed' && xp !== null && (
               <p className="xp-gain" data-testid="xp-gain">
                 +{xp} XP
               </p>
@@ -518,12 +580,12 @@ export function PuzzlesPage({
                 )}
               </>
             )}
-            {(status === 'solved' || status === 'failed') && schedule && (
+            {over && schedule && (
               <p className="muted small" data-testid="schedule">
                 {schedule}
               </p>
             )}
-            {(status === 'solved' || status === 'failed') && (
+            {over && (
               <p>
                 <button type="button" onClick={nextPuzzle}>
                   Next puzzle
@@ -531,7 +593,7 @@ export function PuzzlesPage({
                 <span className="muted small">or press N</span>
               </p>
             )}
-            {(status === 'solved' || status === 'failed') && (
+            {over && (
               <>
                 <PuzzleExplanation
                   key={puzzle.id}
@@ -549,7 +611,10 @@ export function PuzzlesPage({
                   className="secondary"
                   data-testid="hint"
                   disabled={hint !== null}
-                  onClick={() => setHint(step.bestUci.slice(0, 2))}
+                  onClick={() => {
+                    setHint(step.bestUci.slice(0, 2));
+                    setHelped(true);
+                  }}
                   title="Rings the piece to move. A solve with a hint counts as half."
                 >
                   {hint ? 'Move the ringed piece' : 'Hint'}
@@ -586,6 +651,80 @@ export function PuzzlesPage({
         side={sessions}
       />
     </section>
+  );
+}
+
+/** The green of the check mark on a right move: the accent, in both themes. */
+const RIGHT_FILL = '#2f6b4f';
+
+/** One dot per move of a longer puzzle, filled as they are solved. The text says it too. */
+function LineSteps({ done, total }: { done: number; total: number }) {
+  return (
+    <p className="line-steps" aria-hidden="true">
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={i < done ? 'done' : ''} />
+      ))}
+    </p>
+  );
+}
+
+/** The success moment (D-161): what the player did, against what happened in the game. */
+function Solved({
+  puzzle,
+  moves,
+  previous,
+  usedHelp,
+  streak,
+  xp,
+  note,
+}: {
+  puzzle: Puzzle;
+  moves: string[];
+  previous: { fenBefore: string; uci: string } | null;
+  usedHelp: boolean;
+  streak: number;
+  xp: number | null;
+  note: string | null;
+}) {
+  const praise = praiseFor({
+    fen: puzzle.fen,
+    moves,
+    line: puzzle.line,
+    playedUci: puzzle.playedUci,
+    winBefore: puzzle.bestWin,
+    winAfter: puzzle.gameWin,
+    usedHelp,
+    previous: previous && {
+      uci: previous.uci,
+      captured: capturedBy(previous.fenBefore, previous.uci),
+    },
+  });
+  return (
+    <div
+      className={usedHelp ? 'solved-card helped' : 'solved-card'}
+      data-testid="puzzle-solved"
+      role="status"
+    >
+      <h2>
+        <span aria-hidden="true">✓</span> {praise.title}
+      </h2>
+      <p>
+        <strong>{praise.did}</strong> {praise.versusGame}
+      </p>
+      {note && (
+        <p className="muted small" data-testid="also-good">
+          {note}
+        </p>
+      )}
+      <p className="solved-gains">
+        {xp !== null && (
+          <span className="xp-gain" data-testid="xp-gain">
+            +{xp} XP
+          </span>
+        )}
+        {streak > 1 && <span className="badge">{streak} in a row</span>}
+      </p>
+    </div>
   );
 }
 

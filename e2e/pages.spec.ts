@@ -118,6 +118,7 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
       playedSan: 'Kd2',
       playedUci: 'e1d2',
       bestUci: 'e7e8n',
+      bestLine: ['e7e8n', 'g7f7', 'e8d6', 'f7e6'],
       kind: 'missed_win',
       winBefore: 60,
       winAfter: 20,
@@ -170,7 +171,13 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
   await click('e7');
   await click('e8');
   await picker.getByRole('button', { name: 'Knight' }).click();
-  await expect(main.getByText('Correct.')).toBeVisible();
+  // The fork is only half of it (D-160): the opponent answers, then the queen is taken.
+  await expect(puzzle).toHaveAttribute('data-best', /d6$/, { timeout: 30_000 });
+  await expect(main.getByText('Move 2 of 2.')).toBeVisible();
+  await expect(puzzle).toHaveAttribute('data-status', 'solving');
+  await click('e8');
+  await click('d6');
+  await expect(main.getByTestId('puzzle-solved')).toContainText('Solved, with some help');
   // Solved with help: rated as half a point, and the puzzle's themes are listed.
   await expect(main.getByTestId('rating-change')).toBeVisible();
   await expect(main.getByTestId('puzzle-facts')).toContainText('Promotion');

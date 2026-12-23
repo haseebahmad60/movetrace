@@ -19,6 +19,12 @@ export interface Puzzle {
   ply: number;
   fen: string;
   solutionUci: string;
+  /**
+   * The engine's line from the puzzle's position, starting with the solution. While the
+   * player follows it, the opponent answers with its moves (D-160). Empty when the mistake
+   * has no stored line yet.
+   */
+  line: string[];
   /** The move played in the game: the mistake. Never a correct answer (D-083). */
   playedUci: string;
   kind: MistakeKind;
@@ -26,9 +32,11 @@ export interface Puzzle {
   weight: number;
   /** Win chance (0-100) for the side to move with the best move: the first step's baseline. */
   bestWin: number;
+  /** The same after the move played in the game. */
+  gameWin: number;
   /**
-   * The most player moves the puzzle asks for (maxPuzzleMoves, the one length rule).
-   * A long conversion puzzle can end sooner once the position is plainly won.
+   * How many player moves the puzzle asks for (maxPuzzleMoves, the one length rule). It
+   * can end sooner only when the player wins another way than the engine's line.
    */
   moves: number;
   /** True when the mistake happened in a position or structure the player keeps reaching. */
@@ -71,10 +79,12 @@ export function puzzleFromMistake(
     ply: m.ply,
     fen: m.fenBefore,
     solutionUci: m.bestUci,
+    line: m.bestLine?.[0] === m.bestUci ? m.bestLine : [],
     playedUci: m.playedUci,
     kind: m.kind,
     weight: m.drop,
     bestWin: m.winBefore,
+    gameWin: m.winAfter,
     moves: maxPuzzleMoves(m),
     dejaVu: false,
     themes,
@@ -278,7 +288,8 @@ export function stepBaseline(bestEval: Eval, mover: 'white' | 'black'): number {
 }
 
 /**
- * Should the line go on after the engine's reply? `movesDone` is how many player moves
+ * Should the puzzle go on after the engine's reply, once the player has left the engine's
+ * line with another good move? On the line it always runs to the end (nextStep, D-160). `movesDone` is how many player moves
  * are already solved, `maxMoves` the puzzle's length (maxPuzzleMoves), `bestEval` the
  * engine's eval of the position the player now faces (White's view).
  * Returns that step's baseline, or null when the puzzle is complete:

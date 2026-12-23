@@ -16,6 +16,7 @@ export { structureKey } from './structure-key';
 export * from './uci';
 export * from './random';
 export * from './puzzles';
+export * from './praise';
 export * from './scheduler';
 export * from './deja-vu';
 export * from './filters';
