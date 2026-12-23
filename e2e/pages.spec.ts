@@ -45,6 +45,29 @@ test('the Buy me a coffee link is in the footer and on Settings, once it has a p
   await expect(settings).toHaveAttribute('href', BUY_ME_A_COFFEE_URL);
 });
 
+// After a deploy an open tab asks for page files that are gone (D-195).
+test('a tab from before an update reloads itself once', async ({ page }) => {
+  await page.goto('/');
+  const main = page.getByRole('main');
+  await expect(main.getByTestId('next-step')).toBeVisible();
+  let gone = true;
+  await page.route('**/assets/SettingsPage-*.js', (route) =>
+    gone ? route.fulfill({ status: 404, body: '' }) : route.continue(),
+  );
+  // The new version is there after the reload: the first request of the new page unlocks it.
+  page.on('request', (r) => {
+    if (r.isNavigationRequest()) gone = false;
+  });
+  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();
+  await expect(main.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+
+  // Still broken after our own reload: a message, not a loop.
+  gone = true;
+  await page.route('**/assets/OpeningsPage-*.js', (route) => route.fulfill({ status: 404 }));
+  await page.getByRole('navigation').getByRole('button', { name: 'Openings' }).click();
+  await expect(main.getByTestId('page-error')).toContainText('This page could not be loaded');
+});
+
 test('a wrong password is refused', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();

@@ -63,6 +63,8 @@ export function WeakSpots({
       </ol>
       <p className="muted small">
         Ranked by how often it happens, how much it costs and how many examples back it up.
+        {insights.some((i) => i.id.startsWith('motif:')) &&
+          ' Tactics count only your own mistakes. Your opponents may make them just as often.'}
       </p>
     </div>
   );

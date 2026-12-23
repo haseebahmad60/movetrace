@@ -93,7 +93,8 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
   const accAvg = avg(done.map((r) => r.accuracy!));
   return {
     games: games.length,
-    analyzed: done.length,
+    // Not `done`: a game without moves is analyzed too, but has no accuracy.
+    analyzed: games.filter((g) => analysisOf.has(g.id)).length,
     pending: games.filter((g) => !analysisOf.has(g.id)),
     accuracy: accAvg === null ? null : Math.round(accAvg * 10) / 10,
     scorePct: scoreAvg === null ? null : Math.round(scoreAvg * 100),
