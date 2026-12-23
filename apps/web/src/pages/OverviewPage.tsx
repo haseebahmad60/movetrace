@@ -3,18 +3,20 @@ import { TrendTeaser } from '../components/Improvement';
 import { ImportNewest } from '../components/ImportNewest';
 import { NextStep } from '../components/NextStep';
 import { StatTiles } from '../components/StatTiles';
-import { WeakSpots } from '../components/WeakSpots';
+import { WeekCard } from '../components/WeekCard';
 import { hrefFor } from '../nav';
+import { loadPlan, useReport } from '../priority';
 import { loadOverview, type Overview } from '../stats';
 
-/** The home page: what to do next on a board, the headline numbers, and your weak spots. */
+/** The home page: what to do next on a board, the headline numbers, and your week. */
 export function OverviewPage() {
   const o = useLiveQuery(() => loadOverview(), []);
+  const plan = useReport(loadPlan, 'Training priority');
   if (!o) return <p className="muted home-body">Loading...</p>;
 
   return (
     <>
-      <NextStep o={o} />
+      <NextStep o={o} plan={plan} />
       <div className="home-body">
         {o.games === 0 ? (
           <HowItWorks />
@@ -28,7 +30,7 @@ export function OverviewPage() {
           </>
         )}
         <div className="home-columns">
-          <WeakSpots insights={o.insights} mistakes={o.mistakesTotal} limit={3} />
+          {o.games > 0 && <WeekCard />}
           {o.analyzed > 0 && (
             <div>
               <LatestGames o={o} />

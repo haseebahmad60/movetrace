@@ -2,11 +2,13 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   describeChange,
   filterToParams,
+  MIN_CARRY_OVER,
   RECUR_WINDOW,
   type ChangeText,
   type RepeatedSpot,
 } from '@movetrace/core';
 import { hrefFor } from '../nav';
+import { loadCarryOver, useReport } from '../priority';
 import { loadRecurring } from '../reports';
 
 const TONE_CLASS: Record<ChangeText['tone'], string> = {
@@ -36,6 +38,33 @@ function SpotList({ spots }: { spots: RepeatedSpot[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Does practice show in later games? (D-253) Silent until a practiced mistake came back. */
+export function PracticeCarryOver() {
+  const c = useReport(loadCarryOver, 'Practice in later games');
+  if (!c?.after.games) return null;
+  const said = (x: { games: number; right: number }) =>
+    `${x.right} of ${x.games} (${Math.round((x.right / x.games) * 100)}%)`;
+  return (
+    <div className="card" data-testid="carry-over">
+      <h2>Does practice show in your games?</h2>
+      <p>
+        Positions where you once went wrong came up again. After you practiced them, you played it
+        right {said(c.after)}.
+        {c.without.games > 0 && ` Without practice in between: ${said(c.without)}.`}{' '}
+        <strong>
+          {c.verdict === 'better'
+            ? 'Practiced positions go clearly better.'
+            : c.verdict === 'worse'
+              ? 'Practiced positions go clearly worse.'
+              : Math.min(c.after.games, c.without.games) < MIN_CARRY_OVER
+                ? `Too few games to compare yet: it takes ${MIN_CARRY_OVER} on each side.`
+                : 'No clear difference yet.'}
+        </strong>
+      </p>
+    </div>
   );
 }
 

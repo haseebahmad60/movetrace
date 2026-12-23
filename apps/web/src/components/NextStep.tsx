@@ -1,12 +1,14 @@
-import { describeWaiting } from '@movetrace/core';
+import { describeWaiting, FOCUS_LENGTH, MIN_PEER_GAMES } from '@movetrace/core';
 import { defaultPoolSize } from '../engine/analyze';
 import { measuredSecondsPerGame, minutesLeft, startAnalysis, useAnalysisRun } from '../engine/run';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { importSample } from '../importer';
 import { go, hrefFor } from '../nav';
+import { doneToday, isWeakness, planHref, type Plan } from '../priority';
 import { loadProgress } from '../progress';
 import type { Overview } from '../stats';
+import { planPosition, planText } from './plan-text';
 import { Trace } from './Trace';
 
 /** The board is a big part of the code, so the text and the button don't wait for it (D-068). */
@@ -81,13 +83,91 @@ function Today() {
   );
 }
 
+/** The home page waits this long for the training priority before it shows the daily puzzle. */
+const PLAN_WAIT_MS = 2_500;
+
+/** Starts the analysis of the newest games that wait for it. */
+function AnalyzeMore({ o }: { o: Overview }) {
+  const batch = o.pending.slice(0, BATCH);
+  if (!batch.length) return null;
+  return (
+    <button
+      type="button"
+      className="secondary"
+      onClick={() => {
+        startAnalysis(batch);
+        go('games');
+      }}
+    >
+      Analyze {batch.length === 1 ? 'the newest game' : `the newest ${batch.length} games`}
+    </button>
+  );
+}
+
+function Waiting({ o }: { o: Overview }) {
+  const n = Math.min(BATCH, o.pending.length);
+  return (
+    <p className="small">
+      Waiting: {describeWaiting(o.waiting)}.
+      {n > 0 && (
+        <>
+          {' '}
+          {o.pending.length} {o.pending.length === 1 ? 'game is' : 'games are'} not analyzed yet.
+          {n > 1 ? ` The newest ${n} take` : ' It takes'} about {estimateMinutes(n)} min on this
+          computer.
+        </>
+      )}
+    </p>
+  );
+}
+
+/** The training priority (D-251): what, why, whether it gets better, and the exercise. */
+function PlanStep({ o, plan }: { o: Overview; plan: Plan }) {
+  const text = planText(plan);
+  return (
+    <Felt position={planPosition(plan)}>
+      <h1>{text.title}</h1>
+      <p data-testid="plan-evidence">{text.evidence}</p>
+      <div className="row">
+        <button
+          type="button"
+          className="big"
+          onClick={() => (window.location.hash = planHref(plan))}
+        >
+          {text.action}
+        </button>
+        {o.next && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => go('puzzles', { session: 'daily' })}
+          >
+            Daily review
+          </button>
+        )}
+        <AnalyzeMore o={o} />
+      </div>
+      <Today />
+      <p className="small" data-testid="plan-trend">
+        {text.basis} {text.trend}
+      </p>
+    </Felt>
+  );
+}
+
 /**
  * Tells the player the one thing to do next, with a button that does it.
  * This is the answer to "I imported my games and nothing happened": the app always
  * says where you are in import, analyze, train (Nielsen heuristics 1 and 6).
+ * `plan` is the training priority: undefined while it is worked out, null when there is none.
  */
-export function NextStep({ o }: { o: Overview }) {
+export function NextStep({ o, plan }: { o: Overview; plan: Plan | null | undefined }) {
   const run = useAnalysisRun();
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), PLAN_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   if (run.running && run.progress) {
     const left = minutesLeft(run.progress);
@@ -156,8 +236,17 @@ export function NextStep({ o }: { o: Overview }) {
     );
   }
 
+  if (plan === undefined && o.analyzed >= MIN_PEER_GAMES && !waited)
+    return (
+      <Felt>
+        <h1>Finding what to work on</h1>
+        <p role="status">Comparing you with your opponents...</p>
+      </Felt>
+    );
+
+  if (plan && !doneToday(plan)) return <PlanStep o={o} plan={plan} />;
+
   if (o.next) {
-    const batch = o.pending.slice(0, BATCH);
     const m = o.next;
     const game = o.rows.find((r) => r.game.id === m.gameId)?.game;
     const color = m.fenBefore.split(' ')[1] === 'b' ? 'black' : 'white';
@@ -178,36 +267,23 @@ export function NextStep({ o }: { o: Overview }) {
             ? `You went wrong here against ${game.opponent} on ${new Date(game.playedAt).toLocaleDateString()}, on move ${Math.floor(m.ply / 2) + 1}.`
             : `You went wrong here on move ${Math.floor(m.ply / 2) + 1}.`}
         </p>
+        {o.analyzed >= MIN_PEER_GAMES && (
+          <p className="small" data-testid="plan-note">
+            {plan === undefined
+              ? 'Still comparing you with your opponents to find what to work on.'
+              : plan && isWeakness(plan)
+                ? `Today's ${FOCUS_LENGTH} for "${plan.priority.insight.title}" are done. This is your daily training.`
+                : 'No weakness stands out right now, so your most expensive mistakes come first.'}
+          </p>
+        )}
         <div className="row">
           <button type="button" className="big" onClick={() => go('puzzles', first)}>
             Start training
           </button>
-          {batch.length > 0 && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                startAnalysis(batch);
-                go('games');
-              }}
-            >
-              Analyze {batch.length === 1 ? 'the newest game' : `the newest ${batch.length} games`}
-            </button>
-          )}
+          <AnalyzeMore o={o} />
         </div>
         <Today />
-        <p className="small">
-          Waiting: {describeWaiting(o.waiting)}.
-          {batch.length > 0 && (
-            <>
-              {' '}
-              {o.pending.length} {o.pending.length === 1 ? 'game is' : 'games are'} not analyzed
-              yet.
-              {batch.length > 1 ? ` The newest ${batch.length} take` : ' It takes'} about{' '}
-              {estimateMinutes(batch.length)} min on this computer.
-            </>
-          )}
-        </p>
+        <Waiting o={o} />
       </Felt>
     );
   }

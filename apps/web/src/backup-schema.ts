@@ -215,6 +215,7 @@ export const SETTING_VALUES: Record<string, Check> = {
       const why =
         number(0, DRILL_ROUNDS, true)(d.clean) ??
         number(0, 1_000_000, true)(d.rounds) ??
+        optional(MILLIS)(d.firstAt) ??
         MILLIS(d.lastAt) ??
         nullable(MILLIS)(d.doneAt);
       if (why) return `has a drill that ${why}`;

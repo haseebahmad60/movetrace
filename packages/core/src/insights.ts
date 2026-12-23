@@ -1,49 +1,29 @@
-import { compareRatios, evenGames, isClear } from './chess-insights';
-import { TIME_TROUBLE_SECONDS, type MistakeFilter } from './filters';
+import {
+  compareRatios,
+  evenGames,
+  isClear,
+  MIN_INSIGHT_GAMES,
+  MIN_PEER_GAMES,
+  PEER_ROWS,
+  type Part,
+} from './chess-insights';
+import { matchesFilter, TIME_TROUBLE_SECONDS, type MistakeFilter } from './filters';
 import type { GameFacts, MoveFact } from './game-facts';
 import type { Mistake } from './mistakes';
 import { MOTIF_LABEL, MOTIFS, type Motif } from './motifs';
 import { PHASES, type Phase } from './phase';
 
+/*
+ * Weak spots (D-041), measured against the opponents in the same games (D-191, D-250).
+ *
+ * Everyone leaves pieces hanging and errs most in the middlegame. So a count of your own
+ * mistakes says what chess is like, not what you are bad at. Each possible weakness here is a
+ * rate, taken for both players of the same games by the same engine and rules. It is a weak
+ * spot only when yours is clearly higher.
+ */
+
 /** How much to trust a number, from how many mistakes it rests on. */
 export type Reliability = 'low' | 'medium' | 'high';
-
-export interface Insight {
-  /** Stable id, such as "motif:fork". */
-  id: string;
-  /** One plain sentence, with the sample size in it. */
-  text: string;
-  /** Mistakes that show this weakness, and the group they are counted in. */
-  count: number;
-  total: number;
-  /** count / total, as a whole percent. */
-  share: number;
-  /** Average win-chance drop (points) of those mistakes: how costly they are. */
-  avgDrop: number;
-  reliability: Reliability;
-  /** Higher first. Frequency × cost × reliability (see rankScore). */
-  score: number;
-  /** The mistakes behind it, for "Practice". */
-  filter: MistakeFilter;
-  practiceLabel: string;
-}
-
-/** Below this many mistakes in total, nothing is said at all. */
-export const MIN_MISTAKES = 5;
-/** A single weakness needs at least this many examples. */
-export const MIN_EXAMPLES = 3;
-
-/** A side needs this many moves in a phase, or under a minute, before its rate is compared. */
-export const MIN_RATE_MOVES = 50;
-
-const PHASE_NAME: Record<Phase, string> = {
-  opening: 'the opening',
-  middlegame: 'the middlegame',
-  endgame: 'the endgame',
-};
-
-const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
-const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 
 export function reliabilityOf(count: number): Reliability {
   if (count >= 15) return 'high';
@@ -51,179 +31,317 @@ export function reliabilityOf(count: number): Reliability {
   return 'low';
 }
 
+/** A weakness needs at least this many mistakes to practice. */
+export const MIN_EXAMPLES = 3;
+/** Each side needs this many moves (or chances) before its rate is judged. */
+export const MIN_RATE_MOVES = 50;
+const MIN_RATE_CHANCES = 10;
 /**
- * Ranking: how often (share), how costly (average drop in win chance), and how sure we
- * are (count, capped at 15 examples). A weakness seen 3 times can't outrank one seen 30
- * times just because its percentage is higher.
+ * The newest games against players of about the same rating that are compared. Older games
+ * say how you used to play, and naming the tactics of thousands of games takes long. Fewer
+ * would hide real gaps: opponents are picked to be about as good as you, so gaps are small.
  */
-export function rankScore(share: number, avgDrop: number, count: number): number {
-  return Math.round((share / 100) * avgDrop * Math.min(1, count / 15) * 100) / 100;
+export const COMPARED_GAMES = 500;
+/** Costs are given per this many games, so they stay readable. */
+export const COST_GAMES = 20;
+
+export type WeaknessId = `motif:${Motif}` | `phase:${Phase}` | 'time' | 'wins';
+
+interface Weakness {
+  id: WeaknessId;
+  /** Short name for a table row. */
+  label: string;
+  /** The advice as a headline: what to do, not what is wrong. */
+  title: string;
+  /** The evidence in one sentence, from the two rates. */
+  evidence: (you: string, them: string) => string;
+  unit: 'per 100 moves' | '%';
+  min: number;
+  /** One side's part of the rate in one game. */
+  part: (g: GameFacts, mine: boolean) => Part;
+  /** The errors behind it, to add up what they cost. */
+  hit: (m: MoveFact) => boolean;
+  /** Needs the tactics of the game's errors (GameFacts.tagged). */
+  tactic: boolean;
+  /** The mistakes to practice. */
+  filter: MistakeFilter;
+  practiceLabel: string;
 }
 
-function make(
-  id: string,
-  text: (n: number, total: number, p: number) => string,
-  matching: Mistake[],
-  total: number,
-  filter: MistakeFilter,
-  practiceLabel: string,
-): Insight {
-  const count = matching.length;
-  const share = pct(count, total);
-  const avgDrop = Math.round(avg(matching.map((m) => m.drop)) * 10) / 10;
-  return {
-    id,
-    text: text(count, total, share),
-    count,
-    total,
-    share,
-    avgDrop,
-    reliability: reliabilityOf(count),
-    score: rankScore(share, avgDrop, count),
-    filter,
-    practiceLabel,
+const per100 =
+  (hit: (m: MoveFact) => boolean, counts: (m: MoveFact) => boolean = () => true) =>
+  (g: GameFacts, mine: boolean): Part => {
+    const out = { sum: 0, n: 0 };
+    for (const m of g.moves) {
+      if (m.mine !== mine || !counts(m)) continue;
+      out.n++;
+      if (hit(m)) out.sum += 100;
+    }
+    return out;
   };
-}
 
-const MOTIF_TEXT: Partial<Record<Motif, string>> = {
-  hanging_piece: 'You leave a piece hanging',
-  missed_mate: 'You miss a forced mate',
-  back_rank: 'A back-rank weakness costs you',
+const MOTIF_TITLE: Record<Motif, string> = {
+  hanging_piece: 'Stop leaving pieces hanging',
+  fork: 'See forks coming',
+  missed_mate: 'Finish with the mate',
+  back_rank: 'Guard your back rank',
+  pin: 'See pins coming',
+  skewer: 'See skewers coming',
+  discovered_attack: 'See discovered attacks coming',
+  removing_the_defender: 'Notice what a piece defends',
+  deflection: 'Notice when a defender can be lured away',
 };
 
-/** Errors per 100 moves on two sides of a comparison, game by game. */
-function rates(
-  games: readonly GameFacts[],
-  sideOf: (m: MoveFact) => 'a' | 'b' | null,
-  isError: (m: MoveFact) => boolean,
-) {
+/** A tactic counts when it punished your move, or when the better move would have used it. */
+const motifEvidence = (motif: Motif) => (you: string, them: string) =>
+  motif === 'hanging_piece'
+    ? `You leave a piece hanging ${you} times in 100 moves. Your opponents do it ${them} times.`
+    : `${MOTIF_LABEL[motif]}: it decides ${you} of your mistakes in 100 moves, and ${them} of your opponents'.`;
+
+const motifWeakness = (motif: Motif): Weakness => {
+  const hit = (m: MoveFact) => m.motifs.includes(motif);
+  const mate = motif === 'missed_mate';
+  return {
+    id: `motif:${motif}`,
+    label: MOTIF_LABEL[motif],
+    title: MOTIF_TITLE[motif],
+    evidence: mate
+      ? (you, them) =>
+          `With a forced mate on the board you let it slip in ${you}% of your moves. Your opponents do so in ${them}%.`
+      : motifEvidence(motif),
+    unit: mate ? '%' : 'per 100 moves',
+    min: mate ? MIN_RATE_CHANCES : MIN_RATE_MOVES,
+    // A mate can only be missed where there is one, so only those moves count.
+    part: per100(hit, mate ? (m) => m.hadMate : undefined),
+    hit,
+    tactic: true,
+    filter: { motif },
+    practiceLabel: `Practice ${MOTIF_LABEL[motif].toLowerCase()} mistakes`,
+  };
+};
+
+const phaseWeakness = (phase: Phase): Weakness => ({
+  id: `phase:${phase}`,
+  label: `Serious errors in the ${phase}`,
+  title: {
+    opening: 'Fix your openings',
+    middlegame: 'Work on your middlegame',
+    endgame: 'Work on your endgame',
+  }[phase],
+  evidence: (you, them) =>
+    `In the ${phase} you make ${you} blunders and missed wins in 100 moves. Your opponents make ${them}.`,
+  unit: 'per 100 moves',
+  min: MIN_RATE_MOVES,
+  part: per100(
+    (m) => m.serious,
+    (m) => m.phase === phase,
+  ),
+  hit: (m) => m.serious && m.phase === phase,
+  tactic: false,
+  filter: { phase, serious: true },
+  practiceLabel: `Practice ${phase} errors`,
+});
+
+const hurried = (m: MoveFact) => m.clock !== null && m.clock < TIME_TROUBLE_SECONDS;
+/** In a one-minute game every move is under a minute, which says nothing about hurry. */
+const hadTime = (g: GameFacts) => g.moves.some((m) => m.clock !== null && !hurried(m));
+const NOTHING: Part = { sum: 0, n: 0 };
+const conversion = PEER_ROWS.find((r) => r.id === 'conversion')!;
+
+export const WEAKNESSES: readonly Weakness[] = [
+  ...MOTIFS.map(motifWeakness),
+  ...PHASES.map(phaseWeakness),
+  {
+    id: 'time',
+    label: 'Errors with under a minute left',
+    title: 'Slow down when the clock is low',
+    evidence: (you, them) =>
+      `With under a minute left you make ${you} errors in 100 moves. Your opponents, with under a minute left too, make ${them}.`,
+    unit: 'per 100 moves',
+    min: MIN_RATE_MOVES,
+    part: (g, mine) => (hadTime(g) ? per100((m) => m.error, hurried)(g, mine) : NOTHING),
+    hit: (m) => m.error && hurried(m),
+    tactic: false,
+    filter: { timePressure: true },
+    practiceLabel: 'Practice time-pressure mistakes',
+  },
+  {
+    id: 'wins',
+    label: 'Winning games not won',
+    title: 'Win the games you are winning',
+    evidence: (you, them) =>
+      `You fail to win ${you}% of the games where you had a winning position. Your opponents fail in ${them}% of theirs.`,
+    unit: '%',
+    min: MIN_RATE_CHANCES,
+    part: (g, mine) => {
+      const won = conversion.part(g, mine);
+      return { sum: 100 * won.n - won.sum, n: won.n };
+    },
+    hit: (m) => m.kind === 'missed_win',
+    tactic: false,
+    filter: { kind: 'missed_win' },
+    practiceLabel: 'Practice missed wins',
+  },
+];
+
+export const weaknessOf = (id: WeaknessId) => WEAKNESSES.find((w) => w.id === id)!;
+
+const round1 = (x: number) => Math.round(x * 10) / 10;
+
+export interface WeaknessRow {
+  id: WeaknessId;
+  label: string;
+  unit: Weakness['unit'];
+  you: number;
+  them: number;
+  /** How many errors (or games not won) are behind the rates, yours and theirs. */
+  yours: number;
+  theirs: number;
+  /** Games compared. */
+  games: number;
+  /** Set when the gap beats the usual swing between games. */
+  verdict: 'worse' | 'better' | null;
+  /** Too few moves or games on one side to judge. */
+  small: boolean;
+  /**
+   * Game points per COST_GAMES games that you would save by erring only as often as your
+   * opponents. 1 is a whole game. Zero when you are not behind.
+   */
+  extraCost: number;
+}
+
+/** The games the comparison uses: newest first, both players about equally strong. */
+export function comparedGames(facts: readonly GameFacts[]): GameFacts[] {
+  return evenGames(facts)
+    .sort((a, b) => b.playedAt - a.playedAt)
+    .slice(0, COMPARED_GAMES);
+}
+
+/**
+ * Every possible weakness, for you and for your opponents in the same games. Tactics are
+ * compared over the games whose errors are tagged.
+ */
+export function compareWeaknesses(facts: readonly GameFacts[]): WeaknessRow[] {
+  const all = comparedGames(facts);
+  if (all.length < MIN_PEER_GAMES) return [];
+  const tagged = all.filter((g) => g.tagged);
+  return WEAKNESSES.flatMap((w) => {
+    const games = w.tactic ? tagged : all;
+    const pairs = games.map((g) => ({ a: w.part(g, true), b: w.part(g, false) }));
+    const d = compareRatios(pairs);
+    if (d.a === null || d.b === null) return [];
+    const small = (['a', 'b'] as const).some(
+      (side) =>
+        pairs.reduce((s, p) => s + p[side].n, 0) < w.min ||
+        pairs.filter((p) => p[side].n > 0).length < MIN_INSIGHT_GAMES,
+    );
+    // Each error (or game not won) adds 100 to its side.
+    const count = (side: 'a' | 'b') => Math.round(pairs.reduce((s, p) => s + p[side].sum, 0) / 100);
+    const lost =
+      games
+        .flatMap((g) => g.moves.filter((m) => m.mine && w.hit(m)))
+        .reduce((s, m) => s + m.drop, 0) / 100;
+    const extra = d.a > d.b ? lost * (1 - d.b / d.a) : 0;
+    return [
+      {
+        id: w.id,
+        label: w.label,
+        unit: w.unit,
+        you: round1(d.a),
+        them: round1(d.b),
+        yours: count('a'),
+        theirs: count('b'),
+        games: games.length,
+        verdict: !small && isClear(d) ? (d.diff! > 0 ? 'worse' : 'better') : null,
+        small,
+        extraCost: Math.round((extra / games.length) * COST_GAMES * 100) / 100,
+      } satisfies WeaknessRow,
+    ];
+  });
+}
+
+export interface Insight extends WeaknessRow {
+  title: string;
+  /** One plain sentence with both rates. */
+  text: string;
+  /** Your mistakes of this kind in all your games, and what one costs on average. */
+  count: number;
+  avgDrop: number;
+  reliability: Reliability;
+  /** The mistakes behind it, for "Practice". */
+  filter: MistakeFilter;
+  practiceLabel: string;
+}
+
+/**
+ * The player's weak spots: where they err clearly more often than their opponents, with the
+ * one that costs the most extra points first. Empty when nothing is clearly worse, and when
+ * there is nothing to compare with (mistakes synced from another device come without games).
+ */
+export function mistakeInsights(
+  mistakes: readonly Mistake[],
+  facts: readonly GameFacts[],
+): Insight[] {
+  return compareWeaknesses(facts)
+    .filter((r) => r.verdict === 'worse')
+    .flatMap((r) => {
+      const w = weaknessOf(r.id);
+      const mine = mistakes.filter((m) => matchesFilter(m, w.filter));
+      if (mine.length < MIN_EXAMPLES) return [];
+      return [
+        {
+          ...r,
+          title: w.title,
+          text: w.evidence(r.you.toFixed(1), r.them.toFixed(1)),
+          count: mine.length,
+          avgDrop: round1(mine.reduce((s, m) => s + m.drop, 0) / mine.length),
+          reliability: reliabilityOf(r.yours),
+          filter: w.filter,
+          practiceLabel: w.practiceLabel,
+        },
+      ];
+    })
+    .sort((a, b) => b.extraCost - a.extraCost);
+}
+
+/** Games needed on each side of a before and after. */
+export const MIN_TREND_GAMES = 10;
+
+export interface WeaknessTrend {
+  id: WeaknessId;
+  before: { rate: number; games: number } | null;
+  after: { rate: number; games: number } | null;
+  /** Set when the change beats the usual swing between games. */
+  verdict: 'better' | 'worse' | null;
+  /** How many standard errors the change is, for ranking. */
+  strength: number;
+}
+
+/**
+ * Your own rate of one weakness before and after a moment, like the first day you practiced
+ * it (D-253). All your games count, not only those against equal opponents, because only
+ * you are compared here. A change is not proof that practice caused it.
+ */
+export function weaknessTrend(
+  facts: readonly GameFacts[],
+  id: WeaknessId,
+  since: number,
+): WeaknessTrend {
+  const w = weaknessOf(id);
+  const games = facts.filter((g) => (!w.tactic || g.tagged) && w.part(g, true).n > 0);
   const pairs = games.map((g) => {
-    const pair = { a: { sum: 0, n: 0 }, b: { sum: 0, n: 0 } };
-    for (const m of g.moves) {
-      const side = sideOf(m);
-      if (!side) continue;
-      pair[side].n++;
-      if (isError(m)) pair[side].sum += 100;
-    }
-    return pair;
+    const part = w.part(g, true);
+    return g.playedAt > since ? { a: part, b: NOTHING } : { a: NOTHING, b: part };
   });
-  const moves = (side: 'a' | 'b') => pairs.reduce((s, p) => s + p[side].n, 0);
   const d = compareRatios(pairs);
-  const enough = moves('a') >= MIN_RATE_MOVES && moves('b') >= MIN_RATE_MOVES;
-  return { a: d.a ?? 0, b: d.b ?? 0, clearlyHigher: enough && isClear(d) && d.diff! > 0 };
-}
-
-/**
- * The phases where the player goes wrong clearly more often than their opponents did in the
- * same games (D-191). Nearly everyone errs most in the middlegame, so comparing a player's
- * own phases (D-085) called that a weakness even when they were better at it than the people
- * they play. Opponents of about the same rating only, as in the Tutor.
- */
-function weakPhases(serious: Mistake[], facts: readonly GameFacts[]): Insight[] {
-  const games = evenGames(facts);
-  const out: Insight[] = [];
-  for (const phase of PHASES) {
-    const matching = serious.filter((m) => m.phase === phase);
-    if (matching.length < MIN_EXAMPLES) continue;
-    const r = rates(
-      games,
-      (m) => (m.phase !== phase ? null : m.mine ? 'a' : 'b'),
-      (m) => m.serious,
-    );
-    if (!r.clearlyHigher) continue;
-    out.push(
-      make(
-        `phase:${phase}`,
-        () =>
-          `You go wrong more often than your opponents in ${PHASE_NAME[phase]}: ${r.a.toFixed(1)} blunders and missed wins per 100 moves, against their ${r.b.toFixed(1)}.`,
-        matching,
-        serious.length,
-        { phase, serious: true },
-        `Practice ${phase} errors`,
-      ),
-    );
-  }
-  return out;
-}
-
-/**
- * Whether a low clock really costs the player: more errors per 100 moves under a minute than
- * with more time, in games that had both (D-191). In a one-minute game every move is under a
- * minute, so a plain share of mistakes says nothing.
- */
-function timePressure(mistakes: Mistake[], facts: readonly GameFacts[]): Insight | null {
-  const timed = mistakes.filter((m) => m.clockSeconds !== null);
-  const hurried = timed.filter((m) => m.clockSeconds! < TIME_TROUBLE_SECONDS);
-  if (hurried.length < MIN_EXAMPLES) return null;
-  const low = (m: MoveFact) => m.clock! < TIME_TROUBLE_SECONDS;
-  const both = facts.filter((g) => {
-    const mine = g.moves.filter((m) => m.mine && m.clock !== null);
-    return mine.some(low) && !mine.every(low);
-  });
-  const r = rates(
-    both,
-    (m) => (!m.mine || m.clock === null ? null : low(m) ? 'a' : 'b'),
-    (m) => m.error,
-  );
-  if (!r.clearlyHigher) return null;
-  return make(
-    'time',
-    () =>
-      `With under a minute on your clock you make ${r.a.toFixed(1)} errors per 100 moves, against ${r.b.toFixed(1)} with more time.`,
-    hurried,
-    timed.length,
-    { timePressure: true },
-    'Practice time-pressure mistakes',
-  );
-}
-
-/**
- * Turns a list of mistakes into the player's weak spots, each with its sample size and a
- * filter to practice exactly those mistakes. Every number is counted from the list.
- *
- * Step by step:
- * 1. Fewer than MIN_MISTAKES mistakes: say nothing (too little data to be honest).
- * 2. Each motif with MIN_EXAMPLES or more mistakes.
- * 3. Each phase where the player errs clearly more often than their opponents (D-191).
- * 4. Time pressure, when the player errs clearly more often under a minute.
- * Then rank by rankScore, best first.
- *
- * `facts` are the analyzed games, both players' moves. Without them (mistakes synced from
- * another device) there is nothing to compare with, so 3 and 4 are left out. How many
- * mistakes are blunders or missed wins is not listed: everyone has some of each.
- */
-export function mistakeInsights(mistakes: Mistake[], facts: readonly GameFacts[] = []): Insight[] {
-  if (mistakes.length < MIN_MISTAKES) return [];
-  const total = mistakes.length;
-  const out: Insight[] = [];
-
-  for (const motif of MOTIFS) {
-    const matching = mistakes.filter((m) => m.motifs.includes(motif));
-    if (matching.length < MIN_EXAMPLES) continue;
-    const lead = MOTIF_TEXT[motif] ?? `${MOTIF_LABEL[motif]} is part of`;
-    out.push(
-      make(
-        `motif:${motif}`,
-        (n, t, p) =>
-          MOTIF_TEXT[motif]
-            ? `${lead} in ${n} of your ${t} mistakes (${p}%).`
-            : `${lead} ${n} of your ${t} mistakes (${p}%).`,
-        matching,
-        total,
-        { motif },
-        `Practice ${MOTIF_LABEL[motif].toLowerCase()} mistakes`,
-      ),
-    );
-  }
-
-  out.push(
-    ...weakPhases(
-      mistakes.filter((m) => m.kind !== 'mistake'),
-      facts,
-    ),
-  );
-  const time = timePressure(mistakes, facts);
-  if (time) out.push(time);
-
-  return out.sort((a, b) => b.score - a.score);
+  const after = games.filter((g) => g.playedAt > since).length;
+  const before = games.length - after;
+  const enough = after >= MIN_TREND_GAMES && before >= MIN_TREND_GAMES;
+  return {
+    id,
+    before: d.b === null ? null : { rate: round1(d.b), games: before },
+    after: d.a === null ? null : { rate: round1(d.a), games: after },
+    verdict: enough && isClear(d) ? (d.diff! < 0 ? 'better' : 'worse') : null,
+    strength: d.se ? Math.abs(d.diff!) / d.se : 0,
+  };
 }

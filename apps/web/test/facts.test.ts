@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Game } from '@movetrace/core';
 import { db } from '../src/db';
-import { loadGameFacts } from '../src/facts';
+import { loadGameFacts, tagTactics } from '../src/facts';
 import { replayKeys } from '../src/keys';
 
 const PGN = '1. e4 e5 2. Nf3 *';
@@ -56,5 +56,29 @@ describe('loadGameFacts', () => {
     expect((await loadGameFacts()).games[0]!.moves[0]!.error).toBe(false);
     await db.analyses.put(analysis('a', [0, -500, -500, -500], 2));
     expect((await loadGameFacts()).games[0]!.moves[0]!.error).toBe(true);
+  });
+});
+
+describe('tagTactics (D-250)', () => {
+  it('names the tactics once, and again after a new analysis', async () => {
+    await db.games.bulkAdd(Array.from({ length: 3 }, (_, i) => game(`g${i}`)));
+    await db.gameKeys.bulkAdd(replayKeys([game('g0'), game('g1'), game('g2')]));
+    await db.analyses.bulkAdd(['g0', 'g1', 'g2'].map((id) => analysis(id, [0, -500, -500, -500])));
+    const before = await loadGameFacts();
+    expect(before.untagged.sort()).toEqual(['g0', 'g1', 'g2']);
+    await tagTactics(before.untagged);
+    const after = await loadGameFacts();
+    expect(after.untagged).toEqual([]);
+    expect(after.games.every((g) => g.tagged)).toBe(true);
+    // The position keys are still there.
+    expect((await db.gameKeys.get('g0'))!.keys).toHaveLength(3);
+
+    await db.analyses.put(analysis('g1', [0, 0, 0, 0], 2));
+    expect((await loadGameFacts()).untagged).toEqual(['g1']);
+  });
+
+  it('does not bring back a game deleted meanwhile', async () => {
+    await tagTactics(['gone']);
+    expect(await db.gameKeys.count()).toBe(0);
   });
 });

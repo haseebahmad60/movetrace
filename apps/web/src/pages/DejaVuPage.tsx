@@ -15,6 +15,7 @@ import { ImportNews } from '../components/dejavu/ImportNews';
 import { SpotGroups, SpotList } from '../components/dejavu/SpotList';
 import { SpotView } from '../components/dejavu/SpotView';
 import { StructureView } from '../components/dejavu/StructureView';
+import { drillPositions } from '../components/dejavu/useDrill';
 import { commonOpening, plural } from '../components/dejavu/text';
 import '../components/dejavu/dejavu.css';
 import { go, hrefFor, revealDetail } from '../nav';
@@ -119,11 +120,13 @@ function findKey<T extends Ranked>(lines: Line<T>[], key: string): T | undefined
 export interface DejaVuPageProps {
   /** Start with this opening selected (from the opening report). */
   opening?: string;
+  /** The key of a repeated mistake whose drill starts straight away (the home page's advice). */
+  drill?: string;
   /** Opens the Puzzles page with only this pattern's puzzles. */
   onPractice: (pattern: { kind: PatternKind; key: string }) => void;
 }
 
-export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
+export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   const [tab, setTab] = useState<PatternKind>('positions');
   const [phase, setPhase] = useState<PhaseFilter>('all');
   const [data, setData] = useState<DejaVuData | null>(null);
@@ -131,13 +134,15 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
   const [filters, setFilters] = useState<Filters>(() => ({
     ...DEFAULT_FILTERS,
     opening: opening ?? '',
+    // The home page also picks a mistake from two games.
+    minGames: drill ? 2 : DEFAULT_FILTERS.minGames,
   }));
   const [now] = useState(() => Date.now());
   /** First visit with many games: how far the one-time replay has got. */
   const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
   /** What the player picked. Until then the first entry is open. */
   const [picked, setPicked] = useState<Spot | StructureSpot | null>(null);
-  const [drilling, setDrilling] = useState(false);
+  const [drilling, setDrilling] = useState(drill !== undefined);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   /** Changes when games or mistakes change anywhere (an analysis, a backup): reload then. */
@@ -213,7 +218,7 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
     tab === 'positions'
       ? picked && 'visits' in picked
         ? (findKey(lines?.[phase].positions ?? [], picked.key) ?? picked)
-        : (positions[0]?.lead ?? null)
+        : (drill && findKey(lines?.all.positions ?? [], drill)) || (positions[0]?.lead ?? null)
       : null;
   const structure =
     tab === 'structures'
@@ -491,7 +496,7 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
   );
   return (
     <section data-testid="dejavu-detail">
-      {spot && drilling ? (
+      {spot && drilling && drillPositions(spot).length > 0 ? (
         <Drill
           key={spot.key}
           spot={spot}

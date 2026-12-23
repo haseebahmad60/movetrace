@@ -4,6 +4,7 @@ import { insight, peerReport, positionKey, structureKey, type Game } from '@move
 import { db, type GameAnalysis, type StoredMistake } from '../src/db';
 import { loadClockReport, loadRecurring } from '../src/reports';
 import { loadGameFacts } from '../src/facts';
+import { loadPlan, loadWeek } from '../src/priority';
 import { loadOverview, loadGameStats } from '../src/stats';
 import { loadPuzzleQueue, sessionChoices, themeCounts } from '../src/puzzles';
 import { dejaVuLines, loadDejaVu, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
@@ -169,6 +170,14 @@ describe(`with ${GAMES} analyzed games`, () => {
     expect(again.games[0]).toBe(first.games[0]);
     await timed('peerReport', async () => peerReport(first.games));
     await timed('insight', async () => insight(first.games, 'errors', 'piece'));
+  }, 60_000);
+
+  it('finds the training priority and the week', async () => {
+    await timed('loadPlan (first, names tactics)', () => loadPlan());
+    const plan = await timed('loadPlan (again)', () => loadPlan());
+    expect(plan === null || plan.priority.cost > 0).toBe(true);
+    const week = await timed('loadWeek', () => loadWeek(GAMES * 60_000));
+    expect(week.summary.games).toBe(GAMES);
   }, 60_000);
 
   it('counts puzzle themes and training sessions', async () => {

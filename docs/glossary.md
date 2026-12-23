@@ -460,6 +460,16 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Neutral visit**: In Deja vu, a game where you played your usual mistake in a nearby position where it happens to be fine. It counts as a game, but it is no proof that you learned something.
 
+**Rate**: A count divided by the chances, like errors per 100 moves. Two players can be compared by rates, not by counts (D-250).
+
+**Standard error**: How much a measured number would move if you played the same number of games again. A gap counts only when it is much bigger than this.
+
+**Regression to the mean**: After something unusually bad, the next result is usually better, also without doing anything. It makes practice look better than it is if you compare with the bad results themselves (D-253).
+
+**Carry-over (transfer)**: Whether something practiced in puzzles also shows in real games.
+
+**Training priority**: The one thing the home page tells you to work on, chosen by what it costs you in points (D-251).
+
 **Cursor**: A bookmark in a long list from the server. The browser sends it back to get the rows after it (D-260).
 
 **Revision**: A number that goes up with every upload. It says which version of a row you have, without using a clock (D-260).

@@ -11,7 +11,7 @@ import { Improvement } from '../components/Improvement';
 import { InsightExplorer } from '../components/InsightExplorer';
 import { TutorReport } from '../components/TutorReport';
 import { Practice } from '../components/Practice';
-import { Recurring } from '../components/Recurring';
+import { PracticeCarryOver, Recurring } from '../components/Recurring';
 import { loadDejaVu } from '../dejavu';
 import { loadGameFacts } from '../facts';
 import { hrefFor, useRoute } from '../nav';
@@ -86,6 +86,7 @@ export function ProgressPage() {
         <>
           <Improvement stats={stats} timeClass={timeClass} />
           <Recurring />
+          <PracticeCarryOver />
         </>
       ) : (
         <FactsView view={view} stats={stats} timeClass={timeClass} params={params} />

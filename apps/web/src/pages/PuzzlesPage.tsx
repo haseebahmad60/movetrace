@@ -12,7 +12,7 @@ import {
   type ReviewState,
   isEmptyFilter,
   praiseFor,
-  SESSION_LENGTH,
+  sessionLength,
   SESSIONS,
   summarizeSession,
   type MistakeFilter,
@@ -149,8 +149,9 @@ export function PuzzlesPage({
     let cancelled = false;
     const opts = session
       ? {
-          limit: session === 'daily' ? undefined : SESSION_LENGTH,
+          limit: session === 'daily' ? undefined : sessionLength(session),
           worstFirst: session === 'blunders',
+          first,
         }
       : { first };
     void loadPuzzleQueue(order, filter, opts).then((q) => {
@@ -365,7 +366,7 @@ export function PuzzlesPage({
       {sessionDef ? (
         <p className="card" data-testid="session-banner">
           <strong>{sessionDef.title}.</strong> {sessionDef.description}
-          {focus && session === 'tactics' && ` Practicing ${describeFilter(filter)}.`}{' '}
+          {focus && session === 'focus' && ` Practicing ${describeFilter(filter)}.`}{' '}
           {!ended && (
             <button type="button" className="nav-link" onClick={() => setEnded(true)}>
               End session
