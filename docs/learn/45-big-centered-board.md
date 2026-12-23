@@ -1,10 +1,10 @@
 # 45. A big board in the middle
 
-Decision D-140.
+Decisions D-140 and D-141.
 
 ## What it does
 
-The game review, the analysis board and the opening explorer share one layout. The board is in the middle of the window and as tall as the window allows. The tools are on the right. Extra things (the graph, key moments, related games) are on the left.
+The game review, the analysis board, the opening explorer, Deja vu and Puzzles share one layout. The board is in the middle of the window and as tall as the window allows. The tools are on the right. Extra things (the graph, key moments, related games) are on the left.
 
 ## How it works, step by step
 
@@ -15,6 +15,8 @@ The game review, the analysis board and the opening explorer share one layout. T
 5. `Board.tsx` measures how much height is left below the top of the board and writes it to a CSS variable, `--fit-h`. The CSS takes the smaller of that height and the free width (`--room`).
 6. The panel has `contain: size`. That tells the browser to ignore its content when it works out the row's height. So a long move list scrolls inside the panel and never makes the page taller.
 7. Two media queries change only the grid areas for smaller windows. The HTML stays the same, so nothing is drawn twice.
+
+8. One thing needs JavaScript. A puzzle's question belongs in the panel on a laptop, but above the board on a phone. `useRoomBesideBoard` listens to the same media query as the CSS and says which one it is.
 
 ## What to read, in order
 

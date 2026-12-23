@@ -108,6 +108,22 @@
   min-width: 2.5rem;
 }
 
+/* While the next board loads. Nothing has measured the window yet on the first one. */
+.stage-board .board-placeholder {
+  max-width: var(--fit-h, calc(100vh - 8rem));
+}
+
+/* The training sessions, beside the puzzle: a plain list, since the card is there already. */
+.stage-side-card > .card {
+  padding: 0;
+  border: 0;
+}
+
+.stage-side-card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
 @media (min-width: 60rem) {
   .stage-board .board-frame.large {
     flex: none;
@@ -144,6 +160,11 @@
       'bottom panel'
       'side side';
     gap: 0.4rem 1.5rem;
+  }
+
+  /* Wraps at the board's width instead of making the board's column wider. */
+  .puzzle .stage-top {
+    contain: inline-size;
   }
 
   /* The line under the board has to fit in the window too. */

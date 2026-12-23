@@ -1,5 +1,22 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import { useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import './board-stage.css';
+
+/** The same width as in board-stage.css, where the panel moves beside the board. */
+const beside = window.matchMedia('(min-width: 60rem)');
+
+/**
+ * Whether the panel is beside the board. For something that belongs in the panel there, but
+ * above the board on a phone, such as what a puzzle asks. CSS alone can't move it.
+ */
+export function useRoomBesideBoard(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      beside.addEventListener('change', changed);
+      return () => beside.removeEventListener('change', changed);
+    },
+    () => beside.matches,
+  );
+}
 
 /**
  * The layout for every page about one board (decision D-140): the board in the middle of

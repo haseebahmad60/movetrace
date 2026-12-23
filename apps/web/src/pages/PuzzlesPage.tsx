@@ -18,7 +18,8 @@ import {
   type SessionId,
   type SessionResult,
 } from '@movetrace/core';
-import { Board } from '../components/Board';
+import { Board, MoveInput } from '../components/Board';
+import { BoardStage, useRoomBesideBoard } from '../components/BoardStage';
 import { PuzzleExplanation, type ShownMove } from '../components/PuzzleExplanation';
 import { SessionEnd, SessionPicker } from '../components/TrainingSessions';
 import { db } from '../db';
@@ -117,6 +118,7 @@ export function PuzzlesPage({
   const [ratingChange, setRatingChange] = useState<{ before: Rating; after: Rating } | null>(null);
   const rating = useLiveQuery(loadPuzzleRating, []);
   const counts = useLiveQuery(themeCounts, []);
+  const roomBeside = useRoomBesideBoard();
   const started = useRef(0);
 
   // Leaving the page ends the session: send the results now instead of after the delay.
@@ -301,8 +303,9 @@ export function PuzzlesPage({
   const ready = intro !== null && intro.id === puzzle?.id;
   const introPlaying = ready && intro.playing;
 
-  return (
-    <section>
+  const canMove = status === 'solving' && !introPlaying;
+  const top = (
+    <div className="puzzle-top">
       <h1>Puzzles</h1>
       {sessionDef ? (
         <p className="card" data-testid="session-banner">
@@ -323,234 +326,265 @@ export function PuzzlesPage({
           </button>
         </p>
       ) : null}
-      {session && (ended || !queue.length) ? (
-        <SessionEnd session={session} summary={summary} />
-      ) : (
-        <>
-          <div className="row puzzle-bar">
-            <button
-              type="button"
-              className="secondary small-button filters-toggle"
-              aria-expanded={filtersOpen}
-              aria-controls="puzzle-filters"
-              onClick={() => setFiltersOpen((o) => !o)}
-            >
-              {filtersOpen ? 'Hide filters' : 'Filters'}
-            </button>
-            <div
-              id="puzzle-filters"
-              className={filtersOpen ? 'row puzzle-filters open' : 'row puzzle-filters'}
-            >
-              {!session && (
-                <label>
-                  Theme
-                  <select
-                    data-testid="theme-picker"
-                    value={filter.theme ?? ''}
-                    onChange={(e) =>
-                      go(
-                        'puzzles',
-                        filterToParams({
-                          ...filter,
-                          theme: (e.target.value || undefined) as PuzzleTheme | undefined,
-                        }),
-                      )
-                    }
-                  >
-                    <option value="">All themes</option>
-                    {PUZZLE_THEMES.filter((t) => counts?.get(t) || filter.theme === t).map((t) => (
-                      <option key={t} value={t}>
-                        {THEME_LABEL[t]} ({counts?.get(t) ?? 0})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
+
+      {!(session && (ended || !queue.length)) && (
+        <div className="row puzzle-bar">
+          <button
+            type="button"
+            className="secondary small-button filters-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls="puzzle-filters"
+            onClick={() => setFiltersOpen((o) => !o)}
+          >
+            {filtersOpen ? 'Hide filters' : 'Filters'}
+          </button>
+          <div
+            id="puzzle-filters"
+            className={filtersOpen ? 'row puzzle-filters open' : 'row puzzle-filters'}
+          >
+            {!session && (
               <label>
-                Order
-                <select value={order} onChange={(e) => setOrder(e.target.value as PuzzleOrder)}>
-                  <option value="shuffled">Shuffled</option>
-                  <option value="grouped">Grouped by game</option>
+                Theme
+                <select
+                  data-testid="theme-picker"
+                  value={filter.theme ?? ''}
+                  onChange={(e) =>
+                    go(
+                      'puzzles',
+                      filterToParams({
+                        ...filter,
+                        theme: (e.target.value || undefined) as PuzzleTheme | undefined,
+                      }),
+                    )
+                  }
+                >
+                  <option value="">All themes</option>
+                  {PUZZLE_THEMES.filter((t) => counts?.get(t) || filter.theme === t).map((t) => (
+                    <option key={t} value={t}>
+                      {THEME_LABEL[t]} ({counts?.get(t) ?? 0})
+                    </option>
+                  ))}
                 </select>
               </label>
-            </div>
-            <span className="muted">
-              {queue.length ? `Puzzle ${Math.min(index + 1, queue.length)} of ${queue.length}` : ''}
-            </span>
-            {rating && <RatingChip rating={rating} />}
+            )}
+            <label>
+              Order
+              <select value={order} onChange={(e) => setOrder(e.target.value as PuzzleOrder)}>
+                <option value="shuffled">Shuffled</option>
+                <option value="grouped">Grouped by game</option>
+              </select>
+            </label>
           </div>
-
-          {!puzzle || !step ? (
-            <div className="card">
-              <p>{focus ? 'That was the last one.' : 'No puzzles due right now.'}</p>
-              <p className="muted">
-                Puzzles come from mistakes in your analyzed games. Solved puzzles come back after 1
-                day, 3 days, then longer, and retire after 4 reviews solved in a row.
-              </p>
-              <button type="button" className="secondary" onClick={() => go('overview')}>
-                What should I do next?
-              </button>
-            </div>
-          ) : (
-            <div
-              className="puzzle"
-              data-testid="puzzle"
-              data-fen={step.fen}
-              data-best={step.bestUci}
-              data-status={introPlaying ? 'intro' : status}
-            >
-              <div className="puzzle-prompt">
-                <p>
-                  <span className={`kind-${puzzle.kind}`}>{KIND_LABEL[puzzle.kind]}.</span>
-                  {puzzle.dejaVu && (
-                    <span className="badge" title="You keep reaching this position or structure">
-                      Deja vu
-                    </span>
-                  )}
-                </p>
-                <p>
-                  Find the best move for {side === 'black' ? 'Black' : 'White'}.
-                  {puzzle.moves > 1 && (
-                    <span className="muted">
-                      {' '}
-                      Move {moveNo} of {puzzle.themes.includes('mate') ? '' : 'up to '}
-                      {puzzle.moves}.
-                    </span>
-                  )}
-                </p>
-              </div>
-              {ready ? (
-                <Board
-                  key={puzzle.id}
-                  fitHeight
-                  fen={introPlaying ? intro.move!.fenBefore : boardFen(step)}
-                  orientation={side!}
-                  onMove={status === 'solving' && !introPlaying ? onMove : undefined}
-                  arrow={status === 'failed' && !shown ? step.bestUci : null}
-                  lastMove={
-                    shown
-                      ? shown.uci
-                      : status === 'failed' || introPlaying
-                        ? null
-                        : (lastMove ?? (moveNo === 1 ? (intro.move?.uci ?? null) : null))
-                  }
-                  hint={status === 'solving' ? hint : null}
-                  label={
-                    intro.move && moveNo === 1
-                      ? `Puzzle position. Your opponent just played ${sanOf(intro.move.fenBefore, intro.move.uci)}.`
-                      : undefined
-                  }
-                />
-              ) : (
-                <div className="board-frame board-placeholder" aria-hidden="true" />
-              )}
-              <div className="puzzle-side">
-                {engineError && <p className="error">{engineError}</p>}
-                {status === 'solving' && refused && (
-                  <div data-testid="try-again" role="status">
-                    <p className="result-draw">Not {refused.san}. Try again: one more chance.</p>
-                    <Reasons why={refused.why} />
-                  </div>
-                )}
-                {status === 'checking' && <p className="muted">Checking your move...</p>}
-                {status === 'replying' && <p className="muted">Good. Your opponent replies...</p>}
-                {status === 'solved' && (
-                  <p>
-                    <span className="result-win">Correct.</span>
-                    {played && played !== step.bestUci && (
-                      <span className="muted" data-testid="also-good">
-                        {' '}
-                        {sanOf(step.fen, played)} keeps the result. Stockfish&apos;s first choice
-                        was {sanOf(step.fen, step.bestUci)}.
-                      </span>
-                    )}
-                  </p>
-                )}
-                {(status === 'solved' || status === 'failed') && xp !== null && (
-                  <p className="xp-gain" data-testid="xp-gain">
-                    +{xp} XP
-                  </p>
-                )}
-                {status === 'failed' && (
-                  <>
-                    <p className="result-loss" data-testid="puzzle-failed">
-                      Puzzle failed. The solution was {sanOf(step.fen, step.bestUci)}: the arrow
-                      shows it.
-                    </p>
-                    {/* The game move is explained in full below. */}
-                    {refused && !refused.inGame && (
-                      <Reasons why={[`You tried ${refused.san}.`, ...refused.why]} />
-                    )}
-                  </>
-                )}
-                {(status === 'solved' || status === 'failed') && schedule && (
-                  <p className="muted small" data-testid="schedule">
-                    {schedule}
-                  </p>
-                )}
-                {(status === 'solved' || status === 'failed') && (
-                  <p>
-                    <button type="button" onClick={nextPuzzle}>
-                      Next puzzle
-                    </button>{' '}
-                    <span className="muted small">or press N</span>
-                  </p>
-                )}
-                {(status === 'solved' || status === 'failed') && (
-                  <>
-                    <PuzzleExplanation
-                      key={puzzle.id}
-                      puzzleId={puzzle.id}
-                      shown={shown}
-                      onShow={setShown}
-                    />
-                    <PuzzleFacts puzzle={puzzle} change={ratingChange} />
-                  </>
-                )}
-                {status === 'solving' && (
-                  <div className="row">
-                    <button
-                      type="button"
-                      className="secondary"
-                      data-testid="hint"
-                      disabled={hint !== null}
-                      onClick={() => setHint(step.bestUci.slice(0, 2))}
-                      title="Rings the piece to move. A solve with a hint counts as half."
-                    >
-                      {hint ? 'Move the ringed piece' : 'Hint'}
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => void finish(puzzle, false, true, moveNo - 1)}
-                      title="Counts as a miss, so the puzzle comes back sooner"
-                    >
-                      Show the answer
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={nextPuzzle}
-                      title="Not counted; it stays in the queue"
-                    >
-                      Skip
-                    </button>
-                  </div>
-                )}
-                {gameUrl && (
-                  <p>
-                    <a href={gameUrl} target="_blank" rel="noreferrer">
-                      Open the game on Chess.com
-                    </a>
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-        </>
+          <span className="muted">
+            {queue.length ? `Puzzle ${Math.min(index + 1, queue.length)} of ${queue.length}` : ''}
+          </span>
+          {rating && <RatingChip rating={rating} />}
+        </div>
       )}
-      {/* Below the board, so the puzzle stays the first thing on the page. */}
-      {!sessionDef && !focus && <SessionPicker />}
+    </div>
+  );
+  const sessions = !sessionDef && !focus ? <SessionPicker /> : null;
+
+  if (session && (ended || !queue.length))
+    return (
+      <section className="page-column">
+        {top}
+        <SessionEnd session={session} summary={summary} />
+      </section>
+    );
+  if (!puzzle || !step)
+    return (
+      <section className="page-column">
+        {top}
+        <div className="card">
+          <p>{focus ? 'That was the last one.' : 'No puzzles due right now.'}</p>
+          <p className="muted">
+            Puzzles come from mistakes in your analyzed games. Solved puzzles come back after 1 day,
+            3 days, then longer, and retire after 4 reviews solved in a row.
+          </p>
+          <button type="button" className="secondary" onClick={() => go('overview')}>
+            What should I do next?
+          </button>
+        </div>
+
+        {sessions}
+      </section>
+    );
+
+  const prompt = (
+    <div className="puzzle-prompt">
+      <p>
+        <span className={`kind-${puzzle.kind}`}>{KIND_LABEL[puzzle.kind]}.</span>
+        {puzzle.dejaVu && (
+          <span className="badge" title="You keep reaching this position or structure">
+            Deja vu
+          </span>
+        )}
+      </p>
+      <p>
+        Find the best move for {side === 'black' ? 'Black' : 'White'}.
+        {puzzle.moves > 1 && (
+          <span className="muted">
+            {' '}
+            Move {moveNo} of {puzzle.themes.includes('mate') ? '' : 'up to '}
+            {puzzle.moves}.
+          </span>
+        )}
+      </p>
+    </div>
+  );
+  return (
+    <section
+      className="puzzle"
+      data-testid="puzzle"
+      data-fen={step.fen}
+      data-best={step.bestUci}
+      data-status={introPlaying ? 'intro' : status}
+    >
+      <BoardStage
+        top={
+          <>
+            {top}
+            {!roomBeside && prompt}
+          </>
+        }
+        board={
+          ready ? (
+            <Board
+              key={puzzle.id}
+              size="large"
+              moveInput={false}
+              fen={introPlaying ? intro.move!.fenBefore : boardFen(step)}
+              orientation={side!}
+              onMove={canMove ? onMove : undefined}
+              arrow={status === 'failed' && !shown ? step.bestUci : null}
+              lastMove={
+                shown
+                  ? shown.uci
+                  : status === 'failed' || introPlaying
+                    ? null
+                    : (lastMove ?? (moveNo === 1 ? (intro.move?.uci ?? null) : null))
+              }
+              hint={status === 'solving' ? hint : null}
+              label={
+                intro.move && moveNo === 1
+                  ? `Puzzle position. Your opponent just played ${sanOf(intro.move.fenBefore, intro.move.uci)}.`
+                  : undefined
+              }
+            />
+          ) : (
+            <div className="board-frame large fit board-placeholder" aria-hidden="true" />
+          )
+        }
+        panelLabel="Puzzle"
+        panel={
+          <>
+            {roomBeside && prompt}
+            {engineError && <p className="error">{engineError}</p>}
+            {status === 'solving' && refused && (
+              <div data-testid="try-again" role="status">
+                <p className="result-draw">Not {refused.san}. Try again: one more chance.</p>
+                <Reasons why={refused.why} />
+              </div>
+            )}
+            {status === 'checking' && <p className="muted">Checking your move...</p>}
+            {status === 'replying' && <p className="muted">Good. Your opponent replies...</p>}
+            {status === 'solved' && (
+              <p>
+                <span className="result-win">Correct.</span>
+                {played && played !== step.bestUci && (
+                  <span className="muted" data-testid="also-good">
+                    {' '}
+                    {sanOf(step.fen, played)} keeps the result. Stockfish&apos;s first choice was{' '}
+                    {sanOf(step.fen, step.bestUci)}.
+                  </span>
+                )}
+              </p>
+            )}
+            {(status === 'solved' || status === 'failed') && xp !== null && (
+              <p className="xp-gain" data-testid="xp-gain">
+                +{xp} XP
+              </p>
+            )}
+            {status === 'failed' && (
+              <>
+                <p className="result-loss" data-testid="puzzle-failed">
+                  Puzzle failed. The solution was {sanOf(step.fen, step.bestUci)}: the arrow shows
+                  it.
+                </p>
+                {/* The game move is explained in full below. */}
+                {refused && !refused.inGame && (
+                  <Reasons why={[`You tried ${refused.san}.`, ...refused.why]} />
+                )}
+              </>
+            )}
+            {(status === 'solved' || status === 'failed') && schedule && (
+              <p className="muted small" data-testid="schedule">
+                {schedule}
+              </p>
+            )}
+            {(status === 'solved' || status === 'failed') && (
+              <p>
+                <button type="button" onClick={nextPuzzle}>
+                  Next puzzle
+                </button>{' '}
+                <span className="muted small">or press N</span>
+              </p>
+            )}
+            {(status === 'solved' || status === 'failed') && (
+              <>
+                <PuzzleExplanation
+                  key={puzzle.id}
+                  puzzleId={puzzle.id}
+                  shown={shown}
+                  onShow={setShown}
+                />
+                <PuzzleFacts puzzle={puzzle} change={ratingChange} />
+              </>
+            )}
+            {status === 'solving' && (
+              <div className="row">
+                <button
+                  type="button"
+                  className="secondary"
+                  data-testid="hint"
+                  disabled={hint !== null}
+                  onClick={() => setHint(step.bestUci.slice(0, 2))}
+                  title="Rings the piece to move. A solve with a hint counts as half."
+                >
+                  {hint ? 'Move the ringed piece' : 'Hint'}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => void finish(puzzle, false, true, moveNo - 1)}
+                  title="Counts as a miss, so the puzzle comes back sooner"
+                >
+                  Show the answer
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={nextPuzzle}
+                  title="Not counted; it stays in the queue"
+                >
+                  Skip
+                </button>
+              </div>
+            )}
+            {gameUrl && (
+              <p>
+                <a href={gameUrl} target="_blank" rel="noreferrer">
+                  Open the game on Chess.com
+                </a>
+              </p>
+            )}
+
+            {canMove && <MoveInput fen={step.fen} onMove={(uci) => void onMove(uci)} />}
+          </>
+        }
+        side={sessions}
+      />
     </section>
   );
 }

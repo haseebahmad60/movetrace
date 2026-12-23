@@ -43,6 +43,14 @@ test('sample games, boards that fit, no sideways scroll, typed moves', async ({ 
   await expect(main.getByTestId('explorer').locator('piece').first()).toBeVisible();
   await expectBigCenteredBoard(page);
 
+  // And the puzzle's.
+  await page
+    .getByRole('navigation')
+    .getByRole('button', { name: /Puzzles/ })
+    .click();
+  await expect(main.getByTestId('puzzle')).toHaveAttribute('data-status', 'solving');
+  await expectBigCenteredBoard(page);
+
   // On a phone, no page scrolls sideways; tables scroll in their own box.
   await page.setViewportSize({ width: 390, height: 844 });
   for (const name of ['Games', 'Mistakes', 'Openings', 'Progress', 'Puzzles']) {
