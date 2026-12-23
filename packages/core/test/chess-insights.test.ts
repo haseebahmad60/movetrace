@@ -3,11 +3,16 @@ import {
   canCombine,
   compareRatios,
   DIMENSIONS,
+  groupsOf,
   insight,
+  levelReport,
   METRICS,
   peerReport,
+  usableFilters,
+  type LevelBand,
   type Part,
 } from '../src/chess-insights';
+import { approximateLichessRating } from '../src/rating-sites';
 import type { GameFacts, MoveFact } from '../src/game-facts';
 import { seededRng } from '../src/random';
 
@@ -18,6 +23,10 @@ const move = (over: Partial<MoveFact> = {}): MoveFact => ({
   accuracy: 90,
   error: false,
   tookChance: null,
+  gotAway: null,
+  winBefore: 50,
+  material: 0,
+  queens: true,
   clock: 100,
   clockShare: 50,
   spent: 5,
@@ -35,6 +44,8 @@ const facts = (i: number, over: Partial<GameFacts> = {}): GameFacts => ({
   opponentRating: 1500,
   ending: 'checkmate',
   castling: 'kingside',
+  opponentCastling: 'none',
+  opening: 'Italian Game',
   iWasWinning: true,
   theyWereWinning: false,
   moves: [],
@@ -195,5 +206,103 @@ describe('peerReport', () => {
 
   it('is empty without games', () => {
     expect(peerReport([])).toMatchObject({ games: 0, yourRating: null, rows: [] });
+  });
+});
+
+describe('filters and new splits (D-140)', () => {
+  const list = times(24, (i) =>
+    facts(i, {
+      color: i % 2 ? 'white' : 'black',
+      opening: i % 3 ? 'Italian Game' : 'Sicilian Defense',
+      result: i % 4 === 0 ? 'draw' : i % 2 ? 'win' : 'loss',
+      moves: [
+        ...times(5, () => move({ phase: 'endgame', winBefore: 90, material: 3, accuracy: 60 })),
+        ...times(5, () => move({ phase: 'opening', winBefore: 50, accuracy: 100 })),
+        move({ phase: 'endgame', error: true, gotAway: i % 2 === 0, accuracy: 20, queens: false }),
+      ],
+    }),
+  );
+
+  it('a game filter keeps games, a move filter keeps moves', () => {
+    const white = insight(list, 'accuracy', 'phase', [{ dimension: 'color', key: 'white' }]);
+    expect(white.games).toBe(12);
+    const winning = insight(list, 'accuracy', 'color', [{ dimension: 'position', key: 'winning' }]);
+    expect(winning.groups.map((g) => [g.key, g.value, g.n])).toEqual([
+      ['white', 60, 60],
+      ['black', 60, 60],
+    ]);
+  });
+
+  it('ignores move filters for the score, which belongs to whole games', () => {
+    const f = [{ dimension: 'phase', key: 'endgame' }] as const;
+    expect(usableFilters('score', f)).toEqual([]);
+    expect(insight(list, 'score', 'color', f)).toEqual(insight(list, 'score', 'color'));
+  });
+
+  it('counts wins, draws and losses behind a score', () => {
+    const r = insight(list, 'score', 'color');
+    expect(r.groups.map((g) => g.results)).toEqual([
+      { win: 12, draw: 0, loss: 0 },
+      { win: 0, draw: 6, loss: 6 },
+    ]);
+    expect(insight(list, 'accuracy', 'color').groups[0]!.results).toBe(null);
+  });
+
+  it('splits by position, material and queens, and counts errors let off', () => {
+    expect(insight(list, 'accuracy', 'position').groups.map((g) => g.key)).toEqual([
+      'equal',
+      'winning',
+    ]);
+    expect(insight(list, 'accuracy', 'material').groups.map((g) => g.key)).toEqual(['even', 'up3']);
+    expect(insight(list, 'errors', 'queens').groups.map((g) => g.value)).toEqual([0, 100]);
+    expect(insight(list, 'luck', 'color')).toMatchObject({
+      overall: 50,
+      metric: { per: 'errors' },
+    });
+  });
+
+  it('lists the most played openings first', () => {
+    expect(groupsOf(list, 'opening').map((g) => g.key)).toEqual([
+      'Italian Game',
+      'Sicilian Defense',
+    ]);
+  });
+});
+
+describe('levelReport (D-141)', () => {
+  const list = times(24, (i) =>
+    facts(i, { moves: times(8, () => move({ accuracy: 80 + (i % 5) })) }),
+  );
+  const band = (value: number, se: number): LevelBand => ({
+    timeClass: 'rapid',
+    min: 1600,
+    max: 1800,
+    games: 60,
+    rows: { accuracy: [value, se] },
+  });
+
+  it('is clear only when the gap beats both sides’ errors together', () => {
+    expect(levelReport(list, band(85, 0.3))[0]).toMatchObject({ you: 81.9, verdict: 'behind' });
+    expect(levelReport(list, band(78, 0.3))[0]!.verdict).toBe('ahead');
+    // The same gap against an average that is itself uncertain says nothing.
+    expect(levelReport(list, band(85, 2))[0]!.verdict).toBe(null);
+  });
+
+  it('uses only games against opponents of about the same rating', () => {
+    const uneven = list.map((g) => ({ ...g, opponentRating: 1900 }));
+    expect(levelReport(uneven, band(85, 0.3))).toEqual([]);
+    expect(levelReport(list.slice(0, 5), band(60, 0.1))[0]).toMatchObject({
+      small: true,
+      verdict: null,
+    });
+  });
+});
+
+describe('approximateLichessRating', () => {
+  it('meets the published pairs, and draws straight lines between and beyond them', () => {
+    expect(approximateLichessRating(1500, 'blitz')).toBe(1755);
+    expect(approximateLichessRating(1350, 'blitz')).toBe(1655);
+    expect(approximateLichessRating(300, 'blitz')).toBe(955);
+    expect(approximateLichessRating(1500, 'daily')).toBe(null);
   });
 });

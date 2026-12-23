@@ -276,7 +276,18 @@ Haseeb said the page doesn't look good, 10 games is too few, and asked for somet
 - New Explore view: 5 measures, 11 splits, 10 ready questions (D-112).
 - The page is split into Trends, Opponents, Explore and Practice. No database change and no new engine work.
 - Learn note 40, glossary (+5), interview questions (+2).
-- Not built: a comparison with all players of your rating (no honest free data for Chess.com games), and filters inside Explore.
+- Not built then: a comparison with all players of your rating, and filters inside Explore. Both came on Dec 23.
+
+## Lichess-style Insights and Tutor (Dec 23)
+
+Haseeb wants Lichess's Insights and Tutor for his Chess.com games. Branch `claude/project-thread-o9nqb9`, learn note 45.
+
+- Insights (was Explore): filters, "Look closer", 6 new splits, 2 new measures, 18 questions, wins/draws/losses in the score (D-140).
+- Tutor (was Opponents): "Work on next", strengths, and a comparison with Lichess players at about your level (D-141).
+- The Lichess averages come from 1,080 random rated games, played on the first day of September, October and November 2026 (45 per time control and 200-point band), analyzed here with the app's engine at depth 14. More games would make them sharper: run `build-levels.ts` again.
+- No database, API or backup change.
+- Tests: core 446, web 152, API 65, e2e 13. Not tested on Haseeb's own games.
+- Not built: advice per opening in the Tutor (the Openings page has it), and averages for daily games.
 
 ## Open asks for Haseeb
 

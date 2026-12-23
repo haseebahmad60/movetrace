@@ -1,6 +1,6 @@
 # 40. Progress insights
 
-Decisions D-110 to D-112.
+Decisions D-110 to D-112. Since D-140 the views Opponents and Explore are called Tutor and Insights; note 45 covers what changed.
 
 ## What it does
 
@@ -43,7 +43,7 @@ The facts of a game stay in memory. When one more game is analyzed, only that ga
 2. `packages/core/src/game-facts.ts`, then `game-facts.test.ts`.
 3. `compareRatios`, `insight` and `peerReport` in `chess-insights.ts`, then its test.
 4. `apps/web/src/facts.ts`, then `ProgressPage.tsx`.
-5. `PeerComparison.tsx`, `InsightExplorer.tsx`, `TrendChart.tsx`.
+5. `TutorReport.tsx`, `InsightExplorer.tsx`, `TrendChart.tsx`.
 
 ## Common mistakes
 
@@ -56,4 +56,4 @@ The facts of a game stay in memory. When one more game is analyzed, only that ga
 
 1. Set `CLEAR_SE` to 1. How many groups are suddenly "clear"? Would you trust them?
 2. Set `PEER_RATING_GAP` to 25 and look at how many games are left.
-3. Add a split "game length" (under 25 moves, 25 to 40, over 40) to `DIMENSIONS`. You need a group list and one case in `gameKey`.
+3. Add a split "day of the week" to `DIMENSIONS`. You need a group list and one case in `gameKey`.

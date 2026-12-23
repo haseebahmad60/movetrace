@@ -9,7 +9,7 @@ import {
 } from '@movetrace/core';
 import { Improvement } from '../components/Improvement';
 import { InsightExplorer } from '../components/InsightExplorer';
-import { PeerComparison } from '../components/PeerComparison';
+import { TutorReport } from '../components/TutorReport';
 import { Practice } from '../components/Practice';
 import { Recurring } from '../components/Recurring';
 import { loadDejaVu } from '../dejavu';
@@ -19,15 +19,21 @@ import { loadGameStats } from '../stats';
 
 const VIEWS = [
   { id: 'trends', label: 'Trends' },
-  { id: 'opponents', label: 'Opponents' },
-  { id: 'explore', label: 'Explore' },
+  { id: 'insights', label: 'Insights' },
+  { id: 'tutor', label: 'Tutor' },
   { id: 'practice', label: 'Practice' },
 ] as const;
 type ViewId = (typeof VIEWS)[number]['id'];
+/** The names these views had before D-140, so old bookmarks still open. */
+const OLD_VIEWS: Record<string, ViewId> = { explore: 'insights', opponents: 'tutor' };
+
+function toView(x: string | null): ViewId {
+  return VIEWS.find((v) => v.id === x)?.id ?? OLD_VIEWS[x ?? ''] ?? 'trends';
+}
 
 export function ProgressPage() {
   const { params } = useRoute();
-  const view: ViewId = VIEWS.find((v) => v.id === params.get('view'))?.id ?? 'trends';
+  const view: ViewId = toView(params.get('view'));
   const [choice, setChoice] = useState<TimeClass | ''>('');
   const stats = useLiveQuery(() => loadGameStats(), []);
   const classes = stats ? timeClassesByGames(stats) : [];
@@ -101,7 +107,7 @@ function FactsView({
   timeClass,
   params,
 }: {
-  view: 'opponents' | 'explore';
+  view: 'insights' | 'tutor';
   stats: GameStat[];
   timeClass: TimeClass;
   params: URLSearchParams;
@@ -120,8 +126,8 @@ function FactsView({
   const skipped = all.length - games.length;
   return (
     <>
-      {view === 'opponents' ? (
-        <PeerComparison games={games} timeClass={timeClass} />
+      {view === 'tutor' ? (
+        <TutorReport games={games} timeClass={timeClass} />
       ) : (
         <InsightExplorer games={games} timeClass={timeClass} params={params} />
       )}

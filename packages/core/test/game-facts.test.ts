@@ -4,7 +4,7 @@ import fixture from './fixtures/chesscom-month.json';
 import type { Eval } from '../src/eval';
 import { pliesFromPgn, type Game } from '../src/game';
 import { findMistakes, type PositionAnalysis } from '../src/mistakes';
-import { gameEnding, gameFacts, isSameMove, pieceOfSan } from '../src/game-facts';
+import { gameEnding, gameFacts, isSameMove, materialBalance, pieceOfSan } from '../src/game-facts';
 import { positionKey } from '../src/position-key';
 import { seededRng } from '../src/random';
 
@@ -88,6 +88,25 @@ describe('small readers', () => {
 });
 
 describe('gameFacts', () => {
+  it("reads material from the mover's side, whether queens are on, and both castlings", () => {
+    expect(materialBalance('4k3/8/8/8/8/8/PP6/R3K3 w Q -')).toBe(7);
+    expect(materialBalance('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -')).toBe(0);
+    for (const pgn of pgns) {
+      const plies = pliesFromPgn(pgn);
+      const keys = plies.map((p) => positionKey(p.fenBefore));
+      const positions = [...plies, null].map(() => ({ eval: { cp: 0 }, bestUci: 'a2a3' }));
+      const read = (color: 'white' | 'black') =>
+        gameFacts(game(pgn, { color }), { depth: 14, positions }, keys)!;
+      const white = read('white');
+      white.moves.forEach((m, ply) => {
+        const sign = ply % 2 === 0 ? 1 : -1;
+        expect(m.material).toBeCloseTo(sign * materialBalance(keys[ply]!));
+        expect(m.winBefore).toBe(50);
+      });
+      expect(white.opponentCastling).toBe(read('black').castling);
+    }
+  });
+
   it("finds exactly the Mistakes page's errors, for either side", () => {
     // Random evals on real games: the rule has to agree with findMistakes everywhere.
     const random = seededRng(7);
@@ -141,6 +160,10 @@ describe('gameFacts', () => {
     expect(wasted.moves[2]!.tookChance).toBe(false);
     // White's failure is an error too, so Black then has a chance.
     expect(wasted.moves[3]!.tookChance).toBe(true);
+    // The same fact from the other side: Black's error went unpunished only the second time.
+    expect(kept.moves[1]!.gotAway).toBe(false);
+    expect(wasted.moves[1]!.gotAway).toBe(true);
+    expect(wasted.moves[0]!.gotAway).toBe(null);
   });
 
   it('gives nothing when the pieces do not line up', () => {
