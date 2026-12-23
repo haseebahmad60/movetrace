@@ -375,6 +375,15 @@ Haseeb installed the frontend-design plugin and asked to use it to improve the a
 - After a solve the next puzzle opens by itself after 3 seconds, with a switch (D-221).
 - Learn note 54. No database or API change.
 
+## Deja vu, second round (Dec 23)
+
+Haseeb asked to refine Deja vu further. I ran it on 1,345 real, analyzed games of four Lichess players (public data, not kept in the repo).
+
+- The same mistake in nearly the same position is one entry now (D-230). It finds 1.4 to 9 times the points that exact repeats found.
+- The list starts with repeated mistakes; positions where nothing went wrong are folded away (D-231).
+- The page says why the move is wrong, and the drill goes through all positions of the mistake (D-232).
+- Learn note 55. No database, API or backup change. Not tested with Haseeb's own games: the server has no moves, only his browser does.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

@@ -1,6 +1,6 @@
 # 44. Deja vu that fixes mistakes
 
-Decisions D-130 to D-133 and D-160. Read note 12 first for position keys.
+Decisions D-130 to D-133 and D-160. Note 55 adds mistakes in nearly the same position. Read note 12 first for position keys.
 
 ## What it does
 

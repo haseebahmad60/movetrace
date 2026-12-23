@@ -829,3 +829,22 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** After a solved puzzle the next one opens by itself after 3 seconds. A switch turns it off, remembered in this browser. Any click, scroll or key during the countdown keeps the page where it is. A missed puzzle always waits.
 **Why:** Haseeb asked for it. After a solve there is little to read. After a miss, the explanation is the useful part.
 **Considered:** Moving on after a miss too (it hides the explanation). Moving on at once, like some puzzle sites (then the success message is never read). Off by default (few people would find it).
+
+## D-230: The same mistake in nearly the same position is one spot
+
+**Chose:** Deja vu also groups slips by move: the same move by the same color, at most 4 plies apart, on boards that differ in at most 8 squares (`sameMistakes` in `packages/core/src/same-mistake.ts`). Every other game counts as a visit when it came within 4 squares and the mistake was still possible. The usual move played where it is fine is neutral: a game, but not "played it right".
+**Why:** I ran the page's logic on 1,345 analyzed games of four Lichess players rated about 1200 to 1600. Exact repeats held 0.2 to 1.4% of the points they lost, and most of the list was positions they already played well. One player went wrong with ...g6 in the Caro-Kann in 10 games, about 2 points, and the page showed nothing of it, because each position differed by a piece or two. With this rule the points found went from 0.8, 1.0, 2.6 and 2.2 to 3.6, 8.9, 3.7 and 4.2.
+**Considered:** Pawn structure plus move (too wide: the pieces decide if the move works). 10 squares (more groups, but the positions start to be about different things). Comparing engine lines (they change with one tempo).
+**Trade-off:** The best move can differ between the positions, so the page shows them one by one. "Nearly the same" is a rule of thumb, not chess knowledge.
+
+## D-231: Mistakes first, and what goes well folded away
+
+**Chose:** The list has four parts: repeated mistakes, went wrong once, fixed, and nothing went wrong. The last one is closed. The phase buttons count mistakes only.
+**Why:** With real games, 65 to 83% of the old list needed no work. One slip in a position is not a habit, so it comes after the real repeats even when it cost more.
+**Considered:** Hiding the good positions completely (some players want to see their openings hold up).
+
+## D-232: Say why, and drill every position of the mistake
+
+**Chose:** The page tells why the usual move is wrong, from the stored answer of the engine (`explainWrongMove`, the same text puzzles use), and what the better move does. A clean drill round moves on to the next position of the same mistake. After a miss the same position comes again.
+**Why:** "g6 is wrong" teaches little. "The best answer is Nxf6#" teaches the pattern. Drilling one picture teaches the picture; changing it teaches the idea.
+**Trade-off:** A drill is done after 3 clean rounds, also when the mistake has more positions than that.

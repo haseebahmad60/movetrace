@@ -455,3 +455,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Stale closure**: A function that still uses the values from when it was made, although they have changed since. Timers in React often have this problem; a ref to the newest function solves it.
 
 **Lapse**: In spaced repetition, a review you get wrong. Here the puzzle comes back after one day (D-220).
+
+**Near position**: A position that differs from another in a few squares only. One moved piece changes two squares. Deja vu uses it to see the same mistake in slightly different games (D-230).
+
+**Neutral visit**: In Deja vu, a game where you played your usual mistake in a nearby position where it happens to be fine. It counts as a game, but it is no proof that you learned something.

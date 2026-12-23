@@ -1,14 +1,24 @@
-import type { ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Chess } from 'chess.js';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { isSlip, lineSteps, visitsSince, type Spot } from '@movetrace/core';
-import { loadDrills } from '../../drills';
+import {
+  explainWrongMove,
+  factsText,
+  isSlip,
+  lineSteps,
+  moveFacts,
+  visitsSince,
+  type Spot,
+  type SpotPosition,
+} from '@movetrace/core';
+import { drillOf, loadDrills } from '../../drills';
 import { hrefFor } from '../../nav';
 import { BoardStage } from '../BoardStage';
 import { Board } from '../Board';
 import { EngineBoard, EngineLine, useLiveEngine } from '../EngineView';
 import { ScoreBar } from '../ScoreBar';
-import { moveNo, plural, points, statusSentence } from './text';
+import { moveNo, plural, points, statusSentence, visitText } from './text';
+import { drillPositions } from './useDrill';
 
 /** At most this many past games as dots; the newest are kept. */
 const DOTS = 24;
@@ -38,13 +48,19 @@ export function SpotView({
   onPractice: () => void;
   onOpen: (s: Spot) => void;
 }) {
-  const engine = useLiveEngine(spot.exampleFen);
-  const drill = useLiveQuery(() => loadDrills().then((all) => all[spot.key] ?? null), [spot.key]);
-  const fen = spot.exampleFen;
-  const best = spot.bestUci ? (lineSteps(fen, [spot.bestUci])[0] ?? null) : null;
+  const [at, setAt] = useState(0);
+  const many = spot.positions.length;
+  const here = spot.positions[Math.min(at, many - 1)]!;
+  const fen = here.fen;
+  const engine = useLiveEngine(fen);
+  const drill = useLiveQuery(() => loadDrills().then((all) => drillOf(all, spot)), [spot]);
+  const best = here.bestUci ? (lineSteps(fen, [here.bestUci])[0] ?? null) : null;
   const habit = spot.habit;
-  const habitUci = habit ? uciOf(fen, habit.san) : null;
-  const latest = spot.visits.findLast((v) => isSlip(v.drop)) ?? spot.visits.at(-1)!;
+  // The move that went wrong in the position on the board.
+  const wrong = here.worst ? uciOf(fen, here.worst.san) : null;
+  const why = useMemo(() => whyWrong(here), [here]);
+  const good = useMemo(() => (here.bestUci ? moveFacts(here.fen, here.bestUci) : []), [here]);
+  const latest = here.worst ?? spot.visits.at(-1)!;
   const since = drill?.doneAt ? visitsSince(spot, drill.doneAt) : null;
 
   return (
@@ -60,30 +76,26 @@ export function SpotView({
             fen={fen}
             orientation={spot.color}
             arrows={[
-              ...(habitUci ? [{ uci: habitUci, brush: 'red' as const }] : []),
+              ...(wrong ? [{ uci: wrong, brush: 'red' as const }] : []),
               ...(best ? [{ uci: best.uci, brush: 'green' as const }] : []),
             ]}
-            label={`The position at move ${moveNo(spot.ply)} You play ${spot.color}.`}
+            label={`The position at move ${moveNo(here.ply)} You play ${spot.color}.`}
           />
         </EngineBoard>
       }
       panel={
         <div className="spot-panel" data-testid="spot" data-status={spot.status}>
           <h2>
-            Move {Math.floor(spot.ply / 2) + 1} as {spot.color}
+            Move {Math.floor(here.ply / 2) + 1} as {spot.color}
           </h2>
           {opening && <p className="muted small">{opening}</p>}
           <p data-testid="spot-summary">
             {habit ? (
               <>
-                <strong className="result-loss">{habit.san}</strong> goes wrong here. You played it
-                in {plural(habit.games, 'game')} of {spot.games}, and this position has cost you
-                about {points(spot.cost)}.{' '}
-                {best && (
-                  <>
-                    Better: <strong className="result-win">{best.san}</strong>.
-                  </>
-                )}
+                <strong className="result-loss">{habit.san}</strong>{' '}
+                {many > 1
+                  ? `went wrong in ${plural(habit.slips, 'game')}, in nearly the same position each time. This situation has cost you about ${points(spot.cost)}.`
+                  : `goes wrong here. You played it in ${plural(habit.games, 'game')} of ${spot.games}, and this position has cost you about ${points(spot.cost)}.`}
               </>
             ) : (
               <>
@@ -97,6 +109,64 @@ export function SpotView({
               </>
             )}
           </p>
+
+          {many > 1 && (
+            <div className="spot-switch" data-testid="spot-switch">
+              <button
+                type="button"
+                className="secondary"
+                aria-label="Previous position"
+                onClick={() => setAt((at + many - 1) % many)}
+              >
+                ‹
+              </button>
+              <span className="small" aria-live="polite">
+                Position {at + 1} of {many}
+              </span>
+              <button
+                type="button"
+                className="secondary"
+                aria-label="Next position"
+                onClick={() => setAt((at + 1) % many)}
+              >
+                ›
+              </button>
+            </div>
+          )}
+
+          {here.worst && (
+            <div data-testid="spot-why">
+              <p>
+                {best && (
+                  <>
+                    Better{many > 1 && ' here'}: <strong className="result-win">{best.san}</strong>.
+                    {good.length > 0 && ` It ${factsText(good)}.`}{' '}
+                  </>
+                )}
+                Why not {here.worst.san}?
+              </p>
+              <ul className="why small">
+                {why.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {drillPositions(spot).length > 0 && (
+            <button
+              type="button"
+              className="big-button"
+              onClick={onDrill}
+              data-testid="drill-start"
+            >
+              {drill?.doneAt
+                ? 'Drill it again'
+                : many > 1
+                  ? 'Drill these positions'
+                  : 'Drill this position'}
+            </button>
+          )}
 
           <div className="table-scroll">
             <table className="table spot-moves" data-testid="spot-moves">
@@ -115,7 +185,9 @@ export function SpotView({
                   <tr key={m.san}>
                     <th scope="row">
                       {m.san}
-                      {best?.san === m.san && <span className="result-win small"> best</span>}
+                      {many === 1 && best?.san === m.san && (
+                        <span className="result-win small"> best</span>
+                      )}
                     </th>
                     <td>{m.games}</td>
                     <td>
@@ -138,19 +210,19 @@ export function SpotView({
 
           <p data-testid="spot-status">{statusSentence(spot)}</p>
           <p className="visits" aria-label="Your games here, oldest first">
-            {spot.visits.slice(-DOTS).map((v) => (
-              <a
-                key={v.gameId}
-                href={hrefFor('review', { game: v.gameId, ply: String(v.ply) })}
-                className={`visit ${v.drop === null ? '' : isSlip(v.drop) ? 'visit-slip' : 'visit-right'}`}
-                title={`${new Date(v.playedAt).toLocaleDateString()}: ${v.san}, ${
-                  v.drop === null ? 'not analyzed' : isSlip(v.drop) ? 'went wrong' : 'right'
-                }`}
-                aria-label={`${new Date(v.playedAt).toLocaleDateString()}: ${v.san}, ${
-                  v.drop === null ? 'not analyzed' : isSlip(v.drop) ? 'went wrong' : 'right'
-                }`}
-              />
-            ))}
+            {spot.visits.slice(-DOTS).map((v) => {
+              const { mark, text } = visitText(v);
+              const label = `${new Date(v.playedAt).toLocaleDateString()}: ${v.san}, ${text}`;
+              return (
+                <a
+                  key={v.gameId}
+                  href={hrefFor('review', { game: v.gameId, ply: String(v.ply) })}
+                  className={`visit ${mark}`}
+                  title={label}
+                  aria-label={label}
+                />
+              );
+            })}
           </p>
           {since && drill?.doneAt && (
             <p className="small" data-testid="since-drill">
@@ -161,16 +233,6 @@ export function SpotView({
             </p>
           )}
 
-          {best && (
-            <button
-              type="button"
-              className="big-button"
-              onClick={onDrill}
-              data-testid="drill-start"
-            >
-              {drill?.doneAt ? 'Drill it again' : 'Drill this position'}
-            </button>
-          )}
           <p className="small leak-links">
             <a href={hrefFor('review', { game: latest.gameId, ply: String(latest.ply) })}>
               See it in a game
@@ -202,6 +264,20 @@ export function SpotView({
       }
     />
   );
+}
+
+/** Why the costliest move here is wrong, from the stored analysis of that game. */
+function whyWrong({ fen, worst }: SpotPosition): string[] {
+  const uci = worst && uciOf(fen, worst.san);
+  if (!uci || worst.win === null || worst.drop === null) return [];
+  return explainWrongMove({
+    fen,
+    uci,
+    line: worst.reply ? [worst.reply] : [],
+    winBefore: worst.win,
+    winAfter: worst.win - worst.drop,
+    inGame: false,
+  });
 }
 
 /** The UCI of a SAN move, for its arrow. */

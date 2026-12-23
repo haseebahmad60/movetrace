@@ -1,4 +1,10 @@
-import { isSlip, type Spot, type SpotStatus } from '@movetrace/core';
+import {
+  isSlip,
+  type Spot,
+  type SpotGroup,
+  type SpotStatus,
+  type SpotVisit,
+} from '@movetrace/core';
 
 export const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
@@ -12,6 +18,21 @@ export const STATUS_TEXT: Record<SpotStatus, string> = {
   improving: 'Getting better',
   fixed: 'Fixed',
 };
+
+export const GROUP_TEXT: Record<SpotGroup, string> = {
+  repeated: 'Repeated mistakes',
+  once: 'Went wrong once',
+  fixed: 'Fixed',
+  fine: 'Nothing went wrong',
+};
+
+/** What one game here says, for the dot that stands for it. */
+export function visitText(v: SpotVisit): { mark: string; text: string } {
+  if (v.drop === null) return { mark: '', text: 'not analyzed' };
+  if (isSlip(v.drop)) return { mark: 'visit-slip', text: 'went wrong' };
+  if (v.neutral) return { mark: 'visit-neutral', text: 'your usual move, fine this time' };
+  return { mark: 'visit-right', text: 'right' };
+}
 
 /** "1.2 points". One slip costs at least 0.1, so this never says 0. */
 export function points(cost: number): string {
@@ -40,4 +61,17 @@ export function statusSentence(s: Spot): string {
     case 'fixed':
       return `Fixed: you played it right the last ${s.streak} times.`;
   }
+}
+
+/** The opening most of these games have. They can differ: a position is reached in many ways. */
+export function commonOpening(
+  gameIds: readonly string[],
+  openingOf: ReadonlyMap<string, string | null>,
+): string | null {
+  const count = new Map<string, number>();
+  for (const id of gameIds) {
+    const name = openingOf.get(id);
+    if (name) count.set(name, (count.get(name) ?? 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }

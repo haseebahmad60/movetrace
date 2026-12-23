@@ -12,10 +12,10 @@ import {
 } from '@movetrace/core';
 import { Drill } from '../components/dejavu/Drill';
 import { ImportNews } from '../components/dejavu/ImportNews';
-import { SpotList } from '../components/dejavu/SpotList';
+import { SpotGroups, SpotList } from '../components/dejavu/SpotList';
 import { SpotView } from '../components/dejavu/SpotView';
 import { StructureView } from '../components/dejavu/StructureView';
-import { plural } from '../components/dejavu/text';
+import { commonOpening, plural } from '../components/dejavu/text';
 import '../components/dejavu/dejavu.css';
 import { go, hrefFor, revealDetail } from '../nav';
 import {
@@ -208,7 +208,6 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
     return [...count].filter(([name, n]) => n >= 3 || name === opening).sort((a, b) => b[1] - a[1]);
   }, [data, opening]);
 
-  const list: Line<Ranked>[] = tab === 'positions' ? positions : structures;
   // The picked entry again from the current lists, so its numbers follow new data.
   const spot =
     tab === 'positions'
@@ -252,8 +251,10 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
     <div className="stage-title">
       <h1>Deja vu</h1>
       <p className="muted small">
-        Positions you reach again and again, the most expensive first. A point is a game: a win is
-        1, a draw is half.
+        {tab === 'positions'
+          ? 'Mistakes you repeat in the same or nearly the same position, the most expensive first.'
+          : 'Pawn structures you reach again and again, the most expensive first.'}{' '}
+        A point is a game: a win is 1, a draw is half.
       </p>
       <div className="views">
         {(['positions', 'structures'] as PatternKind[]).map((t) => (
@@ -274,7 +275,11 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
       {data && (
         <div className="phase-filter" role="group" aria-label="Game phase">
           {(['all', ...PHASES] as PhaseFilter[]).map((p) => {
-            const n = lists[p][tab].length;
+            // Of the positions, only the mistakes: the rest needs no work.
+            const n =
+              tab === 'positions'
+                ? lists[p].positions.filter((l) => l.lead.cost > 0).length
+                : lists[p].structures.length;
             return (
               <button
                 key={p}
@@ -466,12 +471,22 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
     <>
       {notes}
       {filterBox}
-      <SpotList
-        lines={list}
-        openingOf={openingOf}
-        selected={shown.key}
-        onSelect={(x) => open(x as Spot)}
-      />
+      {tab === 'positions' ? (
+        <SpotGroups
+          lines={positions}
+          openingOf={openingOf}
+          selected={shown.key}
+          onSelect={(x) => open(x as Spot)}
+        />
+      ) : (
+        <SpotList
+          lines={structures}
+          label="Pawn structures"
+          openingOf={openingOf}
+          selected={shown.key}
+          onSelect={(x) => open(x as StructureSpot)}
+        />
+      )}
     </>
   );
   return (
@@ -486,10 +501,11 @@ export function DejaVuPage({ onPractice, opening }: DejaVuPageProps) {
         />
       ) : spot ? (
         <SpotView
+          key={spot.key}
           top={top}
           side={side}
           spot={spot}
-          opening={openingOf.get(spot.gameIds.at(-1)!) ?? null}
+          opening={commonOpening(spot.gameIds, openingOf)}
           also={positions.find((l) => l.lead.key === spot.key)?.also ?? []}
           puzzles={puzzles}
           onDrill={() => setDrilling(true)}

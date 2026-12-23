@@ -1,4 +1,4 @@
-/* Deja vu (D-130 to D-133). The layout itself is board-stage.css. */
+/* Deja vu (D-130 to D-133, D-230 to D-232). The layout itself is board-stage.css. */
 .spot-panel h2 {
   margin: 0;
 }
@@ -22,6 +22,26 @@
 
 .spot-panel .spot-score .score-bar {
   width: 2.25rem;
+}
+
+.stage-side .spot-group {
+  margin: 1rem 0 0.35rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+summary.spot-group {
+  cursor: pointer;
+}
+
+.spot-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.spot-switch button {
+  padding: 0.15rem 0.7rem;
 }
 
 /* The main filter: always in sight, one button per phase. Two by two in the narrow column. */
@@ -63,6 +83,11 @@
   border-color: var(--danger);
   border-radius: 2px;
   background: var(--danger);
+}
+
+/* The usual move where it did no harm: neither right nor wrong. */
+.visit-neutral {
+  background: var(--border);
 }
 
 .drill-rounds .visit {

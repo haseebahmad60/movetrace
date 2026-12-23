@@ -5,6 +5,7 @@ import type { GameResult } from './game';
 import { isPlayersTurn } from './opening-explorer';
 import { gamePhase, type Phase } from './phase';
 import { INACCURACY_DROP } from './review';
+import { sameMistakes } from './same-mistake';
 import { structureKey } from './structure-key';
 
 /*
@@ -87,6 +88,9 @@ export const isSlip = (drop: number | null) => drop !== null && drop >= INACCURA
 
 export interface SpotVisit {
   gameId: string;
+  /** The deja vu key and the position. One spot can hold several, see same-mistake.ts. */
+  key: string;
+  fen: string;
   ply: number;
   playedAt: number;
   result: GameResult;
@@ -96,6 +100,29 @@ export interface SpotVisit {
   /** The player's win chance before the move. */
   win: number | null;
   best: string | null;
+  /** The engine's answer to the move, in UCI. */
+  reply: string | null;
+  /**
+   * The usual mistake, played in a nearby position where it is fine. It counts as a game,
+   * but not as "played it right": the player did what they always do (D-230).
+   */
+  neutral?: boolean;
+}
+
+/** One exact position of a spot, with what the engine says about it. */
+export interface SpotPosition {
+  key: string;
+  fen: string;
+  ply: number;
+  games: number;
+  /** Points lost here, as in Ranked. */
+  cost: number;
+  /** The engine's move, in UCI, most often chosen by the analyses. */
+  bestUci: string | null;
+  /** Average win chance before the move, over analyzed games. */
+  winBefore: number | null;
+  /** The costliest slip made here. */
+  worst: SpotVisit | null;
 }
 
 export interface SpotMove {
@@ -144,6 +171,11 @@ export interface Ranked {
 export interface Spot extends Ranked {
   /** Oldest first. */
   visits: SpotVisit[];
+  /**
+   * The exact positions, costliest first. Usually one. More when the player makes the same
+   * mistake in nearly the same position (D-230); then only those where it went wrong.
+   */
+  positions: SpotPosition[];
   /** The moves the player tried here, most played first. */
   moves: SpotMove[];
   /** The move that cost the most here, if any was a slip. */
@@ -187,54 +219,100 @@ export interface SpotOptions {
 
 export const SPOT_DEFAULTS: SpotOptions = { minGames: 3, minPly: 10 };
 
-/** Every repeated position with the player to move, costliest first. Nothing merged yet. */
+/** What happened at one ply of a game, or null when it is no use for deja vu. */
+export function visitAt(g: DejaVuGame, ply: number): SpotVisit | null {
+  const fen = g.fens[ply];
+  const san = g.sans?.[ply];
+  if (!fen || !san || !isPlayersTurn(fen, g.color) || g.lostPlies?.has(ply)) return null;
+  return {
+    gameId: g.id,
+    key: dejaVuKey(g.color, fen.split(' ', 4).join(' ')),
+    fen,
+    ply,
+    playedAt: g.playedAt ?? 0,
+    result: g.result,
+    san,
+    drop: g.drops?.[ply] ?? null,
+    win: g.win?.[ply] ?? null,
+    best: g.best?.[ply] ?? null,
+    reply: g.best?.[ply + 1] ?? null,
+  };
+}
+
+/**
+ * Every spot, costliest first: exact positions that repeat, and mistakes that repeat in
+ * nearly the same position (D-230). Lines are not merged yet.
+ */
 export function findSpots(games: readonly DejaVuGame[], opts: SpotOptions): Spot[] {
-  const byKey = new Map<string, { fen: string; color: Color; visits: SpotVisit[] }>();
+  const byKey = new Map<string, { color: Color; visits: SpotVisit[] }>();
   for (const g of games) {
     const seen = new Set<string>();
-    g.fens.forEach((fen, ply) => {
-      const san = g.sans?.[ply];
-      if (!san || !isPlayersTurn(fen, g.color) || g.lostPlies?.has(ply)) return;
-      const key = dejaVuKey(g.color, fen.split(' ', 4).join(' '));
-      if (seen.has(key)) return;
-      seen.add(key);
-      const entry = byKey.get(key) ?? { fen, color: g.color, visits: [] };
-      entry.visits.push({
-        gameId: g.id,
-        ply,
-        playedAt: g.playedAt ?? 0,
-        result: g.result,
-        san,
-        drop: g.drops?.[ply] ?? null,
-        win: g.win?.[ply] ?? null,
-        best: g.best?.[ply] ?? null,
-      });
-      byKey.set(key, entry);
+    g.fens.forEach((_, ply) => {
+      const visit = visitAt(g, ply);
+      if (!visit || seen.has(visit.key)) return;
+      seen.add(visit.key);
+      const entry = byKey.get(visit.key);
+      if (entry) entry.visits.push(visit);
+      else byKey.set(visit.key, { color: g.color, visits: [visit] });
     });
   }
 
-  const out: Spot[] = [];
-  for (const [key, { fen, color, visits }] of byKey) {
+  const exact: Spot[] = [];
+  for (const { color, visits } of byKey.values()) {
     if (visits.length < opts.minGames) continue;
     const ply = Math.min(...visits.map((v) => v.ply));
     if (ply < opts.minPly && !visits.some((v) => isSlip(v.drop))) continue;
-    out.push(makeSpot(key, color, fen, ply, visits));
+    exact.push(makeSpot(color, visits));
   }
-  return out.sort(byCost);
+
+  const exactKeys = new Set(exact.map((s) => s.key));
+  const near = sameMistakes(games)
+    // The same position every time is an exact spot already.
+    .filter((m) => m.slipKeys.size > 1 || !exactKeys.has([...m.slipKeys][0]!))
+    .filter((m) => m.visits.length >= opts.minGames)
+    .map((m) => ({ spot: makeSpot(m.color, m.visits), keys: m.slipKeys }));
+  const covered = new Set(near.flatMap((n) => [...n.keys]));
+  return [...exact.filter((s) => !covered.has(s.key)), ...near.map((n) => n.spot)].sort(byCost);
 }
 
-function makeSpot(
-  key: string,
-  color: Color,
-  exampleFen: string,
-  ply: number,
-  unsorted: SpotVisit[],
-): Spot {
+const costOf = (list: readonly SpotVisit[]) =>
+  list.reduce((s, v) => s + (isSlip(v.drop) ? v.drop! : 0), 0) / 100;
+
+const averageWin = (list: readonly SpotVisit[]) => {
+  const wins = list.flatMap((v) => (v.win === null || v.drop === null ? [] : [v.win]));
+  return wins.length ? mean(wins) : null;
+};
+
+/** One exact position from its visits, which are oldest first. */
+function makePosition(key: string, visits: SpotVisit[]): SpotPosition {
+  // Newest first, so of two equally common choices the latest analysis wins.
+  const best = [
+    ...groupBy(visits.filter((v) => v.drop !== null && v.best).reverse(), (v) => v.best!),
+  ].sort((a, b) => b[1].length - a[1].length)[0];
+  const worst = visits.filter((v) => isSlip(v.drop)).sort((a, b) => b.drop! - a.drop!)[0];
+  return {
+    key,
+    fen: visits[0]!.fen,
+    ply: Math.min(...visits.map((v) => v.ply)),
+    games: visits.length,
+    cost: costOf(visits),
+    bestUci: best?.[0] ?? null,
+    winBefore: averageWin(visits),
+    worst: worst ?? null,
+  };
+}
+
+function makeSpot(color: Color, unsorted: readonly SpotVisit[]): Spot {
   const visits = [...unsorted].sort((a, b) => a.playedAt - b.playedAt);
   const analyzed = visits.filter((v) => v.drop !== null);
   const slips = analyzed.filter((v) => isSlip(v.drop));
-  const costOf = (list: SpotVisit[]) =>
-    list.reduce((s, v) => s + (isSlip(v.drop) ? v.drop! : 0), 0) / 100;
+
+  const all = [...groupBy(visits, (v) => v.key)]
+    .map(([key, list]) => makePosition(key, list))
+    .sort((a, b) => b.cost - a.cost || b.games - a.games);
+  // Nearby positions where it went right count as visits, but there is nothing to fix there.
+  const positions = all.length > 1 ? all.filter((p) => p.cost > 0) : all;
+  const lead = positions[0]!;
 
   const bySan = groupBy(visits, (v) => v.san);
   const moves = [...bySan]
@@ -253,16 +331,9 @@ function makeSpot(
     .filter((m) => m.slips > 0)
     .sort((a, b) => costOf(bySan.get(b.san)!) - costOf(bySan.get(a.san)!))[0];
 
-  // Newest first, so of two equally common choices the latest analysis wins.
-  const best = [
-    ...groupBy(
-      [...analyzed].reverse().filter((v) => v.best),
-      (v) => v.best!,
-    ),
-  ].sort((a, b) => b[1].length - a[1].length)[0];
-
+  const tests = analyzed.filter((v) => !v.neutral);
   let streak = 0;
-  for (let i = analyzed.length - 1; i >= 0 && !isSlip(analyzed[i]!.drop); i--) streak++;
+  for (let i = tests.length - 1; i >= 0 && !isSlip(tests[i]!.drop); i--) streak++;
   const status: SpotStatus = !analyzed.length
     ? 'unknown'
     : !slips.length
@@ -273,12 +344,11 @@ function makeSpot(
           ? 'improving'
           : 'fixed';
 
-  const wins = analyzed.flatMap((v) => (v.win === null ? [] : [v.win]));
   return {
-    key,
+    key: lead.key,
     color,
-    exampleFen,
-    ply,
+    exampleFen: lead.fen,
+    ply: lead.ply,
     games: visits.length,
     gameIds: visits.map((v) => v.gameId),
     ...recordOf(visits),
@@ -286,10 +356,11 @@ function makeSpot(
     slips: slips.length,
     analyzed: analyzed.length,
     visits,
+    positions,
     moves,
     habit: habit ?? null,
-    bestUci: best?.[0] ?? null,
-    winBefore: wins.length ? mean(wins) : null,
+    bestUci: lead.bestUci,
+    winBefore: lead.winBefore,
     status,
     streak,
   };
@@ -299,9 +370,22 @@ function makeSpot(
 export const byCost = (a: Ranked, b: Ranked) =>
   b.cost - a.cost || b.games - a.games || b.ply - a.ply;
 
-/** The order of the page: what still costs points first, then the rest, fixed spots last. */
+/**
+ * The parts of the page's list (D-231): mistakes made more than once, a single slip in a
+ * position that repeats, mistakes that are fixed, and positions where nothing went wrong.
+ */
+export type SpotGroup = 'repeated' | 'once' | 'fixed' | 'fine';
+export const SPOT_GROUPS: readonly SpotGroup[] = ['repeated', 'once', 'fixed', 'fine'];
+
+export function spotGroup(s: Pick<Spot, 'status' | 'slips'>): SpotGroup {
+  if (s.status === 'fixed') return 'fixed';
+  if (!s.slips) return 'fine';
+  return s.slips > 1 ? 'repeated' : 'once';
+}
+
+/** The order of the page: group by group, costliest first in each. */
 export const byWork = (a: Spot, b: Spot) =>
-  Number(a.status === 'fixed') - Number(b.status === 'fixed') || byCost(a, b);
+  SPOT_GROUPS.indexOf(spotGroup(a)) - SPOT_GROUPS.indexOf(spotGroup(b)) || byCost(a, b);
 
 // ---------------------------------------------------------------------------
 // One entry per line.
@@ -451,14 +535,20 @@ export interface SpotNews {
  */
 export function spotNews(spots: readonly Spot[], newGames: ReadonlySet<string>): SpotNews[] {
   const out: SpotNews[] = [];
+  /** A move belongs to one piece of news, also when an exact and a near spot share it. */
+  const told = new Set<string>();
   for (const spot of spots) {
     if (!spot.slips) continue;
-    const visit = spot.visits.findLast((v) => newGames.has(v.gameId) && v.drop !== null);
+    const visit = spot.visits.findLast(
+      (v) => newGames.has(v.gameId) && v.drop !== null && !v.neutral,
+    );
     if (!visit) continue;
     const before = spot.visits.filter(
       (v) => !newGames.has(v.gameId) && v.playedAt <= visit.playedAt && isSlip(v.drop),
     );
-    if (!before.length) continue;
+    const id = `${visit.gameId}:${visit.ply}`;
+    if (!before.length || told.has(id)) continue;
+    told.add(id);
     const verdict = !isSlip(visit.drop)
       ? 'right'
       : before.some((v) => v.san === visit.san)
@@ -474,7 +564,7 @@ export function spotNews(spots: readonly Spot[], newGames: ReadonlySet<string>):
 
 /** Analyzed games that reached the spot after a moment (a finished drill), and how many went right. */
 export function visitsSince(spot: Spot, at: number): { games: number; right: number } {
-  const later = spot.visits.filter((v) => v.playedAt > at && v.drop !== null);
+  const later = spot.visits.filter((v) => v.playedAt > at && v.drop !== null && !v.neutral);
   return { games: later.length, right: later.filter((v) => !isSlip(v.drop)).length };
 }
 

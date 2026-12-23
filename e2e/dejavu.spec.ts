@@ -41,7 +41,7 @@ function analysis(g: ReturnType<typeof game>) {
     depth: 14,
     positions: Array.from({ length: plies + 1 }, (_, i) => ({
       eval: { cp: i < 6 ? 30 : trap && i > 6 ? -250 : 60 },
-      bestUci: i === 6 ? 'f3d4' : null,
+      bestUci: i === 6 ? 'f3d4' : trap && i === 7 ? 'd8g5' : null,
     })),
     analyzedAt: 1,
     ms: 1,
@@ -98,7 +98,8 @@ test('deja vu shows the habit, the better move and a drill that remembers rounds
   await phases.getByRole('button', { name: 'All' }).click();
   const spot = main.getByTestId('spot');
   await expect(spot).toHaveAttribute('data-status', 'open');
-  await expect(main.getByTestId('spot-summary')).toContainText('Better: Nxd4');
+  await expect(main.getByTestId('spot-why')).toContainText('Better: Nxd4');
+  await expect(main.getByTestId('spot-why')).toContainText("Black's best answer is Qg5");
   await expect(main.getByTestId('spot-moves')).toContainText('Nxe5');
   await expect(main.getByTestId('spot-status')).toContainText('Same mistake again');
 
@@ -143,6 +144,51 @@ test('deja vu shows the habit, the better move and a drill that remembers rounds
   await expect(drill).toContainText('Drill done.');
   await main.getByRole('button', { name: 'Back to the position' }).click();
   await expect(main.getByTestId('since-drill')).toBeVisible();
+});
+
+/** The same trap, after 3. a3 h6: another position, the same mistake (D-230). */
+const LATER = '1. e4 e5 2. Nf3 Nc6 3. a3 h6 4. Bc4 Nd4 5. Nxe5 Qg5 6. Nxf7 Qxg2';
+
+test('the same mistake in two nearly equal positions is one entry, and both are drilled', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const later = game(8, LATER, 'loss');
+  await load(page, {
+    ...backup,
+    games: [...games, later],
+    analyses: [
+      ...backup.analyses,
+      {
+        ...analysis(later),
+        positions: Array.from({ length: 13 }, (_, i) => ({
+          eval: { cp: i > 8 ? -250 : 30 },
+          bestUci: i === 8 ? 'f3d4' : null,
+        })),
+      },
+    ],
+  });
+  const main = page.getByRole('main');
+  const repeated = main.getByTestId('dejavu-list').getByRole('list', { name: 'Repeated mistakes' });
+  await expect(repeated.getByRole('listitem')).toHaveCount(1);
+  await expect(repeated).toContainText('Went wrong in 4 of 5 games');
+  const at = main.getByTestId('spot-switch');
+  await expect(at).toContainText('Position 1 of 2');
+  await at.getByRole('button', { name: 'Next position' }).click();
+  await expect(main.getByRole('heading', { name: 'Move 5 as white' })).toBeVisible();
+
+  await main.getByTestId('drill-start').click();
+  const drill = main.getByTestId('drill');
+  await expect(drill).toContainText('Position 1 of 2');
+  const move = main.getByLabel(/type a move/i);
+  for (let i = 0; (await drill.getAttribute('data-phase')) !== 'round-done'; i++) {
+    await expect(drill).toHaveAttribute('data-step', String(i));
+    await move.fill((await drill.getAttribute('data-best'))!);
+    await move.press('Enter');
+    await expect(drill).toHaveAttribute('data-step', String(i + 1), { timeout: 60_000 });
+  }
+  await main.getByTestId('drill-next').click();
+  await expect(drill).toContainText('Position 2 of 2');
 });
 
 /*
