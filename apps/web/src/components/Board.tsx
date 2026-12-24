@@ -39,7 +39,7 @@ export interface BoardProps {
    * beside an eval bar turns it off here and places <MoveInput> itself.
    */
   moveInput?: boolean;
-  /** Right-click and drag draws arrows (D-410). Off where the board is only a link. */
+  /** Right-click and drag draws arrows (D-420). Off where the board is only a link. */
   draw?: boolean;
 }
 

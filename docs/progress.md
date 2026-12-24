@@ -568,7 +568,7 @@ Haseeb saw that "Import newest games" brought only rapid games. Branch `claude/p
 
 Haseeb asked for the arrows of Chess.com on every kind of board. Branch `claude/project-thread-kr8xet`.
 
-- Right button and drag for an arrow, right-click for a circle, left-click to clear. Shift, Ctrl and Alt change the color (D-410).
+- Right button and drag for an arrow, right-click for a circle, left-click to clear. Shift, Ctrl and Alt change the color (D-420).
 - It works on puzzles, Lichess puzzles, mistakes, the review, analysis, the opening explorer, Deja vu with its drill, and the board in Settings, where a line of text explains it. Browser tests draw on each of them.
 - Learn note 90. No API or database change.
 - Not built: drawing on a phone, and bent arrows for knight moves.

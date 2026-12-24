@@ -1,6 +1,6 @@
 # 90. Draw arrows on the board
 
-Decision D-410. Read note 82 (playing a line) first if you don't know `Board.tsx` yet.
+Decision D-420. Read note 82 (playing a line) first if you don't know `Board.tsx` yet.
 
 ## What it does
 

@@ -556,7 +556,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Statistical power**: The chance to notice a real change. 20 games against 20 have almost none for accuracy.
 
-**Modifier key**: Shift, Ctrl or Alt. A mouse event says which of them were held down (`e.shiftKey`), so one click can mean four things (D-410).
+**Modifier key**: Shift, Ctrl or Alt. A mouse event says which of them were held down (`e.shiftKey`), so one click can mean four things (D-420).
 
 **Brush**: chessground's word for the color and width of an arrow. We pick one by its name, like "green".
 

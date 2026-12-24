@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { draw, squareAt } from './draw';
 
 /*
- * Arrows drawn with the right mouse button (D-410), on the two boards that need no analyzed games.
+ * Arrows drawn with the right mouse button (D-420), on the two boards that need no analyzed games.
  * layout.spec.ts draws on the others.
  */
 

@@ -1,5 +1,5 @@
 /*
- * Arrows and circles the player draws on a board (D-410), with the keys of Chess.com:
+ * Arrows and circles the player draws on a board (D-420), with the keys of Chess.com:
  * right-click and drag. chessground draws them; these are only our colors.
  */
 

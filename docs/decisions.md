@@ -1229,7 +1229,7 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Considered:** Also fetching all older games of a new time control. That can be thousands of games from a button that promises the newest ones, and opening the app can press it by itself (D-346). "Import all games" does it, and the Import page says so.
 **Trade-off:** A player who wants only rapid must import with the form. The statistics are split by time control anyway.
 
-## D-410: Draw arrows with the right mouse button, as on Chess.com
+## D-420: Draw arrows with the right mouse button, as on Chess.com
 
 **Chose:** On every board, holding the right button and dragging draws an arrow, and a right-click alone circles a square. Shift makes it green, Ctrl red and Alt purple; without a key it is yellow. Drawing the same arrow again takes it back, and a left-click clears everything. Drawings stay until the position on the board changes. Shift with the left button works too, for a laptop without a good right button. chessground has all of this built in. We turned it on and changed the colors.
 **Why:** Haseeb asked for the arrows of Chess.com. These are its buttons and keys, taken from its help page, so nobody has to learn new ones. Two things differ. Alt is blue there, and this app has no blue. And a right-click there fills the square, in red without a key, while chessground draws a circle in the color of the arrows.
