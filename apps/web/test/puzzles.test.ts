@@ -144,6 +144,51 @@ describe('judgeMove and nextStep judge each step against its own baseline (D-057
   });
 });
 
+describe('answers that save a draw, and lines that end early', () => {
+  const use = (rows: [string, { cp: number; best: string }][]) =>
+    setPuzzleEngine(new Engine({ createWorker: () => new ScriptedWorker(new Map(rows)) }));
+
+  it('any move that saves the draw is right, and one that loses is not', async () => {
+    use([
+      [key(play(START, 'a2a7').fen()), { cp: 0, best: 'e8d8' }],
+      [key(play(START, 'a2a6').fen()), { cp: 25, best: 'e8d8' }],
+      [key(play(START, 'a2a1').fen()), { cp: 400, best: 'e8d8' }],
+    ]);
+    const level = { fen: START, ply: 60, bestUci: 'a2a7', expectedWin: 50 };
+    expect(await judgeMove(level, 'a2a6')).toEqual({ correct: true });
+    expect(await judgeMove(level, 'a2a1')).toMatchObject({ correct: false, close: false });
+  });
+
+  it('is done when the answer ends the game', async () => {
+    const mate = play(START, 'a2a7');
+    mate.move('Kd8');
+    const step = { fen: mate.fen(), ply: 2, bestUci: 'b1b8', expectedWin: 100 };
+    expect(await nextStep(step, 'b1b8', 1, 3)).toBeNull();
+  });
+
+  it('is done when the engine has no reply', async () => {
+    const fen = '8/8/8/8/8/1k6/1P6/K7 w - - 0 1';
+    const done = play(fen, 'a1b1');
+    use([[key(done.fen()), { cp: 0, best: '(none)' }]]);
+    expect(await nextStep({ fen, ply: 0, bestUci: 'a1b1', expectedWin: 50 }, 'a1b1', 1, 3)).toBe(
+      null,
+    );
+  });
+
+  it('a stored line that stops short lets the engine go on', async () => {
+    // Two moves long, but the puzzle asks for three: the engine answers from there.
+    const step = { fen: START, ply: 0, bestUci: 'a2a7', expectedWin: 80, line: ['a2a7', 'e8d8'] };
+    const first = play(START, 'a2a7');
+    use([
+      [key(first.fen()), { cp: -200, best: 'e8f8' }],
+      [key(play(first.fen(), 'e8f8').fen()), { cp: 200, best: 'b1b8' }],
+    ]);
+    const res = await nextStep(step, 'a2a7', 1, 3);
+    expect(res).toMatchObject({ reply: 'e8f8', next: { bestUci: 'b1b8' } });
+    expect(res!.next.line).toBeUndefined();
+  });
+});
+
 describe('nextStep plays the stored line to its end (D-170)', () => {
   // Nc7+ forks king and rook.
   const FORK = 'r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1';
