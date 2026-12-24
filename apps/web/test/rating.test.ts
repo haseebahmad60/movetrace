@@ -104,10 +104,14 @@ describe('ratingText', () => {
   });
 
   it('has words for no change and for few games', () => {
-    expect(text({ change: 0, to: 1200 }).what).toBe(
-      'Your rapid rating is where it was 30 games ago: 1200.',
-    );
-    expect(text({ verdict: 'too few games', games: 1 }).answer).toBe('Too few games to say.');
+    const same = text({ change: 0, to: 1200 });
+    expect(same.what).toBe('Your rapid rating is where it was 30 games ago: 1200.');
+    expect(same.sure).toMatch(/points over 30 games\.$/);
+    const one = text({ verdict: 'too few games', games: 1, points: base.points.slice(0, 1) });
+    expect(one).toMatchObject({
+      answer: 'Too few games to say.',
+      what: 'Your rapid rating is 1208.',
+    });
   });
 });
 

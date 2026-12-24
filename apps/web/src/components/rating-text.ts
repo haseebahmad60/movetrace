@@ -19,7 +19,10 @@ function moved(change: number): string {
 }
 
 /** What happened in the range, and over all games: both can be true, "level" and "better". */
-function whatHappened({ timeClass, games: n, change, from, to, overall }: RatingReport): string {
+function whatHappened(r: RatingReport): string {
+  const { timeClass, games: n, change, from, to, overall } = r;
+  // A single game has nothing before it.
+  if (r.points.length < 2) return `Your ${timeClass} rating is ${to}.`;
   const range = change
     ? `Your ${timeClass} rating ${moved(change)} in your last ${games(n)}, from ${from} to ${to}.`
     : `Your ${timeClass} rating is where it was ${games(n)} ago: ${to}.`;
@@ -47,7 +50,7 @@ export function ratingText(r: RatingReport): RatingText {
         answer: 'You are holding your level.',
         tone: 'neutral',
         what,
-        sure: `${swing}, so this change can be just that.`,
+        sure: r.change ? `${swing}, so this change can be just that.` : `${swing}.`,
       };
     case 'probably down':
       return { answer: 'Maybe not right now.', tone: 'neutral', what, sure: odds };
