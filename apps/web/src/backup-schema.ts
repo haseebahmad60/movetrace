@@ -259,6 +259,7 @@ export const LOCAL_ONLY_SETTINGS = new Set([
   'skippedPuzzles',
   'moveTests',
   'savedPlan',
+  'repeatedMistakes',
 ]);
 
 const PUZZLE_ID = /^chesscom:[^:]+:\d+$/;

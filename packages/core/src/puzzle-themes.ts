@@ -91,34 +91,43 @@ type PuzzleSource = Pick<
 >;
 
 /**
+ * Building one puzzle asks the same thing about its line up to four times (themes, length,
+ * difficulty), and each answer replays the line with chess.js, so answers are remembered.
+ * Bounded, so it can't grow without limit.
+ */
+const KEPT_ANSWERS = 20_000;
+function remember<T>(ask: (fen: string, line: string[]) => T): (fen: string, line: string[]) => T {
+  const kept = new Map<string, { answer: T }>();
+  return (fen, line) => {
+    const key = `${fen}|${line.join(' ')}`;
+    const hit = kept.get(key);
+    if (hit) return hit.answer;
+    if (kept.size >= KEPT_ANSWERS) kept.clear();
+    const answer = ask(fen, line);
+    kept.set(key, { answer });
+    return answer;
+  };
+}
+
+/** After how many of the player's own moves this line mates, or null when it doesn't. */
+const matesIn = remember((fen, line): number | null => {
+  const chess = new Chess(fen);
+  for (let i = 0; i < line.length; i++) {
+    if (!playUci(chess, line[i]!)) return null;
+    if (chess.isCheckmate()) return i % 2 === 0 ? i / 2 + 1 : null;
+  }
+  return null;
+});
+
+/**
  * How many of the player's own moves the engine's best line takes to checkmate, or null
  * when it doesn't mate. The line is stored with up to 8 half-moves.
  */
 export function mateLength(
   m: Pick<PuzzleSource, 'fenBefore' | 'bestUci' | 'bestLine'>,
 ): number | null {
-  const line = m.bestLine?.[0] === m.bestUci ? m.bestLine : [m.bestUci];
-  // One puzzle asks this up to four times (themes, length, difficulty), and each answer
-  // replays the line with chess.js, so answers are remembered. Bounded, so it can't grow
-  // without limit.
-  const key = `${m.fenBefore}|${line.join(' ')}`;
-  const hit = mateCache.get(key);
-  if (hit !== undefined) return hit;
-  if (mateCache.size >= MATE_CACHE_SIZE) mateCache.clear();
-  const chess = new Chess(m.fenBefore);
-  let out: number | null = null;
-  for (let i = 0; i < line.length; i++) {
-    if (!playUci(chess, line[i]!)) break;
-    if (chess.isCheckmate()) {
-      out = i % 2 === 0 ? i / 2 + 1 : null;
-      break;
-    }
-  }
-  mateCache.set(key, out);
-  return out;
+  return matesIn(m.fenBefore, m.bestLine?.[0] === m.bestUci ? m.bestLine : [m.bestUci]);
 }
-const MATE_CACHE_SIZE = 20_000;
-const mateCache = new Map<string, number | null>();
 
 /**
  * After each of the player's moves in an engine line: the material won so far that the
@@ -158,7 +167,7 @@ const PAWN_IDEA_MOVES = 2;
  * all the line wins, it counts only if it falls within PAWN_IDEA_MOVES: a pawn at the far
  * end of an engine line is where that line happened to go, not an idea to find.
  */
-export function ideaLength(fen: string, line: string[]): number | null {
+export const ideaLength = remember((fen, line): number | null => {
   const gains = heldGains(fen, line);
   let end: number | null = null;
   let banked = 0;
@@ -170,7 +179,7 @@ export function ideaLength(fen: string, line: string[]): number | null {
   if (end !== null) return end;
   const pawn = gains.findIndex((gain) => gain >= 1) + 1;
   return pawn >= 1 && pawn <= PAWN_IDEA_MOVES ? pawn : null;
-}
+});
 
 /**
  * How many player moves a puzzle asks for. This is the one length rule (D-057, D-170):

@@ -12,9 +12,8 @@ import {
 } from '@movetrace/core';
 import { heavy } from '../heavy';
 import { go } from '../nav';
-import { isWeakness, planHref } from '../plan';
+import { planHref } from '../plan';
 import { useReport } from '../report';
-import { sessionChoices } from '../puzzles';
 import { LichessMore } from './LichessMore';
 import { planText } from './plan-text';
 
@@ -23,19 +22,12 @@ export function startSession(id: SessionId, focus: MistakeFilter | null) {
   go('puzzles', { session: id, ...filterToParams(sessionFilter(id, focus) ?? {}) });
 }
 
-/** The counts of every session, and the training priority behind the first two. */
-async function loadChoices() {
-  const plan = await heavy.plan();
-  const focus = plan && isWeakness(plan) ? plan.priority.insight.filter : null;
-  return { plan, focus, ...(await sessionChoices(focus)) };
-}
-
 /**
  * The six training sessions, each with how many puzzles it has right now. A session is a
  * short set with one purpose and a summary at the end (decision D-044).
  */
 export function SessionPicker() {
-  const choices = useReport(loadChoices, 'Training sessions');
+  const choices = useReport(heavy.sessions, 'Training sessions');
   return (
     <div className="card" data-testid="sessions">
       <h2>Training sessions</h2>
@@ -102,7 +94,7 @@ export function SessionEnd({
 
   useEffect(() => {
     let cancelled = false;
-    void loadChoices().then((c) => {
+    void heavy.sessions().then((c) => {
       if (cancelled) return;
       setFocus(c.focus);
       setNext(recommendNext(summary, session, c.counts));

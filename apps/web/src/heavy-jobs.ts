@@ -1,9 +1,11 @@
 import { firstRange, type RatingReport } from '@movetrace/core';
-import type { Plan, Week } from './plan';
+import { isWeakness, type Plan, type Week } from './plan';
 import { loadCarryOver, loadComparison, loadPlan, loadWeek } from './priority';
+import { sessionChoices, themeCounts } from './puzzle-queue';
 import { oneRating, playedClasses, ratedGames } from './rating';
+import { findRepeated } from './repeated';
 import { loadPlayChanges } from './reports';
-import { homeStamp, savePlan } from './saved-plan';
+import { homeStamp, savedPlan, savePlan } from './saved-plan';
 import { loadGameStats, loadOverview, type GameRow, type HomeNumbers } from './stats';
 
 /*
@@ -40,7 +42,17 @@ async function planJob(): Promise<Plan | null> {
   const stamp = await homeStamp();
   const plan = await loadPlan();
   await savePlan(stamp, plan);
+  // The puzzles are the next page for most players, and this is quick after the plan.
+  await findRepeated();
   return plan;
+}
+
+/** The training sessions with their counts, and the priority behind the first two. */
+async function sessionsJob() {
+  const saved = await savedPlan();
+  const plan = saved === undefined ? await planJob() : saved;
+  const focus = plan && isWeakness(plan) ? plan.priority.insight.filter : null;
+  return { plan, focus, ...(await sessionChoices(focus)) };
 }
 
 export const JOBS = {
@@ -51,6 +63,9 @@ export const JOBS = {
   carryOver: loadCarryOver,
   stats: loadGameStats,
   playChanges: loadPlayChanges,
+  repeated: findRepeated,
+  sessions: sessionsJob,
+  themes: themeCounts,
 };
 
 export type Job = keyof typeof JOBS;

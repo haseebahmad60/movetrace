@@ -33,20 +33,21 @@ import { LichessMore } from '../components/LichessMore';
 import { SessionEnd, SessionPicker } from '../components/TrainingSessions';
 import { db } from '../db';
 import { preparePuzzle } from '../explain';
+import { heavy } from '../heavy';
 import { go } from '../nav';
+import { loadPuzzleQueue, type PuzzleOrder, type QueuedPuzzle } from '../puzzle-queue';
 import {
   firstStep,
   judgeMove,
-  loadPuzzleQueue,
   loadPuzzleRating,
   openingMove,
-  themeCounts,
   nextStep,
   play,
   recordAttempt,
   type LineStep,
-  type PuzzleOrder,
 } from '../puzzles';
+import { lastRepeated } from '../repeated';
+import { useReport } from '../report';
 import { skipPuzzle } from '../skips';
 import { flushSync } from '../sync';
 import { reportError } from '../errors';
@@ -95,7 +96,9 @@ export function PuzzlesPage({
   const [ended, setEnded] = useState(false);
   const summary = useMemo(() => summarizeSession(results), [results]);
   const [order, setOrder] = useState<PuzzleOrder>('shuffled');
-  const [queue, setQueue] = useState<Puzzle[] | null>(null);
+  const [queue, setQueue] = useState<QueuedPuzzle[] | null>(null);
+  /** Puzzles that got their engine line here, by id (preparePuzzle). */
+  const [prepared, setPrepared] = useState<ReadonlyMap<string, Puzzle>>(new Map());
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState<Status>('solving');
   const [step, setStep] = useState<LineStep | null>(null);
@@ -145,7 +148,7 @@ export function PuzzlesPage({
   const [schedule, setSchedule] = useState<string | null>(null);
   const [ratingChange, setRatingChange] = useState<{ before: Rating; after: Rating } | null>(null);
   const rating = useLiveQuery(loadPuzzleRating, []);
-  const counts = useLiveQuery(themeCounts, []);
+  const counts = useReport(heavy.themes, 'Puzzle themes');
   const roomBeside = useRoomBesideBoard();
   const started = useRef(0);
   /**
@@ -159,18 +162,25 @@ export function PuzzlesPage({
   // Leaving the page ends the session: send the results now instead of after the delay.
   useEffect(() => () => flushSync(), []);
 
-  const puzzle = queue?.[index];
+  /** The puzzle at this place in the queue, with its engine line once it has one. */
+  const at = (q: QueuedPuzzle[] | null, i: number): Puzzle | undefined =>
+    q?.[i] && (prepared.get(q[i].id) ?? q[i].build());
+  const puzzle = at(queue, index);
 
   useEffect(() => {
     let cancelled = false;
-    const opts = session
-      ? {
-          limit: session === 'daily' ? undefined : sessionLength(session),
-          worstFirst: session === 'blunders',
-          first,
-        }
-      : { first };
-    void loadPuzzleQueue(order, filter, opts).then((q) => {
+    const load = async () => {
+      // Which puzzles are deja vu: the answer of last time will do, so nothing waits for it.
+      // Only a set of deja vu puzzles needs the newest one (D-470).
+      const repeated = new Set(await (filter.dejaVu ? heavy.repeated() : lastRepeated()));
+      return loadPuzzleQueue(order, filter, {
+        first,
+        repeated,
+        ...(session && session !== 'daily' && { limit: sessionLength(session) }),
+        worstFirst: session === 'blunders',
+      });
+    };
+    void load().then((q) => {
       if (cancelled) return;
       turn.current++;
       setResults([]);
@@ -178,7 +188,7 @@ export function PuzzlesPage({
       setQueue(q);
       setIndex(0);
       setStatus('solving');
-      setStep(q[0] ? firstStep(q[0]) : null);
+      setStep(q[0] ? firstStep(q[0].build()) : null);
       setMoveNo(1);
       setPlayed(null);
       setLastMove(null);
@@ -200,11 +210,11 @@ export function PuzzlesPage({
 
   // A puzzle without its engine line gets one before it starts (preparePuzzle), so it is
   // as long as its idea. The next puzzle is prepared while this one is being solved.
-  const upcoming = queue?.[index + 1];
+  const upcoming = at(queue, index + 1);
   useEffect(() => {
     let cancelled = false;
     const swap = (ready: Puzzle) =>
-      !cancelled && setQueue((q) => q && q.map((p) => (p.id === ready.id ? ready : p)));
+      !cancelled && setPrepared((all) => new Map(all).set(ready.id, ready));
     void (async () => {
       if (puzzle && !puzzle.line.length) {
         const ready = await preparePuzzle(puzzle);
@@ -354,7 +364,7 @@ export function PuzzlesPage({
   });
 
   function nextPuzzle() {
-    const p = queue?.[index + 1];
+    const p = at(queue, index + 1);
     turn.current++;
     setEngineError(null);
     if (session && !p) setEnded(true);

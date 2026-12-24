@@ -7,7 +7,7 @@ import { loadGameFacts } from '../src/facts';
 import { loadPlan, loadWeek } from '../src/priority';
 import { loadPlayed } from '../src/rating';
 import { loadHomeStart, loadOverview, loadGameStats } from '../src/stats';
-import { loadPuzzleQueue, sessionChoices, themeCounts } from '../src/puzzles';
+import { loadPuzzleQueue, sessionChoices, themeCounts } from '../src/puzzle-queue';
 import { dejaVuLines, loadDejaVu, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
 import { replayKeys } from '../src/keys';
 import { JOBS } from '../src/heavy-jobs';
