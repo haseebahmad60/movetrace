@@ -122,6 +122,21 @@ function choose(c: PuzzleContext, filter: MistakeFilter, now: number): StoredMis
   return rested.length ? rested : open.length ? open : matching;
 }
 
+/**
+ * For an empty daily queue: how many puzzles there are at all, and when the next one comes
+ * back. Null when every puzzle is retired.
+ */
+export async function nextReview(): Promise<{ puzzles: number; dueAt: number | null }> {
+  const [mistakes, saved] = await Promise.all([scopedMistakes(), db.reviews.toArray()]);
+  const reviews = new Map(saved.map((r) => [r.puzzleId, r]));
+  const puzzles = onePerPosition(mistakes, reviews);
+  const open = puzzles.flatMap((m) => {
+    const r = reviews.get(m.id);
+    return r && !r.retired ? [r.dueAt] : [];
+  });
+  return { puzzles: puzzles.length, dueAt: open.length ? Math.min(...open) : null };
+}
+
 /** The most puzzles loaded at once. Nobody solves 300 in a sitting. */
 export const SESSION_SIZE = 300;
 

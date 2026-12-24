@@ -59,7 +59,7 @@ export function SessionPicker() {
                 <strong>{s.title}</strong>
                 {n !== undefined && !plan && (
                   <span className="small session-count">
-                    {n === 0 ? 'none yet' : `${n} ${n === 1 ? 'puzzle' : 'puzzles'}`}
+                    {n === 0 ? 'none now' : `${n} ${n === 1 ? 'puzzle' : 'puzzles'}`}
                   </span>
                 )}
                 <span className="small muted">{about}</span>

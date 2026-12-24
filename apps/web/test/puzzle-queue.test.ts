@@ -4,7 +4,7 @@ import { db, type StoredMistake } from '../src/db';
 import { resetDejaVuCache, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
 import { JOBS } from '../src/heavy-jobs';
 import { replayKeys } from '../src/keys';
-import { loadPuzzleQueue } from '../src/puzzle-queue';
+import { loadPuzzleQueue, nextReview } from '../src/puzzle-queue';
 import { recordAttempt } from '../src/puzzles';
 import { findRepeated, lastRepeated } from '../src/repeated';
 import { forgetScopeAccount, setScopeAccount } from '../src/scope';
@@ -67,6 +67,28 @@ describe('the daily queue (D-081, D-220)', () => {
     );
   }
   const isReview = (id: string, reviewed: number) => Number(id.split(':')[1]) < reviewed;
+
+  it('says when the next puzzle comes back once all are done (D-478)', async () => {
+    expect(await nextReview()).toEqual({ puzzles: 0, dueAt: null });
+    const review = (n: number, over: object) => ({
+      ...newReviewState(`chesscom:${n}:30`, NOW),
+      ...over,
+    });
+    await db.mistakes.bulkAdd(
+      [1, 2, 3].map((n) =>
+        mistake({ id: `chesscom:${n}:30`, gameId: `chesscom:${n}`, positionKey: `p${n}` }),
+      ),
+    );
+    await db.reviews.bulkAdd([
+      review(1, { dueAt: NOW + 5 * DAY }),
+      review(2, { dueAt: NOW + 2 * DAY }),
+      review(3, { dueAt: NOW + DAY, retired: true }),
+    ]);
+    expect(await loadPuzzleQueue('shuffled', {}, { now: NOW })).toEqual([]);
+    expect(await nextReview()).toEqual({ puzzles: 3, dueAt: NOW + 2 * DAY });
+    await db.reviews.toCollection().modify({ retired: true });
+    expect(await nextReview()).toEqual({ puzzles: 3, dueAt: null });
+  });
 
   it('mixes due reviews into a 400-puzzle backlog, one in every third place', async () => {
     await seed(9, NOW - 1);

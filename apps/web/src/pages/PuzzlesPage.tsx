@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   capturedBy,
@@ -47,7 +47,7 @@ import { db } from '../db';
 import { preparePuzzle } from '../explain';
 import { heavy } from '../heavy';
 import { go, hrefFor } from '../nav';
-import { loadPuzzleQueue, type PuzzleOrder, type QueuedPuzzle } from '../puzzle-queue';
+import { loadPuzzleQueue, nextReview, type PuzzleOrder, type QueuedPuzzle } from '../puzzle-queue';
 import {
   firstStep,
   judgeMove,
@@ -88,6 +88,39 @@ const NO_FILTER: MistakeFilter = {};
 const INTRO_MS = 500;
 /** A right move stays on the board at least this long before the opponent answers. */
 const REPLY_MS = 600;
+
+/** The daily queue is empty: every puzzle is done for now, or there are none at all yet. */
+function NothingDue({ choices }: { choices: ReactNode }) {
+  const next = useLiveQuery(nextReview, []);
+  if (!next) return null;
+  if (!next.puzzles)
+    return (
+      <NothingYet>
+        Your puzzles are made from the mistakes in your own games. Until you have some, you can
+        solve <a href={hrefFor('puzzles', { lichess: 'auto' })}>puzzles from Lichess</a>.
+      </NothingYet>
+    );
+  return (
+    <>
+      <div className="panel nothing-yet" data-testid="all-done">
+        <p>
+          <strong>All done for now.</strong>{' '}
+          {next.dueAt === null
+            ? 'You know every puzzle, so none comes back.'
+            : `The next puzzle comes back ${dueIn(next.dueAt)}.`}
+        </p>
+        <p className="muted">
+          A solved puzzle comes back after 1 day, then 3 days, then longer, until you solved it in 4
+          reviews in a row.
+        </p>
+        <button type="button" onClick={() => go('puzzles', { lichess: 'auto' })}>
+          Practice with Lichess puzzles
+        </button>
+      </div>
+      {choices}
+    </>
+  );
+}
 
 export function PuzzlesPage({
   filter = NO_FILTER,
@@ -539,10 +572,7 @@ export function PuzzlesPage({
             {choices}
           </>
         ) : (
-          <NothingYet>
-            Your puzzles are made from the mistakes in your own games. Until you have some, you can
-            solve <a href={hrefFor('puzzles', { lichess: 'auto' })}>puzzles from Lichess</a>.
-          </NothingYet>
+          <NothingDue choices={choices} />
         )}
       </section>
     );
