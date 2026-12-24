@@ -3,7 +3,7 @@
 ## What it does
 
 - Every analyzed game gets an **accuracy** from 0 to 100: how close your moves were to Stockfish's. It's the same method Lichess uses.
-- The app now guides you: an **Overview** page with the one next step, a card after import with "Analyze now", stats and weak spots at the top of Overview and Games.
+- The app now guides you: an **Overview** page (today it is called Home) with the one next step, and a card after import with "Analyze now". Stats and weak spots used to stand at the top of Overview and Games. Since December 24, 2026 the list comes first on Games (note 96).
 - A review against **Nielsen's 10 usability heuristics** fixed a list of smaller problems. The full list is in docs/usability-review.md.
 
 ## How accuracy works, step by step

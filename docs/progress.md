@@ -365,7 +365,7 @@ Haseeb installed the frontend-design plugin and asked to use it to improve the a
 - Built: one set of colors and one font for all pages (D-210), and a home page that shows the first puzzle (D-211). Learn note 53.
 - Same features as before. No database or API change.
 - Checked on every page: laptop and phone width, and text contrast in both themes.
-- Not done: `docs/demo.gif` in the README still shows the old look.
+- The recording in the README (`docs/demo.gif`) kept the old look until Dec 24.
 
 ## No repeated puzzles, and auto-next (Dec 23)
 
@@ -632,6 +632,7 @@ Haseeb asked for better UI, UX and "other functioning related things", and no pi
 - Games, Mistakes and Import start with what you came for (D-475, D-476, D-479).
 - Empty pages have the one button that helps, and a player who solved everything reads when the next puzzle comes back (D-478).
 - A failed sync always tries again (D-480).
+- A new recording and new demo steps in the README, and a new picture for links to the site (`og.png`). All three still showed the old pages.
 - Learn notes 94 to 96. No API change, no new version of the browser's database. Saved games, puzzles, progress and logins stay as they are.
 - Checked: 576 tests in core, 370 in the web app, 120 in the API, 53 browser tests, an accessibility check of 15 pages, and pictures of every page before and after.
 - Open: a look at it on Haseeb's own laptop and phone.

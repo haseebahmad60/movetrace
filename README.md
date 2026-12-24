@@ -4,7 +4,7 @@
 
 A chess training web app. It imports your Chess.com games, analyzes them with Stockfish in your browser, finds your blunders, mistakes and missed wins, and trains you on the mistakes you keep repeating. Its "deja vu" view shows the positions and pawn structures you reach again and again, and how you score in them.
 
-![Movetrace: sample games analyzed, a puzzle solved by typing the move, and a game review with its arrows](docs/demo.gif)
+![Movetrace: four sample games are analyzed, a puzzle from one of them is solved on the board, and the review of that game shows where it went wrong](docs/demo.gif)
 
 Status: live at https://movetrace-54w.pages.dev. No Chess.com account needed to try it: press **Try it with sample games** on the first page. See [docs/progress.md](docs/progress.md) for what's done and what's next.
 
@@ -66,11 +66,15 @@ Every design choice and the alternatives are in [docs/decisions.md](docs/decisio
 
 Live: https://movetrace-54w.pages.dev
 
-1. On **Import**, type a Chess.com username (try `haseebatchess`), keep "blitz" and "rapid" ticked and click Import.
-2. On **Games**, set "Games to analyze" to 10 and click Analyze. Each game takes 10 to 30 seconds, depending on your CPU. The page stays usable.
-3. **Mistakes** lists what the engine found, with tags. **Puzzles** turns them into exercises: drag a piece to answer.
-4. **Deja vu** needs more games. Import a few months of games and analyze 50 or more to see repeated positions.
-5. **Account**: create an account to sync your progress. Open the app in another browser, log in, and your puzzles come back.
+The quick way is the one in the picture above: press **Try it with sample games** on the first page. The four games are analyzed in less than a minute. Then press **Train on them**.
+
+With games of your own:
+
+1. On **Import**, type a Chess.com username (try `haseebatchess`) and press **Import all games**. "Only some time controls or dates" gets fewer.
+2. On **Games**, set the number to 10 and press **Analyze 10 games**. Each game takes 10 to 30 seconds, depending on your CPU. You can use the other pages meanwhile.
+3. **Puzzles** asks for the moves you missed: drag a piece, or type the move. **Mistakes** lists everything the engine found, with filters.
+4. **Deja vu** needs more games. Analyze 50 or more to see the positions you keep reaching.
+5. On **Settings**, create an account to sync your progress. Open the app in another browser, log in, and your puzzles come back.
 
 The engine needs a recent desktop browser. A laptop works best; phones are slow at analysis.
 
