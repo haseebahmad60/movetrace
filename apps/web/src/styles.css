@@ -543,6 +543,10 @@ select {
   margin: 0 auto;
 }
 
+.practice-about p {
+  margin: 0.75rem 0 0;
+}
+
 .board-placeholder {
   display: grid;
   place-items: center;
@@ -1116,6 +1120,11 @@ label.check {
 
 .weak-spots p > span {
   display: block;
+}
+
+.weak-spot-links {
+  display: grid;
+  gap: 0.35rem;
 }
 
 /* Phase 3: trends, openings, training sessions. */

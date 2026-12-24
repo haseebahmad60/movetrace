@@ -293,8 +293,12 @@ export function NextStep({ o, plan }: { o: Overview; plan: Plan | null | undefin
       <h1>All caught up</h1>
       <p>
         Play some games, then add them with &quot;Import newest games&quot; below. Puzzles you
-        solved come back on a schedule.
+        solved come back on a schedule. Until then you can train the same ideas with puzzles from
+        other people&apos;s games.
       </p>
+      <button type="button" onClick={() => go('puzzles', { lichess: 'auto' })}>
+        Practice with Lichess puzzles
+      </button>
       <Today />
     </Felt>
   );

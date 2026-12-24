@@ -28,6 +28,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Capture phase**: The first half of a DOM event's trip: from the window down to the target. A listener with capture: true runs before listeners on inner elements.
 
+**CC0**: A way to give a work to everybody: use it for anything, without asking. Lichess publishes its puzzles and games like this.
+
 **Centipawn**: One hundredth of a pawn. How engines express an advantage: +150 means White is up the equivalent of 1.5 pawns.
 
 **chess.js**: A JavaScript library that knows the rules of chess: legal moves, check, mate, and reading and writing FEN and PGN.
@@ -198,6 +200,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Proxy**: A server that receives a request and forwards it to another server.
 
+**Puzzle theme (Lichess)**: A tag like `fork` or `endgame` on a Lichess puzzle. Found by a program and corrected by players' votes.
+
 **Rate limit**: A cap on how many requests a client may send in some time. Going over it gets `429 Too Many Requests`.
 
 **Rate limiting**: Capping requests per client per time window. We use it to slow down password guessing.
@@ -235,6 +239,8 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Standard error**: How much an average would move if you measured a different sample of the same size. Used to tell a real change from chance.
 
 **State machine**: A fixed set of states and the allowed moves between them, like solving → checking → solved. Makes UI logic easy to check.
+
+**Static file**: A file the web server sends as it is, without running code for it. Our Lichess puzzles are static files.
 
 **Stockfish**: The strongest open-source chess engine. We run a WASM build of it in the browser.
 

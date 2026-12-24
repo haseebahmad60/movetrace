@@ -13,6 +13,7 @@ import {
 import { go } from '../nav';
 import { isWeakness, loadPlan, planHref, useReport } from '../priority';
 import { sessionChoices } from '../puzzles';
+import { LichessMore } from './LichessMore';
 import { planText } from './plan-text';
 
 /** Opens a training session: its id and its filter go in the address. */
@@ -36,6 +37,8 @@ export function SessionPicker() {
   return (
     <div className="card" data-testid="sessions">
       <h2>Training sessions</h2>
+      {/* Above the list: on a laptop its end is out of sight. */}
+      <LichessMore filter={{}} />
       {/* The cards show straight away and only their counts fill in, so nothing below
           moves while the counts load. */}
       <ul className="sessions">
@@ -81,7 +84,16 @@ const minutes = (s: number) =>
   s < 60 ? `${s} seconds` : `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}`;
 
 /** The end of a session: how it went, what went wrong, and what to train next. */
-export function SessionEnd({ session, summary }: { session: SessionId; summary: SessionSummary }) {
+export function SessionEnd({
+  session,
+  summary,
+  filter,
+}: {
+  session: SessionId;
+  summary: SessionSummary;
+  /** What the session practiced, to offer more of the same from Lichess. */
+  filter: MistakeFilter;
+}) {
   const title = SESSIONS.find((s) => s.id === session)?.title ?? 'Session';
   const [next, setNext] = useState<ReturnType<typeof recommendNext> | undefined>(undefined);
   const [focus, setFocus] = useState<MistakeFilter | null>(null);
@@ -147,6 +159,7 @@ export function SessionEnd({ session, summary }: { session: SessionId; summary: 
       ) : (
         <p className="muted">Nothing else waiting. Import or analyze more games for new puzzles.</p>
       )}
+      <LichessMore filter={filter} />
       <button type="button" className="secondary" onClick={() => go('puzzles')}>
         Back to puzzles
       </button>

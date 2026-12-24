@@ -47,6 +47,9 @@ const ProgressPage = lazy(() =>
 const PuzzlesPage = lazy(() =>
   import('./pages/PuzzlesPage').then((m) => ({ default: m.PuzzlesPage })),
 );
+const PracticePage = lazy(() =>
+  import('./pages/PracticePage').then((m) => ({ default: m.PracticePage })),
+);
 const ReviewPage = lazy(() =>
   import('./pages/ReviewPage').then((m) => ({ default: m.ReviewPage })),
 );
@@ -150,7 +153,9 @@ export function App() {
       content = <MistakesPage params={params} />;
       break;
     case 'puzzles':
-      content = (
+      content = params.has('lichess') ? (
+        <PracticePage key={query} choice={params.get('lichess')} />
+      ) : (
         // A new filter or session is a fresh page: no puzzle from the old queue shows while
         // the new one loads.
         <PuzzlesPage

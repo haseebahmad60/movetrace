@@ -2,6 +2,7 @@ import { filterToParams, MIN_PEER_GAMES, type WeaknessRow } from '@movetrace/cor
 import { hrefFor } from '../nav';
 import { loadComparison, useReport } from '../priority';
 import { points } from './dejavu/text';
+import { LichessLink } from './LichessMore';
 
 const VERDICT = { worse: 'You more often', better: 'You less often' } as const;
 
@@ -76,9 +77,12 @@ export function WeakSpots() {
                   Costs you about {points(i.extraCost)} points more than them every 20 games.
                 </span>
               </p>
-              <a href={hrefFor('puzzles', filterToParams(i.filter))}>
-                {i.practiceLabel} ({i.count})
-              </a>
+              <span className="weak-spot-links">
+                <a href={hrefFor('puzzles', filterToParams(i.filter))}>
+                  {i.practiceLabel} ({i.count})
+                </a>
+                <LichessLink filter={i.filter}>More from Lichess</LichessLink>
+              </span>
             </li>
           ))}
         </ol>

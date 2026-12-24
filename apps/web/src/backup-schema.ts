@@ -1,4 +1,4 @@
-import { DAILY_GOALS, DRILL_ROUNDS, MOTIFS, otherViewId } from '@movetrace/core';
+import { DAILY_GOALS, DRILL_ROUNDS, MAX_PRACTICE_DONE, MOTIFS, otherViewId } from '@movetrace/core';
 
 /*
  * The strict check of a backup file (decision D-062). Every row of every table is checked
@@ -188,6 +188,20 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
   settings: { key: string(40) },
 };
 
+const RATING: Check = (v) => {
+  if (!isObj(v)) return 'should be a rating';
+  return (
+    number(0, 4_000)(v.rating) ??
+    number(30, 500)(v.rd) ??
+    number(0.000_001, 1)(v.vol) ??
+    number(0, 10_000_000, true)(v.games) ??
+    optional(nullable(number(0, 4_000)))(v.seededFrom) ??
+    optional((m) =>
+      isObj(m) ? oneOf(['replayed', 'widened'])(m.method) : 'should be a rating migration',
+    )(v.migration)
+  );
+};
+
 /**
  * The settings a backup may bring, and their allowed values. Anything else is left out
  * and named on the confirmation screen; device-only settings are never imported.
@@ -195,18 +209,17 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
 export const SETTING_VALUES: Record<string, Check> = {
   dailyGoal: oneOf(DAILY_GOALS),
   engineCores: number(1, MAX_ENGINES, true),
-  puzzleRating: (v) => {
-    if (!isObj(v)) return 'should be a rating';
-    return (
-      number(0, 4_000)(v.rating) ??
-      number(30, 500)(v.rd) ??
-      number(0.000_001, 1)(v.vol) ??
-      number(0, 10_000_000, true)(v.games) ??
-      optional(nullable(number(0, 4_000)))(v.seededFrom) ??
-      optional((m) =>
-        isObj(m) ? oneOf(['replayed', 'widened'])(m.method) : 'should be a rating migration',
-      )(v.migration)
-    );
+  puzzleRating: RATING,
+  lichessPractice: (v) => {
+    if (!isObj(v) || !isObj(v.done)) return 'should be the practice with Lichess puzzles';
+    const all = Object.entries(v.done);
+    if (all.length > MAX_PRACTICE_DONE) return `has more than ${MAX_PRACTICE_DONE} puzzles`;
+    for (const [id, d] of all) {
+      if (!/^\w{3,10}$/.test(id) || !isObj(d)) return 'has a damaged puzzle';
+      const why = MILLIS(d.at) ?? bool(d.solved);
+      if (why) return `has a puzzle that ${why}`;
+    }
+    return RATING(v.rating);
   },
   drills: (v) => {
     if (!isObj(v)) return 'should be a list of drills';

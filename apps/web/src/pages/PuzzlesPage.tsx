@@ -24,6 +24,8 @@ import { Board, MoveInput } from '../components/Board';
 import { BoardStage, useRoomBesideBoard } from '../components/BoardStage';
 import { AutoNextNote, useAutoNext } from '../components/AutoNext';
 import { PuzzleExplanation, type ShownMove } from '../components/PuzzleExplanation';
+import { LineSteps, Reasons, RIGHT_FILL, sanOf } from '../components/puzzle-parts';
+import { LichessMore } from '../components/LichessMore';
 import { SessionEnd, SessionPicker } from '../components/TrainingSessions';
 import { db } from '../db';
 import { preparePuzzle } from '../explain';
@@ -445,7 +447,7 @@ export function PuzzlesPage({
     return (
       <section className="page-column">
         {top}
-        <SessionEnd session={session} summary={summary} />
+        <SessionEnd session={session} summary={summary} filter={filter} />
       </section>
     );
   if (!puzzle || !step)
@@ -458,6 +460,7 @@ export function PuzzlesPage({
             Puzzles come from mistakes in your analyzed games. Solved puzzles come back after 1 day,
             3 days, then longer, and retire after 4 reviews solved in a row.
           </p>
+          <LichessMore filter={filter} />
           <button type="button" className="secondary" onClick={() => go('overview')}>
             What should I do next?
           </button>
@@ -684,20 +687,6 @@ export function PuzzlesPage({
   );
 }
 
-/** The green of the check mark on a right move: the accent, in both themes. */
-const RIGHT_FILL = '#2f6b4f';
-
-/** One dot per move of a longer puzzle, filled as they are solved. The text says it too. */
-function LineSteps({ done, total }: { done: number; total: number }) {
-  return (
-    <p className="line-steps" aria-hidden="true">
-      {Array.from({ length: total }, (_, i) => (
-        <span key={i} className={i < done ? 'done' : ''} />
-      ))}
-    </p>
-  );
-}
-
 /** The success moment (D-171): what the player did, against what happened in the game. */
 function Solved({
   puzzle,
@@ -758,12 +747,6 @@ function Solved({
   );
 }
 
-/** Short reasons under a wrong move. */
-function Reasons({ why }: { why: string[] }) {
-  if (!why.length) return null;
-  return <p className="small">{why.join(' ')}</p>;
-}
-
 /** When the puzzle comes back, in one sentence. */
 function describeSchedule(r: ReviewState, early: boolean): string {
   const on = new Date(r.dueAt).toLocaleDateString();
@@ -774,15 +757,6 @@ function describeSchedule(r: ReviewState, early: boolean): string {
   if (early) return `Extra practice: its next review is still on ${on}.`;
   if (r.intervalDays) return `It comes back on ${on}.`;
   return 'You will see it again tomorrow.';
-}
-
-/** The move in SAN ("Nf5"), for the "the solution was" line. */
-function sanOf(fen: string, uci: string): string {
-  try {
-    return play(fen, uci).history()[0] ?? uci;
-  } catch {
-    return uci;
-  }
 }
 
 /** "Puzzle rating 1534", with a question mark while it is still provisional (like Lichess). */
