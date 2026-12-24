@@ -1032,3 +1032,36 @@ The review also asked for sample sizes next to advice. The advice on the home pa
 **Chose:** Tests that restore version 1, 2 and 3 backups with an analysis from before D-271 and D-274. They check that nothing is lost, that the missing clock is filled in, that the old judgement stays, and that the app offers a new analysis where the new rules matter.
 **Why:** A backup is opened when something has gone wrong. The analysis rules changed several times since the first version, and a browser that is up to date has already done its one-time repair, so the restore has to do it itself. It did; now a test keeps it that way.
 **Considered:** Analyzing every restored game again (hours of work for the player, and only about 1 game in 13 can change).
+
+## D-320: The big sums run in a worker
+
+**Chose:** The home page shows its top part from a quick read that opens no analysis (`loadHomeStart`). Everything that reads all games runs in one Web Worker (`apps/web/src/heavy.ts`): the headline numbers, the training priority, the week, the comparison with opponents and "does practice show in later games". If the worker fails, the same code runs on the page.
+**Why:** With 2,300 real games, on a page slowed down three times, the page was empty for 3 seconds and then froze for up to 3.7 seconds at a time. Now the top shows after 0.6 seconds and nothing freezes.
+**Considered:** Saving each game's numbers in a new table (a database upgrade, and one more thing that can be out of date). Doing the sums on the page in small steps (some are one long search, and the page still gets slower).
+**Trade-off:** The worker is a file of its own that repeats part of the code (about 190 kB, loaded after the page). It stops after a quiet minute to free the memory. Deja vu and the Games page still do their own sums on the page.
+
+## D-321: An engine line is played once
+
+**Chose:** `replay` in `packages/core/src/tactics.ts` plays a line once and keeps the positions for as long as the line itself is in use. All tactic checks read from it.
+**Why:** Naming tactics was the slowest part of the first visit, and six checks each played the same line again. It is about four times faster. The labels of 1,412 errors in 450 real games are exactly the same as before.
+**Considered:** Another chess library (the legal moves would have to be proven equal everywhere).
+
+## D-322: Tactics are named during the analysis
+
+**Chose:** `analyzeGame` saves the tactics of both players with the position keys. The home page only does games from before this change.
+**Why:** The work was left for the first visit of the home page after an analysis, when the player is waiting.
+**Trade-off:** A few milliseconds more per analyzed game, which takes many seconds anyway.
+
+## D-323: The last advice shows at once
+
+**Chose:** The training priority is saved with a short stamp: how many games, analyses, mistakes and tries there are, the last drill, the account, the day and the version of the app. If the stamp still fits, the home page shows the saved advice right away. It is worked out again on every visit.
+**Why:** Nothing changed since the last visit in most cases, but the page showed "Finding what to work on" each time.
+**Considered:** Trusting the saved advice and not working it out again (a new analysis with the same number of mistakes would go unseen).
+**Trade-off:** In that rare case the advice changes some seconds after the page opens.
+
+## D-324: Silence is a failure too
+
+**Chose:** After 10 seconds of "Loading..." the page explains and offers a reload, and sends a report. When the site doesn't answer within 5 seconds, the service worker opens the saved page.
+**Why:** A few page loads hung on Dec 23. We could not make it happen again, so no cause is proven. A bad connection often gives no error, and before this change such a page waited forever.
+**Considered:** Reloading by itself (if the cause is the connection, it would interrupt a load that is nearly done).
+**Trade-off:** With a very slow connection, an update can show one visit late.

@@ -1,6 +1,6 @@
 import { filterToParams, MIN_PEER_GAMES, type WeaknessRow } from '@movetrace/core';
+import { heavy } from '../heavy';
 import { hrefFor } from '../nav';
-import { loadComparison } from '../priority';
 import { useReport } from '../report';
 import { points } from './dejavu/text';
 
@@ -54,7 +54,7 @@ function ComparisonTable({ rows }: { rows: WeaknessRow[] }) {
  * where the player is equal or better.
  */
 export function WeakSpots() {
-  const data = useReport(loadComparison, 'Weak spots');
+  const data = useReport(heavy.comparison, 'Weak spots');
   if (!data) return <p className="muted small">Comparing you with your opponents...</p>;
   const { rows, insights } = data;
   return (

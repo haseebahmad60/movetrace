@@ -1,21 +1,40 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect, useState } from 'react';
+import { reportError } from '../errors';
 import { TrendTeaser } from '../components/Improvement';
 import { ImportNewest } from '../components/ImportNewest';
 import { NextStep } from '../components/NextStep';
 import { StatTiles } from '../components/StatTiles';
 import { WeekCard } from '../components/WeekCard';
+import { Loading } from '../components/Slow';
+import { heavy } from '../heavy';
 import { hrefFor } from '../nav';
+import type { Plan } from '../plan';
 import { useReport } from '../report';
-import { loadOverview, type Overview } from '../stats';
-
-/** The sums load after the page is up (D-276). */
-const loadPlan = () => import('../priority').then((m) => m.loadPlan());
+import { savedPlan } from '../saved-plan';
+import { loadHomeStart, type GameRow, type HomeStart } from '../stats';
 
 /** The home page: what to do next on a board, the headline numbers, and your week. */
 export function OverviewPage() {
-  const o = useLiveQuery(() => loadOverview(), []);
-  const plan = useReport(loadPlan, 'Training priority');
-  if (!o) return <p className="muted home-body">Loading...</p>;
+  const o = useLiveQuery(() => loadHomeStart(), []);
+  const [saved, setSaved] = useState<Plan | null>();
+  useEffect(() => {
+    savedPlan().then(setSaved, (err: unknown) => reportError(err, 'Saved training priority'));
+  }, []);
+  if (!o) return <Loading what="The home page" className="muted home-body" />;
+  return <Home o={o} saved={saved} />;
+}
+
+/**
+ * Its own component, so the big sums start only when the top of the page is there: they read
+ * the same database. `saved` is the training priority of the last visit, if it still fits
+ * (D-323). It shows until the one worked out now is ready.
+ */
+function Home({ o, saved }: { o: HomeStart; saved: Plan | null | undefined }) {
+  // Asked first, because it is the quicker one, and the worker does one thing at a time.
+  const numbers = useReport(heavy.numbers, 'Home page numbers');
+  const fresh = useReport(heavy.plan, 'Training priority');
+  const plan = fresh === undefined ? saved : fresh;
 
   return (
     <>
@@ -29,15 +48,16 @@ export function OverviewPage() {
               <h2>Your games so far</h2>
               <ImportNewest />
             </div>
-            <StatTiles o={o} />
+            <StatTiles o={o} numbers={numbers} />
           </>
         )}
         <div className="home-columns">
-          {o.games > 0 && <WeekCard />}
+          {/* The week needs every position of every game, so it waits for the quick numbers. */}
+          {o.games > 0 && (numbers ? <WeekCard /> : <div className="card week" />)}
           {o.analyzed > 0 && (
             <div>
-              <LatestGames o={o} />
-              <TrendTeaser />
+              {numbers && <LatestGames rows={numbers.latest} />}
+              {numbers?.trend && <TrendTeaser trend={numbers.trend} />}
             </div>
           )}
         </div>
@@ -73,7 +93,7 @@ function HowItWorks() {
 
 const RESULT = { win: 'Won', draw: 'Drew', loss: 'Lost' } as const;
 
-function LatestGames({ o }: { o: Overview }) {
+function LatestGames({ rows }: { rows: GameRow[] }) {
   return (
     <div className="card">
       <h2>Latest games</h2>
@@ -86,24 +106,21 @@ function LatestGames({ o }: { o: Overview }) {
           </tr>
         </thead>
         <tbody>
-          {o.rows
-            .filter((r) => r.accuracy !== null)
-            .slice(0, 5)
-            .map((r) => {
-              const errors = r.blunders + r.mistakes;
-              return (
-                <tr key={r.game.id}>
-                  <td>
-                    <span className={`result-${r.game.result}`}>{RESULT[r.game.result]}</span>{' '}
-                    against <a href={hrefFor('review', { game: r.game.id })}>{r.game.opponent}</a>
-                  </td>
-                  <td>{r.accuracy}%</td>
-                  <td>
-                    {errors ? <a href={hrefFor('mistakes', { game: r.game.id })}>{errors}</a> : '0'}
-                  </td>
-                </tr>
-              );
-            })}
+          {rows.map((r) => {
+            const errors = r.blunders + r.mistakes;
+            return (
+              <tr key={r.game.id}>
+                <td>
+                  <span className={`result-${r.game.result}`}>{RESULT[r.game.result]}</span> against{' '}
+                  <a href={hrefFor('review', { game: r.game.id })}>{r.game.opponent}</a>
+                </td>
+                <td>{r.accuracy}%</td>
+                <td>
+                  {errors ? <a href={hrefFor('mistakes', { game: r.game.id })}>{errors}</a> : '0'}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

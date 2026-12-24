@@ -566,3 +566,15 @@ The page is network first. It names the files of its version, and those names co
 
 **Q: What bug did the browser test find that unit tests did not?**
 The saved script was not found. Our test server sends `Vary: Origin`, and a script tag sends an Origin header that our download didn't. The cache treated them as different. `ignoreVary` fixes it, and it is safe here because the files are the same for everyone.
+
+**Q: The home page was slow with thousands of games. How did you find out why?**
+I filled a browser with 2,300 real games, slowed the page down three times and recorded a profile. Reading all analyses held up the first screen. Naming tactics took most of the rest. So I fixed those two and measured again: 3.0 to 0.6 seconds for the top of the page (D-320 to D-322).
+
+**Q: What do you have to watch out for when you move work to a Web Worker?**
+It can't see the page or localStorage, results are copied, and it can fail to start. So the account is sent along, a test checks that every result can be copied, and there is a fallback that runs the same code on the page (`heavy.ts`).
+
+**Q: You show a saved result first. How do you know it is still right?**
+A stamp of cheap counts says whether anything changed. It can miss rare cases, so the result is always worked out again and replaced (`saved-plan.ts`).
+
+**Q: Some page loads hung and you could not reproduce it. What did you do?**
+I said so, and handled the symptom: a time limit, a message with a reload button, and a report with the page's name for the next time (D-324).

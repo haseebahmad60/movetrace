@@ -225,3 +225,18 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
   await expect(main.getByTestId('rating-change')).toBeVisible();
   await expect(main.getByTestId('puzzle-facts')).toContainText('Promotion');
 });
+
+// A request that never ends gives no error, so nothing else would tell the player (D-324).
+test('a page that does not arrive offers a reload after 10 seconds', async ({ page }) => {
+  await page.goto('/');
+  const main = page.getByRole('main');
+  let silent = true;
+  await page.route('**/assets/ImportPage-*.js', (route) => (silent ? undefined : route.continue()));
+  await openPage(page, 'Import');
+  await expect(main.getByText('Loading...')).toBeVisible();
+  await expect(main.getByTestId('slow-load')).toBeVisible({ timeout: 15_000 });
+  silent = false;
+  await main.getByRole('button', { name: 'Reload the page' }).click();
+  await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(main.getByTestId('slow-load')).toHaveCount(0);
+});

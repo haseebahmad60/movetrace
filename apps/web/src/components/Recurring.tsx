@@ -7,8 +7,8 @@ import {
   type ChangeText,
   type RepeatedSpot,
 } from '@movetrace/core';
+import { heavy } from '../heavy';
 import { hrefFor } from '../nav';
-import { loadCarryOver } from '../priority';
 import { useReport } from '../report';
 import { loadRecurring } from '../reports';
 
@@ -44,7 +44,7 @@ function SpotList({ spots }: { spots: RepeatedSpot[] }) {
 
 /** Does practice show in later games? (D-253) Silent until a practiced mistake came back. */
 export function PracticeCarryOver() {
-  const c = useReport(loadCarryOver, 'Practice in later games');
+  const c = useReport(heavy.carryOver, 'Practice in later games');
   if (!c?.after.games) return null;
   const said = (x: { games: number; right: number }) =>
     `${x.right} of ${x.games} (${Math.round((x.right / x.games) * 100)}%)`;

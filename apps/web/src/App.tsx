@@ -14,8 +14,8 @@ import {
   toSessionId,
 } from '@movetrace/core';
 import { db } from './db';
-import { reportError } from './errors';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { Loading } from './components/Slow';
 import { OverviewPage } from './pages/OverviewPage';
 
 import { useDbProblem } from './dbstatus';
@@ -95,19 +95,6 @@ function AccountPicker({ account }: { account: string }) {
       </select>
     </label>
   );
-}
-
-/** Shown while a page's code loads. Taking this long is a problem worth knowing about. */
-const SLOW_LOAD_MS = 10_000;
-function PageLoading() {
-  useEffect(() => {
-    const timer = setTimeout(
-      () => reportError(new Error('A page needed over 10 seconds to load'), 'Slow page load'),
-      SLOW_LOAD_MS,
-    );
-    return () => clearTimeout(timer);
-  }, []);
-  return <p className="muted">Loading...</p>;
 }
 
 /**
@@ -325,7 +312,7 @@ export function App() {
         )}
         {/* A new account choice re-mounts the page, so every loader reads it again. */}
         <ErrorBoundary key={`${page}:${account}`}>
-          <Suspense fallback={<PageLoading />}>{content}</Suspense>
+          <Suspense fallback={<Loading what="A page" />}>{content}</Suspense>
         </ErrorBoundary>
       </main>
 

@@ -1,19 +1,27 @@
-import type { Overview } from '../stats';
+import type { HomeNumbers, HomeStart } from '../stats';
 
 /** A row of headline numbers. A dash means "not enough data yet", never a fake zero. */
-export function StatTiles({ o }: { o: Overview }) {
+export function StatTiles({ o, numbers }: { o: HomeStart; numbers: HomeNumbers | undefined }) {
+  // The engine's numbers come a moment later. Until then the tiles keep their place.
+  const n = (show: (x: HomeNumbers) => string) => (numbers ? show(numbers) : '…');
   const tiles: [label: string, value: string, hint: string][] = [
     ['Games', `${o.analyzed} / ${o.games}`, 'analyzed / imported'],
-    ['Accuracy', o.accuracy === null ? '–' : `${o.accuracy}%`, 'average, same method as Lichess'],
+    [
+      'Accuracy',
+      n((x) => (x.accuracy === null ? '–' : `${x.accuracy}%`)),
+      'average, same method as Lichess',
+    ],
     ['Score', o.scorePct === null ? '–' : `${o.scorePct}%`, 'win = 1, draw = ½'],
-    ['Blunders', o.blundersPerGame === null ? '–' : `${o.blundersPerGame}`, 'per analyzed game'],
+    [
+      'Blunders',
+      n((x) => (x.blundersPerGame === null ? '–' : `${x.blundersPerGame}`)),
+      'per analyzed game',
+    ],
     [
       'Converted',
-      o.conversion.winning
-        ? `${Math.round((o.conversion.won / o.conversion.winning) * 100)}%`
-        : '–',
-      o.conversion.winning
-        ? `won ${o.conversion.won} of ${o.conversion.winning} winning positions`
+      n(({ conversion: c }) => (c.winning ? `${Math.round((c.won / c.winning) * 100)}%` : '–')),
+      numbers?.conversion.winning
+        ? `won ${numbers.conversion.won} of ${numbers.conversion.winning} winning positions`
         : 'winning positions you went on to win',
     ],
     ['Reviews due', `${o.waiting.due}`, `and ${o.waiting.fresh} new puzzles`],

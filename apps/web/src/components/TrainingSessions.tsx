@@ -10,9 +10,9 @@ import {
   type SessionId,
   type SessionSummary,
 } from '@movetrace/core';
+import { heavy } from '../heavy';
 import { go } from '../nav';
 import { isWeakness, planHref } from '../plan';
-import { loadPlan } from '../priority';
 import { useReport } from '../report';
 import { sessionChoices } from '../puzzles';
 import { planText } from './plan-text';
@@ -24,7 +24,7 @@ export function startSession(id: SessionId, focus: MistakeFilter | null) {
 
 /** The counts of every session, and the training priority behind the first two. */
 async function loadChoices() {
-  const plan = await loadPlan();
+  const plan = await heavy.plan();
   const focus = plan && isWeakness(plan) ? plan.priority.insight.filter : null;
   return { plan, focus, ...(await sessionChoices(focus)) };
 }

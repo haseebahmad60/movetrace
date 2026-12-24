@@ -457,6 +457,12 @@ Haseeb pasted a second review and asked to do it phase by phase. All five claims
 - Old backups (versions 1 to 3) are restored in tests, with an analysis from before the new rules (D-281). No bug found.
 - To check after this goes live: open the site once, turn off the internet, reload.
 
+## Faster start (Dec 24)
+
+- The home page shows its top part after 0.6 s where it took 3.0 s, and never freezes (2,300 real games, page slowed down three times). D-320 to D-323, learn note 70.
+- The few hung loads of Dec 23 could not be reproduced. The site was opened again and again for over an hour, also while updates went live. No cause is proven. A load over 10 seconds now offers a reload and is reported (D-324).
+- Not done: Deja vu, Games and Progress still do their sums on the page.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

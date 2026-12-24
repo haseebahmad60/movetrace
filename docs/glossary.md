@@ -505,3 +505,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Cache first**: Use the saved copy and don't ask the site. Safe only for files whose name changes when their content does.
 
 **Vary header**: The server's note that an answer depends on certain request headers. A browser cache then treats the same address with other headers as a miss.
+
+**Main thread**: The one thread where a page draws and handles clicks. Long sums there freeze the page, so Movetrace does them in a worker (D-320).
+
+**Long task**: Work that blocks the main thread for over 50 milliseconds. Browsers can list them, which is how the slow home page was measured.
+
+**Structured clone**: How the browser copies data between a page and a worker. It copies lists, objects and dates, but not functions.

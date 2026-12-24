@@ -71,7 +71,7 @@ export function GamesPage() {
         <h1>Games</h1>
         <ImportNewest />
       </div>
-      <StatTiles o={o} />
+      <StatTiles o={o} numbers={o} />
 
       <div className="card">
         {o.pending.length > 0 || run.running ? (

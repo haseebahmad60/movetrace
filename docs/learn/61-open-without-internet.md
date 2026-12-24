@@ -15,7 +15,7 @@ Open Movetrace once. From then on it opens without internet too. You can analyze
 5. From now on every request of the page passes through the worker:
    - `/api/...`: not touched.
    - `/assets/...`: the saved file, if there is one.
-   - Everything else, also the page: the site first. The saved file only if the site can't be reached.
+   - Everything else, also the page: the site first. The saved file only if the site can't be reached, or if the page gets no answer for 5 seconds (D-324).
 
 ## Files to read, in this order
 

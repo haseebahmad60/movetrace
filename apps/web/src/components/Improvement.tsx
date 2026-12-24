@@ -1,10 +1,8 @@
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import {
   describeChange,
   improvementReport,
   MIN_WINDOW,
-  timeClassesByGames,
   WINDOW,
   WINDOWS,
   type ChangeText,
@@ -14,8 +12,8 @@ import {
   type TimeClass,
 } from '@movetrace/core';
 import { ENGINE_NAME } from '../engine/engine';
+import type { Numbers } from '../heavy-jobs';
 import { hrefFor } from '../nav';
-import { loadGameStats } from '../stats';
 import { TrendChart } from './TrendChart';
 
 const TONE_CLASS: Record<ChangeText['tone'], string> = {
@@ -173,23 +171,19 @@ export function Improvement({ stats, timeClass }: { stats: GameStat[]; timeClass
   );
 }
 
-/** One line for the Overview: the accuracy trend in your most played time control. */
-export function TrendTeaser() {
-  const stats = useLiveQuery(() => loadGameStats(), []);
-  const top = stats && timeClassesByGames(stats)[0];
-  if (!stats || !top) return null;
-  const r = improvementReport(stats, top.timeClass);
-  const a = r.accuracy;
+/** One line for the home page: the accuracy trend in your most played time control. */
+export function TrendTeaser({ trend }: { trend: NonNullable<Numbers['trend']> }) {
+  const { timeClass, games, accuracy: a } = trend;
   return (
     <div className="card" data-testid="trend">
       <h2>Are you improving?</h2>
       {a.recent === null || a.previous === null ? (
         <p>
-          {r.games} analyzed {top.timeClass} games so far. Trends start at {MIN_WINDOW * 2}.
+          {games} analyzed {timeClass} games so far. Trends start at {MIN_WINDOW * 2}.
         </p>
       ) : (
         <p>
-          Accuracy in your last {a.recentN} {top.timeClass} games against the {a.previousN} before:{' '}
+          Accuracy in your last {a.recentN} {timeClass} games against the {a.previousN} before:{' '}
           <Change t={describeChange(a, true, '%')} />
         </p>
       )}

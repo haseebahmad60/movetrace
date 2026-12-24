@@ -162,6 +162,12 @@ describe('analyzeGames', () => {
           made++ === 0 ? new FakeWorker('crash-on-go', 9) : new FakeWorker('ok'),
       });
     const p = await analyzeGames(games, { poolSize: 1, depth: 10, createEngine });
+    // The tactics are named here, so the home page has nothing left to do (D-322).
+    const [analysis, keys] = await Promise.all([
+      db.analyses.get(games[0]!.id),
+      db.gameKeys.get(games[0]!.id),
+    ]);
+    expect(keys!.tactics).toMatchObject({ analyzedAt: analysis!.analyzedAt });
     expect(p).toMatchObject({ done: 4, total: 4, failed: 0 });
     expect(made).toBe(2);
     expect(await db.analyses.count()).toBe(4);
