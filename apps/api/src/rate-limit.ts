@@ -1,5 +1,5 @@
 import type { FastifyRateLimitStore, RateLimitPluginOptions } from '@fastify/rate-limit';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { createHmac } from 'node:crypto';
 import type { Db } from './db/client';
 import { rateLimits } from './db/schema';
@@ -60,6 +60,34 @@ export async function countHit(db: Db, key: string, windowMs: number) {
   return row!;
 }
 
+/** Hashed with a secret, so the table holds no IP addresses or emails. */
+const hashKey = (secret: string, text: string) =>
+  createHmac('sha256', secret).update(text).digest('base64url');
+
+/** This many wrong passwords for one account, then a pause (D-451). */
+export const MAX_FAILED_LOGINS = 10;
+const GUESS_WINDOW_MS = 15 * 60_000;
+
+/**
+ * Counts password guesses per account, from wherever they come. The limit per IP address
+ * doesn't stop someone who guesses from a thousand computers. The guess is counted before the
+ * password is checked, so guesses sent at the same moment can't slip through.
+ */
+export function passwordGuesses(db: Db, secret = 'movetrace') {
+  const id = (account: string) => hashKey(secret, `guess|${account}`);
+  return {
+    /** Counts one guess. Gives the seconds to wait when there were too many, else null. */
+    async count(account: string): Promise<number | null> {
+      const { current, ttl } = await countHit(db, id(account), GUESS_WINDOW_MS);
+      return current > MAX_FAILED_LOGINS ? Math.max(1, Math.ceil(ttl / 1000)) : null;
+    },
+    /** The password was right: start again from zero. */
+    async forget(account: string) {
+      await db.delete(rateLimits).where(eq(rateLimits.key, id(account)));
+    },
+  };
+}
+
 /** The store class for @fastify/rate-limit, which makes the objects itself. */
 export function rateLimitStore(
   db: Db,
@@ -69,8 +97,7 @@ export function rateLimitStore(
     constructor(private readonly route: string) {}
 
     incr(key: string, cb: Count, timeWindow: number) {
-      // Hashed with a secret, so the table holds no IP addresses.
-      const id = createHmac('sha256', secret).update(`${this.route}|${key}`).digest('base64url');
+      const id = hashKey(secret, `${this.route}|${key}`);
       countHit(db, id, timeWindow).then(
         (r) => cb(null, r),
         (err: Error) => cb(err),

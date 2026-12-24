@@ -26,9 +26,18 @@ export async function api<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (res.status === 204) return undefined as T;
-  const data = (await res.json().catch(() => ({}))) as { error?: string };
+  const data = (await res.json().catch(() => ({}))) as {
+    error?: string;
+    issues?: { message: string }[];
+  };
   if (!res.ok) {
-    const err = new ApiError(res.status, data.error ?? `Request failed (${res.status})`);
+    const err = new ApiError(
+      res.status,
+      // What is wrong with an email or a password is written for the player.
+      (path.startsWith('/auth/') && data.issues?.[0]?.message) ||
+        data.error ||
+        `Request failed (${res.status})`,
+    );
     // The server reports its own bugs. This also catches a server that never answered.
     if (res.status >= 500) reportError(err, `API ${method} ${path.split('?')[0]} (${res.status})`);
     throw err;

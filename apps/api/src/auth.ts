@@ -53,6 +53,11 @@ export async function deleteOtherSessions(db: Db, userId: string, keepToken: str
     .where(and(eq(sessions.userId, userId), ne(sessions.id, sessionIdFromToken(keepToken))));
 }
 
+/** Signs the user out everywhere. */
+export async function deleteAllSessions(db: Pick<Db, 'delete'>, userId: string) {
+  await db.delete(sessions).where(eq(sessions.userId, userId));
+}
+
 /** In how many other browsers and devices the user is logged in. */
 export function countOtherSessions(db: Db, userId: string, thisToken: string): Promise<number> {
   return db.$count(

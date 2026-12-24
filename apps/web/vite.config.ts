@@ -4,7 +4,23 @@ import { join } from 'node:path';
 import { defineConfig, transformWithOxc, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// The same two headers as public/_headers, for the dev server.
+/**
+ * The headers of the live site, from public/_headers. The preview server sends them too, so the
+ * browser tests run under the same Content-Security-Policy as the players (D-452).
+ */
+const liveHeaders = Object.fromEntries(
+  readFileSync(join(import.meta.dirname, 'public/_headers'), 'utf8')
+    .split('\n')
+    .filter((line) => /^\s+[\w-]+: /.test(line))
+    .map((line) => {
+      const [name = '', ...value] = line.trim().split(': ');
+      return [name, value.join(': ')];
+    })
+    // http://localhost has no HTTPS to insist on.
+    .filter(([name]) => name !== 'Strict-Transport-Security'),
+);
+
+// The same two isolation headers as public/_headers, for the dev server.
 // They turn on "cross-origin isolation", which multi-threaded Stockfish needs
 // (it uses SharedArrayBuffer). See docs/learn/ and docs/glossary.md (COOP/COEP).
 const isolationHeaders = {
@@ -89,5 +105,5 @@ export default defineConfig({
     // /api/* goes to the local API, so the session cookie is same-site (decision D-018).
     proxy: { '/api': 'http://localhost:3000' },
   },
-  preview: { headers: isolationHeaders, proxy: { '/api': 'http://localhost:3000' } },
+  preview: { headers: liveHeaders, proxy: { '/api': 'http://localhost:3000' } },
 });

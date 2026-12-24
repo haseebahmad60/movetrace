@@ -35,6 +35,16 @@ import {
 } from '../db/schema';
 import { parseBody } from '../validate';
 
+/**
+ * The most one user may store (D-453). Far more than a lifetime of chess: they are here so one
+ * account can't fill the free database for everyone.
+ */
+export const SYNC_LIMITS = { accounts: 50, games: 50_000, mistakes: 100_000, attempts: 200_000 };
+export type SyncLimits = typeof SYNC_LIMITS;
+
+/** The last moment a Date can hold. A later number would crash the query, not fail the check. */
+const millis = z.number().int().positive().max(8_640_000_000_000_000);
+
 const settingsSchema = z.object({
   dailyGoal: z
     .number()
@@ -47,7 +57,7 @@ const settingsSchema = z.object({
 const engineLine = z.array(z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/)).max(LINE_LENGTH);
 
 const mistakeSchema = z.object({
-  ply: z.number().int().min(0),
+  ply: z.number().int().min(0).max(2_000),
   fenBefore: z.string().min(10).max(100),
   playedUci: z.string().min(4).max(5),
   playedSan: z.string().min(2).max(10),
@@ -77,15 +87,16 @@ const gamesBody = z.object({
     .array(
       z.object({
         platformGameId: z.string().min(1).max(40),
-        url: z.url().max(200),
-        playedAt: z.number().int().positive(),
+        // Shown as a link, so never "javascript:".
+        url: z.url({ protocol: /^https$/ }).max(200),
+        playedAt: millis,
         timeControl: z.string().max(20),
         timeClass: z.enum(['bullet', 'blitz', 'rapid', 'daily']),
         color: z.enum(['white', 'black']),
         result: z.enum(['win', 'loss', 'draw']),
         opponent: z.string().max(50),
         openingEco: z.string().max(3).nullable(),
-        analyzedAt: z.number().int().positive().nullable(),
+        analyzedAt: millis.nullable(),
         mistakes: z.array(mistakeSchema).max(100),
         /**
          * True when `mistakes` is the complete set from the game's latest analysis
@@ -116,15 +127,15 @@ const progressBody = z.object({
       z.object({
         clientId,
         puzzleId,
-        dueAt: z.number().int().positive(),
-        intervalDays: z.number().int().min(0),
+        dueAt: millis,
+        intervalDays: z.number().int().min(0).max(1_000_000),
         ease: z.number().min(1).max(5),
-        successStreak: z.number().int().min(0),
+        successStreak: z.number().int().min(0).max(1_000_000),
         retired: z.boolean(),
         /** The server's revision this state was built on. Missing: none was seen yet. */
         baseRevision: z.number().int().nonnegative().optional(),
         /** The device's clock. Only decides for older clients and rows (D-261). */
-        updatedAt: z.number().int().positive().optional(),
+        updatedAt: millis.optional(),
       }),
     )
     .max(1000),
@@ -135,7 +146,7 @@ const progressBody = z.object({
         puzzleId,
         solved: z.boolean(),
         secondsTaken: z.number().int().min(0).max(86_400),
-        attemptedAt: z.number().int().positive(),
+        attemptedAt: millis,
         moves: z.number().int().min(0).max(20).optional(),
         // The puzzle as it was at this attempt (D-074). Optional: older clients omit them.
         kind: z.enum(['blunder', 'mistake', 'missed_win']).optional(),
@@ -449,7 +460,22 @@ async function countChanges(
   return m!.n + r!.n + a!.n;
 }
 
-export function syncRoutes(app: FastifyInstance, db: Db) {
+async function storedByUser(tx: Pick<Db, '$count'>, userId: string) {
+  const accounts = sql`(SELECT ${chessAccounts.id} FROM ${chessAccounts} WHERE ${chessAccounts.userId} = ${userId})`;
+  const ofUser = sql`${games.accountId} IN ${accounts}`;
+  return {
+    accounts: await tx.$count(chessAccounts, eq(chessAccounts.userId, userId)),
+    games: await tx.$count(games, ofUser),
+    mistakes: await tx.$count(
+      mistakes,
+      sql`${mistakes.gameId} IN (SELECT ${games.id} FROM ${games} WHERE ${ofUser})`,
+    ),
+  };
+}
+
+const FULL = { error: 'Your account is full, so nothing more can be saved in it.' };
+
+export function syncRoutes(app: FastifyInstance, db: Db, limits: SyncLimits) {
   /**
    * Uploads games and their mistakes. Everything happens in one transaction: if any
    * row fails, nothing is saved, so the server never holds half a game.
@@ -470,6 +496,13 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
 
     return db.transaction(async (tx) => {
       const revision = await nextRevision(tx, userId);
+      const has = await storedByUser(tx, userId);
+      if (
+        has.accounts > limits.accounts ||
+        has.games >= limits.games ||
+        has.mistakes >= limits.mistakes
+      )
+        return reply.code(413).send(FULL);
       const [account] = await tx
         .insert(chessAccounts)
         .values({ userId, platform: body.account.platform, username: body.account.username })
@@ -655,6 +688,9 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
     const saved = (item: { clientId?: number | undefined }) => {
       if (item.clientId !== undefined) savedIds.push(item.clientId);
     };
+
+    const stores = await db.$count(puzzleAttempts, eq(puzzleAttempts.userId, userId));
+    if (body.attempts.length && stores >= limits.attempts) return reply.code(413).send(FULL);
 
     const settled: { puzzleId: string; revision: number; state?: ReviewState }[] = [];
     await db.transaction(async (tx) => {

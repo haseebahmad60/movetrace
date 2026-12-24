@@ -1278,3 +1278,31 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** Chess.com filters its game list and we didn't. With all time controls imported (D-400) you could not analyze only rapid. On a phone the "Review" link was off the screen.
 **Considered:** A date filter (the list is already newest first). A table that scrolls sideways on the phone (you have to know that there is more).
 **Details:** Typing an opponent's name replaces the address instead of adding to the history, so "back" doesn't step through the letters.
+
+## D-450: Google proves who owns an email, an old password doesn't
+
+**Chose:** When someone signs in with Google for the first time and an account with that email exists, Google is linked, the old password is removed and all logins of the account end. The page says so, and the owner can set a new password. This changes a part of D-036.
+**Why:** Sign-up does not check that an email is yours. So an account with a password only shows that someone typed that email. Google has checked it.
+**Considered:** Confirming the email at sign-up (needs an email service, comes with password reset). Refusing to link (the real owner could never use their own email).
+**Trade-off:** Someone who really chose that password has to set it again once.
+
+## D-451: Limits that count the account, not only the address
+
+**Chose:** After 10 wrong passwords for one account within 15 minutes, it takes no more guesses until the time is over. That also counts for the "current password" when changing it, and for emails without an account. An IPv6 visitor counts by their network (/64). Sign-up allows 30 accounts an hour from one address. New passwords must not be a very common one, one or two characters repeated, or the email itself.
+**Why:** A limit per IP address does nothing against someone with many addresses.
+**Considered:** A captcha (one more service, and it annoys players). Asking haveibeenpwned.com about each password (another service that must be up). A list of common ones is enough together with the limit.
+**Trade-off:** Someone can lock an account's password login for 15 minutes on purpose. Open logins and Google still work then.
+
+## D-452: The browser only runs our own code
+
+**Chose:** A Content-Security-Policy in `apps/web/public/_headers`. Scripts only from our site, plus the one inside `index.html`, named by its hash. Data only goes to our API, Chess.com, Lichess and Sentry. No other site can show the app in a frame. The API's answers get strict headers of their own. A link to a game must start with `https://`, in uploads and in backup files.
+**Why:** React already escapes text. This is the second wall, for the day something slips through.
+**Considered:** `style-src` without `'unsafe-inline'` (the static pages have styles inside, and styles can't run code).
+**Trade-off:** A new outside service must be added to the policy, or the browser blocks it. `vite preview` sends the same headers, so the browser tests notice.
+
+## D-453: No account can fill the database, and safer building
+
+**Chose:** One user can store 50 Chess.com accounts, 50,000 games, 100,000 mistakes and 200,000 tries. The API's log leaves out the query of an address, because Google's login code comes in one. In GitHub Actions the key can only read, and actions are pinned to an exact commit. An old esbuild with a known hole is replaced.
+**Why:** The free database has 500 MB for everyone. And a tag like `v7` of an action can be moved to other code.
+**Considered:** Limits per day (harder to explain, and a first upload is large).
+**Trade-off:** Pinned actions don't update by themselves.

@@ -136,7 +136,8 @@ describe('Google sign-in flow', () => {
     await callback(`code=abc&state=${state}`, state);
     const [row] = await t.db.select().from(users).where(eq(users.id, user.id));
     expect(row!.googleSub).toBe('google-456');
-    expect(row!.passwordHash).not.toBeNull();
+    // Nobody checked who chose that password (D-450). See attacks.test.ts.
+    expect(row!.passwordHash).toBeNull();
   });
 
   it('sends the user back with an error when Google refuses the code', async () => {

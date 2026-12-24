@@ -70,6 +70,9 @@ const optional =
   (check: Check): Check =>
   (v) =>
     v === undefined ? null : check(v);
+/** Shown as a link, so a file from someone else must not bring one that runs code (D-452). */
+const httpsLink: Check = (v) =>
+  string(300)(v) ?? (/^https:\/\//i.test(v as string) ? null : 'is not a link to a website');
 const uci: Check = (v) =>
   typeof v === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(v) ? null : 'is not a move';
 const listOf =
@@ -122,7 +125,7 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
     platform: optional(oneOf(['chesscom'])),
     platformGameId: string(40),
     account: string(50),
-    url: string(300),
+    url: httpsLink,
     pgn: string(200_000),
     playedAt: MILLIS,
     timeClass: oneOf(['bullet', 'blitz', 'rapid', 'daily']),

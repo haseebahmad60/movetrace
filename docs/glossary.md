@@ -565,3 +565,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Confounder**: Something else that changed between two groups and explains the difference. Faster games are one when you compare your old games with your new ones (D-441).
 
 **Ref (React)**: A box that keeps a value between renders without drawing the page again. Code that waited for something can read the newest value from it (D-440).
+
+**Content-Security-Policy (CSP)**: A header that tells the browser which scripts a page may run and where it may send data (D-452).
+
+**Clickjacking**: Showing a real site inside a fake one, so a click lands on a hidden button. `frame-ancestors 'none'` forbids it.
+
+**Credential stuffing**: Trying emails and passwords that leaked from other sites. A limit per account slows it down (D-451).
+
+**Defense in depth**: Several walls behind each other, so one hole is not enough.
+
+**/64 (IPv6)**: The block of addresses one home or server gets. It has billions of them, so limits count the block (D-451).
