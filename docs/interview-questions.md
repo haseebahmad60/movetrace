@@ -688,3 +688,15 @@ The worker works out all ranges for all time controls in one go (`loadPlayChange
 
 **Q: A user reviewed a game, but the list said "Not analyzed yet". What was wrong?**
 Two features did the same engine work and saved it in two tables, and the list read only one. The fix lets the review fill the other table too, through the same function the normal analysis uses (`saveAnalysis` in `apps/web/src/engine/analyze.ts`), so both ways save the same things in one transaction.
+
+**Q: Tell me about a race condition you fixed.**
+On the puzzle page the engine answers after a moment. If the user changed the puzzle order in that time, the old answer put its position on the new puzzle. I gave every puzzle on the board a number in a ref (`turn` in `PuzzlesPage.tsx`). After each `await` the code compares it, and an answer for an old number is dropped.
+
+**Q: Why a ref and not state for that?**
+The function that waits keeps the state from when it was made, so it would compare the old value with itself. A ref is one object that all versions of the function share.
+
+**Q: Your app told players that they got worse, and it was wrong. Why?**
+It compared older games with newer ones, and the newer ones could be faster games. I simulated a player who never changes: rapid first and bullet after gave a false "worse" in 27% of the tries, rapid against rapid in 0.3%. Now both halves come from one time control (`trendClass` in `packages/core/src/insights.ts`).
+
+**Q: How do you know that a new test is worth something?**
+I run it against the old code, and it must fail there. One of mine passed: a pawn in my test position blocked the move, so the bug could not happen. After I fixed the position it failed 4 times out of 4 on the old code.
