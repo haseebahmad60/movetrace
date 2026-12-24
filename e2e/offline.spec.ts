@@ -29,7 +29,7 @@ test('opens, analyzes and trains without internet, also on pages never visited',
   const main = page.getByRole('main');
   expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(true);
   await main.getByTestId('try-sample').click();
-  await expect(main.getByText(/All \d+ games are analyzed\./)).toBeVisible({ timeout: 240_000 });
+  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
   for (const name of ['Progress', 'Openings', 'Deja vu', 'Settings', 'Puzzles']) {
     await openPage(page, name);
     await expect(main.getByRole('heading', { level: 1 })).toBeVisible();

@@ -30,7 +30,7 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await page.goto('/');
   const main = page.getByRole('main');
   await main.getByTestId('try-sample').click();
-  await expect(main.getByText(/All \d+ games are analyzed\./)).toBeVisible({ timeout: 240_000 });
+  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
 
   // A loss with several errors by the player, who had Black.
   await page.goto('/#/review?game=chesscom:186351176784');
@@ -197,7 +197,6 @@ test('a game you review gets its accuracy on the Games page', async ({ page }) =
   await page.goto('/#/import');
   const main = page.getByRole('main');
   await main.getByPlaceholder('username').fill('haseebatchess');
-  await main.getByLabel(/Import all my games/).check();
   await main.getByRole('button', { name: 'Import all games' }).click();
   await expect(main.getByRole('status')).toContainText('4 new games');
   await page.goto('/#/games');

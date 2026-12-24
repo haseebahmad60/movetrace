@@ -18,7 +18,8 @@ export function MistakeList({
   onSelect,
 }: {
   mistakes: StoredMistake[];
-  selected: string;
+  /** The open one, or null on the list page. */
+  selected: string | null;
   onSelect: (id: string) => void;
 }) {
   const list = useFollowCurrent(mistakes.findIndex((m) => m.id === selected));

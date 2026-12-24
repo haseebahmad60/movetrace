@@ -27,7 +27,7 @@ test('sample games, boards that fit and can be drawn on, no sideways scroll, typ
   await page.goto('/');
   const main = page.getByRole('main');
   await main.getByTestId('try-sample').click();
-  await expect(main.getByText(/All \d+ games are analyzed\./)).toBeVisible({ timeout: 240_000 });
+  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
 
   // A mistake opens on a big board, with the other mistakes beside it. Back closes it.
   await openPage(page, 'Mistakes');

@@ -28,7 +28,7 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   await page.goto('/');
   const main = page.getByRole('main');
   await main.getByTestId('try-sample').click();
-  await expect(main.getByText(/All \d+ games are analyzed\./)).toBeVisible({ timeout: 240_000 });
+  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
   await openPage(page, 'Puzzles');
   // One of them is a win thrown away by repeating moves (D-274).
   await expect(main.getByTestId('sessions')).toContainText('8 new puzzles');

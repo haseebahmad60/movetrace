@@ -1,4 +1,4 @@
-import { filterToParams, MIN_COST, MIN_PEER_GAMES, type WeaknessRow } from '@movetrace/core';
+import { filterToParams, MIN_COST, type WeaknessRow } from '@movetrace/core';
 import { heavy } from '../heavy';
 import { hrefFor } from '../nav';
 import { useReport } from '../report';
@@ -51,24 +51,31 @@ function ComparisonTable({ rows }: { rows: WeaknessRow[] }) {
 
 /**
  * The player's weak spots: what they do clearly more often than their opponents in the same
- * games (D-191, D-250), the most expensive first. The table behind it shows every rate, also
- * where the player is equal or better.
+ * games (D-191, D-250), the most expensive first. One line above the list of mistakes; it
+ * opens to the reasons and to every rate, also where the player is equal or better (D-476).
  */
 export function WeakSpots() {
   const data = useReport(heavy.comparison, 'Weak spots');
-  if (!data) return <p className="muted small">Comparing you with your opponents...</p>;
+  if (!data) return <p className="weak-box muted">Comparing you with your opponents...</p>;
   const { rows, insights } = data;
+  if (!rows.length) return null;
   return (
-    <div className="card" data-testid={insights.length ? 'insights' : 'no-insights'}>
-      <h2>Your weak spots</h2>
-      {!rows.length ? (
-        <p>
-          Weak spots compare you with your opponents. That needs {MIN_PEER_GAMES} analyzed games
-          against players near your rating.
-        </p>
-      ) : !insights.length ? (
-        <p>Nothing stands out: you do nothing clearly more often wrong than your opponents.</p>
-      ) : (
+    <details className="weak-box" data-testid="weak-spots">
+      <summary>
+        {insights.length ? (
+          <>
+            <strong>
+              {insights.length === 1 ? 'Your weak spot' : `Your ${insights.length} weak spots`}:
+            </strong>{' '}
+            {insights.map((i) => i.label.toLowerCase()).join(', ')}
+          </>
+        ) : (
+          <>
+            <strong>You and your opponents:</strong> nothing stands out
+          </>
+        )}
+      </summary>
+      {insights.length > 0 && (
         <ol className="weak-spots">
           {insights.map((i) => (
             <li key={i.id}>
@@ -90,23 +97,13 @@ export function WeakSpots() {
           ))}
         </ol>
       )}
-      {!insights.length && (
-        <p>
-          <a href={hrefFor('puzzles', { session: 'blunders' })}>Practice your worst blunders</a>
-        </p>
-      )}
-      {rows.length > 0 && (
-        <details>
-          <summary>You and your opponents, side by side</summary>
-          <ComparisonTable rows={rows} />
-          <p className="muted small">
-            Your newest {Math.max(...rows.map((r) => r.games))} analyzed games against players
-            within 100 points of you. Both players are measured by the same engine and rules. Rates
-            are per 100 moves, or a share where a % is shown, with the number of errors behind them
-            in brackets. A gap counts only when it is bigger than the usual swing between games.
-          </p>
-        </details>
-      )}
-    </div>
+      <ComparisonTable rows={rows} />
+      <p className="muted small">
+        Your newest {Math.max(...rows.map((r) => r.games))} analyzed games against players within
+        100 points of you, both measured by the same engine. Rates are per 100 moves, or a share
+        where a % is shown, with the number of errors in brackets. A gap counts only when it is
+        bigger than the usual swing between games.
+      </p>
+    </details>
   );
 }

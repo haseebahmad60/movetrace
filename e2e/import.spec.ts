@@ -28,8 +28,6 @@ test('import all games, then only the newest, then by itself', async ({ page }) 
   await page.goto('/#/import');
   const main = page.getByRole('main');
   await main.getByPlaceholder('username').fill('haseebatchess');
-  await main.getByLabel(/Import all my games/).check();
-  await expect(main.getByLabel('rapid', { exact: true })).toBeDisabled();
   await main.getByRole('button', { name: 'Import all games' }).click();
   await expect(main.getByRole('status')).toHaveText('Done. 2 new games from haseebatchess.');
 
@@ -75,8 +73,9 @@ test('the newest games are not only rapid', async ({ page }) => {
   await page.goto('/#/import');
   const main = page.getByRole('main');
   await main.getByPlaceholder('username').fill('haseebatchess');
+  await main.getByText('Only some time controls or dates').click();
   for (const name of ['bullet', 'blitz', 'daily']) await main.getByLabel(name).uncheck();
-  await main.getByRole('button', { name: 'Import', exact: true }).click();
+  await main.getByRole('button', { name: 'Import these games' }).click();
   await expect(main.getByRole('status')).toHaveText('Done. 1 new game from haseebatchess.');
 
   await main.getByRole('button', { name: 'Import newest games' }).click();

@@ -153,13 +153,13 @@ test('a clear gap to the opponents is the priority, with ten puzzles of it', asy
   await expect(main).toContainText('Training priority');
 
   await page.goto('/#/mistakes');
-  await main.getByText('You and your opponents, side by side').click();
+  await main.getByText(/Your( \d)? weak spots?:/).click();
   const row = main.getByTestId('weakness-table').getByRole('row', { name: /in the opening/ });
   await expect(row).toContainText('You more often');
 
   // More of the same from Lichess, with the reason (D-300).
   await main
-    .getByTestId('insights')
+    .getByTestId('weak-spots')
     .getByRole('link', { name: 'More from Lichess' })
     .first()
     .click();

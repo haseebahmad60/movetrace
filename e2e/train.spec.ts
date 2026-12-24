@@ -24,8 +24,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   // and moves to the Games page, where the progress shows.
   await main.getByTestId('import-next').getByRole('button', { name: 'Analyze now' }).click();
   const progress = main.getByTestId('analysis-progress');
-  await expect(progress).toContainText('4 / 4 games', { timeout: 240_000 });
-  await expect(main.getByText('All 4 games are analyzed.')).toBeVisible();
+  await expect(progress).toContainText('Done: 4 games analyzed', { timeout: 240_000 });
 
   // Stats at the top, and an accuracy for every game instead of "analyzed".
   await expect(main.getByTestId('games-line')).toHaveText('4 games, all analyzed.');
@@ -85,7 +84,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await analysis.getByRole('button', { name: 'Flip board' }).click();
   await openPage(page, 'Mistakes');
 
-  await main.getByLabel('Kind').selectOption('blunder');
+  await main.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Blunders' }).click();
   await expect(page).toHaveURL(/type=blunder/);
   await main.getByRole('button', { name: /^Practice these \d+$/ }).click();
   await expect(main.getByText(/^Practicing blunders: \d+ puzzles?\./)).toBeVisible();

@@ -7,7 +7,7 @@ test('deep scan a game, leave the page meanwhile, and switch between both scans'
   await page.goto('/');
   const main = page.getByRole('main');
   await main.getByTestId('try-sample').click();
-  await expect(main.getByText(/All \d+ games are analyzed\./)).toBeVisible({ timeout: 240_000 });
+  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
   const mistakes = () =>
     page.evaluate(
       () =>

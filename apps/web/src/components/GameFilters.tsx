@@ -18,11 +18,11 @@ export function GameFilters({
   const set = (key: string, value: string) =>
     onChange(gameFilterFrom(new URLSearchParams({ ...gameFilterParams(filter), [key]: value })));
   return (
-    <div className="filters" data-testid="game-filters">
+    <div className="filters bare" data-testid="game-filters">
       <label>
-        Time control
+        <span className="sr-only">Time control</span>
         <select value={filter.timeClass ?? ''} onChange={(e) => set('tc', e.target.value)}>
-          <option value="">All</option>
+          <option value="">All time controls</option>
           {TIME_CLASSES.filter((tc) => count(tc) || tc === filter.timeClass).map((tc) => (
             <option key={tc} value={tc}>
               {tc} ({count(tc)})
@@ -31,38 +31,38 @@ export function GameFilters({
         </select>
       </label>
       <label>
-        Result
+        <span className="sr-only">Result</span>
         <select value={filter.result ?? ''} onChange={(e) => set('result', e.target.value)}>
-          <option value="">Any</option>
+          <option value="">Any result</option>
           <option value="win">Won</option>
           <option value="draw">Drawn</option>
           <option value="loss">Lost</option>
         </select>
       </label>
       <label>
-        Analysis
+        <span className="sr-only">Analysis</span>
         <select
           value={filter.analyzed === undefined ? '' : filter.analyzed ? 'yes' : 'no'}
           onChange={(e) => set('analyzed', e.target.value)}
         >
-          <option value="">Any</option>
+          <option value="">Analyzed or not</option>
           <option value="yes">Analyzed</option>
           <option value="no">Not analyzed</option>
         </select>
       </label>
       <label>
-        Opponent
+        <span className="sr-only">Opponent</span>
         <input
           type="search"
           value={filter.opponent ?? ''}
           onChange={(e) => set('vs', e.target.value)}
-          placeholder="Name"
+          placeholder="Opponent"
           autoComplete="off"
           spellCheck={false}
         />
       </label>
       {isFiltered(filter) && (
-        <button type="button" className="secondary" onClick={() => onChange({})}>
+        <button type="button" className="nav-link" onClick={() => onChange({})}>
           Show all games
         </button>
       )}

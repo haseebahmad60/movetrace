@@ -43,7 +43,6 @@ test('each account keeps its own games and stats', async ({ page }) => {
   const picker = page.getByTestId('account-picker');
   const importAll = async (name: string) => {
     await main.getByPlaceholder('username').fill(name);
-    await main.getByLabel(/Import all my games/).check();
     await main.getByRole('button', { name: 'Import all games' }).last().click();
     await expect(main.getByRole('status')).toContainText(`from ${name}.`);
   };
@@ -62,7 +61,9 @@ test('each account keeps its own games and stats', async ({ page }) => {
   await expect(line).toHaveText('1 game as haseebis, not analyzed yet.');
 
   await main.getByRole('button', { name: 'Analyze 1 game' }).click();
-  await expect(main.getByText('All 1 games are analyzed.')).toBeVisible({ timeout: 120_000 });
+  await expect(main.getByTestId('analysis-progress')).toContainText('Done: 1 game', {
+    timeout: 120_000,
+  });
 
   await picker.selectOption('haseebatchess');
   await expect(

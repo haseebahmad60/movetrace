@@ -19,6 +19,8 @@ export interface ImportState {
   failed: boolean;
   /** Games added by the last import. Null while one runs, or when it failed. */
   added: number | null;
+  /** While one runs: how many of the months are read. */
+  months?: { done: number; total: number };
 }
 
 let state: ImportState = { running: false, message: null, failed: false, added: null };
@@ -93,7 +95,8 @@ async function run(
   if (state.running || !names.length) return null;
   let added = 0;
   let current = names[0]!;
-  const say = (message: string) => set({ running: true, message, failed: false, added: null });
+  const say = (message: string, months?: ImportState['months']) =>
+    set({ running: true, message, failed: false, added: null, months });
   let known: Set<string> | null = null;
   let result: number | null = null;
   try {
@@ -102,7 +105,7 @@ async function run(
       current = name;
       say(`Importing ${name}...`);
       added += await importOne(name, (d, t, n) =>
-        say(`Importing ${name}: month ${d} of ${t}, ${games(n)}`),
+        say(`Importing ${name}: month ${d} of ${t}, ${games(n)}`, { done: d, total: t }),
       );
     }
     set({ running: false, message: done(added), failed: false, added });

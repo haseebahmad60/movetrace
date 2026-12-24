@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type MouseEvent } from 'react';
 
 /**
  * Tiny hash router. The page lives in the address, like "#/games" or
@@ -103,6 +103,18 @@ function subscribe(onChange: () => void) {
 export function useRoute(): Route {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash);
   return parseHash(hash);
+}
+
+/**
+ * A click anywhere on a table row does what the link in it does. Links, buttons and marked
+ * text in the row keep their own behavior; with the keyboard you use the link itself.
+ */
+export function rowClick(open: () => void) {
+  return (ev: MouseEvent) => {
+    if ((ev.target as Element).closest('a, button, input')) return;
+    if (window.getSelection()?.toString()) return;
+    open();
+  };
 }
 
 /**

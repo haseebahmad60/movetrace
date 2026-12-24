@@ -116,6 +116,12 @@ export async function loadHomeStart(now = Date.now()): Promise<HomeStart> {
   return homeStart(games, new Set(analyzed), mistakes, now);
 }
 
+/** The average of the games' accuracies, with one decimal. Null when none is analyzed. */
+export function averageAccuracy(rows: readonly GameRow[]): number | null {
+  const mean = avg(rows.flatMap((r) => r.accuracy ?? []));
+  return mean === null ? null : Math.round(mean * 10) / 10;
+}
+
 /**
  * Everything the Games page shows, computed from the browser database. Accuracy is computed
  * from the stored engine evals each time, so it never goes stale.
@@ -146,10 +152,9 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
     };
   });
   const done = rows.filter((r) => r.accuracy !== null);
-  const accAvg = avg(done.map((r) => r.accuracy!));
   return {
     ...(await homeStart(games, new Set(analysisOf.keys()), mistakes, now)),
-    accuracy: accAvg === null ? null : Math.round(accAvg * 10) / 10,
+    accuracy: averageAccuracy(rows),
     blundersPerGame: done.length
       ? Math.round((done.reduce((s, r) => s + r.blunders, 0) / done.length) * 10) / 10
       : null,
