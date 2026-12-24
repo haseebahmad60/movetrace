@@ -156,7 +156,7 @@ test('the rating needs no analysis, and two accounts are never one rating', asyn
   await page.goto('/#/progress');
   const rating = main.getByTestId('rating-trend');
   await expect(rating).toContainText('Yes, you are getting better.');
-  await expect(main.getByTestId('improvement')).toContainText('Analyze some rapid games');
+  await expect(main.getByTestId('nothing-yet')).toContainText(/Analyze .*rapid games/);
 
   await load(page, backup({ analyzed: 0, account: 'second', first: 600_000 }));
   await page.goto('/#/progress');

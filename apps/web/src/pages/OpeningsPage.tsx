@@ -21,6 +21,7 @@ import {
 import { OpeningExplorer } from '../components/OpeningExplorer';
 import { OpeningInsights } from '../components/OpeningInsights';
 import { ScoreBar } from '../components/ScoreBar';
+import { NothingYet } from '../components/NothingYet';
 import { fillKeyCache } from '../dejavu';
 import { useDataGeneration } from '../generation';
 import { ENGINE_NAME } from '../engine/engine';
@@ -141,30 +142,32 @@ function Openings({
           </a>
         ))}
       </nav>
-      <div className="filters progress-choices">
-        <label className="inline-label">
-          Playing as
-          <select
-            // The explorer is about one side at a time.
-            value={view === 'explorer' ? color || 'white' : color}
-            onChange={(e) => setParam({ color: e.target.value })}
-          >
-            {view !== 'explorer' && <option value="">Both</option>}
-            <option value="white">White</option>
-            <option value="black">Black</option>
-          </select>
-        </label>
-        <label className="inline-label">
-          Time control
-          <select value={timeClass} onChange={(e) => setParam({ tc: e.target.value })}>
-            <option value="">All</option>
-            <option value="bullet">Bullet</option>
-            <option value="blitz">Blitz</option>
-            <option value="rapid">Rapid</option>
-            <option value="daily">Daily</option>
-          </select>
-        </label>
-      </div>
+      {stats.length > 0 && (
+        <div className="filters progress-choices">
+          <label className="inline-label">
+            Playing as
+            <select
+              // The explorer is about one side at a time.
+              value={view === 'explorer' ? color || 'white' : color}
+              onChange={(e) => setParam({ color: e.target.value })}
+            >
+              {view !== 'explorer' && <option value="">Both</option>}
+              <option value="white">White</option>
+              <option value="black">Black</option>
+            </select>
+          </label>
+          <label className="inline-label">
+            Time control
+            <select value={timeClass} onChange={(e) => setParam({ tc: e.target.value })}>
+              <option value="">All</option>
+              <option value="bullet">Bullet</option>
+              <option value="blitz">Blitz</option>
+              <option value="rapid">Rapid</option>
+              <option value="daily">Daily</option>
+            </select>
+          </label>
+        </div>
+      )}
     </div>
   );
   const exploring = view === 'explorer' && stats.length > 0;
@@ -174,10 +177,7 @@ function Openings({
       {!exploring && top}
 
       {!stats.length ? (
-        <div className="card">
-          <p>Import some games to see your openings.</p>
-          <a href={hrefFor('import')}>Import games</a>
-        </div>
+        <NothingYet>Your openings will be listed here, with how each one goes for you.</NothingYet>
       ) : view === 'explorer' ? (
         <OpeningExplorer
           key={line}

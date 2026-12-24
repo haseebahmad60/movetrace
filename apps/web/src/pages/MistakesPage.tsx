@@ -17,6 +17,7 @@ import { KIND_LABEL, MistakeDetail } from '../components/MistakeDetail';
 import { MistakeList, moveLabel } from '../components/MistakeList';
 import { Switcher } from '../components/Switcher';
 import { WeakSpots } from '../components/WeakSpots';
+import { NothingYet } from '../components/NothingYet';
 import { day } from '../dates';
 import { go, hrefFor, rowClick } from '../nav';
 import { scopedGames, scopedMistakes } from '../scope';
@@ -165,12 +166,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
       )}
 
       {!data.mistakes.length ? (
-        <div className="panel">
-          <p>No mistakes yet. They appear here once your games are analyzed.</p>
-          <button type="button" onClick={() => go('games')}>
-            Go to Games
-          </button>
-        </div>
+        <NothingYet>Your blunders, mistakes and missed wins will be listed here.</NothingYet>
       ) : (
         <>
           <div className="segmented kinds" role="group" aria-label="Kind">

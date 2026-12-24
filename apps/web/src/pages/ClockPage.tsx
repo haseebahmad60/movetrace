@@ -6,6 +6,7 @@ import {
   type MistakeFilter,
   type TimeClass,
 } from '@movetrace/core';
+import { NothingYet } from '../components/NothingYet';
 import { hrefFor } from '../nav';
 import { loadClockReport } from '../reports';
 
@@ -67,13 +68,9 @@ export function ClockPage() {
       </p>
 
       {!r.gamesWithClocks ? (
-        <div className="card">
-          <p>
-            No analyzed games with clock times yet. Chess.com saves the clock in most live games;
-            analyze some games and come back.
-          </p>
-          <a href={hrefFor('games')}>Go to Games</a>
-        </div>
+        <NothingYet>
+          This page needs analyzed games with clock times. Chess.com saves them in most live games.
+        </NothingYet>
       ) : (
         <>
           <div className="table-scroll">

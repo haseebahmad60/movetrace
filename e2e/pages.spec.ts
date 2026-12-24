@@ -21,13 +21,16 @@ test('every page opens with an empty database', async ({ page }) => {
     await openPage(page, name);
     await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
   }
-  await openPage(page, 'Puzzles');
-  await expect(main.getByText('No puzzles due right now.')).toBeVisible();
-  await openPage(page, 'Progress');
-  await expect(main.getByRole('link', { name: 'Import your games' })).toBeVisible();
+  // Each says what will be there, and has the step that brings it (D-478).
+  for (const name of ['All games', 'Mistakes', 'Puzzles', 'Deja vu', 'Openings', 'Progress']) {
+    await openPage(page, name);
+    await expect(main.getByTestId('nothing-yet')).toContainText('Start with your games');
+  }
   await openPage(page, 'Clock');
   await expect(main.getByRole('heading', { level: 1, name: 'Clock report' })).toBeVisible();
-  await expect(main.getByText('No analyzed games with clock times yet.')).toBeVisible();
+  await expect(main.getByTestId('nothing-yet')).toContainText('needs analyzed games');
+  await main.getByRole('button', { name: 'Import games' }).click();
+  await expect(main.getByLabel('Chess.com username')).toBeVisible();
 });
 
 // The link shows only once there is a real page to send people to (D-077).

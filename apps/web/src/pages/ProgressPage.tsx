@@ -15,6 +15,7 @@ import { Practice } from '../components/Practice';
 import { RatingTrend } from '../components/RatingTrend';
 import { Loading } from '../components/Slow';
 import { TutorReport } from '../components/TutorReport';
+import { NothingYet } from '../components/NothingYet';
 import { loadDejaVu } from '../dejavu';
 import { reportError } from '../errors';
 import { loadGameFacts } from '../facts';
@@ -137,17 +138,14 @@ export function ProgressPage() {
       ) : !played ? (
         <Loading what="The Progress page" />
       ) : !current ? (
-        <div className="card" data-testid="improvement">
-          <h2>Nothing to measure yet</h2>
-          <p>
-            <a href={hrefFor('import')}>Import your games</a> first. Your rating shows here right
-            away, and your moves after an analysis.
-          </p>
-        </div>
+        <NothingYet>
+          Your rating will show here as soon as you have games, and how you play once they are
+          analyzed.
+        </NothingYet>
       ) : view === 'trends' ? (
         <Trends rated={played.rated} current={current} range={range} />
       ) : current.analyzed === 0 ? (
-        <NotAnalyzed timeClass={current.timeClass} />
+        <MovesLater timeClass={current.timeClass} />
       ) : (
         <FactsView view={view} timeClass={current.timeClass} params={params} />
       )}
@@ -155,15 +153,13 @@ export function ProgressPage() {
   );
 }
 
-function NotAnalyzed({ timeClass }: { timeClass: TimeClass }) {
+/** Where the moves are compared, until a game of this time control is analyzed. */
+function MovesLater({ timeClass }: { timeClass: TimeClass }) {
   return (
-    <div className="card" data-testid="improvement">
-      <h2>Your moves</h2>
-      <p>
-        <a href={hrefFor('games')}>Analyze some {timeClass} games</a> to see your accuracy, your
-        blunders and what changed. A comparison starts at {MIN_WINDOW * 2} games.
-      </p>
-    </div>
+    <NothingYet timeClass={timeClass}>
+      Your accuracy, your blunders and what changed in your {timeClass} games will show here. A
+      comparison starts at {MIN_WINDOW * 2} games.
+    </NothingYet>
   );
 }
 
@@ -197,7 +193,7 @@ function Trends({
         </div>
       )}
       {analyzed === 0 ? (
-        <NotAnalyzed timeClass={timeClass} />
+        <MovesLater timeClass={timeClass} />
       ) : !stats ? (
         <Loading what="Your accuracy" className="card muted" />
       ) : (

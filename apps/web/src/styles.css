@@ -927,6 +927,18 @@ label.check {
   gap: 0.35rem;
 }
 
+/* A page with nothing to show yet: what will be here, and the step that brings it (D-478). */
+.nothing-yet {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin-top: 1rem;
+}
+
+.nothing-yet p {
+  margin: 0;
+}
+
 /* The clock report: one bar per time range, to compare at a glance. */
 .clock-rate {
   display: flex;
@@ -1132,7 +1144,8 @@ label.check {
 @media (pointer: coarse) {
   button,
   select,
-  .file-button {
+  .file-button,
+  input:not([type='checkbox'], [type='radio'], [type='file']) {
     min-height: 44px;
   }
 

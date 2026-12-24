@@ -21,6 +21,7 @@ import { SpotView } from '../components/dejavu/SpotView';
 import { StructureView } from '../components/dejavu/StructureView';
 import { drillPositions } from '../components/dejavu/useDrill';
 import { commonOpening, plural } from '../components/dejavu/text';
+import { NothingYet } from '../components/NothingYet';
 import '../components/dejavu/dejavu.css';
 import { go, hrefFor } from '../nav';
 import {
@@ -541,10 +542,11 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
     );
   }
 
+  const nothingYet = data && !filtered && !lines?.analyzed;
   if (!data || !shown)
     return (
       <section className="page-column">
-        {top}
+        {nothingYet ? <h1>Deja vu</h1> : top}
         {!data ? (
           <div className="panel" role="alert" data-testid="dejavu-error">
             <p className="error">{error}</p>
@@ -553,6 +555,11 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
               Try again
             </button>
           </div>
+        ) : nothingYet ? (
+          <NothingYet>
+            Positions you reach again and again will be listed here, with the mistakes you repeat in
+            them. A few dozen games are enough.
+          </NothingYet>
         ) : (
           <>
             {filterBox}

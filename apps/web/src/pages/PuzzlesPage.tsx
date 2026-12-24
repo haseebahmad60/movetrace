@@ -41,6 +41,7 @@ import { LichessMore } from '../components/LichessMore';
 import { Loading } from '../components/Slow';
 import { SessionEnd, SessionPicker } from '../components/TrainingSessions';
 import { useAutoNext } from '../components/useAutoNext';
+import { NothingYet } from '../components/NothingYet';
 import { dueIn } from '../dates';
 import { db } from '../db';
 import { preparePuzzle } from '../explain';
@@ -522,18 +523,27 @@ export function PuzzlesPage({
       <section className="page-column">
         <h1>Puzzles</h1>
         {set}
-        <div className="panel">
-          <p>{focus ? 'That was the last one.' : 'No puzzles due right now.'}</p>
-          <p className="muted">
-            Puzzles come from mistakes in your analyzed games. Solved puzzles come back after 1 day,
-            3 days, then longer, and retire after 4 reviews solved in a row.
-          </p>
-          <LichessMore filter={filter} />
-          <button type="button" className="secondary" onClick={() => go('overview')}>
-            What should I do next?
-          </button>
-        </div>
-        {choices}
+        {queue.length || focus ? (
+          <>
+            <div className="panel">
+              <p>
+                {queue.length
+                  ? 'That was the last one. Solved puzzles come back after 1 day, 3 days, then longer.'
+                  : 'No puzzle fits this choice.'}
+              </p>
+              <LichessMore filter={filter} />
+              <button type="button" className="secondary" onClick={() => go('overview')}>
+                What should I do next?
+              </button>
+            </div>
+            {choices}
+          </>
+        ) : (
+          <NothingYet>
+            Your puzzles are made from the mistakes in your own games. Until you have some, you can
+            solve <a href={hrefFor('puzzles', { lichess: 'auto' })}>puzzles from Lichess</a>.
+          </NothingYet>
+        )}
       </section>
     );
 

@@ -6,6 +6,7 @@ import { ImportNewest } from '../components/ImportNewest';
 import { GamesLine } from '../components/StatTiles';
 import { ScoreBar } from '../components/ScoreBar';
 import { DeepScanLink, isLongGame } from '../components/DeepScanLink';
+import { NothingYet } from '../components/NothingYet';
 import { day } from '../dates';
 import { deepScannedGames } from '../engine/deep';
 import { DEFAULT_DEPTH } from '../engine/settings';
@@ -38,12 +39,7 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
     return (
       <section>
         <h1>Games</h1>
-        <div className="card">
-          <p>No games yet.</p>
-          <button type="button" onClick={() => go('import')}>
-            Import games from Chess.com
-          </button>
-        </div>
+        <NothingYet>Your games will be listed here, with how well you played in each.</NothingYet>
       </section>
     );
 
