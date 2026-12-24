@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { reportError } from '../errors';
-import { TrendTeaser } from '../components/Improvement';
 import { ImportNewest } from '../components/ImportNewest';
 import { NextStep } from '../components/NextStep';
+import { RatingTeaser } from '../components/RatingTrend';
 import { StatTiles } from '../components/StatTiles';
 import { WeekCard } from '../components/WeekCard';
 import { Loading } from '../components/Slow';
@@ -57,7 +57,7 @@ function Home({ o, saved }: { o: HomeStart; saved: Plan | null | undefined }) {
           {o.analyzed > 0 && (
             <div>
               {numbers && <LatestGames rows={numbers.latest} />}
-              {numbers?.trend && <TrendTeaser trend={numbers.trend} />}
+              {numbers?.rating && <RatingTeaser report={numbers.rating} />}
             </div>
           )}
         </div>

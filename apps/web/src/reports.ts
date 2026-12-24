@@ -1,18 +1,25 @@
 import {
   clockReport,
   clocksBefore,
+  mainDepth,
+  playChanges,
+  RANGES,
   readClocks,
-  recurringWeaknesses,
+  windowFor,
   type ClockReport,
-  type Recurrence,
+  type Motif,
+  type PlayChanges,
+  type TimeClass,
 } from '@movetrace/core';
 import { db } from './db';
+import { loadDejaVu } from './dejavu';
+import { loadGameFacts } from './facts';
 import { scopedGames, scopedMistakes } from './scope';
 
 /*
- * Data for the clock report (D-066) and the "are old weaknesses coming back?" card
- * (D-067). Both use analyzed games only, so every mistake and every move counted
- * comes from the same set of games.
+ * Data for the clock report (D-066) and for what changed in your play (D-391). Both use
+ * analyzed games only, so every mistake and every move counted comes from the same set of
+ * games.
  */
 
 async function analyzedGames() {
@@ -41,11 +48,36 @@ export async function loadClockReport(): Promise<ClockReport & { analyzed: numbe
   return { ...report, analyzed: games.length };
 }
 
-export async function loadRecurring(): Promise<Recurrence> {
-  const [games, mistakes, attempts] = await Promise.all([
-    analyzedGames(),
-    scopedMistakes(),
-    db.attempts.toArray(),
-  ]);
-  return recurringWeaknesses(games, mistakes, attempts);
+/** What changed in one time control, for every range the page offers. */
+export interface ClassChanges {
+  /** Games that can be compared: analyzed at the same depth, with readable moves. */
+  games: number;
+  byWindow: PlayChanges[];
+}
+
+/** What changed in your play, for all time controls and ranges, so a click needs no wait. */
+export async function loadPlayChanges(): Promise<Partial<Record<TimeClass, ClassChanges>>> {
+  // Saves the missing position keys, which the facts need.
+  await loadDejaVu();
+  const [facts, mistakes] = await Promise.all([loadGameFacts(), scopedMistakes()]);
+  const motifs = new Map<string, Motif[]>();
+  for (const m of mistakes) {
+    const list = motifs.get(m.gameId);
+    if (list) list.push(...m.motifs);
+    else motifs.set(m.gameId, [...m.motifs]);
+  }
+  const motifsOf = (gameId: string) => motifs.get(gameId) ?? [];
+
+  const out: Partial<Record<TimeClass, ClassChanges>> = {};
+  for (const timeClass of new Set(facts.games.map((g) => g.timeClass))) {
+    const all = facts.games.filter((g) => g.timeClass === timeClass);
+    const depth = mainDepth(all);
+    const games = all.filter((g) => g.depth === depth);
+    const windows = new Set([...RANGES, null].map((range) => windowFor(games.length, range)));
+    out[timeClass] = {
+      games: games.length,
+      byWindow: [...windows].map((window) => playChanges(games, motifsOf, window)),
+    };
+  }
+  return out;
 }

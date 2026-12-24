@@ -127,4 +127,6 @@ export const heavy = {
   week: () => jobs.run('week'),
   comparison: () => jobs.run('comparison'),
   carryOver: () => jobs.run('carryOver'),
+  stats: () => jobs.run('stats'),
+  playChanges: () => jobs.run('playChanges'),
 };

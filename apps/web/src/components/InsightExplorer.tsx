@@ -216,9 +216,14 @@ export function InsightExplorer({
   const filters = usableFilters(metric, all).filter((f) => f.dimension !== by);
   const show = (m: MetricId, d: DimensionId, f: readonly InsightFilter[]) => {
     const at = window.scrollY;
-    const params: Record<string, string> = { view: 'insights', show: m, by: d };
-    if (f.length) params.only = fromFilters(f);
-    go('progress', params);
+    const next: Record<string, string> = { view: 'insights', show: m, by: d };
+    // The page's own choices stay (ProgressPage).
+    for (const key of ['tc', 'last']) {
+      const chosen = params.get(key);
+      if (chosen) next[key] = chosen;
+    }
+    if (f.length) next.only = fromFilters(f);
+    go('progress', next);
     // go() jumps to the top, but here the answer is right beside the button.
     window.scrollTo(0, at);
   };
