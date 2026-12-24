@@ -302,24 +302,20 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   const filtered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
 
   /** Of the positions, only the mistakes count: the rest needs no work. */
+  const counted = (p: PhaseFilter): Line<Spot | StructureSpot>[] =>
+    tab === 'positions' ? lists[p].positions.filter((l) => l.lead.cost > 0) : lists[p].structures;
   const count = (p: PhaseFilter) => {
-    const n =
-      tab === 'positions'
-        ? lists[p].positions.filter((l) => l.lead.cost > 0).length
-        : lists[p].structures.length;
+    const n = counted(p).length;
     return n === MAX_LINES ? `${n}+` : n;
   };
   const choosePhase = (p: PhaseFilter) => {
     setPhase(p);
     pick(null);
   };
-  /** What the list shows, for the arrows above the board on a phone. */
-  const leads: (Spot | StructureSpot)[] = (tab === 'positions' ? positions : structures).map(
-    (l) => l.lead,
-  );
-  const at = (tab === 'positions' ? positions : structures).findIndex((l) =>
-    [l.lead, ...l.also].some((x) => x.key === shown?.key),
-  );
+  /** One after the other: with the arrows on a phone, and after a drill. */
+  const steps = counted(phase);
+  const at = steps.findIndex((l) => [l.lead, ...l.also].some((x) => x.key === shown?.key));
+  const next = steps[at + 1]?.lead;
 
   const top = (
     <div className="stage-title">
@@ -376,14 +372,14 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
               </option>
             ))}
           </select>
-          {at >= 0 && leads.length > 1 && (
+          {at >= 0 && steps.length > 1 && (
             <Switcher
               what={tab === 'positions' ? 'repeated position' : 'pawn structure'}
               at={at}
-              of={leads.length}
-              onPick={(i) => open(leads[i]!)}
+              of={steps.length}
+              onPick={(i) => open(steps[i]!.lead)}
             >
-              {at + 1} of {leads.length}
+              {at + 1} of {steps.length}
             </Switcher>
           )}
         </div>
@@ -615,7 +611,6 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
       {notes}
     </>
   );
-  const next = positions.slice(at + 1).find((l) => l.lead.cost > 0)?.lead;
   return (
     <section>
       {spot && drilling && drillPositions(spot).length > 0 ? (

@@ -203,26 +203,50 @@ const LONG =
   '9. Nd2 Nf6 10. O-O-O Re8 11. Rhe1 Bb4 12. a3 Bxd2+ 13. Bxd2 Rd8 14. Bg5 Rhe8 15. Bxf6 gxf6 ' +
   '16. Kb1 Kb8 17. Ka2 Ka7 18. Kb1 Kb8';
 
+/** A short game with other positions than all the rest. */
+const QUIET =
+  '1. c4 e5 2. g3 Nf6 3. Bg2 d5 4. cxd5 Nxd5 5. Nc3 Nb6 6. Nf3 Nc6 7. O-O Be7 8. d3 O-O';
+
 test('on a phone the position, its button and the arrows to the next one share the first screen', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 760 });
   const long = [5, 6, 7].map((n) => game(n, LONG, 'win'));
+  const quiet = [8, 9, 10].map((n) => game(n, QUIET, 'win'));
+  /** An even game, with one bad move or none. */
+  const even = (g: (typeof long)[number], bad: number | null) => {
+    const a = analysis(g);
+    const positions = a.positions.map((_, i) => ({
+      eval: { cp: i - 1 === bad ? -250 : 30 },
+      bestUci: i === bad ? 'd2d3' : null,
+    }));
+    return { ...a, positions };
+  };
   await load(page, {
     ...backup,
-    games: [...games, ...long],
-    analyses: [...backup.analyses, ...long.map(analysis)],
+    games: [...games, ...long, ...quiet],
+    analyses: [
+      ...backup.analyses,
+      ...long.map((g) => even(g, 8)), // 5. d4
+      ...quiet.map((g) => even(g, null)),
+    ],
   });
   const main = page.getByRole('main');
   const drill = main.getByTestId('drill-start');
   await expect(drill).toBeInViewport({ ratio: 1 });
-  await expect(main.getByText('Nxe5 goes wrong here')).toBeInViewport({ ratio: 1 });
+  const first = main.getByText(/^(Nxe5|d4) goes wrong here$/);
+  await expect(first).toBeInViewport({ ratio: 1 });
   await expect(main.locator('.board-stage .board-wrap')).toBeInViewport({ ratio: 1 });
-  // One mistake, and then the positions where nothing went wrong.
-  await expect(main.getByLabel('Game phase')).toContainText('All phases (1)');
-  await main.getByRole('button', { name: 'Next repeated position' }).click();
-  await expect(main.getByText('Nxe5 goes wrong here')).toHaveCount(0);
+  // The arrows go through the mistakes that the phase counts, not the positions that are fine.
+  await expect(main.getByLabel('Game phase')).toContainText('All phases (2)');
+  await expect(main.getByText('1 of 2', { exact: true })).toBeVisible();
+  const nextOne = main.getByRole('button', { name: 'Next repeated position' });
+  const mistake = await first.innerText();
+  await nextOne.click();
+  await expect(first).not.toHaveText(mistake);
+  await expect(nextOne).toBeDisabled();
   await main.getByRole('button', { name: 'Previous repeated position' }).click();
+  await expect(first).toHaveText(mistake);
 
   // The drill starts at the board, wherever the button was pressed.
   await page.mouse.wheel(0, 300);
