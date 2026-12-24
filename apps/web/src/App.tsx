@@ -1,33 +1,14 @@
-import { useLiveQuery } from 'dexie-react-hooks';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { ProgressChip } from './components/ProgressChip';
-import { SyncChip } from './components/SyncStatus';
-import { useRestoring } from './sync';
-import { useDeepScan } from './engine/deep';
-import { minutesLeft, useAnalysisRun } from './engine/run';
-import { BUY_ME_A_COFFEE_URL } from './links';
-import { go, GROUPS, menuPage, useRoute, type PageId, hrefFor } from './nav';
-import {
-  countWaiting,
-  filterFromParams,
-  filterToParams,
-  onePerPosition,
-  toSessionId,
-} from '@movetrace/core';
-import { db } from './db';
-import { reportError } from './errors';
+import { filterFromParams, filterToParams, toSessionId } from '@movetrace/core';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { SiteHeader } from './components/SiteHeader';
 import { Loading } from './components/Slow';
-import { OverviewPage } from './pages/OverviewPage';
-
 import { useDbProblem } from './dbstatus';
-import {
-  chooseAccount,
-  forgetScopeAccount,
-  scopedMistakes,
-  setScopeAccount,
-  useScopeAccount,
-} from './scope';
+import { useAnalysisRun } from './engine/run';
+import { BUY_ME_A_COFFEE_URL } from './links';
+import { go, useRoute, type PageId } from './nav';
+import { OverviewPage } from './pages/OverviewPage';
+import { useScopeAccount } from './scope';
 
 /*
  * Every page but the overview loads on first visit (D-068), so the first screen does not
@@ -66,113 +47,40 @@ const AnalysisPage = lazy(() =>
 );
 const ClockPage = lazy(() => import('./pages/ClockPage').then((m) => ({ default: m.ClockPage })));
 
-/** Puzzles waiting today, for the badge on Puzzles in the menu. */
-async function puzzlesDue(now = Date.now()) {
-  const [mistakes, saved] = await Promise.all([scopedMistakes(), db.reviews.toArray()]);
-  const reviews = new Map(saved.map((x) => [x.puzzleId, x]));
-  const ids = onePerPosition(mistakes, reviews).map((m) => m.id);
-  const w = countWaiting(ids, reviews, now);
-  return w.due + w.fresh;
-}
-
-/**
- * Which Chess.com account the stats, puzzles and reports are about (D-078). Shown only
- * once two or more accounts are imported.
- */
-function AccountPicker({ account }: { account: string }) {
-  const accounts = useLiveQuery(() => db.accounts.toArray(), []);
-  const restoring = useRestoring();
-  const names = accounts?.map((a) => a.username.toLowerCase());
-  // A chosen account that is gone (or the only one left) would hide everything: drop it.
-  const stale =
-    names !== undefined && account !== '' && (names.length < 2 || !names.includes(account));
-  // Two players' numbers in one make no sense, so without a choice one is picked (D-360).
-  const count = names?.length ?? 0;
-  useEffect(() => {
-    if (stale) forgetScopeAccount();
-    if (count > 1 && !restoring)
-      chooseAccount().catch((err: unknown) => reportError(err, 'Choosing an account'));
-  }, [stale, count, restoring]);
-  if (!names || names.length < 2) return null;
-  return (
-    <label className="account-picker">
-      <span className="picker-label">Showing</span>
-      <select
-        value={names.includes(account) ? account : ''}
-        onChange={(e) => setScopeAccount(e.target.value)}
-        data-testid="account-picker"
-      >
-        <option value="">all accounts</option>
-        {names.map((n) => (
-          <option key={n} value={n}>
-            {n}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-/**
- * The five groups, and the pages of the group you are in (D-279). On a phone the menu is
- * folded, and shows the pages of every group.
- */
-function Menu(p: { page: PageId; due: number | undefined; open: boolean; onGo: () => void }) {
-  const open = (id: PageId) => {
-    p.onGo();
-    go(id);
-  };
-  const badge = p.due ? <span className="count">{p.due}</span> : null;
-  return (
-    <nav id="site-nav" className={p.open ? 'nav open' : 'nav'} aria-label="Pages">
-      {GROUPS.map((g) => {
-        const here = g.pages.some((x) => x.id === p.page);
-        const single = g.pages.length === 1;
-        const training = g.pages.some((x) => x.id === 'puzzles');
-        return (
-          <div key={g.label} className={here ? 'nav-group here' : 'nav-group'}>
-            <button
-              type="button"
-              className={here ? 'nav-link active' : 'nav-link'}
-              aria-current={here ? (single ? 'page' : 'true') : undefined}
-              onClick={() => open(g.pages[0]!.id)}
-            >
-              {g.label}
-              {training && !here && !p.open && badge}
-            </button>
-            {!single && (
-              <div className="nav-pages">
-                {g.pages.map((x) => (
-                  <button
-                    key={x.id}
-                    type="button"
-                    className={x.id === p.page ? 'nav-link current' : 'nav-link'}
-                    aria-current={x.id === p.page ? 'page' : undefined}
-                    onClick={() => open(x.id)}
-                  >
-                    {x.label}
-                    {x.id === 'puzzles' && badge}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </nav>
-  );
-}
+/** What the browser's tab says. The home page keeps the full title from index.html. */
+const HOME_TITLE = document.title;
+const TITLES: Record<Exclude<PageId, 'overview'>, string> = {
+  import: 'Import games',
+  games: 'Games',
+  mistakes: 'Mistakes',
+  puzzles: 'Puzzles',
+  dejavu: 'Deja vu',
+  openings: 'Openings',
+  progress: 'Progress',
+  settings: 'Settings',
+  review: 'Game review',
+  analysis: 'Analysis board',
+  clock: 'Clock',
+};
 
 export function App() {
   const { page, params } = useRoute();
   const run = useAnalysisRun();
-  const deep = useDeepScan();
   const dbProblem = useDbProblem();
   const account = useScopeAccount();
-  const paused = useRestoring();
-  const due = useLiveQuery(() => (paused ? undefined : puzzlesDue()), [account, paused]);
-  /** On narrow screens the page list folds behind a Menu button. */
-  const [menuOpen, setMenuOpen] = useState(false);
+
+  const name = page === 'overview' ? HOME_TITLE : `${TITLES[page]} | Movetrace`;
+  // An analysis takes minutes, and the player may be in another tab.
+  const title =
+    run.running && run.progress ? `${run.progress.done}/${run.progress.total} analyzed` : name;
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+  // What was clicked is often gone with the old page. Then the keyboard goes on in the new one.
+  useEffect(() => {
+    if (document.activeElement === document.body)
+      document.getElementById('main')?.focus({ preventScroll: true });
+  }, [page]);
 
   // Keyed on the query text: `params` is a new object on every render.
   const query = params.toString();
@@ -264,8 +172,6 @@ export function App() {
     (page === 'mistakes' && params.has('id')) ||
     (page === 'openings' && params.get('view') === 'explorer');
 
-  const left = run.progress ? minutesLeft(run.progress) : null;
-
   return (
     <div className="page">
       <a
@@ -278,52 +184,11 @@ export function App() {
       >
         Skip to content
       </a>
-      <header className="header">
-        <button type="button" className="logo nav-link" onClick={() => go('overview')}>
-          <img src="/logo.svg" alt="" width={28} height={28} className="logo-mark" />
-          Movetrace
-        </button>
-        <button
-          type="button"
-          className="menu-toggle secondary"
-          aria-expanded={menuOpen}
-          aria-controls="site-nav"
-          onClick={() => setMenuOpen(!menuOpen)}
-        >
-          {menuOpen ? 'Close' : 'Menu'}
-        </button>
-        <Menu page={menuPage(page)} due={due} open={menuOpen} onGo={() => setMenuOpen(false)} />
-        <div className="header-chips">
-          <ProgressChip onOpen={() => go('progress')} />
-          <SyncChip />
-          <AccountPicker account={account} />
-          {run.running && run.progress && (
-            <button
-              type="button"
-              className="chip chip-busy"
-              onClick={() => go('games')}
-              data-testid="analysis-chip"
-            >
-              Analyzing {run.progress.done}/{run.progress.total}
-              {left !== null && ` · ${left} min left`}
-            </button>
-          )}
-          {/* On its own review page the card says the same. */}
-          {deep && !(page === 'review' && params.get('game') === deep.game.id) && (
-            <a
-              className="chip chip-busy"
-              href={hrefFor('review', { game: deep.game.id })}
-              data-testid="deep-chip"
-            >
-              {deep.status === 'running'
-                ? `Deep scan ${Math.floor((100 * deep.done) / (deep.total || 1))}%`
-                : deep.status === 'done'
-                  ? 'Deep scan ready'
-                  : 'Deep scan stopped'}
-            </a>
-          )}
-        </div>
-      </header>
+      <SiteHeader page={page} gameId={params.get('game')} />
+      {/* Tells a screen reader which page has opened. */}
+      <div className="sr-only" aria-live="polite">
+        {page === 'overview' ? 'Home' : TITLES[page]}
+      </div>
 
       <main
         id="main"

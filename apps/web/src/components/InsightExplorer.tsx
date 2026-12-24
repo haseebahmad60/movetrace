@@ -20,6 +20,7 @@ import {
   type TimeClass,
 } from '@movetrace/core';
 import { go, hrefFor } from '../nav';
+import { keepScroll } from '../visits';
 
 interface Question {
   text: string;
@@ -215,7 +216,6 @@ export function InsightExplorer({
   // A filter on the split itself would leave one bar.
   const filters = usableFilters(metric, all).filter((f) => f.dimension !== by);
   const show = (m: MetricId, d: DimensionId, f: readonly InsightFilter[]) => {
-    const at = window.scrollY;
     const next: Record<string, string> = { view: 'insights', show: m, by: d };
     // The page's own choices stay (ProgressPage).
     for (const key of ['tc', 'last']) {
@@ -223,9 +223,9 @@ export function InsightExplorer({
       if (chosen) next[key] = chosen;
     }
     if (f.length) next.only = fromFilters(f);
+    // The answer is right beside the button.
+    keepScroll();
     go('progress', next);
-    // go() jumps to the top, but here the answer is right beside the button.
-    window.scrollTo(0, at);
   };
   const setFilter = (dimension: DimensionId, key: string) => {
     const rest = filters.filter((f) => f.dimension !== dimension);

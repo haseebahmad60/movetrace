@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Chess } from 'chess.js';
 import {
   describeFilter,
@@ -18,6 +18,7 @@ import { WeakSpots } from '../components/WeakSpots';
 import { day } from '../dates';
 import { go, hrefFor } from '../nav';
 import { scopedGames, scopedMistakes } from '../scope';
+import { useKept } from '../visits';
 
 const SHOWN = 300;
 
@@ -53,7 +54,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
   const data = useLiveQuery(() => loadMistakes(), []);
   // The open mistake is in the address, so Back closes it and a refresh keeps it.
   const selectedId = params.get('id');
-  const [shown, setShown] = useState(SHOWN);
+  const [shown, setShown] = useKept('rows', SHOWN);
 
   const view = useMemo(() => {
     if (!data) return null;

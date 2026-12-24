@@ -85,6 +85,9 @@
 
 body {
   margin: 0;
+  /* The page may reach under the edges of a phone (viewport-fit in index.html), which the bar at
+     the bottom needs. Its sides stay clear of the camera when the phone is turned. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
 h1,
@@ -139,35 +142,15 @@ a:hover {
   flex-direction: column;
 }
 
-.header,
 .footer {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.6rem 1.5rem;
-}
-
-.header {
-  background: var(--felt);
-  color: var(--on-felt);
-}
-
-.header :focus-visible {
-  outline-color: var(--trace);
-}
-
-.footer {
   flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
   gap: 0.25rem 1.5rem;
-  padding-block: 1.25rem;
+  padding: 1.25rem 1.5rem;
   color: var(--muted);
   font-size: 0.9rem;
-}
-
-.logo {
-  font-weight: 700;
-  font-stretch: 116%;
 }
 
 .main {
@@ -204,11 +187,6 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
-.nav {
-  display: flex;
-  gap: 0.25rem;
-}
-
 button {
   font: inherit;
   font-weight: 600;
@@ -235,36 +213,13 @@ button:disabled {
   border-color: transparent;
   color: var(--accent);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .nav-link:hover:not(:disabled) {
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-
-.header .nav-link {
-  color: var(--on-felt);
-  font-stretch: 92%;
-}
-
-/* The page you are on is marked with the trace from the logo. Hover only underlines, so a
-   hovered (or, on a phone, last-tapped) item never looks like a second selected page. */
-.header .nav-link.active {
-  position: relative;
-  font-weight: 700;
-}
-
-.header .nav-link.active::after {
-  content: '';
-  position: absolute;
-  inset: auto 0.5rem 0;
-  height: 6px;
-  background: radial-gradient(circle, var(--trace) 2px, transparent 2.5px) 0 0 / 9px 6px repeat-x;
-}
-
-.nav-link.active:hover:not(:disabled) {
-  text-decoration: none;
 }
 
 /* A section of a page: a heading, its content, and a line above it. No box. */
@@ -602,8 +557,6 @@ select {
 }
 
 .chip {
-  margin-right: auto;
-  margin-left: 1rem;
   padding: 0.25rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -611,30 +564,7 @@ select {
   color: var(--text);
   font-size: 0.875rem;
   font-weight: 500;
-}
-
-.header .chip {
-  border-color: transparent;
-  background: var(--felt-raised);
-  color: var(--on-felt);
-  font-stretch: 92%;
-}
-
-.header .menu-toggle,
-.header .menu-toggle:hover:not(:disabled) {
-  border-color: var(--on-felt-muted);
-  background: transparent;
-  color: var(--on-felt);
-}
-
-.header .chip:hover {
-  background: var(--felt-raised);
-  border-color: var(--on-felt-muted);
-}
-
-.chip-facts {
-  display: inline-flex;
-  gap: 0.9rem;
+  white-space: nowrap;
 }
 
 .xp-gain {
@@ -760,32 +690,6 @@ button.secondary:hover:not(:disabled) {
   background: var(--accent-soft);
 }
 
-.header .logo.nav-link {
-  padding-left: 0;
-  font-size: 1.1rem;
-  font-stretch: 116%;
-}
-
-.header .chip-busy {
-  margin-left: 0.5rem;
-  margin-right: 0;
-  color: var(--trace);
-}
-
-.count {
-  display: inline-block;
-  margin-left: 0.35rem;
-  min-width: 1.2rem;
-  padding: 0 0.35rem;
-  border-radius: 999px;
-  background: var(--trace);
-  color: #2a1f08;
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.5;
-  text-align: center;
-}
-
 .next-step strong {
   display: block;
   margin-bottom: 0.25rem;
@@ -840,72 +744,6 @@ button.secondary:hover:not(:disabled) {
   margin-top: 0;
 }
 
-/* Narrow windows: let the header wrap instead of squeezing the chips into tall columns. */
-.header {
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.chip,
-.nav-link {
-  white-space: nowrap;
-}
-
-/* The groups, then a line and the pages of the group you are in. All in one row, so the board
-   keeps its height (D-279). */
-.nav-group {
-  display: contents;
-}
-
-.nav-pages {
-  display: none;
-  order: 1;
-  gap: 0.25rem;
-  margin-left: 0.5rem;
-  padding-left: 0.5rem;
-  border-left: 1px solid var(--on-felt-muted);
-}
-
-.nav-group.here .nav-pages {
-  display: flex;
-}
-
-.header .nav-pages .nav-link {
-  color: var(--on-felt-muted);
-}
-
-.header .nav-pages .nav-link.current {
-  color: var(--on-felt);
-  font-weight: 700;
-}
-
-.header-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-left: auto;
-}
-
-/* On a laptop the menu must stay on one row: a second row takes 45 px from the board
-   (D-140). */
-@media (min-width: 76.01rem) and (max-width: 96rem) {
-  .header {
-    padding-inline: 1rem;
-  }
-
-  .nav {
-    gap: 0;
-  }
-
-  .nav .nav-link {
-    padding-inline: 0.5rem;
-  }
-
-  .chip {
-    margin-left: 0.5rem;
-  }
-}
-
 /* A link that looks like a button (Continue with Google goes to another page). */
 a.button {
   display: inline-block;
@@ -950,17 +788,6 @@ p.error {
 .filters p {
   flex-basis: 100%;
   margin: 0;
-}
-
-/* Sync status chip in the header (D-038). */
-.chip-sync {
-  margin-left: 0.5rem;
-  margin-right: 0.5rem;
-}
-
-.header .chip-warn {
-  background: var(--danger-soft);
-  color: var(--danger);
 }
 
 .failures {
@@ -1281,10 +1108,6 @@ label.check {
   outline: none;
 }
 
-.menu-toggle {
-  display: none;
-}
-
 .table-caption {
   caption-side: bottom;
   text-align: left;
@@ -1302,95 +1125,12 @@ label.check {
 }
 
 @media (max-width: 76rem) {
-  .header {
-    padding: 0.75rem 1rem;
-  }
-
-  .menu-toggle {
-    display: inline-block;
-    margin-left: auto;
-  }
-
-  /* Logo, chips, menu button; the open menu goes under them. */
-  .header-chips {
-    margin-left: 0;
-  }
-
-  .menu-toggle {
-    order: 1;
-  }
-
-  .chip {
-    margin-right: 0;
-    margin-left: 0.5rem;
-  }
-
-  .nav {
-    display: none;
-    order: 2;
-    flex-basis: 100%;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--felt-raised);
-  }
-
-  .nav.open {
-    display: flex;
-  }
-
-  .nav-group {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .nav-pages,
-  .nav-group.here .nav-pages {
-    display: flex;
-    flex-wrap: wrap;
-    margin-left: 0.5rem;
-  }
-
-  .nav .nav-link {
-    align-self: flex-start;
-    padding: 0.6rem 0.5rem;
-    text-align: left;
-  }
-
   .main {
     padding: 1.5rem 1rem;
   }
 }
 
 @media (max-width: 30rem) {
-  /* Logo, today and Menu share one row. The level is on the Progress page. */
-  .header .chip-facts > :first-child {
-    display: none;
-  }
-
-  .header {
-    gap: 0.35rem;
-  }
-
-  .header .logo.nav-link {
-    gap: 0.4rem;
-    padding-right: 0;
-    font-size: 1rem;
-  }
-
-  .header .menu-toggle {
-    padding-inline: 0.7rem;
-  }
-
-  .header .chip-facts {
-    gap: 0.6rem;
-  }
-
-  .chip {
-    font-size: 0.75rem;
-    padding: 0.2rem 0.55rem;
-  }
-
   h1 {
     font-size: 1.6rem;
   }
@@ -1836,18 +1576,6 @@ label.check {
   white-space: nowrap;
 }
 
-/* Logo in the header (D-054). */
-.logo.nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.logo-mark {
-  display: block;
-  border-radius: 7px;
-}
-
 /* A problem with the whole app, above the page (D-054). */
 .notice {
   margin: 1rem 0;
@@ -1860,11 +1588,6 @@ label.check {
 .result-draw {
   color: var(--gold-text);
   font-weight: 600;
-}
-
-.puzzle .chip,
-.row > .chip {
-  margin-right: 0;
 }
 
 .theme-tags {
@@ -2099,57 +1822,6 @@ a.tab {
 
 .arrow-swatch.red {
   background: #882020;
-}
-
-/* The account filter in the header (D-078). */
-.account-picker select {
-  padding: 0.25rem 0.5rem;
-  font-size: 0.875rem;
-  max-width: 11rem;
-}
-
-.account-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-left: 0.5rem;
-  font-size: 0.8125rem;
-}
-
-.picker-label {
-  color: var(--on-felt-muted);
-}
-
-/* On a laptop the header has one row (D-140): the name of the account says enough. */
-@media (min-width: 76.01rem) and (max-width: 96rem) {
-  .picker-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .account-picker select {
-    max-width: 8.5rem;
-  }
-}
-
-/* On a phone: a row of its own, under the logo and the Menu button. */
-@media (max-width: 30rem) {
-  .header-chips {
-    display: contents;
-  }
-
-  .account-picker {
-    order: 2;
-    flex-basis: 100%;
-    margin-left: 0;
-  }
-
-  .header .nav {
-    order: 3;
-  }
 }
 
 /* A page title with one action beside it (D-087). */

@@ -9,6 +9,7 @@ import { countOldReviews } from './old-reviews';
 import { keepForOffline } from './offline';
 import { initTheme } from './theme';
 import { watchForUpdates } from './update';
+import { rememberVisits } from './visits';
 import '@fontsource-variable/archivo/wdth.css';
 import './styles.css';
 import { reportError, watchErrors } from './errors';
@@ -23,6 +24,8 @@ watchDatabase();
 keepForOffline();
 // Coming back from the Lichess login (D-101). Fixes the address before the first render.
 void finishLichessLogin();
+// Before the router listens, so a page finds its visit when it is drawn.
+rememberVisits();
 // Games from older versions are put in order once (D-272), before the first sync sends them.
 import('./game-views')
   .then((m) => m.settleOldGames())

@@ -1,0 +1,274 @@
+/*
+  The felt at the top of every page (D-472). Four widths:
+  76rem and up: one row with everything. A second row would take 45 px from the board (D-140).
+  60 to 76rem: one row, without the name, the level and the streak.
+  48 to 60rem: the pages of the group stand under the groups.
+  Phones: the groups are a bar at the bottom, and the pages a row of their own at the top.
+*/
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  padding: 0.6rem 1rem;
+  background: var(--felt);
+  color: var(--on-felt);
+}
+
+.header :focus-visible,
+.nav-groups :focus-visible {
+  outline-color: var(--trace);
+}
+
+.header a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  font-stretch: 116%;
+}
+
+.logo-mark {
+  display: block;
+  border-radius: 7px;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  font-stretch: 92%;
+}
+
+.nav-groups,
+.nav-pages {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-pages {
+  margin-left: 0.5rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--felt-raised);
+}
+
+.header .nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.55rem;
+  color: var(--on-felt-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.header .nav-item:hover,
+.header .nav-item.here {
+  color: var(--on-felt);
+}
+
+/* The page you are on is marked with the trace from the logo, a group only by its color. So
+   there is one mark, and nothing changes its width when you move around. */
+.nav-item[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.5rem 0;
+  height: 6px;
+  /* round: as many whole dots as fit. */
+  background: radial-gradient(circle, var(--trace) 2px, transparent 2.5px) 0 0 / 9px 6px round
+    no-repeat;
+}
+
+.nav-icon {
+  display: none;
+}
+
+.count {
+  min-width: 1.2rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--trace);
+  color: #2a1f08;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.header-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  margin-left: auto;
+}
+
+.header .chip {
+  display: inline-flex;
+  gap: 0.9rem;
+  border-color: transparent;
+  background: var(--felt-raised);
+  font-stretch: 92%;
+}
+
+.header .chip:hover {
+  border-color: var(--on-felt-muted);
+}
+
+.header .chip-busy {
+  gap: 0;
+  color: var(--trace);
+}
+
+.header .chip-warn {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.account-picker select {
+  min-height: 2.125rem;
+  max-width: 10rem;
+  padding: 0.25rem 0.5rem;
+  border-color: var(--on-felt-muted);
+  background: var(--felt-raised);
+  color: var(--on-felt);
+  font-size: 0.875rem;
+  font-stretch: 92%;
+}
+
+/* The open list is drawn by the system, on a background of its own. */
+.account-picker option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+@media (max-width: 76rem) {
+  /* The name gives way to the account picker. */
+  .header:has(.account-picker) .logo-word,
+  .header .chip-more {
+    display: none;
+  }
+
+  .header {
+    gap: 0.25rem 0.5rem;
+  }
+}
+
+@media (max-width: 60rem) {
+  .header {
+    align-items: flex-start;
+  }
+
+  .logo {
+    padding-top: 0.4rem;
+  }
+
+  .header-chips {
+    padding-top: 0.2rem;
+  }
+
+  .site-nav {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .nav-pages {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+@media (max-width: 48rem) {
+  .header {
+    align-items: center;
+    padding: 0.4rem 1rem;
+  }
+
+  /* Logo and chips in the first row, then the pages of the group. */
+  .site-nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .logo {
+    padding: 0.35rem 0;
+  }
+
+  .header-chips {
+    padding: 0;
+  }
+
+  .nav-pages {
+    gap: 0.75rem;
+    margin-left: -0.25rem;
+  }
+
+  .header .nav-pages .nav-item {
+    min-height: 2.5rem;
+    padding-inline: 0.25rem;
+  }
+
+  .nav-pages .nav-item[aria-current='page']::after {
+    inset-inline: 0.25rem;
+  }
+
+  /* In reach of the thumb, and always there: what is hidden behind a button gets used less. */
+  .nav-groups {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--felt);
+    border-top: 1px solid var(--felt-raised);
+  }
+
+  .header .nav-groups .nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.1rem;
+    min-height: 3.5rem;
+    padding: 0.35rem 0 0.25rem;
+    font-size: 0.75rem;
+  }
+
+  /* Here the whole group is lit, so the dots stay with the pages at the top. */
+  .nav-groups .nav-item.here::after {
+    content: none;
+  }
+
+  .nav-groups .nav-item.here .nav-icon {
+    color: var(--trace);
+  }
+
+  .nav-icon {
+    display: block;
+  }
+
+  .nav-groups .count {
+    position: absolute;
+    top: 0.2rem;
+    left: calc(50% + 0.5rem);
+    font-size: 0.6875rem;
+  }
+
+  /* 16 px, or Safari zooms in when the list opens. */
+  .account-picker select {
+    max-width: 9rem;
+    font-size: 1rem;
+  }
+
+  .page {
+    padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+  }
+}

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { timeAgo } from '../dates';
 import { db } from '../db';
-import { go } from '../nav';
+import { hrefFor } from '../nav';
 import { dataOfOtherLogin, percent, useSyncStatus } from '../sync';
 
 /** Changes waiting in the sync queue. */
@@ -27,15 +27,14 @@ export function SyncChip() {
   } else if (pending > s.waiting) label = `${pending} to sync`;
   else label = 'Synced';
   return (
-    <button
-      type="button"
+    <a
       className={cls}
-      onClick={() => go('settings')}
+      href={hrefFor('settings')}
       title={s.error ?? (s.lastSyncedAt ? `Last synced ${timeAgo(s.lastSyncedAt)}` : 'Sync')}
       data-testid="sync-chip"
     >
       {label}
-    </button>
+    </a>
   );
 }
 

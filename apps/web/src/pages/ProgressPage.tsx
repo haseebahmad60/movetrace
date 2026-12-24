@@ -19,9 +19,10 @@ import { loadDejaVu } from '../dejavu';
 import { reportError } from '../errors';
 import { loadGameFacts } from '../facts';
 import { heavy } from '../heavy';
-import { go, hrefFor, useRoute } from '../nav';
+import { hrefFor, replaceParams, useRoute } from '../nav';
 import { accountsOf, loadPlayed, type PlayedClass } from '../rating';
 import { useReport } from '../report';
+import { keepScroll } from '../visits';
 
 const VIEWS = [
   { id: 'trends', label: 'Trends' },
@@ -58,16 +59,12 @@ export function ProgressPage() {
   const range = toRange(params.get('last'), current?.games ?? 0);
 
   /** The address of this page with some choices changed. An empty one is left out. */
-  const choose = (change: Record<string, string>) => {
-    const next = { ...Object.fromEntries(params), ...change };
+  const choose = (choices: Record<string, string>) => {
+    const next = { ...Object.fromEntries(params), ...choices };
     return Object.fromEntries(Object.entries(next).filter(([, v]) => v));
   };
-  /** Changing a choice should not jump to the top of the page. */
-  const stay = (change: Record<string, string>) => {
-    const at = window.scrollY;
-    go('progress', choose(change));
-    window.scrollTo(0, at);
-  };
+  // As on the other pages, Back leaves the page instead of undoing each choice.
+  const change = (choices: Record<string, string>) => replaceParams('progress', choose(choices));
   const kept = (['tc', 'last'] as const).flatMap((k) => {
     const v = params.get(k);
     return v ? [[k, v] as const] : [];
@@ -87,6 +84,7 @@ export function ProgressPage() {
               })}
               className={v.id === view ? 'view active' : 'view'}
               aria-current={v.id === view ? 'page' : undefined}
+              onClick={keepScroll}
             >
               {v.label}
             </a>
@@ -96,7 +94,7 @@ export function ProgressPage() {
           <div className="progress-choices">
             <label className="inline-label">
               Time control
-              <select value={current.timeClass} onChange={(e) => stay({ tc: e.target.value })}>
+              <select value={current.timeClass} onChange={(e) => change({ tc: e.target.value })}>
                 {classes.map((c) => (
                   <option key={c.timeClass} value={c.timeClass}>
                     {c.timeClass} ({c.analyzed} of {c.games} analyzed)
@@ -114,7 +112,7 @@ export function ProgressPage() {
                     className={r === range ? 'tab active' : 'tab'}
                     aria-label={`Last ${r} games`}
                     aria-pressed={r === range}
-                    onClick={() => stay({ last: String(r) })}
+                    onClick={() => change({ last: String(r) })}
                   >
                     {r}
                   </button>
@@ -124,7 +122,7 @@ export function ProgressPage() {
                   className={range === null ? 'tab active' : 'tab'}
                   aria-label="All games"
                   aria-pressed={range === null}
-                  onClick={() => stay({ last: ALL })}
+                  onClick={() => change({ last: ALL })}
                 >
                   All
                 </button>

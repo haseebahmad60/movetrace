@@ -24,10 +24,11 @@ import { ScoreBar } from '../components/ScoreBar';
 import { fillKeyCache } from '../dejavu';
 import { useDataGeneration } from '../generation';
 import { ENGINE_NAME } from '../engine/engine';
-import { hrefFor, revealDetail } from '../nav';
+import { hrefFor, replaceParams, revealDetail } from '../nav';
 import { loadOpeningBook, loadOpeningGames } from '../openings';
 import { loadGameStats } from '../stats';
 import { reportError } from '../errors';
+import { keepScroll } from '../visits';
 
 const RELIABILITY: Record<OpeningRow['reliability'], string> = {
   low: 'few games, treat as a hint',
@@ -38,7 +39,7 @@ const RELIABILITY: Record<OpeningRow['reliability'], string> = {
 const rowId = (r: OpeningRow) => `${r.color}|${r.opening}`;
 
 const VIEWS = [
-  { id: 'insights', label: 'Insights' },
+  { id: 'insights', label: 'Overview' },
   { id: 'explorer', label: 'Explorer' },
   { id: 'all', label: 'All openings' },
 ] as const;
@@ -101,13 +102,14 @@ function Openings({
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  /** The address of this page with something changed. Empty values are left out. */
-  function hrefWith(change: Record<string, string>): string {
+  /** What the address of this page says, with something changed. Empty values are left out. */
+  function paramsWith(change: Record<string, string>): Record<string, string> {
     const all: Record<string, string> = { view, color, tc: timeClass, line, ...change };
-    return hrefFor('openings', Object.fromEntries(Object.entries(all).filter(([, v]) => v)));
+    return Object.fromEntries(Object.entries(all).filter(([, v]) => v));
   }
   // Filters replace the address, so Back leaves the page instead of undoing each filter.
-  const setParam = (change: Record<string, string>) => window.location.replace(hrefWith(change));
+  const setParam = (change: Record<string, string>) =>
+    replaceParams('openings', paramsWith(change));
 
   // The table and the highlights use the same filters, so every highlight is a row
   // shown below and clicking it opens that row's details (D-073).
@@ -130,7 +132,8 @@ function Openings({
         {VIEWS.map((v) => (
           <a
             key={v.id}
-            href={hrefWith({ view: v.id, line: '' })}
+            href={hrefFor('openings', paramsWith({ view: v.id, line: '' }))}
+            onClick={keepScroll}
             className={`view${v.id === view ? ' active' : ''}`}
             aria-current={v.id === view ? 'page' : undefined}
           >

@@ -19,6 +19,7 @@ import {
 import { gameFilterFrom, gameFilterParams, isFiltered, matchesGame } from '../game-filter';
 import { go, hrefFor, replaceParams } from '../nav';
 import { gamesToRecheck, loadOverview } from '../stats';
+import { useKept } from '../visits';
 
 const PAGE_ROWS = 300;
 
@@ -46,7 +47,7 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
   /** What is typed in the box, null until then. A text, so it can be empty while you type. */
   const [chosen, setChosen] = useState<string | null>(null);
   // Long lists render in pages of 300 rows, so 2,000+ games stay quick to show.
-  const [shown, setShown] = useState(PAGE_ROWS);
+  const [shown, setShown] = useKept('rows', PAGE_ROWS);
 
   if (!o) return <p className="muted">Loading...</p>;
 

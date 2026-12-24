@@ -45,7 +45,7 @@ export const GROUPS: { label: string; pages: { id: PageId; label: string }[] }[]
     ],
   },
   {
-    label: 'Insights',
+    label: 'Stats',
     pages: [
       { id: 'progress', label: 'Progress' },
       { id: 'openings', label: 'Openings' },
@@ -54,6 +54,10 @@ export const GROUPS: { label: string; pages: { id: PageId; label: string }[] }[]
   },
   { label: 'Settings', pages: [{ id: 'settings', label: 'Settings' }] },
 ];
+
+/** The group in the menu that a page belongs to. */
+export const groupOf = (page: PageId) =>
+  GROUPS.find((g) => g.pages.some((p) => p.id === menuPage(page)))!;
 
 /** The page to mark in the menu: a game review belongs under the games. */
 export const menuPage = (page: PageId): PageId =>
@@ -81,12 +85,13 @@ export function hrefFor(page: PageId, params: Record<string, string> = {}): stri
 /** Goes to a page. Each call adds a history entry, so Back returns to where you were. */
 export function go(page: PageId, params: Record<string, string> = {}) {
   window.location.hash = hrefFor(page, params);
-  window.scrollTo(0, 0);
 }
 
 /** Changes the page's own choices, like a filter, without a new step for the Back button. */
 export function replaceParams(page: PageId, params: Record<string, string>) {
-  window.location.replace(hrefFor(page, params));
+  // The same state, so it stays the same visit and keeps its place (visits.ts).
+  history.replaceState(history.state, '', hrefFor(page, params));
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
 function subscribe(onChange: () => void) {
