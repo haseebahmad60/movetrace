@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import fixture from './fixtures/chesscom-month.json';
-import { archivesInRange, archivesUrl, fromChessCom, type ChessComGame } from '../src/chesscom';
+import {
+  archivesInRange,
+  archivesUrl,
+  fromChessCom,
+  otherView,
+  otherViewId,
+  plainId,
+  type ChessComGame,
+} from '../src/chesscom';
 
 const games = fixture.games as ChessComGame[];
 const ME = 'haseebatchess';
@@ -62,5 +70,23 @@ describe('fromChessCom', () => {
   it('skips variants and games without the player', () => {
     expect(fromChessCom({ ...games[0]!, rules: 'chess960' }, ME)).toBeNull();
     expect(fromChessCom(games[0]!, 'someone_else')).toBeNull();
+  });
+});
+
+describe("the other player's view of a game (D-272)", () => {
+  it('is what an import for that player gives', () => {
+    for (const raw of games) {
+      const mine = fromChessCom(raw, ME)!;
+      const theirs = fromChessCom(raw, mine.opponent)!;
+      expect(otherView(mine)).toEqual(theirs);
+      expect(otherView(theirs)).toEqual({ ...mine });
+    }
+  });
+
+  it('has an id with the account, which comes off again', () => {
+    expect(otherViewId('chesscom:7', 'Bob')).toBe('chesscom:7@bob');
+    expect(otherViewId('chesscom:7@alice', 'Bob')).toBe('chesscom:7@bob');
+    expect(plainId('chesscom:7@bob:12')).toBe('chesscom:7:12');
+    expect(plainId('chesscom:7:12')).toBe('chesscom:7:12');
   });
 });

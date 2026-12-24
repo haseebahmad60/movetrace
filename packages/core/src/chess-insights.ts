@@ -132,7 +132,7 @@ export interface Dimension {
 export const DIMENSIONS: readonly Dimension[] = [
   { id: 'phase', label: 'Game phase', splits: 'moves' },
   { id: 'piece', label: 'Piece moved', splits: 'moves' },
-  { id: 'timeLeft', label: 'Time left on your clock', splits: 'moves' },
+  { id: 'timeLeft', label: 'Time on your clock before the move', splits: 'moves' },
   { id: 'timeSpent', label: 'Time spent on the move', splits: 'moves' },
   { id: 'position', label: 'How you stood', splits: 'moves' },
   { id: 'material', label: 'Material', splits: 'moves' },
@@ -292,7 +292,7 @@ function moveKey(m: MoveFact, dimension: DimensionId): string | null {
     case 'piece':
       return m.piece;
     case 'timeLeft':
-      return m.clock === null ? null : clockBucket(m.clock);
+      return m.clockBefore === null ? null : clockBucket(m.clockBefore);
     case 'timeSpent':
       return m.spent === null ? null : under(SPENT, m.spent);
     case 'position':

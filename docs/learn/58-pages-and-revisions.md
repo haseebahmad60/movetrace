@@ -30,6 +30,8 @@ Laptop and phone both have puzzle P with a streak of 2, revision 805. Both are o
 
 If the laptop syncs first, the result is the same. The tests try both orders, with clocks set to 2020 and 2035.
 
+A game analyzed on two devices follows another rule: the newer analysis wins (note 59).
+
 ## Files to read, in this order
 
 1. `packages/core/src/scheduler.ts`: `mergeReviews`

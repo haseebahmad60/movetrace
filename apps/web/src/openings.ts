@@ -2,6 +2,7 @@ import {
   EXPLORER_PLIES,
   openingFamily,
   pgnSans,
+  firstMoverOf,
   winChanceAt,
   type OpeningBook,
   type OpeningGame,
@@ -34,7 +35,9 @@ export async function loadOpeningGames(): Promise<OpeningGame[]> {
       opening: openingFamily(g.pgn),
       sans: pgnSans(g.pgn).slice(0, EXPLORER_PLIES),
       keys: (keys[i]?.keys ?? []).slice(0, EXPLORER_PLIES),
-      win: positions?.length ? positions.map((p, ply) => winChanceAt(p.eval, ply, g.color)) : null,
+      win: positions?.length
+        ? positions.map((p, ply) => winChanceAt(p.eval, ply, g.color, firstMoverOf(g.pgn)))
+        : null,
       best: positions?.length ? positions.map((p) => p.bestUci) : null,
     };
   });

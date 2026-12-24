@@ -271,7 +271,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
                         Win chance
                       </th>
                       <th scope="col">Phase</th>
-                      <th scope="col" title="Time left on your clock">
+                      <th scope="col" title="Time on your clock when your turn began">
                         Clock
                       </th>
                       <th scope="col">Tactics</th>
@@ -293,7 +293,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
                           {Math.round(m.winBefore)}% → {Math.round(m.winAfter)}%
                         </td>
                         <td className="cap">{m.phase}</td>
-                        <td>{m.clockSeconds === null ? '' : clock(m.clockSeconds)}</td>
+                        <td>{m.clockBefore == null ? '' : clock(m.clockBefore)}</td>
                         <td>{m.motifs.map((x) => MOTIF_LABEL[x]).join(', ')}</td>
                       </tr>
                     ))}

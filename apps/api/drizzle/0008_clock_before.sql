@@ -1,0 +1,1 @@
+ALTER TABLE "mistakes" ADD COLUMN "clock_before" real;

@@ -1,6 +1,7 @@
-import { classifyMove, moverOf, type MistakeKind } from './classify';
+import { classifyMove, sideToMove, type MistakeKind } from './classify';
 import type { Color, Eval } from './eval';
 import type { GamePly } from './game';
+import { clocksBefore } from './move-times';
 import { detectMotifs, type Motif } from './motifs';
 import { gamePhase, type Phase } from './phase';
 import { positionKey } from './position-key';
@@ -33,7 +34,13 @@ export interface Mistake {
   winAfter: number;
   drop: number;
   phase: Phase;
+  /** Seconds left on the player's clock after the move. */
   clockSeconds: number | null;
+  /**
+   * Seconds on the player's clock when their turn began (D-271): the time they had for this
+   * decision. Null when it can't be known, missing on mistakes saved before D-271.
+   */
+  clockBefore?: number | null;
   positionKey: string;
   structureKey: string;
   motifs: Motif[];
@@ -54,20 +61,28 @@ export function findMistakes(
   plies: GamePly[],
   positions: PositionAnalysis[],
   playerColor: Color,
+  /** Needed to know the clock at each side's first move. */
+  timeControl = '',
 ): Mistake[] {
   if (positions.length !== plies.length + 1) {
     throw new Error(`Need ${plies.length + 1} analyzed positions, got ${positions.length}`);
   }
 
+  const clocks = clocksBefore(
+    plies.map((p) => p.clockSeconds),
+    timeControl,
+  );
   const out: Mistake[] = [];
   for (const p of plies) {
-    if (moverOf(p.ply) !== playerColor) continue;
+    // From the position, not the ply: a game can be set up with Black to move (D-270).
+    if (sideToMove(p.fenBefore) !== playerColor) continue;
     const before = positions[p.ply]!;
     const after = positions[p.ply + 1]!;
     if (!before.bestUci) continue;
 
     const c = classifyMove({
       ply: p.ply,
+      mover: playerColor,
       evalBefore: before.eval,
       evalAfter: after.eval,
       playedUci: p.uci,
@@ -85,6 +100,7 @@ export function findMistakes(
       ...c,
       phase: gamePhase(p.fenBefore, p.ply),
       clockSeconds: p.clockSeconds,
+      clockBefore: clocks[p.ply] ?? null,
       positionKey: positionKey(p.fenBefore),
       structureKey: structureKey(p.fenBefore),
       ...(before.pv?.length ? { bestLine: before.pv.slice(0, LINE_LENGTH) } : {}),

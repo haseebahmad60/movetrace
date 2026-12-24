@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import { moveAccuracy } from './accuracy';
-import { classifyMove, moverOf, type MistakeKind } from './classify';
+import { classifyMove, moverOf, sideToMove, type MistakeKind } from './classify';
 import { reachedWinning } from './conversion';
 import { toCentipawns, winPercent, type Color, type Eval } from './eval';
 import { readClocks, type Game, type GameResult, type TimeClass } from './game';
@@ -56,6 +56,8 @@ export interface MoveFact {
   material: number;
   /** Is any queen still on the board before the move? */
   queens: boolean;
+  /** Seconds on the mover's clock when their turn began (D-271), null when unknown. */
+  clockBefore: number | null;
   /** Seconds left on the mover's clock after the move, null when unknown. */
   clock: number | null;
   /** That clock as a share (0 to 100) of the starting time. */
@@ -205,7 +207,7 @@ export function errorTactics(
       out[ply] = detectMotifs({
         fenBefore,
         playedUci: move.from + move.to + (move.promotion ?? ''),
-        mover: moverOf(ply),
+        mover: sideToMove(fenBefore),
         evalBefore: before.eval,
         evalAfter: after.eval,
         refutationUci: after.bestUci,
@@ -221,9 +223,9 @@ export function errorTactics(
   return out;
 }
 
-function whiteWin(e: Eval, ply: number): number {
-  // Mate 0: the side to move is checkmated. White moves on even plies.
-  if (e.mate === 0) return ply % 2 === 0 ? 0 : 100;
+function whiteWin(e: Eval, mover: Color): number {
+  // Mate 0: the side to move is checkmated.
+  if (e.mate === 0) return mover === 'white' ? 0 : 100;
   return winPercent(toCentipawns(e));
 }
 
@@ -251,12 +253,13 @@ export function gameFacts(
     sans.map((_, ply) => ({ clockSeconds: clocks[ply] ?? null })),
     game.timeControl,
   );
-  const wins = positions.map((p, ply) => whiteWin(p.eval, ply));
+  const first = sideToMove(keys[0]!);
+  const wins = positions.map((p, ply) => whiteWin(p.eval, moverOf(ply, first)));
 
   const moves: MoveFact[] = [];
   let previousWasError = false;
   sans.forEach((san, ply) => {
-    const mover = moverOf(ply);
+    const mover = moverOf(ply, first);
     const before = mover === 'white' ? wins[ply]! : 100 - wins[ply]!;
     const after = mover === 'white' ? wins[ply + 1]! : 100 - wins[ply + 1]!;
     const best = positions[ply]!.bestUci;
@@ -265,6 +268,7 @@ export function gameFacts(
         ? null
         : classifyMove({
             ply,
+            mover,
             evalBefore: positions[ply]!.eval,
             evalAfter: positions[ply + 1]!.eval,
             playedUci: isSameMove(san, best, keys[ply]!) ? best : 'other',
@@ -292,6 +296,7 @@ export function gameFacts(
       winBefore: before,
       material: mover === 'white' ? balance : -balance,
       queens: /q/i.test(keys[ply]!.split(' ')[0]!),
+      clockBefore: base > 0 ? times[ply]!.before : null,
       clock,
       clockShare: clock === null ? null : Math.min(100, (clock / base) * 100),
       spent: times[ply]!.spent,
@@ -299,7 +304,8 @@ export function gameFacts(
     previousWasError = error;
   });
 
-  const sansOf = (mine: boolean) => sans.filter((_, ply) => (moverOf(ply) === game.color) === mine);
+  const sansOf = (mine: boolean) =>
+    sans.filter((_, ply) => (moverOf(ply, first) === game.color) === mine);
   return {
     id: game.id,
     playedAt: game.playedAt,
@@ -313,8 +319,8 @@ export function gameFacts(
     castling: castlingOf(sansOf(true)),
     opponentCastling: castlingOf(sansOf(false)),
     opening: openingFamily(game.pgn),
-    iWasWinning: reachedWinning(positions, game.color),
-    theyWereWinning: reachedWinning(positions, game.color === 'white' ? 'black' : 'white'),
+    iWasWinning: reachedWinning(positions, game.color, first),
+    theyWereWinning: reachedWinning(positions, game.color === 'white' ? 'black' : 'white', first),
     moves,
     tagged: tactics !== null,
   };

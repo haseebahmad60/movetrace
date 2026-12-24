@@ -1,3 +1,4 @@
+import { moverOf } from './classify';
 import { toCentipawns, winPercent, type Color } from './eval';
 import type { GameResult } from './game';
 import type { PositionAnalysis } from './mistakes';
@@ -10,9 +11,13 @@ import type { PositionAnalysis } from './mistakes';
 export const CONVERSION_WINNING = 80;
 
 /** Did the player reach a winning position (win chance 80% or more, theirs) at any point? */
-export function reachedWinning(positions: PositionAnalysis[], color: Color): boolean {
+export function reachedWinning(
+  positions: PositionAnalysis[],
+  color: Color,
+  first: Color = 'white',
+): boolean {
   return positions.some((p, i) => {
-    if (p.eval.mate === 0) return (i % 2 === 0) !== (color === 'white'); // the other side is mated
+    if (p.eval.mate === 0) return moverOf(i, first) !== color; // the other side is mated
     const white = winPercent(toCentipawns(p.eval));
     return (color === 'white' ? white : 100 - white) >= CONVERSION_WINNING;
   });
@@ -26,8 +31,8 @@ export interface Conversion {
 }
 
 export function conversion(
-  games: { positions: PositionAnalysis[]; color: Color; result: GameResult }[],
+  games: { positions: PositionAnalysis[]; color: Color; result: GameResult; first?: Color }[],
 ): Conversion {
-  const winning = games.filter((g) => reachedWinning(g.positions, g.color));
+  const winning = games.filter((g) => reachedWinning(g.positions, g.color, g.first));
   return { winning: winning.length, won: winning.filter((g) => g.result === 'win').length };
 }

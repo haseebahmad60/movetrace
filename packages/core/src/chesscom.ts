@@ -103,3 +103,37 @@ export function fromChessCom(raw: ChessComGame, username: string): Game | null {
     openingEco: ecoCode(raw.pgn),
   };
 }
+
+/*
+ * Two players, one game (D-272). A stored game is one player's view: their color, result and
+ * mistakes. The first view of a game has the id "chesscom:<game>". When both players are
+ * imported, the second one is "chesscom:<game>@<account>". So no game that was saved before
+ * D-272 ever gets another id. The server keeps views apart by account and never sees the "@".
+ */
+
+/** The id of `account`'s view when the plain id belongs to the other player. */
+export function otherViewId(id: string, account: string): string {
+  return `${plainId(id)}@${account.toLowerCase()}`;
+}
+
+/** A game or puzzle id without the account: "chesscom:7@bob:12" is "chesscom:7:12". */
+export function plainId(id: string): string {
+  return id.replace(/@[^:]+/, '');
+}
+
+/** The same game as the opponent sees it, with the plain id. */
+export function otherView(g: Game): Game {
+  const them: Color = g.color === 'white' ? 'black' : 'white';
+  const tag = g.color === 'white' ? 'White' : 'Black';
+  const name = new RegExp(`\\[${tag} "([^"]*)"\\]`).exec(g.pgn)?.[1];
+  return {
+    ...g,
+    id: plainId(g.id),
+    account: g.opponent.toLowerCase(),
+    color: them,
+    result: g.result === 'win' ? 'loss' : g.result === 'loss' ? 'win' : 'draw',
+    opponent: name?.toLowerCase() === g.account ? name : g.account,
+    playerRating: g.opponentRating,
+    opponentRating: g.playerRating,
+  };
+}

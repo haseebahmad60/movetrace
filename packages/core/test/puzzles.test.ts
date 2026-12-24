@@ -126,30 +126,30 @@ describe('outcomeOf', () => {
 describe('keepsResult', () => {
   // ply 0 = White to move in the puzzle.
   it('accepts another move that still wins', () => {
-    expect(keepsResult(0, winPercent(600), { cp: 450 })).toBe(true);
-    expect(keepsResult(0, 100, { mate: 4 })).toBe(true);
+    expect(keepsResult('white', winPercent(600), { cp: 450 })).toBe(true);
+    expect(keepsResult('white', 100, { mate: 4 })).toBe(true);
   });
 
   it('rejects a move that turns a win into a draw', () => {
-    expect(keepsResult(0, winPercent(500), { cp: 40 })).toBe(false);
+    expect(keepsResult('white', winPercent(500), { cp: 40 })).toBe(false);
   });
 
   it('rejects a move that stays in the same bucket but is itself a mistake', () => {
     // Draw bucket both times (50% -> about 31%), but a 19+ point drop... use a 20+ drop.
-    expect(keepsResult(0, winPercent(40), { cp: -200 })).toBe(false);
+    expect(keepsResult('white', winPercent(40), { cp: -200 })).toBe(false);
   });
 
   it('accepts an equal alternative in a level position', () => {
-    expect(keepsResult(0, winPercent(20), { cp: 0 })).toBe(true);
+    expect(keepsResult('white', winPercent(20), { cp: 0 })).toBe(true);
   });
 
   it('accepts any checkmate', () => {
-    expect(keepsResult(0, 100, { mate: 0 })).toBe(true);
+    expect(keepsResult('white', 100, { mate: 0 })).toBe(true);
   });
 
   it('works for Black', () => {
-    expect(keepsResult(1, winPercent(500), { cp: -350 })).toBe(true);
-    expect(keepsResult(1, winPercent(500), { cp: 0 })).toBe(false);
+    expect(keepsResult('black', winPercent(500), { cp: -350 })).toBe(true);
+    expect(keepsResult('black', winPercent(500), { cp: 0 })).toBe(false);
   });
 });
 
@@ -169,8 +169,8 @@ describe('multi-move puzzles judge each step against its own baseline (D-057)', 
     // mistake here, though it would pass against the first position's 86%.
     const step2 = stepBaseline({ cp: 900 }, 'white');
     const alternative = { cp: 250 };
-    expect(keepsResult(22, firstBaseline, alternative)).toBe(true); // the old, wrong check
-    expect(keepsResult(22, step2, alternative)).toBe(false);
+    expect(keepsResult('white', firstBaseline, alternative)).toBe(true); // the old, wrong check
+    expect(keepsResult('white', step2, alternative)).toBe(false);
   });
 
   it('accepts a good alternative when the position got harder after the reply', () => {
@@ -178,25 +178,25 @@ describe('multi-move puzzles judge each step against its own baseline (D-057)', 
     // A move to +0.8 keeps the result; against the first 86% it would be failed.
     const step2 = stepBaseline({ cp: 100 }, 'white');
     const alternative = { cp: 80 };
-    expect(keepsResult(22, firstBaseline, alternative)).toBe(false); // the old, wrong check
-    expect(keepsResult(22, step2, alternative)).toBe(true);
+    expect(keepsResult('white', firstBaseline, alternative)).toBe(false); // the old, wrong check
+    expect(keepsResult('white', step2, alternative)).toBe(true);
   });
 
   it('still rejects a genuinely losing move at a later step', () => {
     const step2 = stepBaseline({ cp: 100 }, 'white');
-    expect(keepsResult(22, step2, { cp: -300 })).toBe(false);
+    expect(keepsResult('white', step2, { cp: -300 })).toBe(false);
   });
 
   it('accepts an alternative that keeps a forced win at a later step', () => {
     const step3 = stepBaseline({ mate: 3 }, 'white');
-    expect(keepsResult(24, step3, { cp: 1500 })).toBe(true);
-    expect(keepsResult(24, step3, { cp: 200 })).toBe(false);
+    expect(keepsResult('white', step3, { cp: 1500 })).toBe(true);
+    expect(keepsResult('white', step3, { cp: 200 })).toBe(false);
   });
 
   it('judges Black against its own baseline', () => {
     const step2 = stepBaseline({ cp: -700 }, 'black');
-    expect(keepsResult(23, step2, { cp: -650 })).toBe(true);
-    expect(keepsResult(23, step2, { cp: -150 })).toBe(false);
+    expect(keepsResult('black', step2, { cp: -650 })).toBe(true);
+    expect(keepsResult('black', step2, { cp: -150 })).toBe(false);
   });
 });
 
@@ -311,21 +311,21 @@ describe('mixReviewsAndNew (D-081, D-220)', () => {
 describe('closeAnswer (D-244)', () => {
   it('calls no move a miss that loses under 15 points, even when it changes the result', () => {
     // From 33% (a draw) to about 21% (a loss).
-    expect(keepsResult(0, 33, { cp: -360 })).toBe(false);
-    expect(closeAnswer(0, 33, { cp: -360 })).toBe(true);
+    expect(keepsResult('white', 33, { cp: -360 })).toBe(false);
+    expect(closeAnswer('white', 33, { cp: -360 })).toBe(true);
     // To about 16%: 17 points.
-    expect(closeAnswer(0, 33, { cp: -450 })).toBe(false);
+    expect(closeAnswer('white', 33, { cp: -450 })).toBe(false);
     // Still winning after 17 points: it keeps the result.
-    expect(closeAnswer(0, 97, { cp: 376 })).toBe(true);
+    expect(closeAnswer('white', 97, { cp: 376 })).toBe(true);
   });
 });
 
 describe('goodAnswer (D-094)', () => {
   it('accepts a loss smaller than an inaccuracy and nothing worse', () => {
     // 50% before. White is to move on even plies.
-    expect(goodAnswer(0, 50, { cp: -50 })).toBe(true);
-    expect(goodAnswer(0, 50, { cp: -150 })).toBe(false);
-    expect(goodAnswer(1, 50, { cp: 150 })).toBe(false);
-    expect(goodAnswer(1, 50, { mate: 0 })).toBe(true);
+    expect(goodAnswer('white', 50, { cp: -50 })).toBe(true);
+    expect(goodAnswer('white', 50, { cp: -150 })).toBe(false);
+    expect(goodAnswer('black', 50, { cp: 150 })).toBe(false);
+    expect(goodAnswer('black', 50, { mate: 0 })).toBe(true);
   });
 });

@@ -81,7 +81,6 @@ function onError(
       winAfter: move.winAfter,
       kind: move.label === 'inaccuracy' ? 'mistake' : (move.label as 'mistake'),
       motifs: [],
-      clockSeconds: null,
       bestLine: move.bestLine,
       refutationLine: move.replyLine,
     },
@@ -95,8 +94,10 @@ function onError(
   const sentences = [...e.sentences];
   const spent = time?.spent ?? null;
   const left = time?.left ?? null;
+  const had = time?.before ?? null;
   if (mine && spent !== null && left !== null) {
-    if (left < 30) sentences.push(`You had ${clockText(left)} left on the clock.`);
+    if (had !== null && had < 30)
+      sentences.push(`You had ${clockText(had)} on the clock for this move.`);
     else if (spent <= 3 && left > 60 && move.ply > 9)
       sentences.push(
         `You played it in ${Math.max(1, Math.round(spent))} ${Math.round(spent) <= 1 ? 'second' : 'seconds'} with ${clockText(left)} left. There was time to check.`,

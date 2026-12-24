@@ -38,9 +38,13 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
     positions.push(await engine.analyze(fen, depth));
   }
 
-  const mistakes: StoredMistake[] = findMistakes(game.id, plies, positions, game.color).map(
-    (m) => ({ ...m, id: `${m.gameId}:${m.ply}` }),
-  );
+  const mistakes: StoredMistake[] = findMistakes(
+    game.id,
+    plies,
+    positions,
+    game.color,
+    game.timeControl,
+  ).map((m) => ({ ...m, id: `${m.gameId}:${m.ply}` }));
   const ms = Math.round(performance.now() - start);
 
   // One transaction: either the game's evals and mistakes are all saved, or none are.
@@ -48,7 +52,14 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
   await db.transaction('rw', tables, async () => {
     // Attempts keep the old puzzles' kind and length before the mistakes change (D-074).
     await stampAttempts(await db.mistakes.where('gameId').equals(game.id).primaryKeys());
-    await db.analyses.put({ gameId: game.id, depth, positions, analyzedAt: Date.now(), ms });
+    // Later than every analysis this browser knows of, also when its clock is slow (D-273).
+    const last = await db.analyses.get(game.id);
+    const analyzedAt = Math.max(
+      Date.now(),
+      (last?.analyzedAt ?? 0) + 1,
+      (last?.supersededAt ?? 0) + 1,
+    );
+    await db.analyses.put({ gameId: game.id, depth, positions, analyzedAt, ms });
     // The position keys come free here, so deja vu never has to replay this game again.
     await db.gameKeys.put({ gameId: game.id, keys: plies.map((p) => positionKey(p.fenBefore)) });
     await db.mistakes.where('gameId').equals(game.id).delete();

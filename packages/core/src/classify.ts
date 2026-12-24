@@ -4,8 +4,10 @@ export type MistakeKind = 'blunder' | 'mistake' | 'missed_win';
 
 /** One analyzed position in a game, as the engine saw it before a move was played. */
 export interface AnalyzedPly {
-  /** 0-based index of the move in the game. Even = White moved, odd = Black moved. */
+  /** 0-based index of the move in the game. */
   ply: number;
+  /** Who made the move. Without it: White on even plies, as in every normal game. */
+  mover?: Color;
   /** Eval of the position before the move, White's view. */
   evalBefore: Eval;
   /** Eval of the position after the move that was actually played, White's view. */
@@ -39,8 +41,22 @@ export const NOT_WINNING = 55;
 /** Positions beyond this (in centipawns) are treated as already decided. */
 export const DECIDED_CP = 600;
 
-export function moverOf(ply: number): Color {
-  return ply % 2 === 0 ? 'white' : 'black';
+/**
+ * Who moves at a ply. `first` made ply 0: White, except in a game set up with Black to move
+ * (D-270). When the position is at hand, sideToMove is the surer way.
+ */
+export function moverOf(ply: number, first: Color = 'white'): Color {
+  return (ply % 2 === 0) === (first === 'white') ? 'white' : 'black';
+}
+
+/** Whose turn it is in a FEN or a position key. */
+export function sideToMove(fen: string): Color {
+  return fen.split(' ')[1] === 'b' ? 'black' : 'white';
+}
+
+/** Who makes ply 0 of a PGN: Black only when its FEN tag says so. */
+export function firstMoverOf(pgn: string): Color {
+  return /^\s*\[FEN "[^" ]+ b /m.test(pgn) ? 'black' : 'white';
 }
 
 /**
@@ -70,7 +86,7 @@ function evalForMover(e: Eval, mover: Color, sideToMove: Color): number {
 export function classifyMove(p: AnalyzedPly): Classification | null {
   if (p.playedUci === p.bestUci) return null;
 
-  const mover = moverOf(p.ply);
+  const mover = p.mover ?? moverOf(p.ply);
   const opponent: Color = mover === 'white' ? 'black' : 'white';
   const before = evalForMover(p.evalBefore, mover, mover);
   const after = evalForMover(p.evalAfter, mover, opponent);

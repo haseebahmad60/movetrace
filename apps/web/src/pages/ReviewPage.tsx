@@ -14,6 +14,8 @@ import {
   type Eval,
   type Game,
   type ReviewedMove,
+  firstMoverOf,
+  moverOf,
 } from '@movetrace/core';
 import { Board } from '../components/Board';
 import { BoardStage } from '../components/BoardStage';
@@ -347,7 +349,7 @@ function ReviewReport({
   const strip = (c: Color) => {
     // The clock as it stood at this point of the game.
     const upTo = view === 'moves' ? at : view === 'learn' && move ? move.ply - 1 : -1;
-    const from = upTo % 2 === (c === 'white' ? 0 : 1) ? upTo : upTo - 1;
+    const from = moverOf(upTo, firstMoverOf(game.pgn)) === c ? upTo : upTo - 1;
     return (
       <PlayerStrip
         name={names[c]}

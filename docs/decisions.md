@@ -913,7 +913,7 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** Every upload gets a number from one Postgres sequence, and each row it writes stores it as `revision`. `GET /api/sync/changes` returns up to 1,000 rows of each kind after a cursor. The browser writes each page and the new cursor in one transaction. A restore is the same thing without a cursor. Large restores show how far they are, and one that broke off goes on from its last page. The app also asks for changes when it opens and when you come back to the tab after 5 minutes.
 **Why:** `/api/sync/state` sent everything in one answer, and only after a login. With 30,000 mistakes, 18,000 reviews and 36,000 attempts that was 17.7 MB. Vercel stops answers above 4.5 MB, so such an account could not be restored at all. The browser needed 59 seconds; now 12, and the largest page is 0.4 MB (both measured on the same machine with a local Postgres). A second device that was already signed in never got the first one's progress.
 **Considered:** Page numbers (rows move between pages while you read). One counter per user (then the same number means different things in two accounts used in one browser). Sending changes live over a socket (Vercel functions don't keep connections open).
-**Trade-off:** What a device uploads comes back to it once, and is skipped. A mistake archived on one device is not removed from another that already has it. `/api/sync/state` stays for a while, for pages opened before the update.
+**Trade-off:** What a device uploads comes back to it once, and is skipped. A mistake archived on one device is not removed from another that already has it (fixed in D-273). `/api/sync/state` stays for a while, for pages opened before the update.
 
 ## D-261: Reviews are settled by version, not by clock
 
@@ -941,3 +941,31 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** `COOKIE_SECURE` is `true` when nobody sets it. `.env.example`, `compose.yaml` and the browser tests switch it off for plain http.
 **Why:** The live site had it on; checked on Dec 23 in a real answer (`Secure` on the cookie). But forgetting it on a new host would have failed silently, and the README did not mention it.
 **Trade-off:** A local setup without `.env` can't log in with Safari over http.
+
+## D-270: The position says whose move it is
+
+**Chose:** The side to move is read from the position (`sideToMove`, `moverOf`, `firstMoverOf` in `packages/core/src/classify.ts`), nowhere from "even ply is White".
+**Why:** A game can be set up with Black to move. The analysis then gave every move to the wrong player: Black's blunder was not found, and accuracy went to White.
+**Considered:** Refusing such games at import (they are real games, and the fix is small).
+**Trade-off:** None that we know of. Normal games give the same result as before.
+
+## D-271: Clock advice uses the time before the move
+
+**Chose:** `clocksBefore` gives the time a player had when their turn began: what their last move left, or the base time for the first move. A mistake keeps it as `clockBefore`. The clock report, the filters, the time-trouble weakness and the explanations use it. The old `clockSeconds` (left after the move) stays.
+**Why:** With 40 seconds, thinking 35 and then losing a piece was counted as "a mistake with 5 seconds left". The decision was made with 40. In 393 of 7,785 moves checked (5%) the move changes group, and the error rate under 10 seconds goes from 7.3% to 6.4%.
+**Considered:** Only changing the words on the page ("left after the move"). That is honest, but it answers a question nobody asks.
+**Trade-off:** The Insights metric "clock left" stays on the time after the move, because the Lichess averages it is compared with were measured that way. A mistake that comes from the server without its game has no value until that game is imported and analyzed.
+
+## D-272: One game, two players
+
+**Chose:** A stored game is one player's view. The first player imported keeps the id `chesscom:7`. The other gets `chesscom:7@name`. The server never sees the "@": it keeps games per account already, and a move has only one player, so `chesscom:7:12` names one mistake (`apps/web/src/view-ids.ts`). `settleOldGames` puts old mix-ups in order once, in the background.
+**Why:** The id was the game alone. Importing the opponent overwrote your row, and your mistakes stayed behind in the opponent's game.
+**Considered:** The account in every id (this renames every game, puzzle, review and attempt a player has, in two databases). A database upgrade in place of a background repair (if an upgrade fails, the app can't open the only copy of the games).
+**Trade-off:** Two forms of id. Which player has the plain one depends on who was imported first, so a backup translates its ids on import. Backups are version 4 now; versions 1 to 3 still import, but an older copy of the app can't read version 4.
+
+## D-273: An older analysis never replaces a newer one
+
+**Chose:** The server compares `analyzedAt`. An upload from an older analysis is refused as a whole, and the answer (`newer`) holds the stored mistakes, so that device catches up at once. Mistakes that a new analysis dropped are sent to other devices too, when they ask with `archived=1`. A time in the future is cut to now.
+**Why:** The last upload won. A phone with last month's analysis could bring back old mistakes and archive new ones. Also, a mistake dropped on one device stayed on the others for good.
+**Considered:** A revision per game, as for reviews in D-261. It is stricter, but two analyses can't be merged, so all it could say is "conflict", and then the newer analysis is the one to keep anyway. Merging both sets (then dropped mistakes come back).
+**Trade-off:** This does trust device clocks a little. `analyzeGame` always picks a time later than any analysis it knows of, so a slow clock can only lose against an analysis it has not seen. After catching up, Insights on that device still read its own engine scores, because those are never synced.

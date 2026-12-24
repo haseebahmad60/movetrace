@@ -30,6 +30,8 @@ function fakeServer() {
   const pages: Record<string, unknown>[] = [];
   /** What the server makes of the reviews it gets (D-261). */
   let settled: unknown[] = [];
+  /** Games the server has a newer analysis of (D-273). */
+  let newer: unknown[] = [];
 
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     inFlight++;
@@ -52,7 +54,7 @@ function fakeServer() {
         games.add(g.platformGameId);
         sentGames.push(g);
       }
-      return json({ saved: { games: body.games.length, mistakes: 0 } });
+      return json({ saved: { games: body.games.length, mistakes: 0 }, newer });
     }
     if (url === '/api/sync/progress') {
       const savedIds: number[] = [];
@@ -103,6 +105,9 @@ function fakeServer() {
     sentGames,
     calls,
     pages,
+    haveNewer(...games: unknown[]) {
+      newer = games;
+    },
     settle(...reviews: unknown[]) {
       settled = reviews;
     },
@@ -449,5 +454,128 @@ describe('planProgress', () => {
     expect(plan.reviews[0]).toMatchObject({ clientId: 2, rows: [1, 2] });
     expect(plan.reviews[0]!.body).toMatchObject({ successStreak: 2, updatedAt: 2 });
     expect(plan.attempts[0]).toMatchObject({ clientId: 3, rows: [3] });
+  });
+});
+
+describe('two players, one game (D-272)', () => {
+  // White is "tester", Black is "someone". Even plies are White's.
+  async function bothViews() {
+    await db.games.bulkPut([
+      game('7'),
+      { ...game('7'), id: 'chesscom:7@someone', account: 'someone', color: 'black' },
+    ]);
+  }
+  const at = (id: string, ply: number) => ({ ...review('7', 1), puzzleId: `${id}:${ply}` });
+
+  it('sends each game under its own account, and puzzles by the name the server knows', async () => {
+    await bothViews();
+    await queueSync('game', { gameId: 'chesscom:7' });
+    await queueSync('game', { gameId: 'chesscom:7@someone' });
+    const mine = at('chesscom:7@someone', 5);
+    await db.reviews.put(mine);
+    await queueSync('review', mine);
+    server.settle({ puzzleId: 'chesscom:7:5', revision: 9 });
+    await syncNow();
+    const bodies = server.fetchMock.mock.calls
+      .filter(([url]) => url === '/api/sync/games')
+      .map(([, init]) => JSON.parse(String(init.body)));
+    expect(bodies.map((b) => [b.account.username, b.games[0].platformGameId])).toEqual([
+      ['tester', '7'],
+      ['someone', '7'],
+    ]);
+    expect([...server.reviews.keys()]).toEqual(['chesscom:7:5']);
+    // The answer lands on the right row here.
+    expect(await db.reviews.toArray()).toEqual([{ ...mine, revision: 9 }]);
+    expect(await db.syncQueue.count()).toBe(0);
+  });
+
+  it('gives what it reads to the player who made the move', async () => {
+    await bothViews();
+    server.pages.push({
+      mistakes: [mistakeRow('7', 4), mistakeRow('7', 5)],
+      reviews: [
+        { ...at('chesscom:7', 4), revision: 1 },
+        { ...at('chesscom:7', 5), revision: 2 },
+      ],
+      attempts: [{ ...attempt('7', 100), kind: 'blunder' }],
+    });
+    await syncNow();
+    const ids = ['chesscom:7:4', 'chesscom:7@someone:5'];
+    expect(await db.mistakes.toCollection().primaryKeys()).toEqual(ids);
+    expect(await db.reviews.toCollection().primaryKeys()).toEqual(ids);
+    expect((await db.attempts.toArray()).map((a) => a.puzzleId)).toEqual([ids[1]]);
+  });
+});
+
+describe('a game analyzed on two devices (D-273)', () => {
+  const analyzed = (analyzedAt: number) =>
+    db.analyses.put({ gameId: 'chesscom:1', depth: 14, positions: [], analyzedAt, ms: 1 });
+  const local = (ply: number, more = {}) => {
+    const { platformGameId: _p, ...m } = mistakeRow('1', ply);
+    return db.mistakes.put({
+      ...m,
+      id: `chesscom:1:${ply}`,
+      drop: 25,
+      clockBefore: 60,
+      bestLine: ['a2a7'],
+      ...more,
+    } as never);
+  };
+  const plies = async () => (await db.mistakes.toArray()).map((m) => m.ply);
+  beforeEach(async () => {
+    await db.games.put(game('1'));
+  });
+
+  it('takes a newer analysis, also what it dropped, and keeps engine lines that still fit', async () => {
+    await analyzed(100);
+    await local(4);
+    await local(6);
+    server.pages.push(
+      { mistakes: [{ ...mistakeRow('1', 4), winAfter: 40, analyzedAt: 200 }] },
+      {
+        mistakes: [
+          { ...mistakeRow('1', 6), analyzedAt: 200, archived: true },
+          { ...mistakeRow('1', 8), analyzedAt: 200 },
+        ],
+      },
+    );
+    await syncNow();
+    expect(await plies()).toEqual([4, 8]);
+    expect(await db.mistakes.get('chesscom:1:4')).toMatchObject({
+      drop: 35,
+      clockBefore: 60,
+      bestLine: ['a2a7'],
+    });
+    expect(await db.analyses.get('chesscom:1')).toMatchObject({
+      analyzedAt: 100,
+      supersededAt: 200,
+    });
+  });
+
+  it('keeps its own mistakes when the server has an older analysis', async () => {
+    await analyzed(300);
+    await local(4);
+    server.pages.push({
+      mistakes: [
+        { ...mistakeRow('1', 4), winAfter: 40, analyzedAt: 200 },
+        { ...mistakeRow('1', 6), analyzedAt: 200 },
+      ],
+    });
+    await syncNow();
+    expect(await plies()).toEqual([4]);
+    expect(await db.mistakes.get('chesscom:1:4')).toMatchObject({ drop: 25 });
+  });
+
+  it('catches up at once when an upload turns out to be the older one', async () => {
+    await analyzed(100);
+    await local(4);
+    await db.attempts.add({ ...attempt('1', 5), puzzleId: 'chesscom:1:4' });
+    await queueSync('game', { gameId: 'chesscom:1' });
+    server.haveNewer({ platformGameId: '1', analyzedAt: 200, mistakes: [mistakeRow('1', 6)] });
+    await syncNow();
+    expect(await plies()).toEqual([6]);
+    // What the player did stays, with the facts of the puzzle that is gone.
+    expect(await db.attempts.toArray()).toMatchObject([{ kind: 'missed_win' }]);
+    expect((await db.syncQueue.toArray()).some((i) => i.kind === 'game')).toBe(false);
   });
 });

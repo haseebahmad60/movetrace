@@ -1,11 +1,14 @@
-import { MOTIF_LABEL } from '@movetrace/core';
+import { MOTIF_LABEL, sideToMove } from '@movetrace/core';
 import type { StoredMistake } from '../db';
 import { KIND_LABEL } from './MistakeDetail';
 import { useFollowCurrent } from './review/useFollowCurrent';
 
 /** "12." for White's 12th move, "12..." for Black's. */
 export function moveLabel(m: StoredMistake): string {
-  return `${Math.floor(m.ply / 2) + 1}${m.ply % 2 ? '...' : '.'}`;
+  const black = sideToMove(m.fenBefore) === 'black';
+  // One ply more in a game set up with Black to move, whose move 1 has no White half.
+  const ply = black === (m.ply % 2 === 1) ? m.ply : m.ply + 1;
+  return `${Math.floor(ply / 2) + 1}${black ? '...' : '.'}`;
 }
 
 /** The mistakes beside the board, to pick the next one without going back to the table. */

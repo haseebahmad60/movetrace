@@ -4,6 +4,7 @@ import { positionKey } from '../src/position-key';
 import { commentOnMove } from '../src/review-comments';
 import { reviewStory, spentText, terminationOf, timeUse } from '../src/review-story';
 import { reviewGame, type ReviewPosition } from '../src/review';
+import type { MoveTime } from '../src/move-times';
 
 const PLIES = pliesFromPgn('1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0');
 const POSITIONS: ReviewPosition[] = [
@@ -21,7 +22,7 @@ const NAMES: Record<string, string> = {
 };
 const review = reviewGame(PLIES, POSITIONS, (k) => NAMES[k]);
 const who = { you: 'black' as const, names: { white: 'magnus', black: 'me' } };
-const text = (ply: number, time = null as null | { left: number; spent: number }) =>
+const text = (ply: number, time = null as null | MoveTime) =>
   commentOnMove(review, ply, who, time).sentences.join(' ');
 
 describe('book moves (D-093)', () => {
@@ -51,7 +52,9 @@ describe('commentOnMove (D-091)', () => {
     expect(text(5)).toMatch(/Nf6 dropped your winning chance/);
     expect(text(5)).toMatch(/ends in checkmate/);
     expect(text(5)).not.toMatch(/You played it in/);
-    expect(text(5, { left: 20, spent: 6 })).toMatch(/You had 0:20 left/);
+    expect(text(5, { before: 26, left: 20, spent: 6 })).toMatch(/You had 0:26 on the clock/);
+    // Plenty of time before the move, little after it: not time trouble (D-271).
+    expect(text(5, { before: 90, left: 20, spent: 70 })).not.toMatch(/on the clock/);
   });
 
   it("talks about the opponent's error as theirs", () => {
@@ -85,10 +88,10 @@ describe('reviewStory (D-092)', () => {
 
 describe('time and phases (D-092)', () => {
   it('gives the average and the longest think of one player', () => {
-    const t = [1, 2, 3, 10, null].map((spent) => ({ left: 60, spent }));
+    const t = [1, 2, 3, 10, null].map((spent) => ({ before: 60, left: 60, spent }));
     expect(timeUse(t, 'white')).toEqual({ average: 2, longest: { ply: 2, spent: 3 } });
     expect(timeUse(t, 'black')).toEqual({ average: 6, longest: { ply: 3, spent: 10 } });
-    expect(timeUse([{ left: null, spent: null }], 'white')).toBeNull();
+    expect(timeUse([{ before: null, left: null, spent: null }], 'white')).toBeNull();
     expect([2.34, 42, 72].map(spentText)).toEqual(['2.3s', '42s', '1:12']);
   });
 

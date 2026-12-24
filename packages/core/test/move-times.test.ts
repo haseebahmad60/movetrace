@@ -1,7 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { clockText, moveTimes, parseTimeControl } from '../src/move-times';
+import { clocksBefore, clockText, moveTimes, parseTimeControl } from '../src/move-times';
 
 const clocks = (...xs: (number | null)[]) => xs.map((clockSeconds) => ({ clockSeconds }));
+
+describe('clocksBefore (D-271)', () => {
+  it("is the same player's last reading, and the full clock at the first move", () => {
+    expect(clocksBefore([45, 60, 5, 58], '60')).toEqual([60, 60, 45, 60]);
+  });
+
+  it('needs no arithmetic for an increment: the reading already has it', () => {
+    expect(clocksBefore([121, 116, 120], '120+1')).toEqual([120, 120, 121]);
+  });
+
+  it('is unknown next to a missing reading, and at the start without a time control', () => {
+    expect(clocksBefore([598, null, null, 580, 570], '600')).toEqual([600, null, 598, null, null]);
+    expect(clocksBefore([598, 590, 580], '')).toEqual([null, null, 598]);
+  });
+
+  it('gives every move of a daily game its whole allowance', () => {
+    expect(clocksBefore([80_000, 1_000, null], '1/86400')).toEqual([86_400, 86_400, null]);
+  });
+});
 
 describe('moveTimes', () => {
   it('counts from the full clock, then from the last move of the same player', () => {

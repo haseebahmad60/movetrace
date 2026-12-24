@@ -27,7 +27,11 @@ interface Props {
 export function Summary({ review, times, names, you, onPick }: Props) {
   const label = (c: Color) => `${names[c]}${c === you ? ' (you)' : ''}`;
   const percent = (x: number | null) => (x === null ? '–' : `${x}%`);
-  const time = { white: timeUse(times, 'white'), black: timeUse(times, 'black') };
+  const firstMove = review.moves[0]?.color;
+  const time = {
+    white: timeUse(times, 'white', firstMove),
+    black: timeUse(times, 'black', firstMove),
+  };
   // Brilliant always shows, since everyone looks for it. Other empty rows only add length.
   const shown = MOVE_LABELS.filter(
     (l) => l === 'brilliant' || review.white.counts[l] + review.black.counts[l] > 0,

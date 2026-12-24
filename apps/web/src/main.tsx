@@ -17,9 +17,13 @@ initTheme();
 watchErrors();
 watchForUpdates();
 watchDatabase();
-void initAutoSync();
 // Coming back from the Lichess login (D-101). Fixes the address before the first render.
 void finishLichessLogin();
+// Games from older versions are put in order once (D-272), before the first sync sends them.
+import('./game-views')
+  .then((m) => m.settleOldGames())
+  .catch((err: unknown) => reportError(err, 'Settling old games'))
+  .finally(() => void initAutoSync());
 // A puzzle rating from before D-058 moves to the current scale once (D-075).
 // Loaded on its own, so the puzzle code stays out of the main bundle (D-068).
 import('./puzzles')

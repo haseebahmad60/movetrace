@@ -11,7 +11,7 @@ import {
 } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { DAILY_GOALS, mergeReviews, MOTIFS, type ReviewState } from '@movetrace/core';
+import { DAILY_GOALS, mergeReviews, MOTIFS, sideToMove, type ReviewState } from '@movetrace/core';
 import { requireUser } from '../auth';
 import type { Db } from '../db/client';
 import {
@@ -47,6 +47,8 @@ const mistakeSchema = z.object({
   kind: z.enum(['blunder', 'mistake', 'missed_win']),
   phase: z.enum(['opening', 'middlegame', 'endgame']),
   clockSeconds: z.number().min(0).nullable(),
+  /** Older clients leave it out (D-271). */
+  clockBefore: z.number().min(0).nullable().optional(),
   positionKey: z.string().min(10).max(100),
   structureKey: z.string().min(7).max(80),
   motifs: z.array(z.enum(MOTIFS as [string, ...string[]])).max(MOTIFS.length),
@@ -225,6 +227,8 @@ const changesQuery = z.object({
   limit: z.coerce.number().int().min(1).max(1000).default(1000),
   /** "1" adds `total`: how many rows are left. */
   count: z.literal('1').optional(),
+  /** "1" also gives mistakes that a newer analysis dropped since the cursor (D-273). */
+  archived: z.literal('1').optional(),
 });
 
 function writeCursor(c: Cursor): string {
@@ -251,7 +255,7 @@ const after = (table: { revision: AnyColumn; id: AnyColumn }, [revision, id]: Po
   sql`(${table.revision}, ${table.id}) > (${revision}::int, ${id}::uuid)`;
 
 /** The user's active mistakes after a position, with their tactic names. */
-function selectMistakes(db: Db, userId: string, from: Position) {
+function selectMistakes(db: Pick<Db, 'select'>, where: SQL | undefined) {
   return db
     .select({
       id: mistakes.id,
@@ -267,6 +271,9 @@ function selectMistakes(db: Db, userId: string, from: Position) {
       kind: mistakes.kind,
       phase: mistakes.phase,
       clockSeconds: mistakes.clockSeconds,
+      clockBefore: mistakes.clockBefore,
+      analyzedAt: games.analyzedAt,
+      archivedAt: mistakes.archivedAt,
       positionKey: mistakes.positionKey,
       structureKey: mistakes.structureKey,
       // A subquery, not a join: it runs only for the rows of the page.
@@ -278,13 +285,18 @@ function selectMistakes(db: Db, userId: string, from: Position) {
     .from(mistakes)
     .innerJoin(games, eq(games.id, mistakes.gameId))
     .innerJoin(chessAccounts, eq(chessAccounts.id, games.accountId))
-    .where(activeMistakes(userId, from))
+    .where(where)
     .orderBy(asc(mistakes.revision), asc(mistakes.id))
     .$dynamic();
 }
 
-const activeMistakes = (userId: string, from: Position) =>
-  and(eq(chessAccounts.userId, userId), isNull(mistakes.archivedAt), after(mistakes, from));
+/** The user's mistakes after a position. A new browser has nothing to take away. */
+const changedMistakes = (userId: string, from: Position, archived = false) =>
+  and(
+    eq(chessAccounts.userId, userId),
+    archived && from[0] >= 0 ? undefined : isNull(mistakes.archivedAt),
+    after(mistakes, from),
+  );
 
 function selectReviews(db: Db, userId: string, from: Position) {
   return db
@@ -344,6 +356,8 @@ function selectAttempts(db: Db, userId: string, from: Position) {
 function toClientMistake({
   id: _id,
   revision: _revision,
+  analyzedAt: _analyzedAt,
+  archivedAt: _archivedAt,
   ...m
 }: Awaited<ReturnType<typeof selectMistakes>>[number]) {
   return { ...m, gameId: `chesscom:${m.platformGameId}` };
@@ -376,14 +390,19 @@ async function accountState(db: Db, userId: string) {
   return { accounts, settings };
 }
 
-async function countChanges(db: Db, userId: string, from: Cursor): Promise<number> {
+async function countChanges(
+  db: Db,
+  userId: string,
+  from: Cursor,
+  archived: boolean,
+): Promise<number> {
   const count = sql<number>`count(*)::int`;
   const [m] = await db
     .select({ n: count })
     .from(mistakes)
     .innerJoin(games, eq(games.id, mistakes.gameId))
     .innerJoin(chessAccounts, eq(chessAccounts.id, games.accountId))
-    .where(activeMistakes(userId, from.mistakes));
+    .where(changedMistakes(userId, from.mistakes, archived));
   const [r] = await db
     .select({ n: count })
     .from(puzzleReviews)
@@ -412,13 +431,16 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
    * (archived_at set), not deleted: its reviews and attempts stay as history, it stops
    * being a puzzle, and /sync/state no longer sends it to other devices. A mistake that
    * comes back in a later analysis is made active again.
+   *
+   * An upload from an older analysis than the stored one changes nothing (D-273). `newer` in
+   * the answer has the stored set, so that device can catch up.
    */
   app.post('/api/sync/games', { preHandler: requireUser }, async (req, reply) => {
     const body = parseBody(gamesBody, req.body, reply);
     if (!body) return;
     const userId = req.user!.id;
 
-    const counts = await db.transaction(async (tx) => {
+    return db.transaction(async (tx) => {
       const revision = await nextRevision(tx, userId);
       const [account] = await tx
         .insert(chessAccounts)
@@ -434,7 +456,36 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
       let mistakeCount = 0;
       let archivedCount = 0;
 
+      const stored = new Map(
+        (body.games.length
+          ? await tx
+              .select()
+              .from(games)
+              .where(
+                and(
+                  eq(games.accountId, account!.id),
+                  inArray(
+                    games.platformGameId,
+                    body.games.map((g) => g.platformGameId),
+                  ),
+                ),
+              )
+          : []
+        ).map((g) => [g.platformGameId, g]),
+      );
+      const outdated: (typeof games.$inferSelect)[] = [];
+
       for (const g of body.games) {
+        const before = stored.get(g.platformGameId);
+        // A device clock that runs ahead must not lock the others out until that time comes.
+        const analyzedAt = g.analyzedAt ? new Date(Math.min(g.analyzedAt, Date.now())) : null;
+        if (before?.analyzedAt && analyzedAt && analyzedAt < before.analyzedAt) {
+          outdated.push(before);
+          continue;
+        }
+        // Sent without an analysis and not as a complete set: a browser that restored its
+        // puzzles and has the game again. It may only add what is missing here.
+        const onlyAdd = !!before?.analyzedAt && !analyzedAt && !g.mistakesComplete;
         const fields = {
           url: g.url,
           playedAt: new Date(g.playedAt),
@@ -444,7 +495,7 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
           result: g.result,
           opponent: g.opponent,
           openingEco: g.openingEco,
-          analyzedAt: g.analyzedAt ? new Date(g.analyzedAt) : null,
+          analyzedAt: onlyAdd ? before.analyzedAt : analyzedAt,
         };
         const [game] = await tx
           .insert(games)
@@ -463,19 +514,23 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
             kind: m.kind,
             phase: m.phase,
             clockSeconds: m.clockSeconds,
+            ...(m.clockBefore !== undefined && { clockBefore: m.clockBefore }),
             positionKey: m.positionKey,
             structureKey: m.structureKey,
             archivedAt: null,
             revision,
           };
-          const [row] = await tx
-            .insert(mistakes)
-            .values({ gameId: game!.id, ply: m.ply, ...values })
-            .onConflictDoUpdate({ target: [mistakes.gameId, mistakes.ply], set: values })
-            .returning({ id: mistakes.id });
-          await tx.delete(mistakeTags).where(eq(mistakeTags.mistakeId, row!.id));
+          const target = [mistakes.gameId, mistakes.ply];
+          const insert = tx.insert(mistakes).values({ gameId: game!.id, ply: m.ply, ...values });
+          const [row] = await (
+            onlyAdd
+              ? insert.onConflictDoNothing({ target })
+              : insert.onConflictDoUpdate({ target, set: values })
+          ).returning({ id: mistakes.id });
+          if (!row) continue;
+          await tx.delete(mistakeTags).where(eq(mistakeTags.mistakeId, row.id));
           const tagValues = m.motifs.map((name) => ({
-            mistakeId: row!.id,
+            mistakeId: row.id,
             tagId: tagId.get(name)!,
           }));
           if (tagValues.length) await tx.insert(mistakeTags).values(tagValues);
@@ -486,7 +541,7 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
           const current = g.mistakes.map((m) => m.ply);
           const stale = await tx
             .update(mistakes)
-            .set({ archivedAt: new Date() })
+            .set({ archivedAt: new Date(), revision })
             .where(
               and(
                 eq(mistakes.gameId, game!.id),
@@ -498,10 +553,33 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
           archivedCount += stale.length;
         }
       }
-      return { games: body.games.length, mistakes: mistakeCount, archived: archivedCount };
+      const current = outdated.length
+        ? await selectMistakes(
+            tx,
+            and(
+              inArray(
+                mistakes.gameId,
+                outdated.map((g) => g.id),
+              ),
+              isNull(mistakes.archivedAt),
+            ),
+          )
+        : [];
+      return {
+        saved: {
+          games: body.games.length - outdated.length,
+          mistakes: mistakeCount,
+          archived: archivedCount,
+        },
+        newer: outdated.map((g) => ({
+          platformGameId: g.platformGameId,
+          analyzedAt: g.analyzedAt!.getTime(),
+          mistakes: current
+            .filter((m) => m.platformGameId === g.platformGameId)
+            .map(toClientMistake),
+        })),
+      };
     });
-
-    return { saved: counts };
   });
 
   /**
@@ -674,11 +752,15 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
     if (!query) return;
     const userId = req.user!.id;
     const { limit } = query;
+    const archived = query.archived === '1';
     const cursor = readCursor(query.cursor, userId);
 
     // How much is left, for a progress bar. Asked once per restore.
-    const total = query.count ? await countChanges(db, userId, cursor) : undefined;
-    const mistakeRows = await selectMistakes(db, userId, cursor.mistakes).limit(limit);
+    const total = query.count ? await countChanges(db, userId, cursor, archived) : undefined;
+    const mistakeRows = await selectMistakes(
+      db,
+      changedMistakes(userId, cursor.mistakes, archived),
+    ).limit(limit);
     const mistakesLeft = mistakeRows.length === limit;
     const reviewRows = mistakesLeft
       ? []
@@ -693,7 +775,13 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
     };
     return {
       ...(await accountState(db, userId)),
-      mistakes: mistakeRows.map(toClientMistake),
+      mistakes: mistakeRows.map((m) => ({
+        ...toClientMistake(m),
+        ...(archived && {
+          analyzedAt: m.analyzedAt?.getTime() ?? null,
+          ...(m.archivedAt && { archived: true }),
+        }),
+      })),
       reviews: reviewRows.map((r) => ({
         ...toReviewState(puzzleIdOf(r), r),
         revision: r.revision,
@@ -718,7 +806,7 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
     const userId = req.user!.id;
     return {
       ...(await accountState(db, userId)),
-      mistakes: (await selectMistakes(db, userId, START)).map(toClientMistake),
+      mistakes: (await selectMistakes(db, changedMistakes(userId, START))).map(toClientMistake),
       reviews: (await selectReviews(db, userId, START)).map((r) => toReviewState(puzzleIdOf(r), r)),
       attempts: (await selectAttempts(db, userId, START)).map(toClientAttempt),
     };
@@ -737,6 +825,9 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
  * Turns client puzzle ids into server mistake ids, only for this user's games.
  * The ownership check is the join on chess_accounts.user_id: another user's game id
  * simply finds nothing.
+ *
+ * When both players of a game are synced, a puzzle belongs to the one whose move it was. The
+ * other player's game can hold a copy of it from before D-272; that one is never picked.
  */
 async function resolvePuzzleIds(db: Db, userId: string, ids: string[]) {
   const out = new Map<string, { id: string; archived: boolean }>();
@@ -748,12 +839,16 @@ async function resolvePuzzleIds(db: Db, userId: string, ids: string[]) {
       ply: mistakes.ply,
       platformGameId: games.platformGameId,
       archivedAt: mistakes.archivedAt,
+      color: games.color,
+      fenBefore: mistakes.fenBefore,
     })
     .from(mistakes)
     .innerJoin(games, eq(games.id, mistakes.gameId))
     .innerJoin(chessAccounts, eq(chessAccounts.id, games.accountId))
     .where(and(eq(chessAccounts.userId, userId), inArray(games.platformGameId, gameIds)));
-  for (const r of rows)
-    out.set(`chesscom:${r.platformGameId}:${r.ply}`, { id: r.id, archived: r.archivedAt !== null });
+  const own = (r: (typeof rows)[number]) => sideToMove(r.fenBefore) === r.color;
+  // The mover's own mistakes come last, so they win.
+  for (const r of [...rows].sort((a, b) => Number(own(a)) - Number(own(b))))
+    out.set(puzzleIdOf(r), { id: r.id, archived: r.archivedAt !== null });
   return out;
 }

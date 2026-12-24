@@ -20,7 +20,7 @@ import {
   attemptXp,
   continueLine,
   explainWrongMove,
-  moverOf,
+  sideToMove,
   winFor,
   countWaiting,
   mixReviewsAndNew,
@@ -329,7 +329,7 @@ export function openingMove(pgn: string, p: Puzzle): { fenBefore: string; uci: s
 }
 
 /**
- * One step of a puzzle line: the position, whose move it is (as a ply, for goodAnswer),
+ * One step of a puzzle line: the position, its ply in the game,
  * the engine's best move there, and the baseline the player's move is judged against:
  * the mover's win chance with that best move, at this step (D-057).
  * `mistakeUci` is the move the player made in the game, on the first step only.
@@ -375,18 +375,19 @@ export async function judgeMove(step: LineStep, uci: string): Promise<Verdict> {
   if (uci === step.bestUci) return { correct: true };
   const chess = play(step.fen, uci);
   if (chess.isCheckmate()) return { correct: true };
+  const mover = sideToMove(step.fen);
   const inGame = uci === step.mistakeUci;
   const { eval: moveEval, pv } = await puzzleEngine().analyze(chess.fen(), CHECK_DEPTH);
-  if (!inGame && goodAnswer(step.ply, step.expectedWin, moveEval)) return { correct: true };
+  if (!inGame && goodAnswer(mover, step.expectedWin, moveEval)) return { correct: true };
   const why = explainWrongMove({
     fen: step.fen,
     uci,
     line: pv,
     winBefore: step.expectedWin,
-    winAfter: winFor(moveEval, moverOf(step.ply)),
+    winAfter: winFor(moveEval, mover),
     inGame,
   });
-  const close = !inGame && closeAnswer(step.ply, step.expectedWin, moveEval);
+  const close = !inGame && closeAnswer(mover, step.expectedWin, moveEval);
   return { correct: false, close, inGame, why };
 }
 

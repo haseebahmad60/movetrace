@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js';
 import { gameAccuracy, phaseAccuracy } from './accuracy';
 import { capturedBy } from './balance';
-import { classifyMove, DECIDED_CP, moverOf } from './classify';
+import { classifyMove, DECIDED_CP, sideToMove } from './classify';
 import { forColor, toCentipawns, winPercent, type Color, type Eval } from './eval';
 import type { GamePly } from './game';
 import type { PositionAnalysis } from './mistakes';
@@ -181,15 +181,16 @@ function labelMove(
 ): MoveLabel {
   if (new Chess(p.fenBefore).moves().length === 1) return 'forced';
   if (!before.bestUci) return 'good';
+  const mover = sideToMove(p.fenBefore);
   const c = classifyMove({
     ply: p.ply,
+    mover,
     evalBefore: before.eval,
     evalAfter: after.eval,
     playedUci: p.uci,
     bestUci: before.bestUci,
   });
   if (c) return c.kind;
-  const mover = moverOf(p.ply);
   const cpBefore = cpFor(before.eval, mover, true);
   const cpAfter = cpFor(after.eval, mover, false);
   const winBefore = winPercent(cpBefore);
@@ -248,9 +249,11 @@ export function reviewGame(
     throw new Error(`Need ${plies.length + 1} analyzed positions, got ${positions.length}`);
   }
   const phaseOf = (ply: number) => gamePhase(plies[ply]!.fenBefore, ply);
+  // Black in a game set up with Black to move (D-270).
+  const first: Color = plies.length ? sideToMove(plies[0]!.fenBefore) : 'white';
   const summary = (c: Color): PlayerSummary => ({
-    accuracy: gameAccuracy(positions, c),
-    phases: phaseAccuracy(positions, c, phaseOf),
+    accuracy: gameAccuracy(positions, c, first),
+    phases: phaseAccuracy(positions, c, phaseOf, first),
     counts: emptyCounts(),
   });
   const white = summary('white');
@@ -267,7 +270,7 @@ export function reviewGame(
   const moves: ReviewedMove[] = plies.map((p) => {
     const before = positions[p.ply]!;
     const after = positions[p.ply + 1]!;
-    const color = moverOf(p.ply);
+    const color = sideToMove(p.fenBefore);
     const wBefore = whiteWin(before.eval, color === 'white');
     const wAfter = whiteWin(after.eval, color !== 'white');
     const winBefore = color === 'white' ? wBefore : 100 - wBefore;
@@ -276,7 +279,7 @@ export function reviewGame(
     // An error in a named line (a dubious gambit) is still an error, as on the Mistakes page.
     if (opening && p.ply <= opening.ply && !ERROR_LABELS.includes(label)) label = 'book';
     (color === 'white' ? white : black).counts[label]++;
-    const fullMove = Math.floor(p.ply / 2) + 1;
+    const fullMove = Math.floor((p.ply + (first === 'white' ? 0 : 1)) / 2) + 1;
     return {
       ply: p.ply,
       color,
@@ -316,7 +319,7 @@ export function reviewGame(
 
   return {
     moves,
-    startWhiteWin: round1(whiteWin(positions[0]!.eval, true)),
+    startWhiteWin: round1(whiteWin(positions[0]!.eval, first === 'white')),
     white,
     black,
     keyMoments,
