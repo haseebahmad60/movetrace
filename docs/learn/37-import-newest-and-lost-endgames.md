@@ -1,10 +1,10 @@
 # 37. Import newest games, and deja vu without lost endgames
 
-Decisions D-086 and D-087.
+Decisions D-086, D-087 and D-400.
 
 ## What it does
 
-1. "Import newest games" adds what you played since the last import.
+1. "Import newest games" adds what you played since the last import: bullet, blitz, rapid and daily.
 2. "Import all games" adds every game you have on Chess.com.
 3. The Import page remembers your username.
 4. Deja vu leaves out endgames you were already clearly losing.
@@ -17,6 +17,7 @@ Decisions D-086 and D-087.
 2. `importedUntil` on the account wins over those dates. It is written only when an import finishes.
 3. The start date is the earliest of these, two days back, at the first day of its month.
 4. `importAccount` asks for the months from there. Known ids are skipped, so reading a month again adds nothing twice.
+5. It asks for every time control, not only the ones imported before (D-400). The old rule was a hidden setting: tick only rapid once, and blitz games never came.
 
 **2. Why a date on the account, and not the newest stored game?**
 
