@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { db } from '../src/db';
+import { db, type StoredMistake } from '../src/db';
 import {
+  accountDeleted,
+  dataOfOtherLogin,
   getSyncStatus,
+  keepOut,
+  lastLogin,
+  loggedInAs,
   percent,
   planProgress,
+  queueEverything,
   queueSync,
   resetSyncForTests,
   syncNow,
@@ -594,5 +600,77 @@ describe('a game analyzed on two devices (D-273)', () => {
     // What the player did stays, with the facts of the puzzle that is gone.
     expect(await db.attempts.toArray()).toMatchObject([{ kind: 'missed_win' }]);
     expect((await db.syncQueue.toArray()).some((i) => i.kind === 'game')).toBe(false);
+  });
+});
+
+describe('another account in the same browser (D-344)', () => {
+  const first = { id: 'u1', email: 'first@example.com' };
+  const second = { id: 'u2', email: 'second@example.com' };
+
+  /** A browser whose games, puzzles and tries are all in the first account. */
+  beforeEach(async () => {
+    await loggedInAs(first);
+    await db.games.bulkPut([game('1'), game('2')]);
+    await db.mistakes.put({ id: 'chesscom:1:5', gameId: 'chesscom:1', ply: 5 } as StoredMistake);
+    await db.reviews.put({ ...review('1', 2), revision: 40 });
+    // The puzzle of game 9 is gone since a newer analysis: only the try is left.
+    await db.attempts.bulkAdd([attempt('1', 100), attempt('9', 200)]);
+    await db.settings.put({ key: 'dailyGoal', value: 10 });
+  });
+  const queued = async () => (await db.syncQueue.toArray()).map((i) => [i.kind, i.payload]);
+
+  it('says nothing when the same account logs in again', async () => {
+    await queueSync('game', { gameId: 'chesscom:1' });
+    await loggedInAs(first);
+    expect(await dataOfOtherLogin()).toBeNull();
+    expect(await db.syncQueue.count()).toBe(1);
+  });
+
+  it('asks first, and sends nothing from before until the answer', async () => {
+    await queueSync('game', { gameId: 'chesscom:1' });
+    await loggedInAs(second);
+    expect(await dataOfOtherLogin()).toBe('first@example.com');
+    expect(await lastLogin()).toEqual(second);
+    await syncNow();
+    expect(server.sentGames).toEqual([]);
+  });
+
+  it('puts everything in the new account when the player wants that', async () => {
+    await loggedInAs(second);
+    await queueEverything();
+    expect(await dataOfOtherLogin()).toBeNull();
+    expect(await queued()).toEqual([
+      ['game', { gameId: 'chesscom:1' }],
+      ['game', { gameId: 'chesscom:2' }],
+      ['attempt', attempt('1', 100)],
+      ['review', review('1', 2)],
+      ['settings', { dailyGoal: 10 }],
+    ]);
+    const r = await syncNow();
+    expect(r).toMatchObject({ games: 2, progress: 2, skipped: 0 });
+    expect(await db.syncQueue.count()).toBe(0);
+  });
+
+  it('leaves everything out when the player wants that, also after a new login', async () => {
+    await loggedInAs(second);
+    await keepOut();
+    await loggedInAs(second);
+    expect(await dataOfOtherLogin()).toBeNull();
+    expect(await queued()).toEqual([]);
+  });
+
+  it('has nothing to ask in a browser without games and puzzles', async () => {
+    await Promise.all([db.games.clear(), db.mistakes.clear()]);
+    await loggedInAs(second);
+    expect(await dataOfOtherLogin()).toBeNull();
+  });
+
+  it('gives everything to the next account after the first one was deleted', async () => {
+    await accountDeleted();
+    expect(getSyncStatus()).toMatchObject({ signedIn: false, lastSyncedAt: null });
+    await loggedInAs(second);
+    expect(await dataOfOtherLogin()).toBeNull();
+    const r = await syncNow();
+    expect(r).toMatchObject({ games: 2, progress: 2 });
   });
 });

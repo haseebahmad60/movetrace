@@ -123,6 +123,94 @@ export async function setSignedIn(signedIn: boolean) {
 let pullDue = true;
 
 // ---------------------------------------------------------------------------
+// Which account has the data of this browser (D-344, learn note 75).
+
+/** Who logged in here last. */
+export interface Login {
+  id: string;
+  email: string;
+}
+
+/** Stays after a logout: what this browser sent is still in that account. */
+export async function lastLogin(): Promise<Login | null> {
+  return ((await db.settings.get('syncUser'))?.value as Login | undefined) ?? null;
+}
+
+/**
+ * Notes who is logged in. A row leaves the queue once one account has it, so an empty queue
+ * says nothing about another account. When somebody else logs in here, the page asks whether
+ * the games and puzzles of this browser belong in the new account too, and until the answer
+ * (queueEverything or keepOut) nothing from before is sent.
+ */
+export async function loggedInAs({ id, email }: Login): Promise<void> {
+  await db.transaction('rw', db.settings, db.syncQueue, db.games, db.mistakes, async () => {
+    const before = await lastLogin();
+    await db.settings.put({ key: 'syncUser', value: { id, email } satisfies Login });
+    if (!before || before.id === id) return;
+    if (!(await db.games.count()) && !(await db.mistakes.count())) return;
+    await db.syncQueue.clear();
+    await db.settings.put({ key: 'syncOther', value: before.email });
+  });
+  await setSignedIn(true);
+}
+
+/** The email of an earlier login whose data is here and not in this account, or null. */
+export async function dataOfOtherLogin(): Promise<string | null> {
+  return ((await db.settings.get('syncOther'))?.value as string | undefined) ?? null;
+}
+
+/** The answer "leave it out": the data stays in this browser only. */
+export async function keepOut(): Promise<void> {
+  await db.settings.delete('syncOther');
+}
+
+/**
+ * Queues everything in this browser, for an account that has none of it. Sending something
+ * twice is harmless: the server keeps one of each. A try at a puzzle that is no longer here
+ * is left out, because the server has nothing to store it with.
+ */
+export async function queueEverything(): Promise<void> {
+  const tables = [db.games, db.mistakes, db.attempts, db.reviews, db.settings, db.syncQueue];
+  await db.transaction('rw', tables, async () => {
+    const createdAt = Date.now();
+    const queue = (kind: SyncKind, payloads: unknown[]) =>
+      db.syncQueue.bulkAdd(payloads.map((payload) => ({ kind, payload, createdAt })));
+    const [games, puzzles, attempts, reviews, goal] = await Promise.all([
+      db.games.toCollection().primaryKeys(),
+      db.mistakes.toCollection().primaryKeys(),
+      db.attempts.toArray(),
+      db.reviews.toArray(),
+      db.settings.get('dailyGoal'),
+    ]);
+    const here = new Set<string>(puzzles);
+    await db.syncQueue.clear();
+    await queue(
+      'game',
+      games.map((gameId) => ({ gameId })),
+    );
+    await queue(
+      'attempt',
+      attempts.filter((a) => here.has(a.puzzleId)).map(({ id: _id, ...a }) => a),
+    );
+    await queue(
+      'review',
+      reviews.filter((r) => here.has(r.puzzleId)).map(({ revision: _revision, ...r }) => r),
+    );
+    if (goal) await queue('settings', [{ dailyGoal: goal.value }]);
+    await db.settings.delete('syncOther');
+  });
+  scheduleSync(1_000);
+}
+
+/** The account was deleted: nothing here is on the server, and the next account gets it all. */
+export async function accountDeleted(): Promise<void> {
+  await setSignedIn(false);
+  await queueEverything();
+  await db.settings.bulkDelete(['syncUser', 'syncCursor', 'lastSyncedAt']);
+  setStatus({ lastSyncedAt: null, waiting: 0 });
+}
+
+// ---------------------------------------------------------------------------
 // One sync at a time.
 
 let inflight: Promise<SyncResult> | null = null;
@@ -145,14 +233,14 @@ export function syncNow(): Promise<SyncResult> {
 }
 
 function start(): Promise<SyncResult> {
-  inflight = withLock(runSync).finally(() => {
+  inflight = withSyncLock(runSync).finally(() => {
     inflight = null;
   });
   return inflight;
 }
 
 /** The Web Locks API makes two open tabs take turns instead of sending the same rows. */
-function withLock<T>(fn: () => Promise<T>): Promise<T> {
+export function withSyncLock<T>(fn: () => Promise<T>): Promise<T> {
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
   return locks ? locks.request('movetrace-sync', fn) : fn();
 }

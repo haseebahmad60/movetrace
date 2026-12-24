@@ -124,7 +124,7 @@ export async function settleViews(
 const countMistakes = (gameId: string) => db.mistakes.where('gameId').equals(gameId).count();
 
 /** Moves mistakes to another view of their game, with everything the player did on them. */
-async function moveMistakes(mistakes: readonly StoredMistake[], gameId: string) {
+export async function moveMistakes(mistakes: readonly StoredMistake[], gameId: string) {
   const newId = new Map(mistakes.map((m) => [m.id, `${gameId}:${m.ply}`]));
   const oldIds = [...newId.keys()];
   const targets = [...newId.values()];
