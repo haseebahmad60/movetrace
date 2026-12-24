@@ -1186,3 +1186,10 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** In the walk through a game you can move pieces. The game's next move goes on in the game. The engine's choice starts its line. Any other move gets an answer from the engine (the panel of D-181). On the analysis board, the game's next move now goes on in the game instead of starting your own line.
 **Why:** A board that ignores your pieces feels broken, and the arrow keys are not for everyone.
 **Considered:** Saving side lines in the move list, as Lichess does. That is a bigger change, and the analysis board is already there for free tries.
+
+## D-373: The Deep scan button sits at the top of every review view
+
+**Chose:** One row under the title of the review's panel: start, progress, and the switch between both scans. It is there on the summary, while you walk through the game and while you learn from your mistakes. The list of changed verdicts stays on the summary.
+**Why:** Haseeb couldn't find the button. It was under the story and two large buttons on the summary only, so on a laptop you had to scroll inside the panel. In the other two views it didn't exist, and links from the Mistakes page open one of those.
+**Considered:** A button in the row with "Flip" (no room next to "← Summary", and no place for the progress). A button on the Games page too (a scan makes sense when you doubt a verdict, and you see verdicts in the review).
+**Trade-off:** The panel loses one row of height.

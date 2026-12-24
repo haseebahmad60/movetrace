@@ -21,7 +21,7 @@ import {
 import { Board } from '../components/Board';
 import { BoardStage } from '../components/BoardStage';
 import { EvalBar } from '../components/EvalBar';
-import { DeepScanCard } from '../components/review/DeepScanCard';
+import { DeepScanBar, DeepScanResult } from '../components/review/DeepScan';
 import { EvalGraph, MARKED } from '../components/review/EvalGraph';
 import { BADGE_FILL, ICON } from '../components/review/labels';
 import { LinePanel } from '../components/LinePanel';
@@ -178,7 +178,6 @@ function Review({
       game={game}
       analysis={analysis}
       deep={deep}
-      deepIsNew={!analysis.deep}
       showDeep={showDeep && !!deep}
       onShowDeep={(on) => {
         setPly(null);
@@ -194,7 +193,6 @@ function ReviewReport({
   game,
   analysis,
   deep,
-  deepIsNew,
   showDeep,
   onShowDeep,
   initialPly,
@@ -203,8 +201,6 @@ function ReviewReport({
   game: Game;
   analysis: GameReviewAnalysis;
   deep: DeepScan | undefined;
-  /** It finished while this page was open. */
-  deepIsNew: boolean;
   /** The review is built from the deep scan instead of the normal one. */
   showDeep: boolean;
   onShowDeep: (on: boolean) => void;
@@ -562,19 +558,7 @@ function ReviewReport({
               </button>
             </div>
 
-            {/* On the summary the card says it. Here you may be in the middle of something. */}
-            {deep && !showDeep && deepIsNew && view !== 'summary' && (
-              <p className="small deep-ready" role="status">
-                The deep scan is ready.{' '}
-                <button
-                  type="button"
-                  className="secondary small-button"
-                  onClick={() => onShowDeep(true)}
-                >
-                  Show it
-                </button>
-              </p>
-            )}
+            <DeepScanBar game={game} ready={!!deep} showing={showDeep} onShow={onShowDeep} />
 
             {view === 'summary' && (
               <>
@@ -615,17 +599,15 @@ function ReviewReport({
                 >
                   Walk through the game
                 </button>
-                <DeepScanCard
-                  game={game}
-                  ready={!!deep}
-                  showing={showDeep}
-                  onShow={onShowDeep}
-                  normal={normal}
-                  review={review}
-                  changes={changes}
-                  you={you}
-                  onPick={open}
-                />
+                {showDeep && (
+                  <DeepScanResult
+                    normal={normal}
+                    review={review}
+                    changes={changes}
+                    you={you}
+                    onPick={open}
+                  />
+                )}
                 <Summary review={review} times={times} names={names} you={you} onPick={open} />
                 <p className="row small">
                   <a href={hrefFor('analysis', { game: game.id })}>Free analysis board</a>
