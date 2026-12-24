@@ -4,12 +4,16 @@ import { db, type StoredMistake } from '../db';
 import { ensureLines, hasLines } from '../explain';
 import { hrefFor } from '../nav';
 import { reportError } from '../errors';
+import { PlayLineButton } from './LinePanel';
 
 /** A position to put on the puzzle's board: after this move of a line. */
 export interface ShownMove {
   id: string;
   fen: string;
   uci: string;
+  /** The line it belongs to and its place in it, to play on from here (D-380). */
+  steps: MoveStep[];
+  index: number;
 }
 
 /**
@@ -21,10 +25,13 @@ export function PuzzleExplanation({
   puzzleId,
   shown,
   onShow,
+  onPlay,
 }: {
   puzzleId: string;
   shown: ShownMove | null;
   onShow: (move: ShownMove | null) => void;
+  /** Play these moves on the board yourself. */
+  onPlay: (steps: MoveStep[]) => void;
 }) {
   const [mistake, setMistake] = useState<StoredMistake | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,6 +74,7 @@ export function PuzzleExplanation({
         ))}
       </ul>
       <Line title="The better line" name="best" steps={better} shown={shown} onShow={onShow} />
+      {better.length > 0 && <PlayLineButton onClick={() => onPlay(better)} />}
       <Line title="In the game" name="game" steps={game} shown={shown} onShow={onShow} />
       {loading && !hasLines(mistake) && (
         <p className="muted small">Asking Stockfish for the lines...</p>
@@ -113,7 +121,7 @@ export function Line({
                 type="button"
                 className={`move ${current ? 'current' : ''} ${i === 0 ? (name === 'best' ? 'move-good' : 'move-bad') : ''}`}
                 aria-current={current ? 'step' : undefined}
-                onClick={() => onShow({ id, fen: s.fen, uci: s.uci })}
+                onClick={() => onShow({ id, fen: s.fen, uci: s.uci, steps, index: i })}
               >
                 {(i === 0 || s.color === 'white') && <span className="muted">{s.label} </span>}
                 {s.san}

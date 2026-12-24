@@ -529,3 +529,13 @@ Haseeb saw a fast and a deep scan in open source apps, and asked for research an
 - It goes on while you use other pages (D-371). It changes no stats, mistakes or puzzles (D-372).
 - Learn note 81. No API change, no new version of the browser's database.
 - Not measured: the time on Haseeb's laptop. On the 4-core test machine a game took 20 to 30 seconds.
+
+## Play the line yourself (Dec 24)
+
+Haseeb asked to play the correct moves on the board instead of clicking e3, f4.
+
+- After a puzzle (own and Lichess), in the review, in "Learn from your mistakes" and on the Mistakes page (D-380).
+- In the walk through a game, pieces can be moved. On the analysis board, the game's next move stays in the game (D-381).
+- Fixed on the way: in "Learn from your mistakes", a line move left on the board could stay there for the next question.
+- Learn note 82. No API or database change.
+- Not built: a button that plays the line by itself.

@@ -69,6 +69,25 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   await why.getByRole('button', { name: 'Back to the puzzle' }).click();
   await expect(first).not.toHaveAttribute('aria-current', 'step');
 
+  // The line can be played (D-380): a wrong move goes back, the right ones go through it.
+  await why.getByTestId('play-line').click();
+  const line = main.getByTestId('line-panel');
+  await expect(line).toHaveAttribute('data-status', 'find');
+  await input.fill(m.playedUci);
+  await input.press('Enter');
+  await expect(line).toHaveAttribute('data-status', 'wrong');
+  // Typing in the box, also with Enter, stays on this puzzle.
+  for (let i = 0; i < 8 && (await line.getAttribute('data-status')) !== 'done'; i++) {
+    await expect(input.or(line.getByTestId('line-again'))).toBeVisible();
+    if (await line.getByTestId('line-again').count()) break;
+    await input.fill((await line.getAttribute('data-next'))!);
+    await input.press('Enter');
+  }
+  await expect(line).toHaveAttribute('data-status', 'done');
+  await expect(puzzle).toHaveAttribute('data-fen', fen);
+  await line.getByTestId('line-stop').click();
+  await expect(why).toBeVisible();
+
   // N goes on, and the explanation goes away.
   await page.keyboard.press('n');
   await expect(puzzle).not.toHaveAttribute('data-fen', fen);

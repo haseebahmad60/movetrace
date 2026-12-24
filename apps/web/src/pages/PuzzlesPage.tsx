@@ -11,6 +11,7 @@ import {
   type Rating,
   type ReviewState,
   isEmptyFilter,
+  lineSteps,
   praiseFor,
   sessionLength,
   SESSIONS,
@@ -23,6 +24,9 @@ import {
 import { Board, MoveInput } from '../components/Board';
 import { BoardStage, useRoomBesideBoard } from '../components/BoardStage';
 import { AutoNextNote, useAutoNext } from '../components/AutoNext';
+import { LinePanel } from '../components/LinePanel';
+import { useLineWalk } from '../components/useLineWalk';
+import { lineHere, type WalkLine } from '../line-walk';
 import { PuzzleExplanation, type ShownMove } from '../components/PuzzleExplanation';
 import { LineSteps, Reasons, RIGHT_FILL, sanOf } from '../components/puzzle-parts';
 import { LichessMore } from '../components/LichessMore';
@@ -130,6 +134,9 @@ export function PuzzlesPage({
   } | null>(null);
   /** After the puzzle: a move of the explanation's lines, shown on the board. */
   const [shown, setShown] = useState<ShownMove | null>(null);
+  /** After the puzzle: playing one of the lines on the board (D-380). */
+  const walk = useLineWalk();
+  const stopWalk = walk.stop;
   /** Every move of this puzzle so far, the opponent's replies too, for the praise. */
   const [line, setLine] = useState<string[]>([]);
   /** Puzzles solved in a row on this page without a hint or a second try. */
@@ -171,6 +178,7 @@ export function PuzzlesPage({
       setWrong(0);
       setRefused(null);
       setShown(null);
+      stopWalk();
       setHint(null);
       setHelped(false);
       setStreak(0);
@@ -180,7 +188,7 @@ export function PuzzlesPage({
     return () => {
       cancelled = true;
     };
-  }, [order, filter, session, first]);
+  }, [order, filter, session, first, stopWalk]);
 
   // A puzzle without its engine line gets one before it starts (preparePuzzle), so it is
   // as long as its idea. The next puzzle is prepared while this one is being solved.
@@ -318,6 +326,8 @@ export function PuzzlesPage({
     const onKey = (e: KeyboardEvent) => {
       // Enter on a button or link (a move of the explanation) presses that instead.
       const onControl = e.target instanceof Element && e.target.closest('button, a, select');
+      // Typing a move of the line must not skip the puzzle.
+      if (e.target instanceof Element && e.target.closest('.move-input')) return;
       if (e.key === 'n' || e.key === 'N' || (e.key === 'Enter' && !onControl)) nextPuzzle();
     };
     window.addEventListener('keydown', onKey);
@@ -337,6 +347,7 @@ export function PuzzlesPage({
     setWrong(0);
     setRefused(null);
     setShown(null);
+    walk.stop();
     setHint(null);
     setHelped(false);
     setRatingChange(null);
@@ -350,6 +361,7 @@ export function PuzzlesPage({
    * the position after it. After a wrong move we stay on the step and draw the best move.
    */
   function boardFen(s: LineStep): string {
+    if (walk.fen) return walk.fen;
     if (shown) return shown.fen;
     if (status === 'failed' || status === 'solving' || !played) return s.fen;
     return play(s.fen, played).fen();
@@ -471,6 +483,17 @@ export function PuzzlesPage({
     );
 
   const over = status === 'solved' || status === 'failed';
+  /** The line on the board, or the engine's: a piece moved after the puzzle goes on with it. */
+  const lines: WalkLine[] = over
+    ? [{ start: puzzle.fen, steps: shown?.steps ?? lineSteps(puzzle.fen, puzzle.line) }]
+    : [];
+  const follow = (uci: string) => {
+    const here = lineHere(lines, boardFen(step), uci);
+    if (!here) return;
+    setShown(null);
+    walk.begin(here.line, here.done, uci);
+  };
+  const canFollow = over && !walk.active && lineHere(lines, boardFen(step)) !== null;
   const movesDone = Math.ceil(line.length / 2);
   const prompt = (
     <div className="puzzle-prompt">
@@ -523,20 +546,22 @@ export function PuzzlesPage({
               moveInput={false}
               fen={introPlaying ? intro.move!.fenBefore : boardFen(step)}
               orientation={side!}
-              onMove={canMove ? onMove : undefined}
+              onMove={canMove ? onMove : canFollow ? follow : walk.onMove}
               celebrate={status === 'solved'}
               badge={
-                (status === 'replying' || status === 'solved') && played && !shown
+                (status === 'replying' || status === 'solved') && played && !shown && !walk.active
                   ? { square: played.slice(2, 4), text: '✓', fill: RIGHT_FILL }
                   : null
               }
-              arrow={status === 'failed' && !shown ? step.bestUci : null}
+              arrow={walk.active ? walk.arrow : status === 'failed' && !shown ? step.bestUci : null}
               lastMove={
-                shown
-                  ? shown.uci
-                  : status === 'failed' || introPlaying
-                    ? null
-                    : (lastMove ?? (moveNo === 1 ? (intro.move?.uci ?? null) : null))
+                walk.active
+                  ? walk.lastMove
+                  : shown
+                    ? shown.uci
+                    : status === 'failed' || introPlaying
+                      ? null
+                      : (lastMove ?? (moveNo === 1 ? (intro.move?.uci ?? null) : null))
               }
               hint={status === 'solving' ? hint : null}
               label={
@@ -625,12 +650,20 @@ export function PuzzlesPage({
             {over && <AutoNextNote auto={auto} solved={status === 'solved'} />}
             {over && (
               <>
-                <PuzzleExplanation
-                  key={puzzle.id}
-                  puzzleId={puzzle.id}
-                  shown={shown}
-                  onShow={setShown}
-                />
+                {walk.active ? (
+                  <LinePanel walk={walk} back="Back to the explanation" />
+                ) : (
+                  <PuzzleExplanation
+                    key={puzzle.id}
+                    puzzleId={puzzle.id}
+                    shown={shown}
+                    onShow={setShown}
+                    onPlay={(steps) => {
+                      setShown(null);
+                      walk.begin({ start: puzzle.fen, steps });
+                    }}
+                  />
+                )}
                 <PuzzleFacts puzzle={puzzle} change={ratingChange} />
               </>
             )}

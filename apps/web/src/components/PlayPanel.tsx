@@ -51,7 +51,9 @@ export function PlayPanel({
         {!last && (
           <>
             <p className="move-note-title">
-              <strong>Your turn. Find a better move for {side}.</strong>
+              <strong>
+                Your turn. {start.mistakeUci ? 'Find a better move' : 'Play a move'} for {side}.
+              </strong>
             </p>
             <p>
               {mine ? 'You played' : 'The game went'} {playedSan} here. Move a piece on the board,

@@ -67,7 +67,12 @@ function FreeBoard({
   const engine = useLiveEngine(fen);
   const moveList = useFollowCurrent(at);
 
-  const onMove = useCallback((uci: string) => setExtra((e) => [...e, uci]), []);
+  // The game's own next move goes on in the game; any other move starts your own line (D-381).
+  const nextInGame = extra.length ? undefined : plies[at + 1]?.uci;
+  const onMove = useCallback(
+    (uci: string) => (uci === nextInGame ? setAt((i) => i + 1) : setExtra((e) => [...e, uci])),
+    [nextInGame],
+  );
 
   function jump(ply: number) {
     setExtra([]);
@@ -194,7 +199,10 @@ function FreeBoard({
         }
         side={
           <>
-            <p>Move any piece to try your own idea. The engine follows along.</p>
+            <p>
+              Move any piece to try your own idea. The engine follows along.
+              {plies.length > 0 && ' Play the move from the game to go on in the game.'}
+            </p>
             <MoveInput fen={fen} onMove={onMove} />
           </>
         }

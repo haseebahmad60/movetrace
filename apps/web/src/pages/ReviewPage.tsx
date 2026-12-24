@@ -24,6 +24,9 @@ import { EvalBar } from '../components/EvalBar';
 import { DeepScanCard } from '../components/review/DeepScanCard';
 import { EvalGraph, MARKED } from '../components/review/EvalGraph';
 import { BADGE_FILL, ICON } from '../components/review/labels';
+import { LinePanel } from '../components/LinePanel';
+import { useLineWalk } from '../components/useLineWalk';
+import { lineHere, type WalkLine } from '../line-walk';
 import { PlayPanel } from '../components/PlayPanel';
 import { usePlayOut } from '../components/usePlayOut';
 import { LearnPanel } from '../components/review/LearnPanel';
@@ -137,6 +140,19 @@ function useOpeningNames(): OpeningNames | null {
   return names;
 }
 
+/** One of an error's two lines, ready to play. */
+type ReviewLine = WalkLine & { id: ShownLine['line'] };
+
+/** The better line first, then what happens after the move of the game. */
+function reviewLines(move: ReviewedMove): ReviewLine[] {
+  const lines = errorLines(move);
+  return (['best', 'game'] as const).map((id) => ({
+    id,
+    start: move.fenBefore,
+    steps: lines[id],
+  }));
+}
+
 type View = 'summary' | 'moves' | 'learn';
 
 function Review({
@@ -229,6 +245,8 @@ function ReviewReport({
   );
   const learn = useLearn(yourErrors);
   const playOut = usePlayOut();
+  /** Playing an engine line on the board yourself (D-380). */
+  const walk = useLineWalk<ReviewLine>();
 
   const last = review.moves.length - 1;
   const [view, setView] = useState<View>(initialPly === null || last < 0 ? 'summary' : 'moves');
@@ -249,9 +267,14 @@ function ReviewReport({
     black: you === 'black' ? game.playerRating : game.opponentRating,
   };
 
-  function go(ply: number) {
+  /** Back to the game's own position. */
+  function clear() {
     playOut.stop();
+    walk.stop();
     setShown(null);
+  }
+  function go(ply: number) {
+    clear();
     setAt(Math.min(last, Math.max(-1, ply)));
   }
   function open(ply: number) {
@@ -259,19 +282,26 @@ function ReviewReport({
     setView('moves');
   }
   /** The position before an error, for you to play (D-181). */
-  function tryMove(m: ReviewedMove) {
-    setShown(null);
-    playOut.begin({
-      fen: m.fenBefore,
-      ply: m.ply,
-      bestUci: m.bestUci!,
-      expectedWin: m.winBefore,
-      mistakeUci: m.uci,
-    });
+  function tryMove(m: ReviewedMove, uci?: string) {
+    clear();
+    playOut.begin(
+      {
+        fen: m.fenBefore,
+        ply: m.ply,
+        bestUci: m.bestUci ?? '',
+        expectedWin: m.winBefore,
+        // Only an error is refused when you play it again.
+        ...(ERROR_LABELS.includes(m.label) && { mistakeUci: m.uci }),
+      },
+      uci,
+    );
+  }
+  function playLine(line: ReviewLine, done = 0, uci?: string) {
+    clear();
+    walk.begin(line, done, uci);
   }
   function startLearning() {
-    playOut.stop();
-    setShown(null);
+    clear();
     if (!learn.move) learn.restart();
     setView('learn');
   }
@@ -289,6 +319,14 @@ function ReviewReport({
     () => (move && ERROR_LABELS.includes(move.label) ? errorLines(move) : null),
     [move],
   );
+  // While you play a line, the panel and the eval bar treat it as the line on the board.
+  const onLine: ShownLine | null = walk.line ? { line: walk.line.id, index: walk.done - 1 } : shown;
+  const playLines = useMemo(
+    () => (move && ERROR_LABELS.includes(move.label) ? reviewLines(move) : []),
+    [move],
+  );
+  /** The lines a piece on the board can go on with: the one shown, or both. */
+  const playable = playLines.filter((l) => !shown || l.id === shown.line);
   const step = shown && lines ? lines[shown.line][shown.index] : undefined;
   const nextStep = shown && lines ? lines[shown.line][shown.index + 1] : undefined;
 
@@ -299,15 +337,26 @@ function ReviewReport({
 
   // What the board shows: a line's move, the question being asked, or the game.
   const asking = view === 'learn' && !!learn.move && !['solved', 'shown'].includes(learn.status);
+  /** Before your own first move, the red arrow shows the error from the game. */
+  const showError = !playOut.turns.length && !!playOut.start?.mistakeUci;
+  const { fen: lineFen, lastMove: lineMove, arrow: lineArrow } = walk;
   const board = useMemo(() => {
     const startFen = review.moves[0]?.fenBefore ?? START_FEN;
     if (playOut.fen && move)
       return {
         fen: playOut.fen,
         lastMove: playOut.lastMove ?? review.moves[move.ply - 1]?.uci ?? null,
-        arrows: playOut.turns.length ? [] : [{ uci: move.uci, brush: 'red' as const }],
+        arrows: showError ? [{ uci: move.uci, brush: 'red' as const }] : [],
         badge: null,
         label: `Playing on from before ${move.moveLabel} ${move.san}`,
+      };
+    if (lineFen)
+      return {
+        fen: lineFen,
+        lastMove: lineMove,
+        arrows: lineArrow ? [{ uci: lineArrow, brush: 'green' as const }] : [],
+        badge: null,
+        label: 'Playing the line',
       };
     if (step)
       return {
@@ -360,15 +409,18 @@ function ReviewReport({
     learn.tried,
     playOut.fen,
     playOut.lastMove,
-    playOut.turns.length,
+    showError,
+    lineFen,
+    lineMove,
+    lineArrow,
   ]);
 
   // An engine line keeps the score it was found with: the better line that of the position
   // before the move, the other one that of the position after it.
   const evalAt = !move
     ? 0
-    : shown?.line === 'best' || view === 'learn' || playOut.active
-      ? shown?.line === 'game'
+    : onLine?.line === 'best' || view === 'learn' || playOut.active
+      ? onLine?.line === 'game' && onLine.index >= 0
         ? move.ply + 1
         : move.ply
       : move.ply + 1;
@@ -379,6 +431,8 @@ function ReviewReport({
     // While you type a move, the arrows belong to the text box.
     if (ev.target instanceof HTMLInputElement) return;
     if (ev.key === 'Escape' && playOut.active) playOut.stop();
+    else if (ev.key === 'Escape' && walk.active) walk.stop();
+    else if (walk.active) return;
     else if (ev.key === 'Escape' && shown) setShown(null);
     else if (shown && lines) {
       const end = lines[shown.line].length - 1;
@@ -393,6 +447,27 @@ function ReviewReport({
     else return;
     ev.preventDefault();
   }
+
+  /**
+   * A piece moved on the board (D-381). On a line, it goes on with that line. In the game,
+   * the game's next move goes on in the game, the engine's choice starts its line, and any
+   * other move gets an answer from the engine.
+   */
+  function follow(uci: string) {
+    const upcoming = view === 'moves' && !shown ? review.moves[at + 1] : undefined;
+    if (upcoming?.uci === uci) return go(at + 1);
+    const here = lineHere(playable, board.fen, uci);
+    const fits = here && here.line.steps[here.done]!.uci === uci;
+    if (here && (fits || !upcoming)) return playLine(here.line, here.done, uci);
+    if (!upcoming) return;
+    setAt(at + 1);
+    const best = reviewLines(upcoming)[0]!;
+    if (best.steps[0]?.uci === uci) playLine(best, 0, uci);
+    else tryMove(upcoming, uci);
+  }
+  const canFollow =
+    !asking &&
+    ((view === 'moves' && !shown && at < last) || lineHere(playable, board.fen) !== null);
 
   const strip = (c: Color) => {
     // The clock as it stood at this point of the game.
@@ -435,7 +510,11 @@ function ReviewReport({
                 playOut.onMove ??
                 (asking && learn.status !== 'checking'
                   ? (uci) => void learn.answer(uci)
-                  : undefined)
+                  : walk.active
+                    ? walk.onMove
+                    : canFollow
+                      ? follow
+                      : undefined)
               }
               label={board.label}
             />
@@ -464,8 +543,7 @@ function ReviewReport({
                   type="button"
                   className="secondary small-button"
                   onClick={() => {
-                    playOut.stop();
-                    setShown(null);
+                    clear();
                     setView('summary');
                   }}
                 >
@@ -582,6 +660,8 @@ function ReviewReport({
                     mine={move.color === you}
                     onStop={playOut.stop}
                   />
+                ) : walk.active ? (
+                  <LinePanel walk={walk} back="Back to the game" />
                 ) : move && comment ? (
                   <MoveNote
                     move={move}
@@ -591,14 +671,15 @@ function ReviewReport({
                     motifs={motifsByPly.get(move.ply)}
                     shown={shown}
                     onShow={setShown}
+                    onPlay={() => playLine(playLines[0]!)}
                     onTry={() => tryMove(move)}
                     was={changes.find((c) => c.ply === move.ply)?.was}
                   />
                 ) : (
                   <div className="move-note" data-testid="move-note">
                     <p>
-                      <strong>Starting position.</strong> Step with the arrow keys, or go straight
-                      from one key move to the next.
+                      <strong>Starting position.</strong> Step with the arrow keys, play the moves
+                      on the board, or go straight from one key move to the next.
                     </p>
                   </div>
                 )}
@@ -614,7 +695,15 @@ function ReviewReport({
 
             {view === 'learn' && (
               <LearnPanel
-                learn={learn}
+                learn={{
+                  ...learn,
+                  next: () => {
+                    clear();
+                    learn.next();
+                  },
+                }}
+                walk={walk}
+                onPlay={() => playLine(playLines[0]!)}
                 errors={yourErrors}
                 comment={comment}
                 gameId={game.id}
