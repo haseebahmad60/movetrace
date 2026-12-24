@@ -10,7 +10,7 @@ import type { Motif } from './motifs';
  * - Compare like with like: one time control at a time, and only games analyzed at the
  *   same engine depth (accuracy depends on the depth).
  * - Compare the last N games with the N before them, and say "better" or "worse" only
- *   when the difference is bigger than the noise: more than twice the standard error of
+ *   when the difference is bigger than the noise: more than CHANGE_SE standard errors of
  *   the difference (a Welch-style check). Otherwise "no clear change".
  * - Below N games in either group, say "not enough games" instead of a number to trust.
  */

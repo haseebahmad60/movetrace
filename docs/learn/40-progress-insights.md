@@ -1,15 +1,15 @@
 # 40. Progress insights
 
-Decisions D-110 to D-112. Since D-150 the views Opponents and Explore are called Tutor and Insights; note 46 covers what changed.
+Decisions D-110 to D-112. Since D-150 the views Opponents and Explore are called Tutor and Insights; note 46 covers what changed. Since D-390 Trends starts with your rating, and Practice also shows results; note 85 covers that.
 
 ## What it does
 
 The Progress page has four views.
 
-1. **Trends**: your last 20 games against the 20 before.
+1. **Trends**: your rating, and your last games against the ones before.
 2. **Opponents**: you next to the people you played, in the same games.
 3. **Explore**: pick a measure and split it, like "errors by time left".
-4. **Practice**: level, daily goal, streak, achievements.
+4. **Practice**: level, daily goal, streak, how many mistakes you have learned, achievements.
 
 ## How it works, step by step
 

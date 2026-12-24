@@ -1200,3 +1200,24 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** Haseeb asked for it on long games in the Games section. He didn't say if long means time or moves, so both count. This replaces the "Considered" line about the Games page in D-373.
 **Considered:** The link on every game (more to look at in each row, and short fast games gain the least). A queue of several games (each scan already uses all engines, so it wouldn't be faster).
 **Trade-off:** A short blitz or bullet game still needs its review opened first.
+
+## D-390: "Are you improving?" is answered from the rating
+
+**Chose:** The Progress page and the home page read the answer from the rating in the imported games, one time control and one account at a time. The change is put next to the swing that a player of unchanged strength shows over as many games: a random walk that is pulled back to the real strength (`usualSwing` in `rating-trend.ts`). Beyond two usual swings it says yes or no, from one on "probably", and below that "you are holding your level". The text says what happened first, then what luck can do, and always adds the change over all games.
+**Why:** Accuracy says too little. In rapid, 100 rating points are worth 0.48 points of accuracy, and one game swings by 5.2. So 20 games against 20 only notice a jump of about 680 rating points. A rating counts every game, also without an analysis, and the opponents' strength is already in it. We checked the swing on real Lichess games: over 20 games it is 0.99 times the formula (progress-review.md).
+**Details:** The size of a step is read from the player's own games, because a new account moves faster than an old one. The first games of a new account are left out until its steps are normal. After a jump that one game can't make, games are missing, so the full swing counts. An unrated game is left out: the import doesn't save that it was unrated, but the rating didn't move when it should have.
+**Considered:** Asking Chess.com's stats page for the rating (one more request, and it has no history). Only drawing the chart, as other sites do (then a lucky week looks like progress). A straight line through the ratings (it takes a random walk for a trend).
+**Trade-off:** "Holding your level" will be the usual answer: 59% of 5,146 real rating histories get it for the last 100 games. Over 100 games, a real gain of 50 points can't be told from luck.
+
+## D-391: What changed in your play, part by part
+
+**Chose:** Below the rating: accuracy and blunders with their charts, then a table with the opening, middlegame, endgame, errors, errors with little time left, chances taken and winning positions, then the tactics. Always the last games against the same number before them. The time control and the number of games (20, 50, 100, 200 or all) are in the address, so they stay when you switch the view or go back. A change is called better or worse only beyond 3 standard errors, measured between games. Only then it gets a color. This replaces the card "Are old weaknesses coming back?" (D-067), the bar of D-042 and the ranges of D-110, and it keeps the rule of D-049: first say what happened, then if luck can do it.
+**Why:** The old page said that something changed, but not what. Its red and green text said "could be normal variation" right behind the color. And with about ten things compared at once, a low bar finds something every time. We put the games of two real players in random order, where nothing can have changed. With 2.5 standard errors, 12 to 15 of 100 views still said "clearly". With 3 it is 3 to 5.
+**Considered:** The bar of the Tutor, 2.5 (it compares you with your opponents in the same games, not two times of your life, and too many false alarms here). A correction for the number of rows (hard to explain, and the rows depend on each other). Keeping the table of spots that came back (Deja vu shows those with a board).
+**Trade-off:** Small real changes stay "can be luck" for long. That is why the rating comes first.
+
+## D-392: Practice shows what it brought
+
+**Chose:** A bar on the Practice view: how many of your own mistakes are learned, in training, or not tried yet. The card "Does practice show in your games?" (D-253) moved there from Trends. Achievements come last.
+**Why:** Level, XP and streak say how much you did. They don't say if it helped.
+**Considered:** A chart of learned mistakes over time (an attempt knows its day, but nothing says when a puzzle became "learned", so old data would be a guess). Showing how often puzzles were solved (it drops when harder ones come, and that looks like getting worse).

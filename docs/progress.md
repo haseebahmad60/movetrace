@@ -541,3 +541,16 @@ Haseeb asked to play the correct moves on the board instead of clicking e3, f4.
 - Fixed on the way: in "Learn from your mistakes", a line move left on the board could stay there for the next question.
 - Learn note 82. No API or database change.
 - Not built: a button that plays the line by itself.
+
+## A Progress page that answers its own question (Dec 24)
+
+Haseeb asked for thorough research and a critical look at Progress, and to make it better.
+
+- Accuracy can't answer "Are you improving?". In rapid, 20 games against 20 only notice a jump of about 680 rating points. The numbers are in progress-review.md.
+- The rating answers it now, next to what luck alone can do. It needs no analysis. The card on the home page does the same (D-390).
+- Below it, what changed in your moves, part by part: opening, middlegame, endgame, errors, time trouble, chances, tactics. Better or worse is only said when luck is very unlikely (D-391).
+- The time control and the number of games stay when you switch to Insights or Tutor. Nothing else changed in those two.
+- Practice shows how many of your own mistakes you have learned (D-392).
+- Learn note 85. No API change, no new version of the browser's database, no new request to Chess.com.
+- Not tried: Haseeb's own games. A deep scan doesn't change any of these numbers.
+- Seen on the way, not changed: the advice on the home page can say "it costs you about 0.0 points every 20 games".
