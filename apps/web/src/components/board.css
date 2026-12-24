@@ -22,41 +22,11 @@ cg-board square.current-premove {
 }
 
 /*
-  Board colors (D-341). Wood is chessground's own board; the others are the same pattern in two
-  other colors. Every mark has to stand out on each of them: on green the picked-up piece and
-  the last move are yellow, because green on green was half as easy to see, and on the two
-  strong boards the arrows are less see-through.
+  The marks on the boards of board-colors.css (D-341). Every mark has to stand out on each of
+  them: on green the picked-up piece and the last move are yellow, because green on green was
+  half as easy to see, and on the two strong boards the arrows are less see-through.
 */
-[data-board] {
-  --board-light: #f0d9b5;
-  --board-dark: #b58863;
-}
-[data-board='walnut'] {
-  --board-light: #e2cba9;
-  --board-dark: #99694a;
-}
-[data-board='green'] {
-  --board-light: #eeeed2;
-  --board-dark: #769656;
-}
-[data-board='gray'] {
-  --board-light: #dfe0dc;
-  --board-dark: #8f938d;
-}
-
-/* Two by two squares, repeated. A light one is top left. */
-.board-frame:not([data-board='wood']) cg-board,
-.board-swatch {
-  background: conic-gradient(
-      var(--board-dark) 25%,
-      var(--board-light) 0 50%,
-      var(--board-dark) 0 75%,
-      var(--board-light) 0
-    )
-    0 0 / 25% 25%;
-}
-
-[data-board='walnut'] .cg-shapes,
+[data-board='brown'] .cg-shapes,
 [data-board='green'] .cg-shapes {
   opacity: 0.85;
 }

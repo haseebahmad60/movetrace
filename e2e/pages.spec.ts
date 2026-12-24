@@ -94,17 +94,19 @@ test('a wrong password is refused', async ({ page }) => {
   await main.getByLabel('Email').fill('nobody@example.com');
   await main.getByLabel(/^Password/).fill('not the right one');
   await main.getByRole('button', { name: 'Log in' }).click();
-  await expect(main.getByRole('status')).toHaveText(/wrong email or password/i);
+  await expect(main.getByText('Wrong email or password')).toBeVisible();
 });
 
 test('dark theme, and a backup round trip with no data lost or overwritten', async ({ page }) => {
   await page.goto('/#/settings');
   const main = page.getByRole('main');
-  await main.getByTestId('theme').selectOption('dark');
+  await main.getByTestId('theme').getByRole('button', { name: 'Dark' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   const download = page.waitForEvent('download');
+  await expect(main.getByTestId('backup')).toContainText('You have not made one');
   await main.getByRole('button', { name: 'Export a backup' }).click();
+  await expect(main.getByTestId('backup')).toContainText('Last one:');
   const file = await (await download).path();
   const { readFileSync } = await import('node:fs');
   const backup = JSON.parse(readFileSync(file, 'utf8'));

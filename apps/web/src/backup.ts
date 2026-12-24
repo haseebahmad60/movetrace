@@ -75,7 +75,7 @@ export async function buildBackup(now = Date.now()): Promise<Backup> {
   };
 }
 
-/** Starts a download of the backup file. */
+/** Starts a download of the backup file, and notes when: Settings shows it (D-340). */
 export async function downloadBackup() {
   const backup = await buildBackup();
   const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
@@ -85,6 +85,7 @@ export async function downloadBackup() {
   a.download = `movetrace-backup-${new Date(backup.exportedAt).toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
+  await db.settings.put({ key: 'lastBackup', value: backup.exportedAt });
   return backup;
 }
 

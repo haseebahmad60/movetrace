@@ -70,7 +70,10 @@ export function Practice() {
           <span className="stat-value">
             {streak.current} {streak.current === 1 ? 'day' : 'days'}
           </span>
-          <span className="muted">Best: {streak.best} days. Change the goal in Settings.</span>
+          <span className="muted">
+            Best: {streak.best} days.{' '}
+            <a href={hrefFor('settings', { section: 'training' })}>Change the goal</a>
+          </span>
         </div>
       </div>
 

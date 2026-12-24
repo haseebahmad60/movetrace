@@ -918,10 +918,6 @@ a.button:hover {
   background: var(--accent-soft);
 }
 
-.divider {
-  margin: 0.75rem 0 0.25rem;
-}
-
 button.danger {
   color: var(--danger);
   border-color: var(--danger);
@@ -1231,13 +1227,16 @@ label.check {
   padding-left: 1.2rem;
 }
 
-/* Phase 4: backup import, file picker. */
+/* Phase 4: a label around a file field, that looks like the secondary button beside it. */
 .file-button {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   padding: 0.45rem 0.9rem;
   border-radius: var(--radius);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--accent-soft-border);
+  background: var(--surface);
   color: var(--accent-strong);
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -1255,11 +1254,6 @@ label.check {
   width: 1px;
   height: 1px;
   opacity: 0;
-}
-
-.import-plan {
-  margin-top: 1rem;
-  border-top: 1px solid var(--border);
 }
 
 /* Phase 4: skip link, menu on narrow screens, touch targets (decision D-047). */
@@ -2677,35 +2671,7 @@ button.link-button:hover:not(:disabled) {
   padding-left: 1.25rem;
 }
 
-/* Settings (D-210): what it is about on the left, the choice on the right. */
-.setting {
-  display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr);
-  gap: 0.5rem 2rem;
-  padding: 1.75rem 0;
-  border-top: 1px solid var(--border);
-}
-
-.setting > h2 {
-  margin: 0;
-}
-
-.setting > div > :first-child,
-.setting > div > .card:first-child > :first-child {
-  margin-top: 0;
-}
-
-.setting .card:first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
 @media (max-width: 44rem) {
-  .setting {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .felt-inner,
   .home-body {
     padding: 1.5rem 1rem 2rem;

@@ -42,6 +42,8 @@ export interface User {
   /** False for accounts that only sign in with Google. */
   hasPassword?: boolean;
   google?: boolean;
+  /** Other browsers and devices where this account is logged in (D-343). */
+  otherSessions?: number;
 }
 
 export async function currentUser(): Promise<User | null> {

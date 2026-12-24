@@ -1,0 +1,32 @@
+/*
+  Board colors (D-341). Wood is chessground's own picture, so its two colors are only for the
+  choice on Settings. The others are the same pattern: brown as on Lichess, green as on
+  Chess.com. Settings uses this file alone, to show them before a board is loaded.
+*/
+[data-board] {
+  --board-light: #f0d9b5;
+  --board-dark: #c0ad90;
+}
+[data-board='brown'] {
+  --board-dark: #b58863;
+}
+[data-board='green'] {
+  --board-light: #eeeed2;
+  --board-dark: #769656;
+}
+[data-board='gray'] {
+  --board-light: #dfe0dc;
+  --board-dark: #8f938d;
+}
+
+/* Two by two squares, repeated. A light one is top left. */
+.board-frame:not([data-board='wood']) cg-board,
+.board-swatch {
+  background: conic-gradient(
+      var(--board-dark) 25%,
+      var(--board-light) 0 50%,
+      var(--board-dark) 0 75%,
+      var(--board-light) 0
+    )
+    0 0 / 25% 25%;
+}

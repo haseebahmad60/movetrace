@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { go } from '../nav';
-import { percent, useSyncStatus } from '../sync';
+import { dataOfOtherLogin, percent, useSyncStatus } from '../sync';
 
 /** "3 minutes ago", for the last sync time. */
 export function timeAgo(t: number, now = Date.now()): string {
@@ -53,14 +53,17 @@ export function SyncChip() {
 export function SyncDetails() {
   const s = useSyncStatus();
   const pending = usePendingCount();
+  const other = useLiveQuery(dataOfOtherLogin, []);
+  let state = 'Everything is synced.';
+  if (s.syncing) state = 'Syncing...';
+  else if (pending)
+    state = `${pending.toLocaleString()} ${pending === 1 ? 'change' : 'changes'} waiting to sync.`;
+  // An empty queue says nothing about what was saved before this login (D-344).
+  else if (other) state = `What was saved as ${other} is not in this account.`;
   return (
     <div className="sync-details" aria-live="polite" data-testid="sync-details">
       <p className="small">
-        {s.syncing
-          ? 'Syncing...'
-          : pending
-            ? `${pending} ${pending === 1 ? 'change' : 'changes'} waiting to sync.`
-            : 'Everything is synced.'}{' '}
+        {state}{' '}
         {s.lastSyncedAt && <span className="muted">Last synced {timeAgo(s.lastSyncedAt)}.</span>}
       </p>
       {s.restoring && (

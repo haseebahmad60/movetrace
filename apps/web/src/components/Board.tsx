@@ -8,6 +8,7 @@ import { isPromotion, parseTypedMove, PROMOTION_PIECES, promotionUci } from '../
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
+import './board-colors.css';
 import './board.css';
 
 export interface BoardProps {

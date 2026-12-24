@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react';
  * what a new player gets.
  */
 const PREFS = {
-  boardColors: { key: 'movetrace:board', values: ['wood', 'walnut', 'green', 'gray'] },
+  boardColors: { key: 'movetrace:board', values: ['wood', 'brown', 'green', 'gray'] },
   coordinates: { key: 'movetrace:coordinates', values: ['on', 'off'] },
   /** Dots on the squares a picked-up piece can go to. */
   moveDots: { key: 'movetrace:move-dots', values: ['on', 'off'] },
