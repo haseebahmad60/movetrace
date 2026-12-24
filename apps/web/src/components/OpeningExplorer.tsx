@@ -348,7 +348,7 @@ function GamesHere({ visits }: { visits: Visit[] }) {
   const latest = [...visits].sort((a, b) => b.game.playedAt - a.game.playedAt);
   return (
     <>
-      <h3 className="small">Your latest games from here</h3>
+      <h2 className="small">Your latest games from here</h2>
       <ul className="games-here small" data-testid="explorer-games">
         {latest.slice(0, GAMES_SHOWN).map(({ game: g, ply }) => (
           <li key={g.id}>

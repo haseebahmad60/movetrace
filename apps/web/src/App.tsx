@@ -185,7 +185,7 @@ export function App() {
       content = <ImportPage />;
       break;
     case 'games':
-      content = <GamesPage />;
+      content = <GamesPage params={params} />;
       break;
     case 'mistakes':
       content = <MistakesPage params={params} />;

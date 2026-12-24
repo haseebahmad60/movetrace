@@ -317,6 +317,7 @@ legend {
 }
 
 input[type='text'],
+input[type='search'],
 input:not([type]),
 input[type='date'],
 input[type='number'],
@@ -1594,6 +1595,50 @@ label.check {
 
 .game-links > * + * {
   margin-left: 0.75rem;
+}
+
+/* On a phone each game is two lines and its links, so "Review" is on the screen (D-443). */
+@media (max-width: 44rem) {
+  .games-table,
+  .games-table tbody {
+    display: block;
+  }
+
+  .games-table thead {
+    display: none;
+  }
+
+  .games-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.75rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .games-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  /* The number of moves means nothing without its heading. */
+  .games-table .game-moves {
+    display: none;
+  }
+
+  .games-table .game-accuracy::before {
+    content: 'Accuracy ';
+    color: var(--muted);
+  }
+
+  .games-table .game-links {
+    flex-basis: 100%;
+    padding: 0.35rem 0;
+  }
+
+  .games-table .table-caption {
+    display: block;
+  }
 }
 
 .move-gap {
