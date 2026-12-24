@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Game } from '@movetrace/core';
+import { db } from '../db';
 import { reportError } from '../errors';
 import { engineCores } from './run';
 
@@ -65,6 +66,11 @@ export function stopDeepScan() {
 /** Forgets a finished or failed scan, once its message was seen. */
 export function dismissDeepScan() {
   if (state?.status !== 'running') set(null);
+}
+
+/** The games that have a saved deep scan. Reads only the index, not the scans (D-374). */
+export async function deepScannedGames(): Promise<Set<string>> {
+  return new Set(await db.gameReviews.orderBy('deep.depth').primaryKeys());
 }
 
 export function useDeepScan(): DeepRun | null {

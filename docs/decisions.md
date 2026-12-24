@@ -1193,3 +1193,10 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** Haseeb couldn't find the button. It was under the story and two large buttons on the summary only, so on a laptop you had to scroll inside the panel. In the other two views it didn't exist, and links from the Mistakes page open one of those.
 **Considered:** A button in the row with "Flip" (no room next to "← Summary", and no place for the progress). A button on the Games page too (a scan makes sense when you doubt a verdict, and you see verdicts in the review).
 **Trade-off:** The panel loses one row of height.
+
+## D-374: Long games can be deep scanned from the Games list
+
+**Chose:** A "Deep scan" link next to "Review" and "Analysis", with the progress and a stop button in the row, and "See deep scan" when it is done. Long means rapid, daily, or 40 moves and more. If the game was never reviewed, its normal review scan runs first, because the review compares the two. The database gets an index on `deep.depth` (version 9), so the list can ask which games have a deep scan without reading the scans.
+**Why:** Haseeb asked for it on long games in the Games section. He didn't say if long means time or moves, so both count. This replaces the "Considered" line about the Games page in D-373.
+**Considered:** The link on every game (more to look at in each row, and short fast games gain the least). A queue of several games (each scan already uses all engines, so it wouldn't be faster).
+**Trade-off:** A short blitz or bullet game still needs its review opened first.

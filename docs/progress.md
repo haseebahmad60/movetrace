@@ -528,7 +528,8 @@ Haseeb saw a fast and a deep scan in open source apps, and asked for research an
 - A "Deep scan this game" button in the review. It finds 92 of 100 real mistakes instead of 81, and lists the moves where it disagrees with the normal scan (D-370).
 - It goes on while you use other pages (D-371). It changes no stats, mistakes or puzzles (D-372).
 - The button first sat too low and only on the summary, so Haseeb couldn't find it. Now it is at the top of the panel in every view (D-373).
-- Learn note 81. No API change, no new version of the browser's database.
+- Long games (rapid, daily, or 40 moves and more) have a "Deep scan" link in the Games list too (D-374).
+- Learn note 81. No API change. The browser's database is at version 9 (one new index).
 - Not measured: the time on Haseeb's laptop. On the 4-core test machine a game took 20 to 30 seconds.
 
 ## Play the line yourself (Dec 24)

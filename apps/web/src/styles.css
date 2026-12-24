@@ -1592,7 +1592,7 @@ label.check {
   white-space: nowrap;
 }
 
-.game-links a + a {
+.game-links > * + * {
   margin-left: 0.75rem;
 }
 
