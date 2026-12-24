@@ -84,9 +84,16 @@ function variance(xs: number[]): number {
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
 /**
+ * A change is called better or worse only beyond this many standard errors (D-391). The page
+ * compares about ten things at once, and with 2.5 something always seems to have changed: on
+ * real games in shuffled order, where nothing can have changed, 1 view in 7 still said
+ * "clearly". With 3 it is fewer than 1 in 20 (learn note 85).
+ */
+export const CHANGE_SE = 3;
+
+/**
  * Compares two groups of numbers. `higherIsBetter` says which way is good.
- * The verdict needs `minN` values in each group and a difference above twice its
- * standard error.
+ * The verdict needs `minN` values in each group and a difference beyond the usual swing.
  */
 export function compare(
   recent: number[],
@@ -105,9 +112,9 @@ export function compare(
   if (recent.length < minN || previous.length < minN) return out;
   const diff = mean(recent) - mean(previous);
   const se = Math.sqrt(variance(recent) / recent.length + variance(previous) / previous.length);
-  out.swing = round1(2 * se);
+  out.swing = round1(CHANGE_SE * se);
   // With no spread at all, any difference is real; with spread, it must beat the noise.
-  const clear = se === 0 ? diff !== 0 : Math.abs(diff) > 2 * se;
+  const clear = se === 0 ? diff !== 0 : Math.abs(diff) > CHANGE_SE * se;
   if (!clear) out.verdict = 'no clear change';
   else out.verdict = diff > 0 === higherIsBetter ? 'better' : 'worse';
   return out;

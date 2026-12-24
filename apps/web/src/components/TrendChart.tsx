@@ -1,4 +1,12 @@
-import { memo, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  memo,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { go, hrefFor } from '../nav';
 
 /** One game on a chart. */
@@ -124,6 +132,12 @@ export function TrendChart({
   const { x, y } = plot;
   // A new choice of games can be shorter than the old one.
   const shown = active === null ? undefined : points[active];
+  /** The game under the pointer. */
+  const under = (e: MouseEvent<SVGSVGElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const i = Math.round(((e.clientX - box.left - LEFT) / (width - LEFT - RIGHT)) * last);
+    return Math.min(last, Math.max(0, i));
+  };
 
   return (
     <figure className="chart trend-chart">
@@ -135,16 +149,12 @@ export function TrendChart({
           height={height}
           role="img"
           aria-label={`${title}. The numbers are in the table below.`}
-          onPointerMove={(e) => {
-            const box = e.currentTarget.getBoundingClientRect();
-            const i = Math.round(((e.clientX - box.left - LEFT) / (width - LEFT - RIGHT)) * last);
-            setActive(Math.min(last, Math.max(0, i)));
-          }}
+          onPointerMove={(e) => setActive(under(e))}
           onPointerLeave={() => setActive(null)}
           // A finger has no hover: the first touch shows the numbers and must not leave the page.
           onClick={(e) => {
             const mouse = (e.nativeEvent as PointerEvent).pointerType !== 'touch';
-            if (mouse && shown) go('review', { game: shown.id });
+            if (mouse) go('review', { game: points[under(e)]!.id });
           }}
         >
           <Still
@@ -287,10 +297,13 @@ const Still = memo(function Still({
       {end && (
         <>
           <circle cx={end[0]} cy={end[1]} r="4.5" className="trend-end" />
-          <text x={end[0] + 9} y={end[1] + 4} className="chart-end">
-            {points.at(-1)!.line}
-            {unit}
-          </text>
+          {/* An average of a few games would not fit with the numbers above the chart. */}
+          {!dots && (
+            <text x={end[0] + 9} y={end[1] + 4} className="chart-end">
+              {points.at(-1)!.line}
+              {unit}
+            </text>
+          )}
         </>
       )}
       {dates(points, width).map(({ i, text }) => (

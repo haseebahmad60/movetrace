@@ -1,7 +1,5 @@
 import {
   compareRatios,
-  CLEAR_SE,
-  isClear,
   MIN_INSIGHT_GAMES,
   MIN_INSIGHT_MOVES,
   PEER_ROWS,
@@ -11,15 +9,15 @@ import {
 import { TIME_TROUBLE_SECONDS } from './filters';
 import type { GameFacts } from './game-facts';
 import { MOTIF_LABEL, MOTIFS, type Motif } from './motifs';
-import { windowFor } from './trends';
+import { CHANGE_SE, windowFor } from './trends';
 
 /*
  * What changed in your play? (decision D-391) Your last games against the ones before them,
  * part by part: the phases, errors, chances, winning positions, and each tactic.
  *
- * The tutor's rows and its test are used again (chess-insights.ts), with you before in the
- * place of your opponents. Many rows are compared at once, so a change counts as clear only
- * beyond 2.5 standard errors.
+ * The tutor's rows and its measure of the error are used again (chess-insights.ts), with you
+ * before in the place of your opponents. What counts as a clear change is stricter here, see
+ * CHANGE_SE.
  */
 
 export type PlayPartId = Exclude<PeerRowId, 'accuracy' | 'clock'> | 'lowTime';
@@ -30,9 +28,9 @@ export interface PlayChange<Id extends string = string> {
   unit: string;
   now: number;
   before: number;
-  /** A change up to this is the usual swing between games. */
+  /** A change up to this can be luck. */
   swing: number;
-  /** Null when the change is within the usual swing. */
+  /** Null when the change can be luck. */
   verdict: 'better' | 'worse' | null;
   /** Too few moves or games on one side to judge. */
   small: boolean;
@@ -100,21 +98,22 @@ function changeOf<Id extends string>(
     ...now.map((a) => ({ a, b: NONE })),
     ...before.map((b) => ({ a: NONE, b })),
   ]);
-  if (d.a === null || d.b === null || d.se === null) return null;
+  if (d.diff === null || d.se === null) return null;
+  const swing = CHANGE_SE * d.se;
   const small = [now, before].some(
     (side) =>
       side.reduce((s, p) => s + p.n, 0) < row.min ||
       side.filter((p) => p.n > 0).length < MIN_INSIGHT_GAMES,
   );
-  const better = d.diff! > 0 === row.higherIsBetter;
+  const better = d.diff > 0 === row.higherIsBetter;
   return {
     id: row.id,
     label: row.label,
     unit: row.unit,
-    now: round1(d.a),
-    before: round1(d.b),
-    swing: round1(CLEAR_SE * d.se),
-    verdict: !small && isClear(d) ? (better ? 'better' : 'worse') : null,
+    now: round1(d.a!),
+    before: round1(d.b!),
+    swing: round1(swing),
+    verdict: !small && Math.abs(d.diff) > swing ? (better ? 'better' : 'worse') : null,
     small,
   };
 }

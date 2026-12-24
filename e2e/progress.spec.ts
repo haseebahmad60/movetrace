@@ -105,31 +105,30 @@ test('the rating answers, and the moves say what changed', async ({ page }) => {
   const rating = main.getByTestId('rating-trend');
   await expect(rating).toContainText('Yes, you are getting better.');
   await expect(rating).toContainText(/went up \d+ points in your last 100 games/);
+  await expect(rating).toContainText(/Over all 130 games it went up \d+ points, which is more/);
   await expect(rating.getByTestId('rating-facts')).toContainText(/\d+ won, 0 drawn, \d+ lost/);
 
   // Only 60 games are analyzed, so the moves compare 30 with 30, and the page says so.
   const moves = main.getByTestId('improvement');
   await expect(moves).toContainText('Your last 30 analyzed rapid games against the 30 before');
   await expect(moves).toContainText('needs 140 more');
+  await expect(moves).toContainText(/Clearly better: .*endgame accuracy/);
   const changes = moves.getByTestId('play-changes');
-  await expect(changes).toContainText('Clearly better: endgame accuracy');
   await expect(changes.getByRole('row', { name: /^Endgame accuracy/ })).toContainText('Better by');
-  await expect(changes.getByRole('row', { name: /^Opening accuracy/ })).toContainText(
-    'usual swing',
-  );
+  await expect(changes.getByRole('row', { name: /^Opening accuracy/ })).toContainText('no change');
 
   // Another number of games changes both parts, and stays after a look at another view.
-  await main.getByRole('button', { name: 'Last 20' }).click();
+  await main.getByRole('button', { name: 'Last 20 games' }).click();
   await expect(rating).toContainText('in your last 20 games');
   await expect(moves).toContainText('Your last 20 analyzed rapid games');
   await main.getByRole('link', { name: 'Tutor' }).click();
   await expect(main.getByTestId('peers')).toBeVisible();
   await main.getByRole('link', { name: 'Trends' }).click();
-  await expect(main.getByRole('button', { name: 'Last 20' })).toHaveAttribute(
+  await expect(main.getByRole('button', { name: 'Last 20 games' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await main.getByRole('button', { name: 'All' }).click();
+  await main.getByRole('button', { name: 'All games' }).click();
   await expect(rating).toContainText('in your last 130 games');
 
   // The table has every number of the chart, and a link to each game.
@@ -161,8 +160,8 @@ test('the rating needs no analysis, and two accounts are never one rating', asyn
 
   await load(page, backup({ analyzed: 0, account: 'second', first: 600_000 }));
   await page.goto('/#/progress');
-  await page.getByLabel('Chess.com account').selectOption('');
+  await page.getByTestId('account-picker').selectOption('');
   await expect(rating).toContainText('each account has its own rating');
-  await page.getByLabel('Chess.com account').selectOption('second');
+  await page.getByTestId('account-picker').selectOption('second');
   await expect(rating).toContainText('Your rapid rating went up');
 });

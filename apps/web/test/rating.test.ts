@@ -94,9 +94,18 @@ describe('ratingText', () => {
     );
   });
 
+  it('adds the long view, and says when that is more than luck', () => {
+    const long = (over: Partial<NonNullable<RatingReport['overall']>>) =>
+      text({ overall: { games: 819, change: 233, verdict: 'up', ...over } }).what;
+    expect(long({})).toContain(
+      '1208. Over all 819 games it went up 233 points, which is more than luck.',
+    );
+    expect(long({ change: -1, verdict: 'level' })).toMatch(/it went down 1 point\.$/);
+  });
+
   it('has words for no change and for few games', () => {
     expect(text({ change: 0, to: 1200 }).what).toBe(
-      'Your rapid rating is 1200, the same as at the start of your last 30 games.',
+      'Your rapid rating is where it was 30 games ago: 1200.',
     );
     expect(text({ verdict: 'too few games', games: 1 }).answer).toBe('Too few games to say.');
   });

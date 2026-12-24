@@ -3,7 +3,6 @@ import type { GameResult } from '../src/game';
 import { seededRng } from '../src/random';
 import {
   chanceAbove,
-  FORM,
   ratingReport,
   usualSwing,
   type RatedGame,
@@ -47,7 +46,7 @@ const same = (n: number, strength = 1200) => Array.from({ length: n }, () => str
 const report = (games: RatedGame[], range: number | null) => ratingReport(games, range)!;
 
 describe('ratingReport', () => {
-  it('almost never calls luck an improvement', () => {
+  it('calls luck a change about 1 time in 20', () => {
     const verdicts = (range: number) =>
       Array.from({ length: 400 }, (_, seed) => {
         // 100 games to get to a rating that is not exactly the strength, like a real one.
@@ -56,8 +55,8 @@ describe('ratingReport', () => {
       });
     for (const range of [20, 50, 100]) {
       const wrong = verdicts(range).filter((v) => v === 'up' || v === 'down').length;
-      // About 1 in 60 with the margin for form. Without that margin it would be 1 in 20.
-      expect(wrong / 400).toBeLessThan(0.05);
+      expect(wrong / 400).toBeGreaterThan(0.02);
+      expect(wrong / 400).toBeLessThan(0.075);
     }
   });
 
@@ -81,8 +80,21 @@ describe('ratingReport', () => {
     expect(r.points.map((p) => p.rating)).toEqual([1216, 1224, 1232]);
     expect(r.points[0]!.luck).toBe(0);
     // All games: nothing came before the first one, so its own rating is the start.
-    expect(report(games, null)).toMatchObject({ games: 5, from: 1200, change: 32 });
-    expect(report(games, 50)).toMatchObject({ games: 5, from: 1200 });
+    expect(report(games, null)).toMatchObject({ games: 5, from: 1200, change: 32, overall: null });
+    expect(report(games, 50)).toMatchObject({ games: 5, from: 1200, overall: null });
+    expect(r.overall).toEqual({ games: 5, change: 32, verdict: 'too few games' });
+  });
+
+  it('keeps the long view next to a level stretch', () => {
+    // Better by 300 points long ago, and at the same strength since then.
+    const strengths = [
+      ...same(50),
+      ...Array.from({ length: 300 }, (_, i) => 1200 + i),
+      ...same(200, 1500),
+    ];
+    const r = report(play(strengths, 1200, 2), 100);
+    expect(r.verdict).toBe('level');
+    expect(r.overall).toMatchObject({ games: 550, verdict: 'up' });
   });
 
   it('gives no verdict on a handful of games', () => {
@@ -118,6 +130,24 @@ describe('ratingReport', () => {
     expect(gap.points[30]!.luck).toBe(gap.points.at(-1)!.luck);
   });
 
+  it('leaves out unrated games', () => {
+    const games = [
+      rated(0, 1200),
+      rated(1, 1208),
+      // Beating a stronger player without a point gained: that game was unrated.
+      rated(2, 1208, { opponentRating: 1400 }),
+      rated(3, 1200, { result: 'loss' }),
+      // A win against a much weaker player can really give nothing.
+      rated(4, 1200, { opponentRating: 500 }),
+      // Without the opponent's rating nobody can tell.
+      rated(5, 1200, { opponentRating: null }),
+    ];
+    const r = report(games, null);
+    expect(r.points.map((p) => p.id)).toEqual(['g0', 'g1', 'g3', 'g4', 'g5']);
+    expect(r).toMatchObject({ games: 5, total: 5, streak: 2 });
+    expect(r.bestWin!.rating).toBe(1208);
+  });
+
   it('counts results, the best win and the longest streak', () => {
     const list: [GameResult, number | null][] = [
       ['win', 1300],
@@ -149,7 +179,7 @@ describe('usualSwing', () => {
     const [ten, hundred, thousand, many] = [10, 100, 1000, Infinity].map((n) => usualSwing(n));
     expect(ten!).toBeLessThan(hundred!);
     // 37 points for one rating, times √2 because both ends swing.
-    expect(many! / FORM).toBeCloseTo(53, 0);
+    expect(many!).toBeCloseTo(53, 0);
     expect(thousand!).toBeCloseTo(many!, 3);
     expect(usualSwing(100, 16, 0.5)).toBeLessThan(hundred!);
   });

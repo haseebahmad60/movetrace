@@ -106,20 +106,23 @@ export function ProgressPage() {
             </label>
             {view === 'trends' && current.games > RANGES[0] && (
               <div className="segmented" role="group" aria-label="Games to look at">
+                <span className="segmented-label">Games</span>
                 {RANGES.filter((r) => r < current.games).map((r) => (
                   <button
                     key={r}
                     type="button"
                     className={r === range ? 'tab active' : 'tab'}
+                    aria-label={`Last ${r} games`}
                     aria-pressed={r === range}
                     onClick={() => stay({ last: String(r) })}
                   >
-                    Last {r}
+                    {r}
                   </button>
                 ))}
                 <button
                   type="button"
                   className={range === null ? 'tab active' : 'tab'}
+                  aria-label="All games"
                   aria-pressed={range === null}
                   onClick={() => stay({ last: ALL })}
                 >
@@ -202,7 +205,7 @@ function Trends({
       ) : (
         <PlayTrend
           stats={stats}
-          changes={changes?.[timeClass]}
+          changes={changes && (changes[timeClass] ?? null)}
           timeClass={timeClass}
           range={range}
         />

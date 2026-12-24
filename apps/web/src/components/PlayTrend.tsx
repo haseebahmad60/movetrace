@@ -8,8 +8,8 @@ import {
   type Comparison,
   type GameStat,
   type LevelBand,
-  type Motif,
   type PlayChange,
+  type PlayChanges,
   type PlayPartId,
   type TimeClass,
 } from '@movetrace/core';
@@ -17,27 +17,28 @@ import levels from '../data/lichess-levels.json';
 import { ENGINE_NAME } from '../engine/engine';
 import { hrefFor } from '../nav';
 import type { ClassChanges } from '../reports';
+import { changeOf, playAnswer, signed, type PlayAnswer } from './play-text';
 import { TrendChart } from './TrendChart';
 
 /** One number now and before, under the title of its chart. */
 function NowAndBefore({ c, unit = '' }: { c: Comparison; unit?: string }) {
-  const clear = c.verdict === 'better' || c.verdict === 'worse';
+  if (c.recent === null) return null;
+  const diff = c.previous === null ? 0 : changeOf(c.recent, c.previous);
   return (
     <p className="chart-now">
       <strong className="tile-value">
-        {c.recent ?? '–'}
-        {c.recent !== null && unit}
+        {c.recent}
+        {unit}
       </strong>{' '}
       {c.previous !== null && (
         <>
-          before: {c.previous}
-          {unit}.{' '}
-          {clear ? (
+          {diff ? `${diff > 0 ? 'up' : 'down'} from ${c.previous}${unit}` : 'the same as before'}.{' '}
+          {c.verdict === 'better' || c.verdict === 'worse' ? (
             <strong className={c.verdict === 'better' ? 'result-win' : 'result-loss'}>
               Clearly {c.verdict}.
             </strong>
           ) : (
-            <span className="muted">Usual swing: ±{c.swing}.</span>
+            <span className="muted">Can be luck (±{c.swing}).</span>
           )}
         </>
       )}
@@ -56,7 +57,7 @@ const INSIGHT: Partial<Record<PlayPartId, { show: string; by: string }>> = {
 };
 
 function ChangeRow({ row, href }: { row: PlayChange; href?: string }) {
-  const diff = Math.round((row.now - row.before) * 10) / 10;
+  const diff = changeOf(row.now, row.before);
   return (
     <tr>
       <th scope="row">{href ? <a href={href}>{row.label}</a> : row.label}</th>
@@ -75,88 +76,95 @@ function ChangeRow({ row, href }: { row: PlayChange; href?: string }) {
           <strong className={row.verdict === 'better' ? 'result-win' : 'result-loss'}>
             {row.verdict === 'better' ? 'Better' : 'Worse'} by {Math.abs(diff)}
           </strong>
+        ) : diff === 0 ? (
+          <span className="muted">no change</span>
         ) : (
-          <span className="muted">usual swing (±{row.swing})</span>
+          <>
+            <span className="keep">
+              {signed(diff)} <span className="muted">can be luck</span>
+            </span>{' '}
+            <span className="muted">(±{row.swing})</span>
+          </>
         )}
       </td>
     </tr>
   );
 }
 
-const inWords = (row: PlayChange) => row.label[0]!.toLowerCase() + row.label.slice(1);
+function Answer({ better, worse, facts }: PlayAnswer) {
+  if (!better && !worse)
+    return (
+      <p className="finding">
+        <strong>{facts}</strong> Luck alone can do that.
+      </p>
+    );
+  return (
+    <p className="finding">
+      {better && <strong className="result-win">Clearly better: {better}.</strong>}{' '}
+      {worse && <strong className="result-loss">Clearly worse: {worse}.</strong>} The other changes
+      can be luck.
+    </p>
+  );
+}
 
-/** The clear changes in one sentence. */
-function summary(rows: readonly PlayChange[]): string {
-  const names = (verdict: PlayChange['verdict']) =>
-    rows
-      .filter((r) => r.verdict === verdict)
-      .map(inWords)
-      .join(', ');
-  const better = names('better');
-  const worse = names('worse');
-  if (!better && !worse) return 'No part changed by more than its usual swing.';
-  return [better && `Clearly better: ${better}.`, worse && `Clearly worse: ${worse}.`]
-    .filter(Boolean)
-    .join(' ');
+function ChangeTable({
+  rows,
+  first,
+  window,
+}: {
+  rows: readonly { row: PlayChange; href?: string }[];
+  first: string;
+  window: number;
+}) {
+  return (
+    <div className="table-scroll">
+      <table className="table changes">
+        <thead>
+          <tr>
+            <th scope="col">{first}</th>
+            <th scope="col">Last {window}</th>
+            <th scope="col">Before</th>
+            <th scope="col">Change</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ row, href }) => (
+            <ChangeRow key={row.id} row={row} href={href} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 /** Part by part: the phases, errors, chances, and each tactic (D-391). */
-function WhatChanged({
-  changes,
-  timeClass,
-  range,
-}: {
-  changes: ClassChanges;
-  timeClass: TimeClass;
-  range: number | null;
-}) {
-  const window = windowFor(changes.games, range);
-  const c = changes.byWindow.find((x) => x.window === window);
-  if (!window || !c) return null;
+function PartByPart({ changes: c, timeClass }: { changes: PlayChanges; timeClass: TimeClass }) {
   return (
     <div data-testid="play-changes">
-      <h3>What changed</h3>
-      <p>{summary([...c.parts, ...c.tactics])}</p>
-      <div className="table-scroll">
-        <table className="table changes">
-          <thead>
-            <tr>
-              <th scope="col">Part of your play</th>
-              <th scope="col">Last {window}</th>
-              <th scope="col">Before</th>
-              <th scope="col">Change</th>
-            </tr>
-          </thead>
-          <tbody>
-            {c.parts.map((row) => (
-              <ChangeRow
-                key={row.id}
-                row={row}
-                href={
-                  INSIGHT[row.id] &&
-                  hrefFor('progress', { view: 'insights', tc: timeClass, ...INSIGHT[row.id] })
-                }
-              />
-            ))}
-          </tbody>
-          {c.tactics.length > 0 && (
-            <tbody>
-              <tr className="table-group">
-                <th scope="rowgroup" colSpan={4}>
-                  Tactics in your mistakes, per {TACTIC_GAMES} games
-                </th>
-              </tr>
-              {c.tactics.map((row: PlayChange<Motif>) => (
-                <ChangeRow
-                  key={row.id}
-                  row={row}
-                  href={hrefFor('mistakes', filterToParams({ motif: row.id, timeClass }))}
-                />
-              ))}
-            </tbody>
-          )}
-        </table>
-      </div>
+      <h3>Part by part</h3>
+      <ChangeTable
+        first="Part of your play"
+        window={c.window}
+        rows={c.parts.map((row) => ({
+          row,
+          href:
+            INSIGHT[row.id] &&
+            hrefFor('progress', { view: 'insights', tc: timeClass, ...INSIGHT[row.id] }),
+        }))}
+      />
+      {c.tactics.length > 0 && (
+        <details open={c.tactics.some((t) => t.verdict)}>
+          <summary className="small">Tactics in your mistakes, per {TACTIC_GAMES} games</summary>
+          <ChangeTable
+            first="Tactic"
+            window={c.window}
+            rows={c.tactics.map((row) => ({
+              row,
+              href: hrefFor('mistakes', filterToParams({ motif: row.id, timeClass })),
+            }))}
+          />
+        </details>
+      )}
     </div>
   );
 }
@@ -178,7 +186,8 @@ export function PlayTrend({
   range,
 }: {
   stats: GameStat[];
-  changes: ClassChanges | undefined;
+  /** Undefined while they are worked out, null when no game could be read. */
+  changes: ClassChanges | null | undefined;
   timeClass: TimeClass;
   range: number | null;
 }) {
@@ -189,19 +198,27 @@ export function PlayTrend({
     ? { at: r.window, before: `${r.window} before`, after: `last ${r.window}` }
     : undefined;
   const step = accuracyStep(timeClass);
-  const wantsMore = r.window < (range ?? WINDOW);
+  const wanted = range ?? WINDOW;
+  const parts = changes?.byWindow.find((c) => c.window === windowFor(changes.games, range));
+  const rows = parts ? [...parts.parts, ...parts.tactics] : [];
   return (
     <div className="card" data-testid="improvement">
       <h2>Are your moves getting better?</h2>
+      {r.window > 0 &&
+        (changes === undefined ? (
+          <p className="finding muted">Comparing your games…</p>
+        ) : (
+          <Answer {...playAnswer(r.accuracy, r.blundersPerGame, rows)} />
+        ))}
       <p className="muted">
         {r.window > 0
           ? `Your last ${r.window} analyzed ${timeClass} games against the ${r.window} before them.`
           : `The average of your ${r.games} analyzed ${timeClass} ${r.games === 1 ? 'game' : 'games'}.`}
-        {wantsMore && (
+        {r.window < wanted && (
           <>
             {' '}
             {r.window > 0
-              ? `Comparing ${range ?? WINDOW} with ${range ?? WINDOW} needs ${(range ?? WINDOW) * 2 - r.games} more:`
+              ? `Comparing ${wanted} with ${wanted} needs ${wanted * 2 - r.games} more:`
               : `A comparison starts at ${MIN_WINDOW * 2} games:`}{' '}
             <a href={hrefFor('games')}>analyze games</a>.
           </>
@@ -238,13 +255,13 @@ export function PlayTrend({
           />
         </div>
       )}
-      {changes && <WhatChanged changes={changes} timeClass={timeClass} range={range} />}
+      {parts && rows.length > 0 && <PartByPart changes={parts} timeClass={timeClass} />}
       <details>
         <summary className="small">How to read this</summary>
         <ul className="muted small">
           <li>
-            The usual swing is how much two sets of games differ by chance. Only a bigger change is
-            called better or worse.
+            Two sets of games always differ a bit, by luck alone. The ± says how much luck can do.
+            Only a bigger change is called better or worse.
           </li>
           {step !== null && (
             <li>

@@ -2193,6 +2193,12 @@ a.tab {
 .segmented {
   display: flex;
   gap: 0.25rem;
+  align-items: center;
+}
+
+.segmented-label {
+  margin-right: 0.35rem;
+  color: var(--muted);
 }
 
 .tile-label {
@@ -2328,14 +2334,26 @@ a.tab {
   font-size: 1.1rem;
 }
 
-.changes td {
-  font-variant-numeric: tabular-nums;
+/* Fixed, so the columns of the two tables stand under each other. */
+.changes {
+  table-layout: fixed;
 }
 
-.table-group th {
-  padding-top: 1.25rem;
-  color: var(--muted);
-  font-weight: 500;
+.changes th:first-child {
+  width: 34%;
+}
+
+.changes th:nth-child(2),
+.changes th:nth-child(3) {
+  width: 17%;
+}
+
+.changes .keep {
+  white-space: nowrap;
+}
+
+.changes td {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Learned, in training, not tried yet (D-392). */

@@ -48,8 +48,8 @@ describe('compare', () => {
     expect(c.verdict).toBe('no clear change');
     expect(c.recent).toBe(77.8);
     expect(c.previous).toBe(76.9);
-    // Two standard errors: how much two such groups differ by chance.
-    expect(c.swing).toBe(9.7);
+    // Three standard errors: two such groups hardly ever differ by more by chance.
+    expect(c.swing).toBe(14.6);
   });
 });
 

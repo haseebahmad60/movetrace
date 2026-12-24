@@ -166,22 +166,24 @@ export function Practice() {
         </div>
       </div>
 
-      <h2>
-        Achievements ({earned} of {achievements.length})
-      </h2>
-      <ul className="achievements">
-        {sorted.map((a) => (
-          <li key={a.id} className={a.earned ? 'achievement earned' : 'achievement'}>
-            <strong>{a.title}</strong>
-            <span>{a.description}</span>
-            {!a.earned && (
-              <span className="muted">
-                {a.progress.value} / {a.progress.target}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className="card">
+        <h2>
+          Achievements ({earned} of {achievements.length})
+        </h2>
+        <ul className="achievements">
+          {sorted.map((a) => (
+            <li key={a.id} className={a.earned ? 'achievement earned' : 'achievement'}>
+              <strong>{a.title}</strong>
+              <span>{a.description}</span>
+              {!a.earned && (
+                <span className="muted">
+                  {a.progress.value} / {a.progress.target}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     </>
   );
 }

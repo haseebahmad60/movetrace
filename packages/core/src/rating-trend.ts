@@ -37,12 +37,6 @@ const USUAL_STEP = 16;
 const MIN_SURPRISE = 0.25;
 const MIN_STEPS = 5;
 
-/**
- * Real ratings swing a bit more than the formula says, because nobody plays equally well every
- * day. Measured on Lichess players of 2013 (learn note 85).
- */
-export const FORM = 1.2;
-
 const POINTS: Record<GameResult, number> = { win: 1, draw: 0.5, loss: 0 };
 
 function median(xs: readonly number[]): number {
@@ -51,16 +45,33 @@ function median(xs: readonly number[]): number {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
+/**
+ * How much more (or less) the game brought than expected, from the rating before it. Null when
+ * that is not known, or too little to be seen in a rating.
+ */
+function surpriseOf(g: RatedGame, before: number | undefined): number | null {
+  if (before === undefined || g.opponentRating === null) return null;
+  const expected = 1 / (1 + 10 ** ((g.opponentRating - before) / 400));
+  const surprise = POINTS[g.result] - expected;
+  return Math.abs(surprise) >= MIN_SURPRISE ? surprise : null;
+}
+
+/**
+ * Chess.com's list has unrated games too. A stored game doesn't say so, but it shows: the
+ * rating stays the same after a result that should have moved it.
+ */
+const isUnrated = (g: RatedGame, before: number | undefined) =>
+  g.rating === before && surpriseOf(g, before) !== null;
+
 /** The step of each game: its rating change divided by how surprising the result was. */
 function stepsOf(games: readonly RatedGame[]): (number | null)[] {
   return games.map((g, i) => {
     const before = games[i - 1]?.rating;
-    if (before === undefined || g.opponentRating === null) return null;
-    const expected = 1 / (1 + 10 ** ((g.opponentRating - before) / 400));
-    const surprise = POINTS[g.result] - expected;
-    const step = (g.rating - before) / surprise;
+    const surprise = surpriseOf(g, before);
+    if (surprise === null) return null;
+    const step = (g.rating - before!) / surprise;
     // A negative step means that games in between are missing here.
-    return Math.abs(surprise) >= MIN_SURPRISE && step > 0 ? step : null;
+    return step > 0 ? step : null;
   });
 }
 
@@ -84,11 +95,12 @@ function settlingGames(steps: readonly (number | null)[]): number {
 /**
  * The usual swing over `games` games: how far a rating moves with no change in strength. This
  * is one standard deviation. `draws` is the share of games drawn, which move a rating less.
+ * On 143,000 stretches of 20 real games the swing was 0.99 times this (learn note 85).
  */
 export function usualSwing(games: number, step = USUAL_STEP, draws = 0): number {
   const keep = 1 - PULL * step;
   const settled = (step ** 2 * (1 - draws)) / 4 / (1 - keep ** 2);
-  return FORM * Math.sqrt(2 * settled * (1 - keep ** games));
+  return Math.sqrt(2 * settled * (1 - keep ** games));
 }
 
 /** The chance of a value more than `z` standard deviations above the average. */
@@ -142,6 +154,8 @@ export interface RatingReport {
   streak: number;
   /** Oldest first. The first one is where the range starts from. */
   points: RatingPoint[];
+  /** What the rating did over all games. Null when the range already has them all. */
+  overall: Pick<RatingReport, 'games' | 'change' | 'verdict'> | null;
 }
 
 /** One usual swing is a hint, two are hardly luck any more. */
@@ -165,7 +179,9 @@ export function ratingReport(
   range: number | null,
 ): RatingReport | null {
   if (!list.length) return null;
-  const all = [...list].sort((a, b) => a.playedAt - b.playedAt);
+  const all = [...list]
+    .sort((a, b) => a.playedAt - b.playedAt)
+    .filter((g, i, sorted) => !isUnrated(g, sorted[i - 1]?.rating));
   const steps = stepsOf(all);
   const settling = settlingGames(steps);
   // A range starts at the rating before its first game, so at the game before it. When that
@@ -205,6 +221,7 @@ export function ratingReport(
     ? won.reduce((a, b) => (b.opponentRating! > a.opponentRating! ? b : a))
     : null;
   const peak = all.slice(settling).reduce((a, b) => (b.rating > a.rating ? b : a));
+  const whole = start > settling ? ratingReport(list, null) : null;
   return {
     account: all[0]!.account,
     timeClass: all[0]!.timeClass,
@@ -236,5 +253,6 @@ export function ratingReport(
       opponent: g.opponent,
       luck: 2 * swingAt(i),
     })),
+    overall: whole && { games: whole.games, change: whole.change, verdict: whole.verdict },
   };
 }
