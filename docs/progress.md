@@ -429,6 +429,14 @@ Haseeb pasted a second review and asked to do it phase by phase. All five claims
 - Migration 0008: one new column that can be empty. No new database version in the browser. Backups are version 4. Learn note 59.
 - After the update, each browser sends the games with mistakes once more, to add the new clock value.
 
+## Second outside review, phase 2: draws by repetition (Dec 23)
+
+- The engine gets the moves before each position, and a game that ended by repetition or the fifty-move rule is scored as a draw (D-274).
+- The Games page offers a new analysis for games that repeat a position. The others don't need one.
+- New check with 300 known sacrifices: none is called a mistake (D-275). Missed mistakes were measured in D-240 already (about 1 in 5), so that part was not done twice.
+- No database change. Learn note 60.
+- Found by a browser test on GitHub: a skipped puzzle could come back when the page was reloaded at once. The skip is now saved before the next puzzle shows.
+
 ## Lichess puzzles for weak spots (Dec 24)
 
 Haseeb asked to go on with the recommended improvements. This is the first one.

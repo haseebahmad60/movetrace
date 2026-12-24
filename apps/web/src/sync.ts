@@ -344,6 +344,7 @@ function fromServer(m: ServerMistake, gameId: string, before?: StoredMistake): S
     drop: Math.round((m.winBefore - m.winAfter) * 10) / 10,
     // Null when the other device ran an older version: the clock here is right.
     clockBefore: m.clockBefore ?? (same ? before.clockBefore : null) ?? null,
+    ...(same && before.drawnBy && { drawnBy: before.drawnBy }),
     ...(same && before.bestLine && { bestLine: before.bestLine }),
     ...(same && before.refutationLine && { refutationLine: before.refutationLine }),
   };

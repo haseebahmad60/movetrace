@@ -384,9 +384,13 @@ function Solved({ p }: { p: ReturnType<typeof usePractice> }) {
       <h2>
         <span aria-hidden="true">✓</span> {praise.title}
       </h2>
-      <p>
-        <strong>{praise.did}</strong>
-      </p>
+      {/* In a longer line only what it won in the end ("You won a rook") is worth saying. What
+          the first move did can be far from the point. */}
+      {(p.total === 1 || praise.did.startsWith('You ')) && (
+        <p>
+          <strong>{praise.did}</strong>
+        </p>
+      )}
     </div>
   );
 }

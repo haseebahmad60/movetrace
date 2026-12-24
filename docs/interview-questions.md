@@ -533,6 +533,12 @@ Two reviews can be merged, so it matters if two devices worked without knowing o
 **Q: How did you repair data that was already wrong?**
 In the background after the start, in groups of 200 games, each group in one transaction. It moves rows and deletes nothing the player did. If it fails, the app still works and it tries again at the next start (`settleOldGames`).
 
+**Q: Why did a strong engine call a drawn game winning?**
+It only got the position, and a position has no history. Now it gets the moves since the last capture or pawn move (`positionHistories`, D-274). The final position still needs a rule of our own, because an engine always assumes that play goes on.
+
+**Q: You changed the analysis. Do all users have to analyze their games again?**
+No. The change matters only in games that come back to a position, about 1 in 13. The app finds them from saved position keys and offers a new analysis for those (`gamesToRecheck`).
+
 ## Lichess puzzles
 
 **Q: You use a data set with 6 million rows. Where does it live?**

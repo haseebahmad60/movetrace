@@ -5,6 +5,7 @@ import { clocksBefore } from './move-times';
 import { detectMotifs, type Motif } from './motifs';
 import { gamePhase, type Phase } from './phase';
 import { positionKey } from './position-key';
+import type { RuleDraw } from './repetition';
 import { structureKey } from './structure-key';
 
 /** What the engine said about one position. */
@@ -17,6 +18,8 @@ export interface PositionAnalysis {
    * made before Dec 2026 don't have it.
    */
   pv?: string[];
+  /** The final position only: the rule that made it a draw (D-274). */
+  draw?: RuleDraw;
 }
 
 /** How many moves of an engine line to keep. Enough to show an idea, small to store. */
@@ -48,6 +51,8 @@ export interface Mistake {
   bestLine?: string[];
   /** The opponent's strongest reply to the played move and what follows, when known. */
   refutationLine?: string[];
+  /** The move ended the game in a draw by this rule (D-274). There is no reply then. */
+  drawnBy?: RuleDraw;
 }
 
 /**
@@ -105,6 +110,7 @@ export function findMistakes(
       structureKey: structureKey(p.fenBefore),
       ...(before.pv?.length ? { bestLine: before.pv.slice(0, LINE_LENGTH) } : {}),
       ...(after.pv?.length ? { refutationLine: after.pv.slice(0, LINE_LENGTH) } : {}),
+      ...(after.draw && { drawnBy: after.draw }),
       motifs: detectMotifs({
         fenBefore: p.fenBefore,
         playedUci: p.uci,

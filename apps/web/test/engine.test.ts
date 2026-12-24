@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Game } from '@movetrace/core';
 import { db } from '../src/db';
 import { analyzeGames } from '../src/engine/analyze';
+import { gamesToRecheck } from '../src/stats';
 import { Engine, EngineError, type WorkerLike } from '../src/engine/engine';
 
 type Mode = 'ok' | 'silent' | 'hang-on-go' | 'crash-on-go' | 'junk';
@@ -239,5 +240,48 @@ describe('analyzeGames', () => {
       createEngine,
     });
     expect(made).toBe(2);
+  });
+});
+
+describe('games that repeat a position (D-274)', () => {
+  const PGN = '1. e4 e5 2. Nf3 Nf6 3. Ng1 Ng8 4. Nf3 Nf6 5. Ng1 Ng8 1/2-1/2';
+  const repeated = { ...game('r'), pgn: PGN };
+
+  it('tells the engine the earlier moves, and scores the drawn end itself', async () => {
+    const sent: string[] = [];
+    const createEngine = () => {
+      const w = new FakeWorker('ok');
+      const post = w.postMessage.bind(w);
+      w.postMessage = (c: string) => {
+        if (c.startsWith('position')) sent.push(c);
+        post(c);
+      };
+      return new Engine({ ...fast, createWorker: () => w });
+    };
+    await db.games.put(repeated);
+    await analyzeGames([repeated], { poolSize: 1, createEngine });
+    expect(sent).toHaveLength(10); // not the final position
+    expect(sent[0]).toBe(`position fen ${FEN}`);
+    expect(sent[4]).toMatch(/^position fen \S+ w KQkq - 0 2 moves g1f3 g8f6$/);
+    const a = (await db.analyses.get(repeated.id))!;
+    expect(a.positions.at(-1)).toEqual({
+      eval: { cp: 0 },
+      bestUci: null,
+      pv: [],
+      draw: 'repetition',
+    });
+    expect(a.history).toBe(true);
+  });
+
+  it('offers a new analysis only for older analyses of such games', async () => {
+    const other = { ...game('o'), pgn: '1. e4 e5 *' };
+    await db.games.bulkPut([repeated, other]);
+    const createEngine = () => new Engine({ ...fast, createWorker: () => new FakeWorker('ok') });
+    await analyzeGames([repeated, other], { poolSize: 1, createEngine });
+    expect(await gamesToRecheck()).toEqual([]);
+    await db.analyses.toCollection().modify((a) => {
+      delete a.history;
+    });
+    expect((await gamesToRecheck()).map((g) => g.id)).toEqual([repeated.id]);
   });
 });

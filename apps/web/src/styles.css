@@ -543,7 +543,7 @@ select {
   margin: 0 auto;
 }
 
-.practice-about p {
+.practice-about p:not(:first-child) {
   margin: 0.75rem 0 0;
 }
 

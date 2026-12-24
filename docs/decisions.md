@@ -970,6 +970,19 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Considered:** A revision per game, as for reviews in D-261. It is stricter, but two analyses can't be merged, so all it could say is "conflict", and then the newer analysis is the one to keep anyway. Merging both sets (then dropped mistakes come back).
 **Trade-off:** This does trust device clocks a little. `analyzeGame` always picks a time later than any analysis it knows of, so a slow clock can only lose against an analysis it has not seen. After catching up, Insights on that device still read its own engine scores, because those are never synced.
 
+## D-274: The engine hears the whole story, and a finished repetition is a draw
+
+**Chose:** The analysis and the game review send the moves since the last capture or pawn move with each position (`positionHistories` in `packages/core/src/repetition.ts`). If the game ended on a threefold repetition or the fifty-move rule, the app scores the final position as 0.00 itself (`drawAtEnd`) and the explanation names the rule. Older analyses stay. The Games page offers a new one, only for games that come back to a position.
+**Why:** A position alone doesn't say how often it was on the board. In 39 public games that ended by repetition, knowing the history changed the mistakes in 12. Sending the moves is not enough: in 7 of the 39 the engine still called the final position clearly winning, because it scores the moves that could follow, and the game is over. One of our four sample games shows it: 91 half-moves in, a rook check threw away a win by repetition, and the app never said so. In the other three, which repeat nothing, not one score changed.
+**Considered:** Analyzing every game again (about 9 in 10 never repeat a position, so nothing would change). Doing it without asking (it takes the computer's time, and mistakes can change).
+**Trade-off:** Puzzle answers and the analysis board still look at the position alone. A puzzle answer that repeats moves can pass there; the move from the game can't. The reason for a draw is not sent to the account yet.
+
+## D-275: Sacrifices are checked with known puzzles
+
+**Chose:** `apps/web/scripts/check-sacrifices.ts` takes Lichess puzzles with the theme "sacrifice" and asks if the app would call the right move a mistake.
+**Why:** The accuracy check of D-240 uses random games, and sacrifices are rare there. Result on Dec 23, 2026: 300 sacrifices, 295 of them the engine's own choice, none called a mistake or an inaccuracy.
+**Trade-off:** These sacrifices all win something within a few moves. A long-term sacrifice, for an attack or a better position, is not covered.
+
 ## D-300: Lichess puzzles come with the app as plain files
 
 **Chose:** 20,665 puzzles from Lichess's public puzzle set (CC0), in 140 small files: 14 themes, 10 rating bands, up to 150 puzzles each (`apps/web/public/lichess-puzzles`, made by `scripts/build-lichess-puzzles.ts`). The browser downloads the two files around the player's level, about 25 kB. Taken are puzzles with a settled rating, at least 300 plays and at least 85 popularity points of 100. No puzzle is in two files.

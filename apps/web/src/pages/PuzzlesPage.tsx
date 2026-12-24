@@ -661,8 +661,10 @@ export function PuzzlesPage({
                   type="button"
                   className="secondary"
                   onClick={() => {
-                    void skipPuzzle(puzzle.id);
-                    nextPuzzle();
+                    // Saved first: a reload right after the next puzzle shows must not lose it.
+                    void skipPuzzle(puzzle.id)
+                      .catch((err: unknown) => reportError(err, 'Skipping a puzzle'))
+                      .then(nextPuzzle);
                   }}
                   title="Not counted; it won't come up again today"
                 >
