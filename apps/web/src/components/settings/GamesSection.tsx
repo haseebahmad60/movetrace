@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { db, type Account } from '../../db';
+import { useDeepScan } from '../../engine/deep';
 import {
   engineCores,
   measuredSecondsPerGame,
@@ -145,7 +146,8 @@ function AccountRow({
   const [asking, setAsking] = useState(false);
   const { busy, outcome, run } = useAction();
   const importing = useImportRun().running;
-  const analyzing = useAnalysisRun().running;
+  const scanning = useDeepScan()?.status === 'running';
+  const analyzing = useAnalysisRun().running || scanning;
   const name = `account-${username}`;
   return (
     <Row

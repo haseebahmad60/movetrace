@@ -57,6 +57,25 @@ export function timeLeft(elapsedMs: number, done: number, left: number): number 
   return Math.max(1, Math.ceil((elapsedMs / done) * (left / 60_000)));
 }
 
+export function deepScanRunning(): boolean {
+  return state?.status === 'running';
+}
+
+/** Resolves when no deep scan runs, or when `signal` stops the waiting (D-442). */
+export function deepScanDone(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const check = () => {
+      if (deepScanRunning() && !signal.aborted) return;
+      listeners.delete(check);
+      signal.removeEventListener('abort', check);
+      resolve();
+    };
+    listeners.add(check);
+    signal.addEventListener('abort', check);
+    check();
+  });
+}
+
 /** Stops the scan. What it finished is kept, so starting again goes on from there. */
 export function stopDeepScan() {
   abort?.abort();

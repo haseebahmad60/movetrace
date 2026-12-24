@@ -41,6 +41,10 @@ export function useImportRun(): ImportState {
   );
 }
 
+export function importRunning(): boolean {
+  return state.running;
+}
+
 /** Forgets how the last import ended, so an old message doesn't greet the next visit. */
 export function clearImportResult() {
   if (!state.running && state.message !== null)

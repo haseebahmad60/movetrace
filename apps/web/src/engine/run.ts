@@ -3,6 +3,7 @@ import type { Game } from '@movetrace/core';
 import { MAX_ENGINES } from '../backup-schema';
 import { db } from '../db';
 import type { AnalysisProgress } from './analyze';
+import { deepScanDone } from './deep';
 import { defaultPoolSize } from './settings';
 import { reportError } from '../errors';
 
@@ -62,8 +63,10 @@ export function startAnalysis(games: Game[]) {
     },
   });
   const signal = abort.signal;
-  // Loaded now and not with the page: only an analysis needs it (D-276).
-  void Promise.all([engineCores(), import('./analyze')])
+  // A deep scan already uses every engine you allow, so the games wait for it (D-442).
+  void deepScanDone(signal)
+    // Loaded now and not with the page: only an analysis needs it (D-276).
+    .then(() => Promise.all([engineCores(), import('./analyze')]))
     .then(([poolSize, { analyzeGames }]) => {
       runEngines = poolSize;
       return analyzeGames(games, {
