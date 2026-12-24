@@ -11,6 +11,7 @@ import {
   type Spot,
   type SpotPosition,
 } from '@movetrace/core';
+import { day } from '../../dates';
 import { drillOf, loadDrills } from '../../drills';
 import { hrefFor } from '../../nav';
 import { BoardStage } from '../BoardStage';
@@ -212,7 +213,7 @@ export function SpotView({
           <p className="visits" aria-label="Your games here, oldest first">
             {spot.visits.slice(-DOTS).map((v) => {
               const { mark, text } = visitText(v);
-              const label = `${new Date(v.playedAt).toLocaleDateString()}: ${v.san}, ${text}`;
+              const label = `${day(v.playedAt)}: ${v.san}, ${text}`;
               return (
                 <a
                   key={v.gameId}
@@ -226,7 +227,7 @@ export function SpotView({
           </p>
           {since && drill?.doneAt && (
             <p className="small" data-testid="since-drill">
-              Drilled on {new Date(drill.doneAt).toLocaleDateString()}.{' '}
+              Drilled on {day(drill.doneAt)}.{' '}
               {since.games
                 ? `Since then you reached it in ${plural(since.games, 'game')} and played it right in ${since.right}.`
                 : 'You have not reached it in an analyzed game since.'}

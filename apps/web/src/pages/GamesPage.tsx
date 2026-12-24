@@ -3,8 +3,9 @@ import { useMemo, useState } from 'react';
 import { estimateMinutes, nextBatch } from '../components/NextStep';
 import { GameFilters } from '../components/GameFilters';
 import { ImportNewest } from '../components/ImportNewest';
-import { StatTiles } from '../components/StatTiles';
+import { GamesLine, StatTiles } from '../components/StatTiles';
 import { DeepScanLink, isLongGame } from '../components/DeepScanLink';
+import { day } from '../dates';
 import { deepScannedGames, useDeepScan } from '../engine/deep';
 import { DEFAULT_DEPTH, defaultPoolSize } from '../engine/settings';
 import { ENGINE_NAME } from '../engine/engine';
@@ -51,7 +52,7 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
 
   const gameLabel = (id: string) => {
     const g = o.rows.find((r) => r.game.id === id)?.game;
-    return g ? `vs ${g.opponent}, ${new Date(g.playedAt).toLocaleDateString()}` : id;
+    return g ? `vs ${g.opponent}, ${day(g.playedAt)}` : id;
   };
 
   if (!o.games)
@@ -84,7 +85,8 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
         <h1>Games</h1>
         <ImportNewest />
       </div>
-      <StatTiles o={o} numbers={o} />
+      <GamesLine games={o.games} analyzed={o.analyzed} />
+      <StatTiles scorePct={o.scorePct} numbers={o} />
 
       <GameFilters
         filter={filter}
@@ -225,7 +227,7 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
           <tbody>
             {rows.slice(0, shown).map((r) => (
               <tr key={r.game.id}>
-                <td>{new Date(r.game.playedAt).toLocaleDateString()}</td>
+                <td>{day(r.game.playedAt)}</td>
                 <td className="cap">{r.game.timeClass}</td>
                 <td>
                   <a href={r.game.url} target="_blank" rel="noreferrer">

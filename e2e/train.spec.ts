@@ -28,7 +28,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(main.getByText('All 4 games are analyzed.')).toBeVisible();
 
   // Stats at the top, and an accuracy for every game instead of "analyzed".
-  await expect(main.getByTestId('stat-tiles')).toContainText('4 / 4');
+  await expect(main.getByTestId('games-line')).toHaveText('4 games, all analyzed.');
   const accuracyCells = main.locator('tbody td.acc-good, tbody td.acc-ok, tbody td.acc-poor');
   await expect(accuracyCells).toHaveCount(4);
   await expect(accuracyCells.first()).toHaveText(/^\d+(\.\d)?%$/);

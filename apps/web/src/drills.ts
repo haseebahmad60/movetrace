@@ -26,6 +26,12 @@ export function drillOf(all: Drills, spot: DrillTarget): DrillState | null {
   return found.sort((a, b) => b.lastAt - a.lastAt)[0] ?? null;
 }
 
+/** A finished drill rests its mistake until it comes back in a newer game. */
+export function resting(all: Drills, spot: Spot): boolean {
+  const doneAt = drillOf(all, spot)?.doneAt;
+  return !!doneAt && spot.visits.at(-1)!.playedAt < doneAt;
+}
+
 /** Saves one round. A transaction, so two tabs can't overwrite each other's rounds. */
 export async function saveDrillRound(
   spot: DrillTarget,

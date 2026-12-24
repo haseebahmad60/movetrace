@@ -157,6 +157,9 @@ a:hover {
 }
 
 .footer {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.5rem;
   padding-block: 1.25rem;
   color: var(--muted);
   font-size: 0.9rem;
@@ -2117,10 +2120,6 @@ a.tab {
   color: var(--on-felt-muted);
 }
 
-.whose {
-  margin: 0 0 0.5rem;
-}
-
 /* On a laptop the header has one row (D-140): the name of the account says enough. */
 @media (min-width: 76.01rem) and (max-width: 96rem) {
   .picker-label {
@@ -2162,11 +2161,16 @@ a.tab {
   gap: 0.5rem 1rem;
 }
 
-.title-action {
+.title-action,
+.title-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
+}
+
+.games-line {
+  margin: 0.25rem 0 0;
 }
 
 .title-action p {
@@ -2754,8 +2758,15 @@ button.link-button:hover:not(:disabled) {
   justify-items: start;
 }
 
-.felt-text > * {
+.felt-text > *,
+.felt-text p {
   margin: 0;
+}
+
+.felt-why,
+.felt-more {
+  display: grid;
+  gap: 0.75rem;
 }
 
 .felt h1 {
@@ -2800,6 +2811,12 @@ button.link-button:hover:not(:disabled) {
   background: var(--felt-raised);
 }
 
+.felt button.link-button,
+.felt button.link-button:hover:not(:disabled) {
+  background: none;
+  color: inherit;
+}
+
 .felt .row {
   align-items: center;
 }
@@ -2816,6 +2833,11 @@ button.link-button:hover:not(:disabled) {
 .felt-board .board-frame,
 .felt-board .board-wrap {
   width: 100%;
+}
+
+/* The squares alone, while the pieces load. */
+.empty-board {
+  aspect-ratio: 1;
 }
 
 .felt-board a .board-wrap {
@@ -2877,7 +2899,35 @@ button.link-button:hover:not(:disabled) {
     padding: 1.5rem 1rem 2rem;
   }
 
+  /* What to do, the position, the button: one screen, with the reasons under it. */
   .felt-inner {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+
+  .felt-text {
+    display: contents;
+  }
+
+  .felt-board {
+    order: 1;
+  }
+
+  .felt-actions {
+    order: 2;
+  }
+
+  .felt-why {
+    order: 3;
+  }
+
+  .no-board .felt-why {
+    order: 1;
+  }
+
+  .felt-more {
+    order: 4;
   }
 }

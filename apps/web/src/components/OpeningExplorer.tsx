@@ -37,6 +37,7 @@ import {
   useLichessConnected,
   useLichessLoginError,
 } from '../lichess';
+import { day } from '../dates';
 import { hrefFor } from '../nav';
 import { Board, MoveInput } from './Board';
 import { BoardStage } from './BoardStage';
@@ -357,7 +358,7 @@ function GamesHere({ visits }: { visits: Visit[] }) {
               {g.opponentRating !== null && ` (${g.opponentRating})`}
             </a>{' '}
             <span className="muted">
-              {g.sans[ply]} · {g.timeClass} · {new Date(g.playedAt).toLocaleDateString()}
+              {g.sans[ply]} · {g.timeClass} · {day(g.playedAt)}
             </span>
           </li>
         ))}

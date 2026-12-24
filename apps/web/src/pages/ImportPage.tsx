@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { TimeClass } from '@movetrace/core';
 import { estimateMinutes, nextBatch, SampleButton } from '../components/NextStep';
+import { timeAgo } from '../dates';
 import { db } from '../db';
 import { startAnalysis } from '../engine/run';
 import {
@@ -89,7 +90,7 @@ export function ImportPage() {
                     {' '}
                     · {gameCounts?.get(a.username) ?? 0} games ·{' '}
                     {a.lastImportedAt
-                      ? `last import ${new Date(a.lastImportedAt).toLocaleString()}`
+                      ? `last import ${timeAgo(a.lastImportedAt)}`
                       : busy
                         ? 'importing now'
                         : gameCounts?.get(a.username)

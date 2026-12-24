@@ -31,6 +31,7 @@ import { PuzzleExplanation, type ShownMove } from '../components/PuzzleExplanati
 import { LineSteps, Reasons, RIGHT_FILL, sanOf } from '../components/puzzle-parts';
 import { LichessMore } from '../components/LichessMore';
 import { SessionEnd, SessionPicker } from '../components/TrainingSessions';
+import { dueIn } from '../dates';
 import { db } from '../db';
 import { preparePuzzle } from '../explain';
 import { heavy } from '../heavy';
@@ -815,13 +816,13 @@ function Solved({
 
 /** When the puzzle comes back, in one sentence. */
 function describeSchedule(r: ReviewState, early: boolean): string {
-  const on = new Date(r.dueAt).toLocaleDateString();
+  const when = dueIn(r.dueAt);
   if (r.retired)
     return early
       ? 'Extra practice: this one is already retired.'
       : `Solved ${r.successStreak} reviews in a row, so this one is retired.`;
-  if (early) return `Extra practice: its next review is still on ${on}.`;
-  if (r.intervalDays) return `It comes back on ${on}.`;
+  if (early) return `Extra practice: its next review is still due ${when}.`;
+  if (r.intervalDays) return `It comes back ${when}.`;
   return 'You will see it again tomorrow.';
 }
 

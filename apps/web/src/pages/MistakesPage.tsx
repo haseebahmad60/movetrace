@@ -15,6 +15,7 @@ import {
 import { KIND_LABEL, MistakeDetail } from '../components/MistakeDetail';
 import { MistakeList, moveLabel } from '../components/MistakeList';
 import { WeakSpots } from '../components/WeakSpots';
+import { day } from '../dates';
 import { go, hrefFor } from '../nav';
 import { scopedGames, scopedMistakes } from '../scope';
 
@@ -122,8 +123,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
       <h1>Mistakes</h1>
       {game && (
         <p className="card">
-          Showing one game: {game.result} vs {game.opponent},{' '}
-          {new Date(game.playedAt).toLocaleDateString()}.{' '}
+          Showing one game: {game.result} vs {game.opponent}, {day(game.playedAt)}.{' '}
           <a href={game.url} target="_blank" rel="noreferrer">
             Open on Chess.com
           </a>{' '}

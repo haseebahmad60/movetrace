@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { DRILL_MOVES, DRILL_ROUNDS, lineSteps, type Spot } from '@movetrace/core';
+import { day } from '../../dates';
 import { drillOf, loadDrills } from '../../drills';
 import { BoardStage } from '../BoardStage';
 import { Board, MoveInput } from '../Board';
@@ -165,8 +166,8 @@ export function Drill({
           )}
           {saved?.doneAt && !finished && (
             <p className="muted small">
-              You finished this drill on {new Date(saved.doneAt).toLocaleDateString()}, after{' '}
-              {plural(saved.rounds, 'round')} in all.
+              You finished this drill on {day(saved.doneAt)}, after {plural(saved.rounds, 'round')}{' '}
+              in all.
             </p>
           )}
         </div>

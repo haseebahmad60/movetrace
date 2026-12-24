@@ -1,13 +1,11 @@
 import type { GameResult, RatingReport } from '@movetrace/core';
+import { day } from '../dates';
 import { hrefFor } from '../nav';
 import { ratingText } from './rating-text';
 import { TrendChart } from './TrendChart';
 
 const RESULT: Record<GameResult, string> = { win: 'Won', draw: 'Drew', loss: 'Lost' };
 const TONE = { good: 'result-win', bad: 'result-loss', neutral: '' };
-
-const day = (t: number) =>
-  new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** "Are you improving?", answered from the rating (D-390). It needs no analysis. */
 export function RatingTrend({ report: r }: { report: RatingReport }) {
