@@ -22,6 +22,43 @@ export const PAGE_IDS = [
 ] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 
+/**
+ * The menu: five groups, each with its pages, in the order of the workflow (D-279). The first
+ * page of a group opens with the group. Addresses don't contain the group, so old links and
+ * bookmarks still work.
+ */
+export const GROUPS: { label: string; pages: { id: PageId; label: string }[] }[] = [
+  { label: 'Home', pages: [{ id: 'overview', label: 'Home' }] },
+  {
+    label: 'Games',
+    pages: [
+      { id: 'games', label: 'All games' },
+      { id: 'import', label: 'Import' },
+    ],
+  },
+  {
+    label: 'Training',
+    pages: [
+      { id: 'puzzles', label: 'Puzzles' },
+      { id: 'dejavu', label: 'Deja vu' },
+      { id: 'mistakes', label: 'Mistakes' },
+    ],
+  },
+  {
+    label: 'Insights',
+    pages: [
+      { id: 'progress', label: 'Progress' },
+      { id: 'openings', label: 'Openings' },
+      { id: 'clock', label: 'Clock' },
+    ],
+  },
+  { label: 'Settings', pages: [{ id: 'settings', label: 'Settings' }] },
+];
+
+/** The page to mark in the menu: a game review belongs under the games. */
+export const menuPage = (page: PageId): PageId =>
+  page === 'review' || page === 'analysis' ? 'games' : page;
+
 export interface Route {
   page: PageId;
   params: URLSearchParams;

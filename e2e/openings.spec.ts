@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPage } from './nav';
 
 /*
  * Opening highlights follow the colour and time control filters, and clicking any
@@ -95,7 +96,7 @@ test('opening highlights follow both filters and each opens its details', async 
   await main.getByRole('button', { name: "Add what's new" }).click();
   await expect(main.getByTestId('backup')).toContainText('Imported.');
 
-  await page.getByRole('navigation').getByRole('button', { name: 'Openings' }).click();
+  await openPage(page, 'Openings');
   await main.getByRole('link', { name: 'All openings' }).click();
   await expect(main.getByTestId('opening-highlights')).toBeVisible();
 
