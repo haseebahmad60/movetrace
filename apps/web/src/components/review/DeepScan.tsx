@@ -73,11 +73,11 @@ export function DeepScanBar({
 
   return (
     <div className="deep-bar" data-testid="deep-scan">
-      <span className="small">Finds more mistakes, 1 to 2 min</span>
+      <span className="small">Finds more mistakes</span>
       <button
         type="button"
         className="secondary small-button"
-        title="Looks further ahead and finds mistakes the normal scan misses"
+        title="Looks further ahead than the normal scan. Takes a minute or two on a laptop."
         onClick={() => void startDeepScan(game)}
         disabled={run?.status === 'running' || analysis.running}
         data-testid="start-deep"
