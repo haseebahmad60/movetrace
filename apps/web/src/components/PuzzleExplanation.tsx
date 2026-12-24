@@ -85,7 +85,8 @@ export function PuzzleExplanation({
   );
 }
 
-function Line({
+/** One line of moves. Every move is a button that puts its position on the board. */
+export function Line({
   title,
   name,
   steps,

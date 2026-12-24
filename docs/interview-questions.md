@@ -549,3 +549,17 @@ I measured it where the app uses it. `shuffledOrder` is slow for 10,000 items, b
 
 **Q: Why store a line of moves as text and not in its own table?**
 It is always read and written as a whole, with its mistake. Nobody asks the database for "all lines with Nf3 in third place". A table would add a join and many small rows for nothing (`best_line`, D-278).
+
+## Lichess puzzles
+
+**Q: You use a data set with 6 million rows. Where does it live?**
+Nowhere at runtime. A script picks 20,665 rows and writes static files by theme and level (`build-lichess-puzzles.ts`, D-300). The data is read-only and the same for everyone, so a database would only add cost and a point of failure.
+
+**Q: How does the script read a file of over a gigabyte?**
+As a stream, line by line. For each of the 140 files it keeps at most a few thousand candidates, so memory stays small. It takes about 30 seconds.
+
+**Q: How do you choose the difficulty?**
+Every puzzle has a rating from real tries on Lichess. The player has a Glicko-2 rating on the same scale. After each puzzle the rating is updated, and the next puzzle is picked 100 points below it. A test simulates 30 players who start 400 points wrong and checks that after 30 puzzles the level is right within 80 points on average.
+
+**Q: Why don't these puzzles give XP?**
+XP steers what people do. The app should steer to their own mistakes (D-301).
