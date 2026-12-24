@@ -529,3 +529,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Live region**: A part of a page that a screen reader reads out when its text changes, for example `role="status"`. It must be on the page before the text arrives.
 
 **Foreign key index**: An index on a column that points to another table. Without it, Postgres reads the whole table each time a row that it could point to is deleted (D-342).
+
+**Scope**: Which part of the data a page is about. Here: one Chess.com account, or all of them (`scope.ts`, D-360).
+
+**Backfill**: Filling in a new field for data that was saved before the field existed (D-361).

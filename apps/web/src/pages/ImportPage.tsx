@@ -8,11 +8,12 @@ import {
   clearImportResult,
   startImport,
   startImportAll,
-  startImportNewest,
+  startImportNewestOf,
   useImportRun,
 } from '../import-run';
 import { ownAccounts } from '../importer';
 import { go, hrefFor } from '../nav';
+import { scopedGamesNewestFirst, useScopeAccount } from '../scope';
 
 const TIME_CLASSES: TimeClass[] = ['bullet', 'blitz', 'rapid', 'daily'];
 
@@ -33,13 +34,16 @@ export function ImportPage() {
   const [to, setTo] = useState('');
   const { running: busy, message, failed, added } = useImportRun();
   useEffect(() => clearImportResult, []);
-  const pending = useLiveQuery(async () => {
+  /** The games of the account that is shown: after an import, the imported one (D-360). */
+  const scope = useScopeAccount();
+  const waiting = useLiveQuery(async () => {
     const analyzed = new Set(await db.analyses.toCollection().primaryKeys());
-    const games = await db.games.orderBy('playedAt').reverse().toArray();
-    return games.filter((g) => !analyzed.has(g.id));
-  }, []);
-  const analyzedCount = useLiveQuery(() => db.analyses.count(), []) ?? 0;
-  const batch = pending ? Math.min(nextBatch(analyzedCount), pending.length) : 0;
+    const games = await scopedGamesNewestFirst();
+    const open = games.filter((g) => !analyzed.has(g.id));
+    return { games: open, analyzed: games.length - open.length };
+  }, [scope]);
+  const pending = waiting?.games;
+  const batch = waiting ? Math.min(nextBatch(waiting.analyzed), waiting.games.length) : 0;
 
   const problem = everything
     ? null
@@ -99,7 +103,7 @@ export function ImportPage() {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => void startImportNewest([a.username])}
+                    onClick={() => void startImportNewestOf(a.username)}
                   >
                     Import newest games
                   </button>
@@ -119,6 +123,19 @@ export function ImportPage() {
             Newest adds what you played since the last import, in the time controls you imported
             before. All adds every game on Chess.com: bullet, blitz, rapid and daily.
           </p>
+          {accounts.length > 1 && (
+            <p className="muted small" data-testid="shown-account">
+              {scope ? (
+                <>
+                  You are looking at <strong>{scope}</strong>.
+                </>
+              ) : (
+                'You are looking at all accounts together.'
+              )}{' '}
+              Each account keeps its own games, stats and puzzles. You can switch in the bar at the
+              top.
+            </p>
+          )}
         </div>
       )}
 

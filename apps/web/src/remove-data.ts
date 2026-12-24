@@ -72,20 +72,24 @@ async function removeHere(name: string, onServer: ServerGame[]) {
 
 /**
  * Puzzles that a restore brought without their games. When this is the only account, they are
- * all from it. Otherwise only the server knows, and in a game between two of the player's
- * accounts the side to move says whose mistake it is.
+ * all from it. Otherwise the mistake says it (D-361). Older ones don't: then only the server
+ * knows, and in a game between two of the player's accounts the side to move decides.
  */
 async function puzzlesWithoutGame(name: string, onServer: ServerGame[]): Promise<string[]> {
   const only = (await db.accounts.count()) <= 1;
   const color = new Map(onServer.map((g) => [`chesscom:${g.platformGameId}`, g.color]));
-  const ids = [...color.keys()].flatMap((id) => [id, otherViewId(id, name)]);
+  const onServerToo = new Set([...color.keys()].flatMap((id) => [id, otherViewId(id, name)]));
   const mistakes = only
     ? await db.mistakes.toArray()
-    : await db.mistakes.where('gameId').anyOf(ids).toArray();
+    : await db.mistakes.filter((m) => m.account === name || onServerToo.has(m.gameId)).toArray();
   const here = new Set<string>(await db.games.toCollection().primaryKeys());
   return mistakes
     .filter((m) => !here.has(m.gameId))
-    .filter((m) => only || sideToMove(m.fenBefore) === color.get(plainId(m.gameId)))
+    .filter((m) => {
+      if (only) return true;
+      if (m.account) return m.account === name;
+      return sideToMove(m.fenBefore) === color.get(plainId(m.gameId));
+    })
     .map((m) => m.id);
 }
 

@@ -1137,3 +1137,17 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** A setting with three values: do nothing (as before), get my new games, or get them and analyze them. Chess.com is asked at most once an hour, only for accounts that already have games here, and by one tab only.
 **Why:** After an evening of games, opening the app always started with the same two clicks. It is off at first, because it sends a request to Chess.com, and an analysis keeps the computer busy.
 **Considered:** Asking every few minutes while the app is open (you play first and come here after that). Doing it on the server (it would need everybody's Chess.com name, and send all requests from one address).
+
+## D-360: One Chess.com account at a time
+
+**Chose:** With two or more accounts, the app shows one of them. An import of one account switches to it, if you are on Home, Games or Import. If you never chose, the app picks the account with the most games. "All accounts" is still in the list, but only when you ask for it, and then it stays. This changes the default of D-078. The tiles on Home and Games say whose numbers they are. The level of the first puzzle and "Your last 7 days" now follow the account too.
+**Why:** The filter existed, but it started at "All accounts" and nothing said so. After importing a second account, every number was a mix of both. A practice account often has another rating and other openings, so the mix fits neither.
+**Considered:** A separate database per account (your level, streak and login would split too, and the saved games would have to move). Asking after each import (one more question, with nearly always the same answer).
+**Trade-off:** XP, level, streak, daily goal and puzzle rating stay shared, because the same person solves the puzzles. If an import ends while you are at a puzzle, the app doesn't switch, so the puzzle isn't lost.
+
+## D-361: The server says which account a puzzle is from
+
+**Chose:** `/api/sync/changes` sends the Chess.com name with each mistake, and the browser keeps it in `account`. A browser that read its puzzles before this, and has two accounts, reads them once more.
+**Why:** On a new device the puzzles come back without their games, and only the game said whose they were. With one account shown at a time (D-360), those puzzles would show under neither.
+**Considered:** Showing puzzles without an owner under every account (that is the mix again). An upgrade of the browser's database (the browser doesn't know the answer, only the server does).
+**Trade-off:** One full read for browsers with two accounts and puzzles without games. The normal read runs first, because only that one names the puzzles that were taken away.

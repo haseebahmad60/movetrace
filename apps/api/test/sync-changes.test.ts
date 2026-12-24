@@ -87,7 +87,7 @@ const practice = (cookie: string, body: object) =>
   send('POST', '/api/sync/progress', cookie, { reviews: [], attempts: [], ...body });
 
 type Page = {
-  mistakes: { gameId: string; ply: number; motifs: string[] }[];
+  mistakes: { account: string; gameId: string; ply: number; motifs: string[] }[];
   reviews: { puzzleId: string; successStreak: number; revision: number }[];
   attempts: { puzzleId: string; attemptedAt: number }[];
   cursor: string;
@@ -147,6 +147,20 @@ describe('reading changes in pages (D-260)', () => {
       expect(all.attempts.map((a) => a.attemptedAt - T0).sort()).toEqual([1, 2, 3, 4, 5, 6]);
       expect(all.mistakes[0]!.motifs.sort()).toEqual(['fork', 'hanging_piece']);
     }
+  });
+
+  it("says which of the player's accounts a mistake is from (D-361)", async () => {
+    const { cookie } = await signUp(t.app, 'two-names@example.com');
+    await upload(cookie, game('1', [1]));
+    await send('POST', '/api/sync/games', cookie, {
+      account: { platform: 'chesscom', username: 'Practice' },
+      games: [game('2', [3])],
+    });
+    const { mistakes } = await changes(cookie, { limit: '10' });
+    expect(mistakes.map((m) => [m.gameId, m.account])).toEqual([
+      ['chesscom:1', 'someone'],
+      ['chesscom:2', 'practice'],
+    ]);
   });
 
   it('sends all mistakes before the first review or attempt', async () => {

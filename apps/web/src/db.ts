@@ -50,6 +50,11 @@ export interface GameAnalysis {
 export interface StoredMistake extends Mistake {
   /** "<gameId>:<ply>" */
   id: string;
+  /**
+   * The Chess.com account it is from, on mistakes that came from the server (D-361): their
+   * game may not be in this browser. Missing on the others, where the game says it.
+   */
+  account?: string;
 }
 
 /**

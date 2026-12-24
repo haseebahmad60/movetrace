@@ -220,6 +220,8 @@ describe('removing a Chess.com account', () => {
       ],
     });
 
+    // This browser already asked whose its puzzles are (D-361).
+    await db.settings.put({ key: 'accountsKnown', value: true });
     await removeAccount('ann');
     expect(calls).toEqual([
       'POST /api/sync/progress',
@@ -237,6 +239,17 @@ describe('removing a Chess.com account', () => {
     const before = await keys();
     await expect(removeAccount('ann')).rejects.toThrow('Failed to fetch');
     expect(await keys()).toEqual(before);
+  });
+
+  it('logged out: takes puzzles without a game that name the account (D-361)', async () => {
+    await Promise.all(['ann', 'ben'].map(account));
+    await db.mistakes.bulkPut([
+      { ...mistake('chesscom:8', 4), account: 'ann' },
+      { ...mistake('chesscom:9', 4), account: 'ben' },
+      mistake('chesscom:10', 4),
+    ]);
+    await removeAccount('ann');
+    expect((await keys()).mistakes).toEqual(['chesscom:10:4', 'chesscom:9:4']);
   });
 
   it('takes puzzles without a game too when it was the only account', async () => {

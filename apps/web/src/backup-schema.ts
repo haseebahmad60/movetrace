@@ -149,6 +149,7 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
   mistakes: {
     id: string(120),
     gameId: string(110),
+    account: optional(string(50)),
     ply: number(0, MAX_PLIES, true),
     fenBefore: fen,
     playedSan: string(12),
@@ -249,6 +250,7 @@ export const LOCAL_ONLY_SETTINGS = new Set([
   'syncOther',
   'lastBackup',
   'viewsSettled',
+  'accountsKnown',
   'latestImport',
   'skippedPuzzles',
   'moveTests',

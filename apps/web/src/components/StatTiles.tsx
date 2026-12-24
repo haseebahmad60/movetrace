@@ -1,3 +1,6 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db';
+import { useScopeAccount } from '../scope';
 import type { HomeNumbers, HomeStart } from '../stats';
 
 /** A row of headline numbers. A dash means "not enough data yet", never a fake zero. */
@@ -27,14 +30,35 @@ export function StatTiles({ o, numbers }: { o: HomeStart; numbers: HomeNumbers |
     ['Reviews due', `${o.waiting.due}`, `and ${o.waiting.fresh} new puzzles`],
   ];
   return (
-    <div className="tiles" data-testid="stat-tiles">
-      {tiles.map(([label, value, hint]) => (
-        <div key={label} className="tile">
-          <span className="stat-label">{label}</span>
-          <span className="tile-value">{value}</span>
-          <span className="muted small">{hint}</span>
-        </div>
-      ))}
-    </div>
+    <>
+      <WhoseNumbers />
+      <div className="tiles" data-testid="stat-tiles">
+        {tiles.map(([label, value, hint]) => (
+          <div key={label} className="tile">
+            <span className="stat-label">{label}</span>
+            <span className="tile-value">{value}</span>
+            <span className="muted small">{hint}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** Whose numbers these are, when there is more than one account (D-360). */
+function WhoseNumbers() {
+  const scope = useScopeAccount();
+  const accounts = useLiveQuery(() => db.accounts.count(), []) ?? 0;
+  if (accounts < 2) return null;
+  return (
+    <p className="muted small whose" data-testid="whose-numbers">
+      {scope ? (
+        <>
+          Only <strong>{scope}</strong>
+        </>
+      ) : (
+        'All accounts together'
+      )}
+    </p>
   );
 }

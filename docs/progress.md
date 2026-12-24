@@ -485,6 +485,16 @@ Haseeb wrote "improve settings". He named no problem, so I tried every button of
 - Not done: resetting a forgotten password (needs an email service), changing your email address, sounds, other piece sets.
 - Known: a browser that logged out before this update doesn't know whose data it has, so it can't ask the first time another account logs in.
 
+## Two Chess.com accounts, kept apart (Dec 24)
+
+Haseeb has two accounts and wrote that games and stats mix after importing the second one.
+
+- The saved games were never mixed. The filter in the header started at "All accounts", so every page added both together.
+- Now one account shows at a time, and an import switches to the imported one. "All accounts" is still there if you choose it (D-360).
+- Puzzles that come back after a login on a new device know their account (D-361). The API sends one more field. No migration, no new version of the browser's database.
+- Level, streak, daily goal and puzzle rating stay shared. Learn note 80.
+- Not tried: Haseeb's own two accounts on the live site.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

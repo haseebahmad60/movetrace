@@ -603,6 +603,48 @@ describe('a game analyzed on two devices (D-273)', () => {
   });
 });
 
+describe('whose puzzle it is without its game (D-361)', () => {
+  const own = (n: string, ply: number, account?: string) => ({
+    ...mistakeRow(n, ply),
+    ...(account && { account }),
+  });
+  const twoAccounts = ['main', 'practice'].map((username) => ({ platform: 'chesscom', username }));
+  const owners = async () =>
+    (await db.mistakes.toArray()).map((m) => [m.id, m.account ?? null]).sort();
+  const asked = () => server.calls.filter((c) => c.includes('/sync/changes')).length;
+
+  it('keeps the account the server names', async () => {
+    server.pages.push({ accounts: twoAccounts, mistakes: [own('1', 4, 'main')] });
+    await syncNow();
+    expect(await owners()).toEqual([['chesscom:1:4', 'main']]);
+    expect(asked()).toBe(1);
+  });
+
+  it('reads everything once more when older puzzles have no account', async () => {
+    // Read before the server said it, and practiced since.
+    server.pages.push({ accounts: twoAccounts, mistakes: [own('1', 4), own('2', 6)] });
+    await syncNow();
+    await db.reviews.put({ ...review('1', 3), puzzleId: 'chesscom:1:4' });
+    const reviews = await db.reviews.toArray();
+    // The server is still the old one: it is asked again next time.
+    expect(await db.settings.get('accountsKnown')).toBeUndefined();
+
+    server.pages[0] = {
+      accounts: twoAccounts,
+      mistakes: [own('1', 4, 'main'), own('2', 6, 'practice')],
+    };
+    await syncNow();
+    expect(await owners()).toEqual([
+      ['chesscom:1:4', 'main'],
+      ['chesscom:2:6', 'practice'],
+    ]);
+    expect(await db.reviews.toArray()).toEqual(reviews);
+    const before = asked();
+    await syncNow();
+    expect(asked()).toBe(before + 1);
+  });
+});
+
 describe('another account in the same browser (D-344)', () => {
   const first = { id: 'u1', email: 'first@example.com' };
   const second = { id: 'u2', email: 'second@example.com' };

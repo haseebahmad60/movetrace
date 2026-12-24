@@ -14,12 +14,19 @@ import {
   toSessionId,
 } from '@movetrace/core';
 import { db } from './db';
+import { reportError } from './errors';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Loading } from './components/Slow';
 import { OverviewPage } from './pages/OverviewPage';
 
 import { useDbProblem } from './dbstatus';
-import { scopedMistakes, setScopeAccount, useScopeAccount } from './scope';
+import {
+  chooseAccount,
+  forgetScopeAccount,
+  scopedMistakes,
+  setScopeAccount,
+  useScopeAccount,
+} from './scope';
 
 /*
  * Every page but the overview loads on first visit (D-068), so the first screen does not
@@ -73,23 +80,28 @@ async function puzzlesDue(now = Date.now()) {
  */
 function AccountPicker({ account }: { account: string }) {
   const accounts = useLiveQuery(() => db.accounts.toArray(), []);
+  const restoring = useRestoring();
   const names = accounts?.map((a) => a.username.toLowerCase());
   // A chosen account that is gone (or the only one left) would hide everything: drop it.
   const stale =
     names !== undefined && account !== '' && (names.length < 2 || !names.includes(account));
+  // Two players' numbers in one make no sense, so without a choice one is picked (D-360).
+  const count = names?.length ?? 0;
   useEffect(() => {
-    if (stale) setScopeAccount('');
-  }, [stale]);
+    if (stale) forgetScopeAccount();
+    if (count > 1 && !restoring)
+      chooseAccount().catch((err: unknown) => reportError(err, 'Choosing an account'));
+  }, [stale, count, restoring]);
   if (!names || names.length < 2) return null;
   return (
     <label className="account-picker">
-      <span className="sr-only">Show stats for</span>
+      <span className="picker-label">Showing</span>
       <select
         value={names.includes(account) ? account : ''}
         onChange={(e) => setScopeAccount(e.target.value)}
         data-testid="account-picker"
       >
-        <option value="">All accounts</option>
+        <option value="">all accounts</option>
         {names.map((n) => (
           <option key={n} value={n}>
             {n}
@@ -315,8 +327,9 @@ export function App() {
             </button>
           </div>
         )}
-        {/* A new account choice re-mounts the page, so every loader reads it again. */}
-        <ErrorBoundary key={`${page}:${account}`}>
+        {/* A new account choice re-mounts the page, so every loader reads it again. Import and
+            Settings stay: both can change the choice, and their answer must not disappear. */}
+        <ErrorBoundary key={page === 'import' || page === 'settings' ? page : `${page}:${account}`}>
           <Suspense fallback={<Loading what="A page" />}>{content}</Suspense>
         </ErrorBoundary>
       </main>

@@ -20,7 +20,7 @@ import { db } from './db';
 import { reportError } from './errors';
 import { heavy } from './heavy';
 import { CHECK_DEPTH, judgeMove, puzzleEngine, type Verdict } from './puzzles';
-import { scopedGamesNewestFirst, scopedMistakes } from './scope';
+import { newestGames, scopedGamesNewestFirst, scopedMistakes } from './scope';
 
 /*
  * The browser side of the Lichess practice (D-300 to D-302): which themes fit this player,
@@ -39,7 +39,7 @@ const START_GAMES = 50;
 export async function loadPractice(): Promise<PracticeState> {
   const saved = (await db.settings.get(PRACTICE_KEY))?.value as PracticeState | undefined;
   if (saved) return saved;
-  const recent = await db.games.orderBy('playedAt').reverse().limit(START_GAMES).toArray();
+  const recent = await newestGames(START_GAMES);
   return { rating: practiceStart(recent), done: {} };
 }
 
