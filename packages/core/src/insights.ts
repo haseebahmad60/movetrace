@@ -7,6 +7,7 @@ import {
   PEER_ROWS,
   type Part,
 } from './chess-insights';
+import type { TimeClass } from './game';
 import { matchesFilter, TIME_TROUBLE_SECONDS, type MistakeFilter } from './filters';
 import type { GameFacts, MoveFact } from './game-facts';
 import type { Mistake } from './mistakes';
@@ -320,12 +321,32 @@ export interface WeaknessTrend {
   verdict: 'better' | 'worse' | null;
   /** How many standard errors the change is, for ranking. */
   strength: number;
+  /** The time control both sides are from. */
+  timeClass: TimeClass | null;
+}
+
+/** The time control with the most games on both sides of the moment, null without games. */
+function trendClass(games: readonly GameFacts[], since: number): TimeClass | null {
+  const counts = new Map<TimeClass, { before: number; after: number }>();
+  for (const g of games) {
+    const c = counts.get(g.timeClass) ?? { before: 0, after: 0 };
+    if (g.playedAt > since) c.after++;
+    else c.before++;
+    counts.set(g.timeClass, c);
+  }
+  const both = (c: { before: number; after: number }) => Math.min(c.before, c.after);
+  const total = (c: { before: number; after: number }) => c.before + c.after;
+  const [top] = [...counts].sort(([, a], [, b]) => both(b) - both(a) || total(b) - total(a));
+  return top?.[0] ?? null;
 }
 
 /**
  * Your own rate of one weakness before and after a moment, like the first day you practiced
  * it (D-253). All your games count, not only those against equal opponents, because only
  * you are compared here. A change is not proof that practice caused it.
+ *
+ * Only one time control is compared (D-441). Everybody errs more in bullet than in rapid, so
+ * a player who starts to import bullet games would look as if they got worse.
  */
 export function weaknessTrend(
   facts: readonly GameFacts[],
@@ -333,7 +354,9 @@ export function weaknessTrend(
   since: number,
 ): WeaknessTrend {
   const w = weaknessOf(id);
-  const games = facts.filter((g) => (!w.tactic || g.tagged) && w.part(g, true).n > 0);
+  const usable = facts.filter((g) => (!w.tactic || g.tagged) && w.part(g, true).n > 0);
+  const timeClass = trendClass(usable, since);
+  const games = usable.filter((g) => g.timeClass === timeClass);
   const pairs = games.map((g) => {
     const part = w.part(g, true);
     return g.playedAt > since ? { a: part, b: NOTHING } : { a: NOTHING, b: part };
@@ -348,5 +371,6 @@ export function weaknessTrend(
     after: d.a === null ? null : { rate: round1(d.a), games: after },
     verdict: enough && isClear(d) ? (d.diff! < 0 ? 'better' : 'worse') : null,
     strength: d.se ? Math.abs(d.diff!) / d.se : 0,
+    timeClass,
   };
 }
