@@ -460,7 +460,7 @@ Haseeb pasted a second review and asked to do it phase by phase. All five claims
 ## Faster start (Dec 24)
 
 - The home page shows its top part after 0.6 s where it took 3.0 s, and never freezes (2,300 real games, page slowed down three times). D-320 to D-323, learn note 70.
-- The few hung loads of Dec 23 could not be reproduced. The site was opened again and again for over an hour, also while updates went live. No cause is proven. A load over 10 seconds now offers a reload and is reported (D-324).
+- The few hung loads of Dec 23 could not be reproduced. The live site was opened about 450 times in a row, also while two updates went live. The slowest took 3 seconds. No cause is proven. A load over 10 seconds now offers a reload and is reported (D-324).
 - Not done: Deja vu, Games and Progress still do their sums on the page.
 
 ## Open asks for Haseeb
