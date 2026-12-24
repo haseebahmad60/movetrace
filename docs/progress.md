@@ -461,6 +461,13 @@ Haseeb asked to go on with the recommended improvements. This is the first one.
 - Learn note 65. No API change and no new database version. A backup can hold one new setting.
 - Not done: syncing this practice to the account. Checking the starting level with real players.
 
+## Second outside review, phase 6: offline and restore (Dec 23)
+
+- After the first visit, Movetrace opens without internet: analysis, puzzles and all pages work (D-280). Importing and syncing need a connection. Learn note 61.
+- An open tab still finds its files after an update, because the version before is kept.
+- Old backups (versions 1 to 3) are restored in tests, with an analysis from before the new rules (D-281). No bug found.
+- To check after this goes live: open the site once, turn off the internet, reload.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

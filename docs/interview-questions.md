@@ -566,3 +566,17 @@ Every puzzle has a rating from real tries on Lichess. The player has a Glicko-2 
 
 **Q: Why don't these puzzles give XP?**
 XP steers what people do. The app should steer to their own mistakes (D-301).
+
+## Offline
+
+**Q: How does the app open without internet?**
+A service worker saves all files of a version after the first visit. When the request for the page fails, it answers with the saved one (`sw.ts`, D-280). The data was in IndexedDB already.
+
+**Q: Service workers are known for showing old versions. How do you avoid that?**
+The page is network first. It names the files of its version, and those names contain a hash of the content. So a new page can only ask for new files. The saved page is used only when the site can't be reached.
+
+**Q: What if a deploy happens while the files are being saved?**
+`addAll` saves all files or none. After that I check that the page names only files from this version. If not, the set is deleted and the browser tries again later.
+
+**Q: What bug did the browser test find that unit tests did not?**
+The saved script was not found. Our test server sends `Vary: Origin`, and a script tag sends an Origin header that our download didn't. The cache treated them as different. `ignoreVary` fixes it, and it is safe here because the files are the same for everyone.
