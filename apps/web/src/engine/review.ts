@@ -163,15 +163,25 @@ export async function analyzeForReview(
   return result;
 }
 
+/** The game's saved normal scan, if there is one the review can still use. */
+async function savedReview(game: Game): Promise<GameReviewAnalysis | null> {
+  const saved = await db.gameReviews.get(game.id);
+  return saved && saved.depth === REVIEW_DEPTH && !outdated(saved, game) ? saved : null;
+}
+
 /**
- * The deep scan of a game (D-370), saved next to the review's normal scan. If the game was
- * removed in the meantime there is no row to update, and nothing is saved.
+ * The deep scan of a game (D-370), saved next to the review's normal scan. Started from the
+ * games list (D-374) there may be no normal scan yet, so that one is made first: the review
+ * compares the two. If the game was removed in the meantime there is no row to update, and
+ * nothing is saved.
  */
 export async function analyzeDeep(
   game: Game,
   onProgress: (p: ReviewProgress) => void,
   opts: ReviewOptions = {},
 ): Promise<void> {
+  if (!(await savedReview(game)) && (await db.games.get(game.id)))
+    await analyzeForReview(game, () => {}, opts);
   const positions = await searchGame(game, DEEP_SCAN, onProgress, opts);
   const deep: DeepScan = { depth: DEEP_SCAN.depth, positions, createdAt: Date.now() };
   await db.gameReviews.update(game.id, { deep });
@@ -203,9 +213,8 @@ export function useGameReview(gameId: string): ReviewState {
       if (!game) return setState({ status: 'missing' });
       if (!pliesFromPgn(game.pgn).length)
         return setState({ status: 'failed', message: 'This game has no moves to review.' });
-      const saved = await db.gameReviews.get(gameId);
-      if (saved && saved.depth === REVIEW_DEPTH && !outdated(saved, game))
-        return setState({ status: 'ready', game, analysis: saved });
+      const saved = await savedReview(game);
+      if (saved) return setState({ status: 'ready', game, analysis: saved });
       const analysis = await analyzeForReview(
         game,
         (progress) => !controller.signal.aborted && setState({ status: 'analyzing', progress }),

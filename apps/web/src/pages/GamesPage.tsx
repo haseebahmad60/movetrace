@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { estimateMinutes, nextBatch } from '../components/NextStep';
 import { ImportNewest } from '../components/ImportNewest';
 import { StatTiles } from '../components/StatTiles';
+import { DeepScanLink, isLongGame } from '../components/DeepScanLink';
+import { deepScannedGames } from '../engine/deep';
 import { DEFAULT_DEPTH, defaultPoolSize } from '../engine/settings';
 import { ENGINE_NAME } from '../engine/engine';
 import {
@@ -35,6 +37,7 @@ export function GamesPage() {
   const recheck = useLiveQuery(gamesToRecheck, []) ?? [];
   // The number the run will really use: the Settings choice, else one per spare core.
   const engines = useLiveQuery(engineCores, []) ?? defaultPoolSize();
+  const deepScanned = useLiveQuery(deepScannedGames, []);
   /** Null until the player changes it: then the default batch (10 first, then 50). */
   const [chosen, setChosen] = useState<number | null>(null);
   // Long lists render in pages of 300 rows, so 2,000+ games stay quick to show.
@@ -174,6 +177,9 @@ export function GamesPage() {
             <span>
               Accuracy and errors come from {ENGINE_NAME} at depth {DEFAULT_DEPTH}, run in your
               browser. Chess.com uses a different engine and formula, so its numbers will differ.
+              Long games (rapid, daily, or 40 moves and more) have a deep scan here. It looks
+              further ahead and finds more mistakes, takes a minute or two, and doesn&apos;t change
+              these numbers.
             </span>
           </caption>
           <thead>
@@ -223,6 +229,9 @@ export function GamesPage() {
                   >
                     Analysis
                   </a>
+                  {isLongGame(r) && (
+                    <DeepScanLink game={r.game} ready={!!deepScanned?.has(r.game.id)} />
+                  )}
                 </td>
               </tr>
             ))}

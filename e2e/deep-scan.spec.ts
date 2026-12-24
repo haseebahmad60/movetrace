@@ -74,6 +74,22 @@ test('deep scan a game, leave the page meanwhile, and switch between both scans'
   await expect(main).toContainText('at depth 18');
   expect(await mistakes()).toBe(before);
 
+  // The games list (D-374): this game has one, and a game never reviewed can get one there.
+  await page.evaluate(() => (window.location.hash = '#/games'));
+  await expect(main.getByRole('link', { name: /^See the deep scan of/ })).toHaveCount(1);
+  const fresh = main.getByRole('button', { name: /^Deep scan the game against/ }).first();
+  await page.setViewportSize({ width: 1366, height: 625 });
+  await fresh.scrollIntoViewIfNeeded();
+  await expect(fresh).toBeInViewport({ ratio: 1 });
+  await fresh.click();
+  await expect(main.getByRole('button', { name: /^Stop the deep scan of/ })).toBeVisible();
+  await expect(fresh).toBeDisabled();
+  await expect(main.getByRole('link', { name: /^See the deep scan of/ })).toHaveCount(2, {
+    timeout: 240_000,
+  });
+  expect(await mistakes()).toBe(before);
+  await page.evaluate((hash) => (window.location.hash = hash), game);
+
   // It is saved: a reload shows it at once.
   await page.reload();
   await expect(main).toContainText('at depth 18');
