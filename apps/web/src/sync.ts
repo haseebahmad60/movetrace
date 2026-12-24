@@ -109,6 +109,7 @@ export function useRestoring(): boolean {
 /** Called after login (true) and logout (false). Remembered in this browser. */
 export async function setSignedIn(signedIn: boolean) {
   await db.settings.put({ key: 'syncSignedIn', value: signedIn });
+  brokeOffAt = null; // it may be another account
   setStatus({ signedIn, error: null });
   if (signedIn) {
     pullDue = true;
@@ -121,6 +122,9 @@ export async function setSignedIn(signedIn: boolean) {
  * the app fetches what other devices did, and goes on with a restore that broke off.
  */
 let pullDue = true;
+
+/** How far a restore was when the connection broke. The next sync counts on from there. */
+let brokeOffAt: SyncStatus['restoring'] = null;
 
 // ---------------------------------------------------------------------------
 // Which account has the data of this browser (D-344, learn note 75).
@@ -271,6 +275,7 @@ async function runSync(): Promise<SyncResult> {
     if (pulled.stamped) await sendProgress();
     const now = Date.now();
     await db.settings.put({ key: 'lastSyncedAt', value: now });
+    failures = 0;
     setStatus({ syncing: false, lastSyncedAt: now, error: null, waiting: result.skipped });
     return result;
   } catch (err) {
@@ -283,14 +288,15 @@ async function runSync(): Promise<SyncResult> {
         error: 'Signed out. Log in again to sync.',
       });
     } else {
-      const r = status.restoring;
+      brokeOffAt = status.restoring ?? brokeOffAt;
       setStatus({
         syncing: false,
         restoring: null,
-        error: r
-          ? `Your progress is ${percent(r)}% restored. The connection broke; it goes on from there by itself.`
+        error: brokeOffAt
+          ? `Your progress is ${percent(brokeOffAt)}% restored. The connection broke; it goes on from there by itself.`
           : describeError(err),
       });
+      retryLater();
     }
     throw err;
   }
@@ -695,15 +701,14 @@ async function autoSync() {
   }
   const nothingToSend = (await db.syncQueue.count()) <= status.waiting;
   if (nothingToSend && !pullDue && !status.error) return;
-  try {
-    await syncNow();
-    failures = 0;
-  } catch (err) {
-    if (err instanceof ApiError && err.status === 401) return;
-    // Back off: 30 s, 1 min, 2 min ... up to 10 min.
-    failures++;
-    scheduleSync(Math.min(30_000 * 2 ** (failures - 1), 600_000));
-  }
+  // A sync that fails says so in the status and plans its own retry.
+  await syncNow().catch(() => undefined);
+}
+
+/** After a failed sync: again in 30 s, 1 min, 2 min ... up to 10 min, or with the one that waits. */
+function retryLater() {
+  failures++;
+  if (!timer) scheduleSync(Math.min(30_000 * 2 ** (failures - 1), 600_000));
 }
 
 let started = false;
@@ -744,6 +749,7 @@ export function resetSyncForTests() {
   inflight = null;
   followUp = null;
   pullDue = true;
+  brokeOffAt = null;
   status = {
     signedIn: false,
     syncing: false,
@@ -812,7 +818,7 @@ async function readChanges() {
   const have = new Set<string>();
   let stamped = false;
   let accountsSent = true;
-  let done = 0;
+  let done = brokeOffAt?.done ?? 0;
   let total = 0;
   for (let first = true, more = true; more; first = false) {
     const saved = (await db.settings.get('syncCursor'))?.value;
@@ -826,12 +832,14 @@ async function readChanges() {
     restored.attempts += added.attempts;
     stamped ||= added.stamped;
     accountsSent &&= page.mistakes.every((m) => m.account !== undefined);
-    total = page.total ?? total;
+    // The server counts the rows that are left.
+    if (page.total !== undefined) total = done + page.total;
     done += page.mistakes.length + page.reviews.length + page.attempts.length;
     more = page.more;
     if (total >= SHOW_PROGRESS_FROM) setStatus({ restoring: { done, total } });
   }
   pullDue = false;
+  brokeOffAt = null;
   setStatus({ restoring: null });
   return { restored, stamped, accountsSent };
 }

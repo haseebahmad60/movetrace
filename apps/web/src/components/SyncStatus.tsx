@@ -43,7 +43,7 @@ export function SyncDetails() {
   const s = useSyncStatus();
   const pending = usePendingCount();
   const other = useLiveQuery(dataOfOtherLogin, []);
-  let state = 'Everything is synced.';
+  let state = s.error ? '' : 'Everything is synced.';
   if (s.syncing) state = 'Syncing...';
   else if (pending)
     state = `${pending.toLocaleString()} ${pending === 1 ? 'change' : 'changes'} waiting to sync.`;

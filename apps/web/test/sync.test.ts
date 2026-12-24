@@ -13,6 +13,7 @@ import {
   queueEverything,
   queueSync,
   resetSyncForTests,
+  setSignedIn,
   syncNow,
 } from '../src/sync';
 
@@ -174,6 +175,7 @@ beforeEach(async () => {
   vi.stubGlobal('fetch', server.fetchMock);
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -278,6 +280,18 @@ describe('syncNow', () => {
     expect(await db.syncQueue.count()).toBe(0);
   });
 
+  it('tries again by itself after a failure, also when the player started it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    await setSignedIn(true);
+    await vi.advanceTimersByTimeAsync(1_100); // the sync that follows a login
+    await vi.waitFor(() => expect(getSyncStatus().lastSyncedAt).not.toBeNull());
+    server.failNextRequests(1);
+    await expect(syncNow()).rejects.toThrow();
+    expect(getSyncStatus().error).toContain('It will try again');
+    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.waitFor(() => expect(getSyncStatus()).toMatchObject({ syncing: false, error: null }));
+  });
+
   it('never runs two syncs at once', async () => {
     server.games.add('7');
     await queueSync('attempt', attempt('7', 700));
@@ -362,6 +376,26 @@ describe('reading from the server in pages (D-260)', () => {
     const res = await syncNow();
     expect(res.restored.mistakes).toBe(1);
     expect(server.calls.filter((c) => c.includes('changes'))).toHaveLength(2);
+    expect(getSyncStatus()).toMatchObject({ error: null, restoring: null });
+  });
+
+  it('keeps saying how far a restore got when the next try fails too, and counts on', async () => {
+    const some = (gid: string, n: number) =>
+      Array.from({ length: n }, (_, k) => mistakeRow(gid, k));
+    server.pages.push({ mistakes: some('1', 400) }, { mistakes: some('2', 200) });
+    const real = server.fetchMock.getMockImplementation()!;
+    let n = 0;
+    server.fetchMock.mockImplementation(async (url, init) => {
+      if (++n === 2 || n === 3) throw new TypeError('Failed to fetch');
+      return real(url, init);
+    });
+    await expect(syncNow()).rejects.toThrow();
+    const said = getSyncStatus().error;
+    expect(said).toMatch(/^Your progress is \d+% restored\./);
+    await expect(syncNow()).rejects.toThrow();
+    expect(getSyncStatus().error).toBe(said);
+    await syncNow();
+    expect(await db.mistakes.count()).toBe(600);
     expect(getSyncStatus()).toMatchObject({ error: null, restoring: null });
   });
 
