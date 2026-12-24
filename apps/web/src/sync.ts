@@ -787,9 +787,31 @@ interface ServerChanges {
  * restored and "Import newest games" fetches them.
  */
 async function pullChanges() {
+  const result = await readChanges();
+  // Browsers that read their puzzles before D-361 don't know which account those are from.
+  // They read everything once more, after the changes above: a mistake that was dropped is
+  // only sent to a browser that goes on from its cursor.
+  if (await accountsUnknown()) {
+    await db.settings.delete('syncCursor');
+    const { accountsSent } = await readChanges();
+    // An older server doesn't say it: ask again next time.
+    if (accountsSent) await db.settings.put({ key: 'accountsKnown', value: true });
+  }
+  return result;
+}
+
+async function accountsUnknown(): Promise<boolean> {
+  if ((await db.settings.get('accountsKnown'))?.value === true) return false;
+  if ((await db.accounts.count()) < 2) return false;
+  const here = new Set<string>(await db.games.toCollection().primaryKeys());
+  return (await db.mistakes.filter((m) => !m.account && !here.has(m.gameId)).count()) > 0;
+}
+
+async function readChanges() {
   const restored = { mistakes: 0, reviews: 0, attempts: 0 };
   const have = new Set<string>();
   let stamped = false;
+  let accountsSent = true;
   let done = 0;
   let total = 0;
   for (let first = true, more = true; more; first = false) {
@@ -803,6 +825,7 @@ async function pullChanges() {
     restored.reviews += added.reviews;
     restored.attempts += added.attempts;
     stamped ||= added.stamped;
+    accountsSent &&= page.mistakes.every((m) => m.account !== undefined);
     total = page.total ?? total;
     done += page.mistakes.length + page.reviews.length + page.attempts.length;
     more = page.more;
@@ -810,7 +833,7 @@ async function pullChanges() {
   }
   pullDue = false;
   setStatus({ restoring: null });
-  return { restored, stamped };
+  return { restored, stamped, accountsSent };
 }
 
 /** An attempt is the same one if it's for the same puzzle at the same moment. */
@@ -931,7 +954,13 @@ async function applyMistakes(
     } else if (!here[k] ? !analysis || take : take) {
       put.push(fromServer(m, gameId, here[k]));
       if (!here[k]) added++;
-    } else return;
+    } else {
+      // Not newer, but this one may not know its account yet (D-361).
+      const mine = here[k];
+      if (mine && !mine.account && m.account && !analysis)
+        put.push({ ...mine, account: m.account });
+      return;
+    }
     if (analysis && newer) superseded.set(gameId, { ...analysis, supersededAt: analyzedAt });
   });
   await stampAttempts([...put.map((m) => m.id), ...gone]);

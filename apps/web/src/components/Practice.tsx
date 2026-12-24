@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { previousDay } from '@movetrace/core';
+import { db } from '../db';
 import { hrefFor } from '../nav';
 import { loadProgress } from '../progress';
 
@@ -15,6 +16,7 @@ function calendarDays(today: string): string[] {
 /** Level, daily goal, streak, the puzzle calendar and achievements. */
 export function Practice() {
   const progress = useLiveQuery(() => loadProgress(), []);
+  const accounts = useLiveQuery(() => db.accounts.count(), []) ?? 0;
   if (!progress) return <p className="muted">Loading...</p>;
 
   const { xp, level, today, streak, achievements, solvedPerDay } = progress;
@@ -24,6 +26,11 @@ export function Practice() {
 
   return (
     <>
+      {accounts > 1 && (
+        <p className="muted small">
+          This page is about you as one player: puzzles from all your Chess.com accounts count.
+        </p>
+      )}
       <div className="stats">
         <div className="card stat">
           <span className="stat-label">Level</span>

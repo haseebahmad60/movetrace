@@ -5,6 +5,8 @@ import { keepStorage } from './storage';
 import { saveLatestImport } from './latest-import';
 import { importAccount, importNewest, TIME_CLASSES, type ImportRequest } from './importer';
 import { reportError } from './errors';
+import { parseHash, type PageId } from './nav';
+import { showImported } from './scope';
 
 /*
  * The import that is running, kept outside any page like the analysis run (D-087). Several
@@ -115,17 +117,33 @@ async function run(
   return result;
 }
 
-export function startImport(req: ImportRequest) {
-  return run(
+export async function startImport(req: ImportRequest) {
+  const added = await run(
     [req.username],
     (_name, on) => importAccount(req, on),
-    (added) => importMessage(added, req),
+    (n) => importMessage(n, req),
   );
+  if (added !== null) showAfterImport(req.username);
+  return added;
+}
+
+/** Pages where another account may appear by itself. On the others the player is at a board. */
+const MAY_SWITCH: readonly PageId[] = ['import', 'games', 'overview'];
+
+/** An import that names one account also shows it (D-360). */
+function showAfterImport(username: string) {
+  if (MAY_SWITCH.includes(parseHash(window.location.hash).page)) showImported(username);
 }
 
 /** Every game of an account: all time controls, any date. */
 export function startImportAll(username: string) {
   return startImport({ username, timeClasses: [] });
+}
+
+/** The newest games of one account, picked from the list on the Import page. */
+export async function startImportNewestOf(username: string) {
+  const added = await startImportNewest([username]);
+  if (added !== null) showAfterImport(username);
 }
 
 export function startImportNewest(usernames: string[]) {

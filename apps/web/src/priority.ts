@@ -21,7 +21,7 @@ import { drillOf, loadDrills, type Drills } from './drills';
 import { loadGameFacts, tagTactics } from './facts';
 import { loadMoveTests } from './move-tests';
 import type { Plan, Week } from './plan';
-import { scopedMistakes } from './scope';
+import { scopedAttempts, scopedMistakes } from './scope';
 import { skippedPuzzles } from './skips';
 import { nextPuzzle } from './stats';
 
@@ -140,7 +140,7 @@ function middleOf(facts: readonly GameFacts[]): number {
 
 export async function loadWeek(now = Date.now()): Promise<Week> {
   const dejaVu = await loadDejaVu();
-  const [facts, attempts] = await Promise.all([factsOf(dejaVu), db.attempts.toArray()]);
+  const [facts, attempts] = await Promise.all([factsOf(dejaVu), scopedAttempts()]);
   const summary = weekSummary({
     games: dejaVu.games.map((g) => ({
       id: g.id,

@@ -47,7 +47,7 @@ import { loadDejaVu, mistakeKey } from './dejavu';
 import { Engine } from './engine/engine';
 import { REST_MS, skippedPuzzles } from './skips';
 import { queueSync } from './sync';
-import { scopedGames, scopedMistakes } from './scope';
+import { newestGames, scopedGames, scopedMistakes } from './scope';
 
 export type PuzzleOrder = 'shuffled' | 'grouped';
 
@@ -458,7 +458,7 @@ function recentRatings(games: { playedAt: number; playerRating: number | null }[
 
 /** The player's usual rating, for puzzles from games without one (D-058). */
 export async function startFromGames(): Promise<Rating> {
-  const recent = await db.games.orderBy('playedAt').reverse().limit(START_GAMES).toArray();
+  const recent = await newestGames(START_GAMES);
   return startRating(recent.map((g) => g.playerRating));
 }
 

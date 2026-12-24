@@ -275,6 +275,8 @@ function selectMistakes(db: Pick<Db, 'select'>, where: SQL | undefined) {
       id: mistakes.id,
       revision: mistakes.revision,
       platformGameId: games.platformGameId,
+      // Which of the player's accounts it is from (D-361).
+      account: chessAccounts.username,
       ply: mistakes.ply,
       fenBefore: mistakes.fenBefore,
       playedUci: mistakes.playedMove,

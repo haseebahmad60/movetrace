@@ -629,3 +629,9 @@ The streak is counted from the attempts, so those stay. On the server an attempt
 
 **Q: Tell me about a bug you found in your own new code.**
 The page should say "Your login has ended". A script that took pictures of every state found that the text never showed. Two checks ran shortly after each other, and the second one wiped the message of the first. I fixed the order, made the message stay, and added the case to the unit test and the browser test.
+
+**Q: A user says that the stats of two accounts get mixed up. How did you look into it?**
+I first checked where they mix. The stored games were fine, each one had its account. The filter existed too, but its default was "all accounts" and no page said so. So the fix was mostly the default: show one account, switch to the one you import, and say whose numbers these are (`scope.ts`, D-360).
+
+**Q: You add a field that only the server knows. How do browsers with older data get it?**
+They read everything once more, after the normal sync. A flag is saved only when the server really sent the field, so it also works while the old server is still running (`pullChanges`, D-361).
