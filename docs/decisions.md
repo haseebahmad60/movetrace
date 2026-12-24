@@ -1228,3 +1228,10 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** Haseeb's newest games came in as rapid only. The first form ticked only rapid, later blitz and rapid, and the button silently kept to that choice. "Newest games" should mean all of them.
 **Considered:** Also fetching all older games of a new time control. That can be thousands of games from a button that promises the newest ones, and opening the app can press it by itself (D-346). "Import all games" does it, and the Import page says so.
 **Trade-off:** A player who wants only rapid must import with the form. The statistics are split by time control anyway.
+
+## D-410: No advice that costs you "0.0 points"
+
+**Chose:** The home page recommends something only when it costs at least 0.05 points every 20 games (`MIN_COST` in `packages/core/src/insights.ts`). Below that the number is shown as "0.0". Then the page goes on to the daily training and says that nothing stands out. The list of weak spots on the Mistakes page keeps a weakness that is clear but cheap, and says "It costs you hardly any points."
+**Why:** Two small slips in the same position are a repeated mistake. Spread over 200 games they cost about 0.02 points every 20 games. The page still put them first, because `pickPriority` took the biggest cost, however small. With one of our two real test players this happens as soon as the bigger mistake is drilled.
+**Considered:** Showing two decimals ("0.02 points" is still no reason to train it). A higher bar, like 0.1 (with 200 games, real repeated mistakes cost 0.05 to 0.15, so most advice would go).
+**Trade-off:** Such a mistake is not lost. It stays in the Deja vu list and in the puzzles.

@@ -273,7 +273,7 @@ export function NextStep({ o, plan }: { o: HomeStart; plan: Plan | null | undefi
               ? 'Still comparing you with your opponents to find what to work on.'
               : plan && isWeakness(plan)
                 ? `Today's ${FOCUS_LENGTH} for "${plan.priority.insight.title}" are done. This is your daily training.`
-                : 'No weakness stands out right now, so your most expensive mistakes come first.'}
+                : 'Nothing stands out right now, so your most expensive mistakes come first.'}
           </p>
         )}
         <div className="row">

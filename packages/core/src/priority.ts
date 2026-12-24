@@ -1,4 +1,4 @@
-import { COST_GAMES, type Insight } from './insights';
+import { COST_GAMES, MIN_COST, type Insight } from './insights';
 import { compareRatios, isClear, type Part } from './chess-insights';
 import { isSlip, type Spot } from './spots';
 
@@ -20,8 +20,8 @@ export type Priority =
  * The one thing to work on now. Both kinds are measured in the same coin, game points per
  * COST_GAMES games: what a weakness costs beyond what it costs your opponents, and what a
  * repeated mistake costs in all, since the right move there never repeats it. The bigger one
- * wins. Null when nothing is clearly worse and nothing repeats: then the usual daily
- * training is the answer.
+ * wins, if it costs at least MIN_COST. Null when nothing does: then the usual daily training
+ * is the answer.
  *
  * `gameIds` are your newest games, newest first; only slips in the newest REPEAT_GAMES
  * count, so a habit you dropped a year ago is not brought up. `resting` leaves out mistakes
@@ -45,7 +45,8 @@ export function pickPriority(
     const cost = Math.round((lost / recent.size) * COST_GAMES * 100) / 100;
     options.push({ kind: 'repeat', cost, spot, slips: slips.length, games: recent.size });
   }
-  return options.sort((a, b) => b.cost - a.cost)[0] ?? null;
+  const best = options.sort((a, b) => b.cost - a.cost)[0];
+  return best && best.cost >= MIN_COST ? best : null;
 }
 
 export interface CarryOver {
