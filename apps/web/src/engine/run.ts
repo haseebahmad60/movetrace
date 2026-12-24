@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 import type { Game } from '@movetrace/core';
 import { MAX_ENGINES } from '../backup-schema';
 import { db } from '../db';
-import { analyzeGames, defaultPoolSize, type AnalysisProgress } from './analyze';
+import type { AnalysisProgress } from './analyze';
+import { defaultPoolSize } from './settings';
 import { reportError } from '../errors';
 
 /**
@@ -61,8 +62,9 @@ export function startAnalysis(games: Game[]) {
     },
   });
   const signal = abort.signal;
-  void engineCores()
-    .then((poolSize) => {
+  // Loaded now and not with the page: only an analysis needs it (D-276).
+  void Promise.all([engineCores(), import('./analyze')])
+    .then(([poolSize, { analyzeGames }]) => {
       runEngines = poolSize;
       return analyzeGames(games, {
         poolSize,

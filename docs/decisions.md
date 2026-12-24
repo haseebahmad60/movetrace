@@ -982,3 +982,21 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** `apps/web/scripts/check-sacrifices.ts` takes Lichess puzzles with the theme "sacrifice" and asks if the app would call the right move a mistake.
 **Why:** The accuracy check of D-240 uses random games, and sacrifices are rare there. Result on Dec 23, 2026: 300 sacrifices, 295 of them the engine's own choice, none called a mistake or an inaccuracy.
 **Trade-off:** These sacrifices all win something within a few moves. A long-term sacrifice, for an attack or a better position, is not covered.
+
+## D-276: Libraries in their own file, heavy sums after the first screen
+
+**Chose:** The build puts React and Dexie in a `vendor` file (`apps/web/vite.config.ts`). The engine pool and the training priority load when they are needed (`apps/web/src/plan.ts` has the small part the home page shows, `priority.ts` the sums).
+**Why:** One file of 551 kB changed with every update, so every visitor downloaded all of it again. Now the app's own file is 218 kB (76 kB compressed), and the 316 kB of libraries stay in the browser's cache until we update them. A first visit downloads about the same as before (174 kB compressed, it was 180).
+**Considered:** Letting the bundler split by itself (29 small files for one screen). Loading chess.js later (a database upgrade needs it, and an upgrade can't wait for a download).
+**Trade-off:** `packages/core` is one entry, so parts that only later pages use still come with the first file, about 45 kB. Splitting that package would make every import longer to write.
+
+## D-277: Measured and left alone: puzzle order, reports, checkpoints
+
+**Chose:** No change to three things the second review called slow.
+**Why:**
+
+- _Puzzle order_: `shuffledOrder` takes 2.5 seconds for 10,000 puzzles. But the app first picks at most 300 (`SESSION_SIZE`), and 300 take a few milliseconds. With 10,000 mistakes in the test library, the whole queue takes 60 ms.
+- _Reports_: they do read every saved analysis. With 2,000 games that is 0.1 to 0.2 seconds each, and 0.6 for the move facts the first time.
+- _Checkpoints inside a game_: a game takes about 6 seconds, and finished games are saved. A checkpoint would save a few seconds, rarely.
+
+**Trade-off:** The numbers come from a test database in Node (`apps/web/test/scale.test.ts`), not from a phone. If a report feels slow with a real library, start there.

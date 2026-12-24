@@ -1,6 +1,7 @@
 import { filterToParams, MIN_PEER_GAMES, type WeaknessRow } from '@movetrace/core';
 import { hrefFor } from '../nav';
-import { loadComparison, useReport } from '../priority';
+import { loadComparison } from '../priority';
+import { useReport } from '../report';
 import { points } from './dejavu/text';
 
 const VERDICT = { worse: 'You more often', better: 'You less often' } as const;

@@ -1,5 +1,5 @@
 import { FOCUS_LENGTH, MIN_TREND_GAMES } from '@movetrace/core';
-import { isWeakness, planHref, type Plan, type WeaknessPlan } from '../priority';
+import { isWeakness, planHref, type Plan, type WeaknessPlan } from '../plan';
 import { plural, points, statusSentence } from './dejavu/text';
 
 const day = (at: number) =>

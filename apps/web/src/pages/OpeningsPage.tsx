@@ -21,7 +21,8 @@ import {
 import { OpeningExplorer } from '../components/OpeningExplorer';
 import { OpeningInsights } from '../components/OpeningInsights';
 import { ScoreBar } from '../components/ScoreBar';
-import { fillKeyCache, useDataGeneration } from '../dejavu';
+import { fillKeyCache } from '../dejavu';
+import { useDataGeneration } from '../generation';
 import { ENGINE_NAME } from '../engine/engine';
 import { hrefFor, revealDetail } from '../nav';
 import { loadOpeningBook, loadOpeningGames } from '../openings';
