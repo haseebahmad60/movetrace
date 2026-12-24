@@ -625,8 +625,8 @@ Haseeb asked to make the app safe against hacking. Branch `claude/project-thread
 
 Haseeb asked for better UI, UX and "other functioning related things", and no pile of new features. Branch `claude/project-thread-j4xk2b`.
 
-- What was wrong, how we know and what changed: [ux-review.md](ux-review.md). Decisions D-470 to D-480.
-- Faster: puzzles, home page and Deja vu (D-470, D-471, D-477).
+- What was wrong, how we know and what changed: [ux-review.md](ux-review.md). Decisions D-470 to D-481.
+- Faster: puzzles, home page and Deja vu (D-470, D-471, D-477). Every page opens at once on its first visit too (D-481).
 - One menu that stays put, a bar at the bottom on a phone, and a Back button that keeps your place (D-472, D-473).
 - One fixed place for the answer and one for the buttons on every board page (D-474).
 - Games, Mistakes and Import start with what you came for (D-475, D-476, D-479).

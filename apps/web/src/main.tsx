@@ -7,6 +7,7 @@ import { initAutoSync } from './sync';
 import { finishLichessLogin } from './lichess';
 import { countOldReviews } from './old-reviews';
 import { keepForOffline } from './offline';
+import { loadPagesAhead } from './page-files';
 import { initTheme } from './theme';
 import { watchForUpdates } from './update';
 import { rememberVisits } from './visits';
@@ -48,3 +49,4 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 );
+void loadPagesAhead();

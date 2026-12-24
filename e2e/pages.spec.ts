@@ -49,25 +49,49 @@ test('the Buy me a coffee link is in the footer and on Settings, once it has a p
   await expect(settings).toHaveAttribute('href', BUY_ME_A_COFFEE_URL);
 });
 
-// After a deploy an open tab asks for page files that are gone (D-195).
-test('a tab from before an update reloads itself once', async ({ page }) => {
+// The pages load while the player looks at the first one (D-481).
+test('after a moment every page opens without asking for its file', async ({ page }) => {
+  const last = page.waitForResponse(/SettingsPage-.*\.js$/);
   await page.goto('/');
+  await last;
+  // As after an update of the site: the files of this version are gone.
+  await page.route('**/assets/*Page-*.js', (route) => route.fulfill({ status: 404, body: '' }));
   const main = page.getByRole('main');
-  await expect(main.getByTestId('next-step')).toBeVisible();
+  for (const name of ['Puzzles', 'Deja vu', 'All games', 'Import', 'Progress', 'Clock']) {
+    await openPage(page, name);
+    await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+  }
+  await expect(main.getByTestId('page-error')).toHaveCount(0);
+});
+
+// After a deploy an open tab asks for page files that are gone (D-195).
+test('a tab from before an update reloads itself once, for a page the player opens', async ({
+  page,
+}) => {
   let gone = true;
+  let reloads = 0;
   await page.route('**/assets/SettingsPage-*.js', (route) =>
     gone ? route.fulfill({ status: 404, body: '' }) : route.continue(),
   );
+  await page.route('**/assets/OpeningsPage-*.js', (route) => route.fulfill({ status: 404 }));
+  const ahead = page.waitForResponse(/SettingsPage-.*\.js$/);
+  await page.goto('/');
   // The new version is there after the reload: the first request of the new page unlocks it.
   page.on('request', (r) => {
-    if (r.isNavigationRequest()) gone = false;
+    if (!r.isNavigationRequest()) return;
+    gone = false;
+    reloads++;
   });
+  // Loading ahead found the files missing. Nobody waits for them, so nothing happens.
+  await ahead;
+  await page.waitForTimeout(500);
+  expect(reloads).toBe(0);
   await openPage(page, 'Settings');
+  const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  expect(reloads).toBe(1);
 
   // Still broken after our own reload: a message, not a loop.
-  gone = true;
-  await page.route('**/assets/OpeningsPage-*.js', (route) => route.fulfill({ status: 404 }));
   await openPage(page, 'Openings');
   await expect(main.getByTestId('page-error')).toContainText('This page could not be loaded');
 });
@@ -233,10 +257,10 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
 
 // A request that never ends gives no error, so nothing else would tell the player (D-324).
 test('a page that does not arrive offers a reload after 10 seconds', async ({ page }) => {
-  await page.goto('/');
   const main = page.getByRole('main');
   let silent = true;
   await page.route('**/assets/ImportPage-*.js', (route) => (silent ? undefined : route.continue()));
+  await page.goto('/');
   await openPage(page, 'Import');
   await expect(main.getByText('Loading...')).toBeVisible();
   await expect(main.getByTestId('slow-load')).toBeVisible({ timeout: 15_000 });

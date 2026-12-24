@@ -6,7 +6,7 @@ import {
   type Game,
 } from '@movetrace/core';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { day } from '../dates';
 import { defaultPoolSize } from '../engine/settings';
 import { measuredSecondsPerGame, minutesLeft, startAnalysis, useAnalysisRun } from '../engine/run';
@@ -18,15 +18,17 @@ import { loadProgress } from '../progress';
 import type { HomeStart } from '../stats';
 import './board-colors.css';
 import type { HomePosition } from './HomeBoard';
+import { loadable } from './loadable';
 import { planPosition, planText } from './plan-text';
 import { Trace } from './Trace';
 
 /**
  * The board is a big part of the code, so the text and the button don't wait for it (D-068).
- * It is asked for right away, so it arrives together with the player's games.
+ * It is asked for right away, so it arrives together with the player's games. When that
+ * fails, the board on the page asks again.
  */
-const board = import('./HomeBoard');
-const HomeBoard = lazy(() => board);
+const HomeBoard = loadable(() => import('./HomeBoard').then((m) => m.default), <EmptyBoard />);
+HomeBoard.load().catch(() => undefined);
 
 /** About how long one game takes on one engine worker, from the Phase B benchmark. */
 const SECONDS_PER_GAME = 23;
@@ -78,11 +80,7 @@ function Felt({
   more?: ReactNode;
   children: ReactNode;
 }) {
-  const picture = position && (
-    <Suspense fallback={<EmptyBoard />}>
-      <HomeBoard {...position} />
-    </Suspense>
-  );
+  const picture = position && <HomeBoard {...position} />;
   return (
     <div className="felt">
       <div className={position ? 'felt-inner' : 'felt-inner no-board'} data-testid="next-step">

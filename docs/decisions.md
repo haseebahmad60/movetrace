@@ -435,6 +435,7 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 **Chose:** Every page but the Overview is loaded with `React.lazy` on first visit. The main bundle went from 578 kB to 440 kB (182 to 141 kB gzipped). The Games and Mistakes lists show 300 rows and a "show more" button. The puzzle queue samples on weight first and builds only the picked puzzles, and `mateLength` remembers answers. With 2,000 games and 10,000 mistakes (`apps/web/test/scale.test.ts`) the queue went from about 5.5 s to under 1 s in Node.
 **Why:** A player with thousands of games waited seconds for the Puzzles page, and the Games list silently stopped at 300.
 **Considered:** A virtualized list library (another dependency; paging is enough at this size).
+**Since then:** The pages still have a file each, but a loader of our own replaced `React.lazy` (D-481).
 
 ## D-069: No service worker yet; the offline copy is honest
 
@@ -1317,14 +1318,14 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 ## D-470: A puzzle is built when it comes up
 
 **Chose:** The queue only holds what sorting needs: which puzzle, which game, how serious, tried before or not. The puzzle itself is built when it comes on the board. The numbers beside the themes and the sessions are counted in the worker for big sums. Which mistakes sit in repeated positions is worked out there too, after the home page's advice, and the queue uses the last answer.
-**Why:** The page read every game and built up to 300 puzzles before it showed one. With 833 games it took 2.4 seconds from the home page until you could move, and 7 on a processor four times slower. Now it is 0.9 and 1.1. Half a second of that is the opponent's move being played.
+**Why:** The page read every game and built up to 300 puzzles before it showed one. With 833 games it took 2.8 seconds from the home page until you could move, and about 9 on a processor four times slower. Now it is 0.6 and 0.9, together with D-481. Half a second of that is the opponent's move being played.
 **Considered:** A nicer loading picture (the wait stays). Saving built puzzles in the database (a second copy that has to follow every new analysis).
 **Trade-off:** After new games, the "Deja vu" badge can be one visit behind.
 
 ## D-471: The home page is complete at once, and its advice stays still
 
 **Chose:** The page shows the best thing it knows with a board and a button in the first moment: the advice of the last visit, or else the next puzzle. The new advice is worked out meanwhile. In the first 4 seconds it takes the place of the old one. After that a different headline waits behind the link "New since you opened this page". Solving puzzles and importing games keep the saved advice usable, and each Chess.com account has its own.
-**Why:** The page said "Finding what to work on" beside an empty half until the advice was ready: 1.2 seconds in our test, and up to 2.5. On a slow computer a puzzle came next, and then another headline. The button could change just before you clicked it. Now the page is complete after 0.3 seconds.
+**Why:** The page said "Finding what to work on" beside an empty half until the advice was ready: 1.7 seconds in our test, and up to 2.5. On a slow computer a puzzle came next, and then another headline. The button could change just before you clicked it. Now the page is complete after 0.2 seconds.
 **Considered:** Never changing the headline during a visit (after an import you would read old advice for a whole visit). Changing it whenever the answer is there (that was the problem).
 **Trade-off:** The first advice after the very first import still takes some seconds.
 
@@ -1368,9 +1369,9 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 ## D-477: Deja vu is worked out in the worker
 
 **Chose:** The Deja vu page asks the worker for the repeated positions. The home page's advice needs the same data, so after it the worker has them ready. The page's question goes in front of the other sums.
-**Why:** With 833 games the page needed 1 second from Home and froze for 0.4 of it. Now it is 0.5 and 0.1.
+**Why:** With 833 games the page needed 1 second from Home and froze for almost half of it. Now it is 0.2 and 0.15, together with D-481.
 **Considered:** Saving the result in the database (large, and out of date after each game).
-**Trade-off:** If you open Deja vu directly, before the home page, it takes 1 second and no longer 0.9, because the worker has to start. The page can be used meanwhile.
+**Trade-off:** If you open Deja vu directly, before the home page, it still takes about 1.1 seconds, because the worker has to start. The page is frozen for 0.2 seconds of that, before it was 0.5.
 
 ## D-478: One way to say that there is nothing yet
 
@@ -1389,3 +1390,11 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** The next try is planned where a sync fails (`retryLater` in `sync.ts`), whoever started it. When a restore breaks off, its message stays until the restore goes on, and the count goes on from there. The page no longer says "Everything is synced" beside an error.
 **Why:** After "Sync now" failed, the page said that it would try again, but only the automatic sync did that. And a second try that failed at once replaced "Your progress is 51% restored" by a general message. A browser test found this on a slow run.
 **Trade-off:** None that we know of. The waiting times are the same as before: 30 seconds, then twice as long each time, up to 10 minutes.
+
+## D-481: A page is drawn the moment its file is there
+
+**Chose:** Each page keeps a file of its own. `loadable`, a small loader of our own, draws a page as soon as its file is there. One second after the start `loadAhead` gets the files of all other pages, one after the other, when the browser has nothing to do.
+**Why:** On its first visit every page said "Loading..." for 0.3 seconds, although its file was there after 10 ms. That is how React works: once `lazy` and `Suspense` have shown their "Loading...", React keeps it for at least 300 ms so that a page doesn't flicker. Now the first visit takes 5 to 30 ms, like every other.
+**Considered:** One file for the whole app (then the first screen waits for the board and all reports, D-068). Loading a page when the mouse is over its link (a phone has no mouse). `startTransition`, which keeps the old page until the new one is ready (our router reads the address with `useSyncExternalStore`, and React always draws such a change right away).
+**Details:** After an update of the site an open tab has all its pages already, so it rarely needs the reload of D-195. A file that can't be loaded ahead changes nothing. It is asked for again when you open that page, and only then the page reloads.
+**Trade-off:** Every start reads 270 kB of code that a visit may not need. It is downloaded anyway, for use without internet (D-280). On a processor four times slower this never kept the page busy for more than 0.05 seconds at a time.

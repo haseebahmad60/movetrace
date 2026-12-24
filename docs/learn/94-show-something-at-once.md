@@ -1,19 +1,20 @@
 # 94. Show something at once, count later
 
-Decisions D-470, D-471 and D-477. Read notes 08 (puzzles) and 70 (the fast home page) first.
+Decisions D-470, D-471, D-477 and D-481. Read notes 08 (puzzles) and 70 (the fast home page) first.
 
 ## What it does
 
-The puzzles, the home page and Deja vu open at once. Measured with 833 games, the old and the new version on the same data:
+The puzzles, the home page and Deja vu open at once, and so does every other page. Measured with 833 games, the old and the new version on the same data:
 
-|                                           | Before            | After             |
-| ----------------------------------------- | ----------------- | ----------------- |
-| Puzzles from Home, until you can move     | 2.4 s             | 0.9 s             |
-| The same on a processor four times slower | 7 s               | 1.1 s             |
-| Home page complete after a solved puzzle  | 1.2 s             | 0.3 s             |
-| Deja vu from Home                         | 1 s, 0.4 s frozen | 0.5 s, 0.1 frozen |
+|                                           | Before             | After              |
+| ----------------------------------------- | ------------------ | ------------------ |
+| Puzzles from Home, until you can move     | 2.8 s              | 0.6 s              |
+| The same on a processor four times slower | 9 s                | 0.9 s              |
+| Home page complete after a solved puzzle  | 1.7 s              | 0.2 s              |
+| Deja vu from Home                         | 1 s, 0.45 s frozen | 0.2 s, 0.15 frozen |
+| Any page, first visit, until its title    | 0.31 to 0.5 s      | 0.005 to 0.03 s    |
 
-Half a second of the puzzle's 0.9 is the opponent's move being played.
+Half a second of the puzzle's 0.6 is the opponent's move being played.
 
 ## The idea
 
@@ -49,6 +50,12 @@ Before, step 1 built all 300, and it read every game to find the repeated positi
 1. `dejaVuForPage` asks the worker for the repeated positions.
 2. The worker does one job after the other. This one goes in front, because you are looking at an empty page.
 
+**Every page (question 2)**
+
+1. Each page has a file of its own, so the first screen doesn't wait for the others (`page-files.tsx`).
+2. One second after the start, `loadAhead` gets the other files, one after the other, whenever the browser has nothing to do.
+3. You open a page. `loadable` has it already and draws it at once. If its file is still on the way, it says "Loading..." until the file is there and no longer.
+
 ## Files to read, in this order
 
 1. `apps/web/src/puzzle-queue.ts`: `QueuedPuzzle`, then `loadPuzzleQueue`
@@ -57,11 +64,13 @@ Before, step 1 built all 300, and it read every game to find the repeated positi
 4. `apps/web/src/saved-plan.ts`: `savedPlan`
 5. `apps/web/src/components/NextStep.tsx`: `useSteadyPlan`
 6. `apps/web/src/dejavu-load.ts`, then `onmessage` in `heavy.worker.ts`
+7. `apps/web/src/page-files.tsx`, then `components/loadable.tsx`
 
 ## Behind the scenes
 
 - **Why is `build` a function?** A function costs nothing until you call it. This is called lazy building. The row keeps the result of the first call, so the same puzzle is always the same object. React compares objects, and a new one would restart the puzzle.
 - **Why does the page keep its own copy of Deja vu?** The answer comes back as a message, and messages are copied. Asking again for the same data would copy it again.
+- **Why not React's `lazy`?** It keeps its "Loading..." for at least 0.3 seconds, so that a page doesn't flicker. That makes sense when a file takes a while. Ours take 10 ms. We found it by timing every item of the menu twice: each first visit took a bit over 300 ms and each second one about 10. When a time is the same everywhere, look for a timer.
 - **Why 4 seconds?** By then you have read the headline and may be moving to the button. An older piece of advice is better than a button that changes under the mouse.
 
 ## Common mistakes
@@ -74,4 +83,5 @@ Before, step 1 built all 300, and it read every game to find the repeated positi
 
 1. In `loadPuzzleQueue`, call `build()` for every row before you return it. Open the puzzles with the Performance tab recording. How long is the longest task?
 2. Set `SETTLE_MS` to 0. What do you see on the home page after an import?
-3. In `heavy.worker.ts`, use `waiting.push` for every job. Open Deja vu a second after the home page. What changes?
+3. In `page-files.tsx`, take `PuzzlesPage` out of the list in `loadPagesAhead`. Open the Network tab, reload the home page, wait, and go to the puzzles. When does its file come now?
+4. In `heavy.worker.ts`, use `waiting.push` for every job. Open Deja vu a second after the home page. What changes?

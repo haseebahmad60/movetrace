@@ -1,51 +1,27 @@
 import { filterFromParams, filterToParams, toSessionId } from '@movetrace/core';
-import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SiteHeader } from './components/SiteHeader';
-import { Loading } from './components/Slow';
 import { useDbProblem } from './dbstatus';
 import { useAnalysisRun } from './engine/run';
 import { BUY_ME_A_COFFEE_URL } from './links';
 import { go, useRoute, type PageId } from './nav';
+import {
+  AnalysisPage,
+  ClockPage,
+  DejaVuPage,
+  GamesPage,
+  ImportPage,
+  MistakesPage,
+  OpeningsPage,
+  PracticePage,
+  ProgressPage,
+  PuzzlesPage,
+  ReviewPage,
+  SettingsPage,
+} from './page-files';
 import { OverviewPage } from './pages/OverviewPage';
 import { useScopeAccount } from './scope';
-
-/*
- * Every page but the overview loads on first visit (D-068), so the first screen does not
- * wait for the board, the review and the reports.
- */
-const SettingsPage = lazy(() =>
-  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
-);
-const DejaVuPage = lazy(() =>
-  import('./pages/DejaVuPage').then((m) => ({ default: m.DejaVuPage })),
-);
-const GamesPage = lazy(() => import('./pages/GamesPage').then((m) => ({ default: m.GamesPage })));
-const ImportPage = lazy(() =>
-  import('./pages/ImportPage').then((m) => ({ default: m.ImportPage })),
-);
-const MistakesPage = lazy(() =>
-  import('./pages/MistakesPage').then((m) => ({ default: m.MistakesPage })),
-);
-const OpeningsPage = lazy(() =>
-  import('./pages/OpeningsPage').then((m) => ({ default: m.OpeningsPage })),
-);
-const ProgressPage = lazy(() =>
-  import('./pages/ProgressPage').then((m) => ({ default: m.ProgressPage })),
-);
-const PuzzlesPage = lazy(() =>
-  import('./pages/PuzzlesPage').then((m) => ({ default: m.PuzzlesPage })),
-);
-const PracticePage = lazy(() =>
-  import('./pages/PracticePage').then((m) => ({ default: m.PracticePage })),
-);
-const ReviewPage = lazy(() =>
-  import('./pages/ReviewPage').then((m) => ({ default: m.ReviewPage })),
-);
-const AnalysisPage = lazy(() =>
-  import('./pages/AnalysisPage').then((m) => ({ default: m.AnalysisPage })),
-);
-const ClockPage = lazy(() => import('./pages/ClockPage').then((m) => ({ default: m.ClockPage })));
 
 /** What the browser's tab says. The home page keeps the full title from index.html. */
 const HOME_TITLE = document.title;
@@ -212,7 +188,7 @@ export function App() {
         {/* A new account choice re-mounts the page, so every loader reads it again. Import and
             Settings stay: both can change the choice, and their answer must not disappear. */}
         <ErrorBoundary key={page === 'import' || page === 'settings' ? page : `${page}:${account}`}>
-          <Suspense fallback={<Loading what="A page" />}>{content}</Suspense>
+          {content}
         </ErrorBoundary>
       </main>
 

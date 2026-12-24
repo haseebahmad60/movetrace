@@ -328,7 +328,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Sec-Fetch-Site**: A header the browser adds to every request saying whether it came from the same origin, the same site or another site. Pages can't fake it.
 
-**Code splitting / lazy loading**: Cutting the app's JavaScript into files that download only when needed, so the first page opens faster.
+**Code splitting / lazy loading**: Cutting the app's JavaScript into files that download only when needed, so the first page opens faster. Here the other pages come right after it, one by one (`loadAhead`, D-481).
+
+**requestIdleCallback**: Asks the browser to run a function when it has nothing else to do. Good for work that can wait.
 
 **Hyper-threading**: Two threads on one physical CPU core. They share the core, so the second thread adds some speed, not double.
 

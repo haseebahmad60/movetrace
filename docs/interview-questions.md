@@ -716,7 +716,10 @@ I can say what I tested: `attacks.test.ts` has the attacks and they fail. I can'
 ## Polish and speed, December 24
 
 **Q: A page had to build 300 items before it showed the first one. How did you fix it?**
-The queue now holds only what sorting needs, and each row has a function that builds its puzzle. It runs when the puzzle comes on the board, and the next one is prepared meanwhile. From the home page it took 2.4 seconds until you could move, now 0.9 (`loadPuzzleQueue` in `puzzle-queue.ts`, D-470).
+The queue now holds only what sorting needs, and each row has a function that builds its puzzle. It runs when the puzzle comes on the board, and the next one is prepared meanwhile. From the home page it took 2.8 seconds until you could move, now 0.6 (`loadPuzzleQueue` in `puzzle-queue.ts`, D-470).
+
+**Q: Why don't you use `React.lazy`?**
+I did. Then I timed every item of the menu twice, and every first visit took a bit over 300 ms, whatever the page. A number that is the same everywhere is not work, it is a timer. React keeps a "Loading..." of `Suspense` on the screen for at least 300 ms, against flicker. My files are there after 10 ms, so I load them with 20 lines of my own, and all of them ahead, when the browser has nothing to do. A first visit now takes 5 to 30 ms (`components/loadable.tsx`, D-481).
 
 **Q: The most important thing on your home page takes seconds to work out. What do you show meanwhile?**
 The answer of the last visit, if it can still be right. After a solved puzzle it can, after a finished drill it can't, and then I show the next puzzle. The worker finds the new answer. If it is a different one and comes after 4 seconds, it waits behind a link, because a button must not change while someone moves the mouse to it (`savedPlan`, `useSteadyPlan`, D-471).
