@@ -581,3 +581,13 @@ Haseeb asked for the arrows of Chess.com on every kind of board. Branch `claude/
 - Learn note 90. No API or database change.
 - Not built: drawing on a phone, and bent arrows for knight moves.
 - Not tried: a real Windows browser. Windows opens the right-click menu when the button is released, also beside the board. That is stopped, and a test plays those events.
+
+## A reviewed game counts as analyzed (Dec 24)
+
+Haseeb asked why a game he had reviewed still had no accuracy in the Games list. Branch `claude/project-thread-9xjg2u`.
+
+- Cause: the review saved its scan only for itself. The list reads another table, which only "Analyze" filled.
+- Now a finished review also saves the accuracy, mistakes and puzzles of a game that had none (D-430). Games reviewed earlier get theirs when the app opens.
+- A deep scan still changes no numbers.
+- The suggested batch stays at 10 until 10 games are analyzed.
+- Learn note 91. No API change, no new version of the browser's database.

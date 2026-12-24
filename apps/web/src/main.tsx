@@ -5,6 +5,7 @@ import { watchDatabase } from './dbstatus';
 import { importOnOpen } from './import-on-open';
 import { initAutoSync } from './sync';
 import { finishLichessLogin } from './lichess';
+import { countOldReviews } from './old-reviews';
 import { keepForOffline } from './offline';
 import { initTheme } from './theme';
 import { watchForUpdates } from './update';
@@ -26,6 +27,9 @@ void finishLichessLogin();
 import('./game-views')
   .then((m) => m.settleOldGames())
   .catch((err: unknown) => reportError(err, 'Settling old games'))
+  // So do games reviewed before a review counted as an analysis (D-430).
+  .then(countOldReviews)
+  .catch((err: unknown) => reportError(err, 'Counting old reviews'))
   .finally(() => void initAutoSync())
   // The player's own choice on Settings; most of the time it does nothing.
   .then(() => importOnOpen())

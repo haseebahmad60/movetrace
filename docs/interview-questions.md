@@ -114,7 +114,7 @@ Tags are rows in a lookup table, linked to mistakes through `mistake_tags`. Migr
 `applyImport` in apps/web/src/backup.ts. Every table has a natural key (game id, mistake id, puzzle id, setting key; attempts use puzzle id plus time). 'Add' writes only rows whose key is not present; 'replace' overwrites same-key rows after a confirm; attempts are never written twice. `planImport` shows the counts first. Everything happens in one Dexie transaction, so a failure changes nothing.
 
 **Q: Why save the review analysis in its own table?**
-It has data the normal analysis doesn't (the second-best move) and it can always be made again, so it is a cache: a separate Dexie table, gameReviews, added in version 5, not synced and not in backups.
+It has data the normal analysis doesn't (the second-best move) and it can always be made again, so it is a cache: a separate Dexie table, gameReviews, added in version 5, not synced and not in backups. If the game had no normal analysis yet, `countReview` in apps/web/src/engine/analyze.ts makes one from the review, without the second-best moves (D-430).
 
 **Q: A reanalysis finds fewer mistakes than before. What happens to the old ones on the server, and why not delete them?**
 They get `archived_at` set (`apps/api/src/routes/sync.ts`, migration 0005). Deleting would cascade to their puzzle attempts, and attempt history is the user's data. Archived rows are left out of `/sync/state` and the stats SQL, and new attempts on them are refused. The migration only adds nullable columns, so it needs no default and doesn't rewrite old rows (D-060).
@@ -685,3 +685,6 @@ Then the back button, a reload, a bookmark and the other views all know them, an
 
 **Q: How can a click on "Last 50" answer at once?**
 The worker works out all ranges for all time controls in one go (`loadPlayChanges`). Reading the games is the slow part, and comparing them five times costs little.
+
+**Q: A user reviewed a game, but the list said "Not analyzed yet". What was wrong?**
+Two features did the same engine work and saved it in two tables, and the list read only one. The fix lets the review fill the other table too, through the same function the normal analysis uses (`saveAnalysis` in `apps/web/src/engine/analyze.ts`), so both ways save the same things in one transaction.

@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import type { Game } from '@movetrace/core';
+import { gameAccuracy, type Game } from '@movetrace/core';
 import { db } from '../src/db';
 import type { WorkerLike } from '../src/engine/engine';
 import { deepScannedGames, timeLeft } from '../src/engine/deep';
 import { analyzeDeep, analyzeForReview, forgetUnfinishedReviews } from '../src/engine/review';
+import { countOldReviews } from '../src/old-reviews';
+import { loadOverview } from '../src/stats';
 import { DEEP_SCAN } from '../src/engine/settings';
 
 /**
@@ -23,6 +25,8 @@ class MultiPvWorker implements WorkerLike {
   constructor(
     private readonly mode: 'ok' | 'crash' | 'hang' = 'ok',
     private readonly breakOn = 1,
+    /** The score of the best move, for the side to move. */
+    private readonly cp: number | ((fen: string) => number) = 30,
   ) {}
 
   private send(data: string) {
@@ -50,7 +54,8 @@ class MultiPvWorker implements WorkerLike {
         this.send('bestmove (none)');
         return;
       }
-      this.send(`info depth 14 multipv 1 score cp 30 pv ${moves[0]}`);
+      const cp = typeof this.cp === 'number' ? this.cp : this.cp(this.fen);
+      this.send(`info depth 14 multipv 1 score cp ${cp} pv ${moves[0]}`);
       if (moves[1]) this.send(`info depth 14 multipv 2 score cp -50 pv ${moves[1]}`);
       this.send(`bestmove ${moves[0]}`);
     }
@@ -188,6 +193,63 @@ describe('analyzeForReview', () => {
     });
   });
 
+  describe('a reviewed game counts as analyzed (D-430)', () => {
+    /** White is fine until 2. Nf3, then Black is much better. */
+    const blunder = (fen: string) => (fen.includes('5N2') ? 600 : 0);
+    const review = () =>
+      analyzeForReview(GAME, () => {}, {
+        createWorker: factory(['ok', 1, blunder]).createWorker,
+        engines: 1,
+      });
+
+    it('gets its accuracy, mistakes and puzzles from the review', async () => {
+      await db.games.put(GAME);
+      expect((await loadOverview()).rows[0]!.accuracy).toBeNull();
+      const r = await review();
+
+      const o = await loadOverview();
+      expect(o.pending).toEqual([]);
+      expect(o.rows[0]!.accuracy).toBe(gameAccuracy(r.positions, 'white', 'white'));
+      expect((await db.mistakes.toArray()).map((m) => m.id)).toEqual([`${GAME.id}:2`]);
+      const saved = (await db.analyses.get(GAME.id))!;
+      expect(saved).toMatchObject({ depth: 14, history: true, analyzedAt: r.createdAt });
+      expect(saved.positions.some((p) => 'second' in p)).toBe(false);
+      expect((await db.gameKeys.get(GAME.id))?.keys).toHaveLength(3);
+      expect(await db.syncQueue.toArray()).toMatchObject([
+        { kind: 'game', payload: { gameId: GAME.id } },
+      ]);
+    });
+
+    it('leaves a game alone that was analyzed before', async () => {
+      await db.games.put(GAME);
+      const before = { gameId: GAME.id, depth: 14, positions: [], analyzedAt: 5, ms: 1 };
+      await db.analyses.put(before);
+      await review();
+      expect(await db.analyses.toArray()).toEqual([before]);
+      expect(await db.mistakes.count()).toBe(0);
+      expect(await db.syncQueue.count()).toBe(0);
+    });
+
+    it('saves nothing for a game that was removed meanwhile', async () => {
+      await review();
+      expect(await db.analyses.count()).toBe(0);
+      expect(await db.mistakes.count()).toBe(0);
+    });
+
+    it('counts the reviews from before, once', async () => {
+      // A review made before the game's analysis was saved with it.
+      const old = await review();
+      await db.games.put(GAME);
+      await countOldReviews();
+      expect(await db.analyses.get(GAME.id)).toMatchObject({ analyzedAt: old.createdAt });
+      expect(await db.mistakes.count()).toBe(1);
+
+      await db.analyses.clear();
+      await countOldReviews();
+      expect(await db.analyses.count()).toBe(0);
+    });
+  });
+
   describe('deep scan (D-370)', () => {
     const quiet = () => {};
 
@@ -205,11 +267,17 @@ describe('analyzeForReview', () => {
     });
 
     it('never touches the analysis, the mistakes or the sync queue', async () => {
+      await db.games.put(GAME);
       await analyzeForReview(GAME, quiet, { createWorker: factory().createWorker });
-      await analyzeDeep(GAME, quiet, { createWorker: factory().createWorker });
-      expect(await db.analyses.count()).toBe(0);
-      expect(await db.mistakes.count()).toBe(0);
-      expect(await db.syncQueue.count()).toBe(0);
+      const stats = () =>
+        Promise.all([db.analyses, db.mistakes, db.syncQueue].map((t) => t.toArray()));
+      const before = await stats();
+      await analyzeDeep(GAME, quiet, {
+        engines: 1,
+        createWorker: factory(['ok', 1, 900]).createWorker,
+      });
+      expect((await db.gameReviews.get(GAME.id))!.deep!.positions[1]!.eval).toEqual({ cp: -900 });
+      expect(await stats()).toEqual(before);
     });
 
     it('stays when the normal scan is made again', async () => {

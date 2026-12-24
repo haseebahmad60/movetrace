@@ -250,6 +250,7 @@ export const LOCAL_ONLY_SETTINGS = new Set([
   'syncOther',
   'lastBackup',
   'viewsSettled',
+  'oldReviewsCounted',
   'accountsKnown',
   'latestImport',
   'skippedPuzzles',

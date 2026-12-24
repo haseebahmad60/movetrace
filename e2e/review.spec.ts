@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { fakeChessCom } from './chesscom';
 
 /** Drags a piece on the board with the mouse, like a player. */
 async function drag(board: Locator, uci: string, orientation: 'white' | 'black') {
@@ -176,4 +177,32 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await expect(detail.getByTestId('play-reply')).toBeVisible();
   await detail.getByTestId('play-stop').click();
   await expect(detail.getByTestId('explanation-facts')).toBeVisible();
+});
+
+// A reviewed game was scanned in full, so it counts as analyzed (D-430).
+test('a game you review gets its accuracy on the Games page', async ({ page }) => {
+  await fakeChessCom(page);
+  await page.goto('/#/import');
+  const main = page.getByRole('main');
+  await main.getByPlaceholder('username').fill('haseebatchess');
+  await main.getByLabel(/Import all my games/).check();
+  await main.getByRole('button', { name: 'Import all games' }).click();
+  await expect(main.getByRole('status')).toContainText('4 new games');
+  await page.goto('/#/games');
+  await expect(main.getByText('4 games are waiting for analysis.')).toBeVisible();
+  await expect(main.getByText('Not analyzed yet')).toHaveCount(4);
+
+  await main
+    .getByRole('link', { name: /^Review the game against/ })
+    .first()
+    .click();
+  const yours = main.locator('.player-strip', { has: page.locator('.player-you') });
+  await expect(yours.locator('.player-accuracy')).toBeVisible({ timeout: 120_000 });
+  const accuracy = (await yours.locator('.player-accuracy').textContent())!;
+
+  await page.goto('/#/games');
+  await expect(main.getByText('3 games are waiting for analysis.')).toBeVisible();
+  await expect(main.locator('tbody tr').first()).toContainText(accuracy);
+  await expect(main.getByText('Not analyzed yet')).toHaveCount(3);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/games.png` });
 });
