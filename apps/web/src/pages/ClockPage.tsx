@@ -7,6 +7,7 @@ import {
   type TimeClass,
 } from '@movetrace/core';
 import { NothingYet } from '../components/NothingYet';
+import { Loading } from '../components/Slow';
 import { hrefFor } from '../nav';
 import { loadClockReport } from '../reports';
 
@@ -51,7 +52,7 @@ function Rate({ c, filter, max }: { c: ClockCell; filter: MistakeFilter; max?: n
  */
 export function ClockPage() {
   const r = useLiveQuery(() => loadClockReport(), []);
-  if (!r) return <p className="muted">Loading...</p>;
+  if (!r) return <Loading what="The clock report" title="Clock report" />;
 
   const classes = TIME_CLASSES.filter((t) =>
     CLOCK_BUCKETS.some((b) => r.byTimeClass[t][b.id].moves > 0),

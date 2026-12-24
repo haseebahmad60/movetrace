@@ -69,7 +69,15 @@ summary.spot-group {
 .visits {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  margin-left: -0.3rem;
+}
+
+/* Bigger than the dot in it, so a finger hits the right game. */
+.visit-link {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 .visit {

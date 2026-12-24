@@ -7,6 +7,7 @@ import { GamesLine } from '../components/StatTiles';
 import { ScoreBar } from '../components/ScoreBar';
 import { DeepScanLink, isLongGame } from '../components/DeepScanLink';
 import { NothingYet } from '../components/NothingYet';
+import { Loading } from '../components/Slow';
 import { day } from '../dates';
 import { deepScannedGames } from '../engine/deep';
 import { DEFAULT_DEPTH } from '../engine/settings';
@@ -33,7 +34,7 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
   // Long lists render in pages of 300 rows, so 2,000+ games stay quick to show.
   const [shown, setShown] = useKept('rows', PAGE_ROWS);
 
-  if (!o) return <p className="muted">Loading...</p>;
+  if (!o) return <Loading what="The Games page" title="Games" />;
 
   if (!o.games)
     return (

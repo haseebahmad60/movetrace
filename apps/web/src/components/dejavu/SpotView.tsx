@@ -210,10 +210,12 @@ export function SpotView({
                 <a
                   key={v.gameId}
                   href={hrefFor('review', { game: v.gameId, ply: String(v.ply) })}
-                  className={`visit ${mark}`}
+                  className="visit-link"
                   title={label}
                   aria-label={label}
-                />
+                >
+                  <span className={`visit ${mark}`} />
+                </a>
               );
             })}
           </p>

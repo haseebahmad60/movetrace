@@ -136,6 +136,12 @@ a:hover {
   outline-offset: 2px;
 }
 
+/* The line that opens a <details>: high enough to hit with a finger. */
+summary {
+  padding-block: 0.2rem;
+  cursor: pointer;
+}
+
 .page {
   min-height: 100vh;
   display: flex;
@@ -884,10 +890,6 @@ label.check {
   margin: 0.75rem 0 1rem;
 }
 
-.weak-box > summary {
-  cursor: pointer;
-}
-
 .weak-box[open] {
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--border);
@@ -974,7 +976,6 @@ label.check {
 }
 
 .fold > summary {
-  cursor: pointer;
   font-weight: 600;
 }
 
@@ -1873,10 +1874,6 @@ a.tab {
   gap: 0.75rem;
 }
 
-.form summary {
-  cursor: pointer;
-}
-
 .form p {
   margin: 0;
 }
@@ -2251,9 +2248,10 @@ a.tab {
   display: none;
 }
 
-.insight-side h3 {
+.insight-side h2 {
   margin: 1rem 0 0.25rem;
   font-size: 0.85rem;
+  font-stretch: 100%;
   color: var(--muted);
 }
 

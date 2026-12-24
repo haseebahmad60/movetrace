@@ -5,6 +5,7 @@ import { Board, MoveInput } from '../components/Board';
 import { BoardStage } from '../components/BoardStage';
 import { EngineBoard, EngineLine, useLiveEngine } from '../components/EngineView';
 import { MoveLine } from '../components/MoveLine';
+import { Loading } from '../components/Slow';
 import { StepButtons } from '../components/StepButtons';
 import { useFollowCurrent } from '../components/review/useFollowCurrent';
 import { db } from '../db';
@@ -28,7 +29,7 @@ export function AnalysisPage({
     async () => (gameId ? ((await db.games.get(gameId)) ?? null) : null),
     [gameId],
   );
-  if (game === undefined) return <p className="muted">Loading...</p>;
+  if (game === undefined) return <Loading what="The analysis board" />;
   const plies = game ? pliesFromPgn(game.pgn) : [];
   return (
     <FreeBoard

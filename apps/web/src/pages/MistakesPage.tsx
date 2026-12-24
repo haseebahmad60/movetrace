@@ -18,6 +18,7 @@ import { MistakeList, moveLabel } from '../components/MistakeList';
 import { Switcher } from '../components/Switcher';
 import { WeakSpots } from '../components/WeakSpots';
 import { NothingYet } from '../components/NothingYet';
+import { Loading } from '../components/Slow';
 import { day } from '../dates';
 import { go, hrefFor, rowClick } from '../nav';
 import { scopedGames, scopedMistakes } from '../scope';
@@ -89,7 +90,8 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
     return { sorted, openings, counts };
   }, [data, filter]);
 
-  if (!data || !view) return <p className="muted">Loading...</p>;
+  if (!data || !view)
+    return <Loading what="The Mistakes page" title={selectedId ? undefined : 'Mistakes'} />;
   const { sorted, openings, counts } = view;
   const game = filter.gameId ? data.gameOf.get(filter.gameId) : undefined;
   const at = sorted.findIndex((m) => m.id === selectedId);

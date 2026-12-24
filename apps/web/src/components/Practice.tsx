@@ -5,6 +5,7 @@ import { heavy } from '../heavy';
 import { hrefFor } from '../nav';
 import { loadLearned, loadProgress } from '../progress';
 import { useReport } from '../report';
+import { Loading } from './Slow';
 
 const WEEKS = 12;
 
@@ -84,7 +85,7 @@ function PracticeCarryOver() {
 export function Practice() {
   const progress = useLiveQuery(() => loadProgress(), []);
   const accounts = useLiveQuery(() => db.accounts.count(), []) ?? 0;
-  if (!progress) return <p className="muted">Loading...</p>;
+  if (!progress) return <Loading what="Your practice" />;
 
   const { xp, level, today, streak, achievements, solvedPerDay } = progress;
   const earned = achievements.filter((a) => a.earned).length;

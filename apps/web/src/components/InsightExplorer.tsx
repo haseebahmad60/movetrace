@@ -301,7 +301,7 @@ export function InsightExplorer({
           <div className="question-groups">
             {QUESTIONS.map((group) => (
               <div key={group.title}>
-                <h3>{group.title}</h3>
+                <h2>{group.title}</h2>
                 <div className="questions">
                   {group.list.map((q) => (
                     <button

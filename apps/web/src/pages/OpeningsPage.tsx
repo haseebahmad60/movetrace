@@ -22,6 +22,7 @@ import { OpeningExplorer } from '../components/OpeningExplorer';
 import { OpeningInsights } from '../components/OpeningInsights';
 import { ScoreBar } from '../components/ScoreBar';
 import { NothingYet } from '../components/NothingYet';
+import { Loading } from '../components/Slow';
 import { fillKeyCache } from '../dejavu';
 import { useDataGeneration } from '../generation';
 import { ENGINE_NAME } from '../engine/engine';
@@ -79,7 +80,10 @@ export function OpeningsPage({ params }: { params: URLSearchParams }) {
   const timeClass: TimeClass | '' = TIME_CLASSES.find((t) => t === params.get('tc')) ?? '';
   const line = params.get('line') ?? '';
 
-  if (!data || reading) return <p className="muted">Reading your games...</p>;
+  if (!data || reading)
+    return (
+      <Loading what="The Openings page" title={view === 'explorer' ? undefined : 'Openings'} />
+    );
   const [stats, games] = data;
   return <Openings {...{ stats, games, book, view, color, timeClass, line }} />;
 }
