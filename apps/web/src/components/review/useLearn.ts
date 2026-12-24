@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { type ReviewedMove } from '@movetrace/core';
 import { judgeMove } from '../../puzzles';
 import { reportError } from '../../errors';
+import { useRefusedMove } from '../puzzle-parts';
 
 export type LearnStatus = 'find' | 'checking' | 'wrong' | 'solved' | 'shown';
 export type LearnResult = 'solved' | 'helped' | 'shown';
@@ -21,6 +22,7 @@ export function useLearn(errors: ReviewedMove[]) {
   const [hint, setHint] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [results, setResults] = useState<ReadonlyMap<number, LearnResult>>(new Map());
+  const { board: refusedBoard, show: showRefused, clear: clearRefused } = useRefusedMove();
   /** Goes up when the question changes, so a late engine answer is dropped. */
   const run = useRef(0);
   useEffect(
@@ -32,15 +34,19 @@ export function useLearn(errors: ReviewedMove[]) {
 
   const move = errors[index] ?? null;
 
-  const goTo = useCallback((i: number) => {
-    run.current++;
-    setIndex(i);
-    setStatus('find');
-    setTried(null);
-    setWhy([]);
-    setHint(false);
-    setProblem(null);
-  }, []);
+  const goTo = useCallback(
+    (i: number) => {
+      run.current++;
+      setIndex(i);
+      setStatus('find');
+      setTried(null);
+      setWhy([]);
+      setHint(false);
+      setProblem(null);
+      clearRefused();
+    },
+    [clearRefused],
+  );
 
   const finish = useCallback((ply: number, r: LearnResult) => {
     setResults((old) => new Map(old).set(ply, r));
@@ -54,6 +60,7 @@ export function useLearn(errors: ReviewedMove[]) {
       setTried(uci);
       setStatus('checking');
       setProblem(null);
+      clearRefused();
       try {
         const verdict = await judgeMove(
           {
@@ -73,6 +80,7 @@ export function useLearn(errors: ReviewedMove[]) {
         } else {
           setWhy(verdict.why);
           setStatus('wrong');
+          showRefused(move.fenBefore, uci);
         }
       } catch (err) {
         if (run.current !== mine) return;
@@ -82,7 +90,7 @@ export function useLearn(errors: ReviewedMove[]) {
         setStatus('find');
       }
     },
-    [move, hint, status, finish],
+    [move, hint, status, finish, showRefused, clearRefused],
   );
 
   const showAnswer = useCallback(() => {
@@ -107,6 +115,8 @@ export function useLearn(errors: ReviewedMove[]) {
     why,
     hint,
     problem,
+    /** The wrong move on the board, for the moment before the piece goes back. */
+    refusedBoard,
     results,
     answer,
     showAnswer,

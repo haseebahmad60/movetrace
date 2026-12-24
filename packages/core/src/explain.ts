@@ -366,8 +366,8 @@ export function explainMistake(
       sentences.push('The opponent can repeat moves, and that is a draw.');
     else if (now.net >= 0 && m.winBefore - m.winAfter < 20)
       sentences.push("No material is lost in the engine's line. The position just gets worse.");
-    // A big drop with nothing to show for it: the reason lies deeper than these moves.
-    else sentences.push("The engine's first moves don't show one clear reason.");
+    // A big drop with nothing to show for it lies deeper than these moves. Then no reason is
+    // given: the better line below says more than "there is no clear reason" did.
     // Motifs found on the reply (hanging piece, fork) and on the whole line.
     const shown = [
       ...m.motifs.filter((x) => x === 'hanging_piece' || x === 'fork'),

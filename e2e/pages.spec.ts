@@ -209,7 +209,7 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
 
   // The hint rings the piece to move.
   await main.getByTestId('hint').click();
-  await expect(main.getByTestId('hint')).toHaveText('Move the ringed piece');
+  await expect(main.getByText('Move the ringed piece.')).toBeVisible();
 
   // Picking the knight plays e7e8n, which is the answer.
   await click('e7');
@@ -217,7 +217,7 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
   await picker.getByRole('button', { name: 'Knight' }).click();
   // The fork is only half of it (D-170): the opponent answers, then the queen is taken.
   await expect(puzzle).toHaveAttribute('data-best', /d6$/, { timeout: 30_000 });
-  await expect(main.getByText('Move 2 of 2.')).toBeVisible();
+  await expect(main.getByText('Move 2 of 2')).toBeVisible();
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
   await click('e8');
   await click('d6');

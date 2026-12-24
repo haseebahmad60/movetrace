@@ -7,95 +7,45 @@
   background: #8a6a45;
 }
 
-/* Summary, the title and Flip share one narrow row. */
-.stage-panel .stage-panel-head {
-  gap: 0.4rem;
-}
-
-.stage-panel-head h1 {
-  font-size: 1.05rem;
-  font-stretch: 100%;
-}
-
-.flip-button {
-  margin-left: auto;
-  white-space: nowrap;
-}
-
-.review-story {
-  margin: 0;
-  padding-left: 1.1rem;
-}
-
-.review-story li + li {
-  margin-top: 0.25rem;
-}
-
-.stage-panel .big-button {
-  margin: 0;
-}
-
-.big-secondary {
-  width: 100%;
-  padding: 0.6rem;
-}
-
-/* The step buttons stay at the top, so they don't move when the note gets longer. */
-.review-buttons {
+/* Where you are, the deep scan and flipping the board: one slim row. */
+.review-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  position: sticky;
-  top: -1rem;
-  z-index: 1;
-  padding: 0.25rem 0;
-  background: var(--surface);
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2rem;
 }
 
-.review-controls {
-  display: flex;
-  gap: 0.35rem;
+.review-tools h1 {
   margin: 0;
+  font-size: 1.15rem;
 }
 
-.review-controls button {
-  padding: 0.5rem 0.7rem;
+/* The title or the way back takes the room, so the buttons keep their place on the right. */
+.review-tools > :first-child {
+  margin-right: auto;
 }
 
-.review-buttons > button {
-  flex: 1 0 auto;
-  white-space: nowrap;
+.back-link::before {
+  content: '‹';
+  display: inline-block;
+  margin-right: 0.4rem;
 }
 
-.stage-panel .move-note p {
-  margin: 0 0 0.5rem;
+.review-start {
+  display: grid;
+  gap: 0.5rem;
 }
 
-.stage-panel .move-note > :last-child,
-.stage-panel .review-lines > :last-child {
-  margin-bottom: 0;
+.move-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
 }
 
-.move-note .why {
-  margin: 0 0 0.5rem;
-  padding-left: 1.1rem;
-}
-
-.move-note .why li + li {
-  margin-top: 0.2rem;
-}
-
-.move-note-time {
-  margin-left: 0.5rem;
-}
-
-.review-lines .line-title {
-  margin: 0.35rem 0 0.15rem;
-  font-weight: 600;
-}
-
-.review-lines .move-list {
-  margin: 0 0 0.4rem;
+.move-note > * {
+  margin: 0;
 }
 
 .stage-panel .eval-graph {
@@ -209,6 +159,10 @@
   background: var(--accent-soft);
 }
 
+.key-moment > strong {
+  white-space: nowrap;
+}
+
 .key-moment-cost {
   margin-left: auto;
   font-variant-numeric: tabular-nums;
@@ -225,23 +179,6 @@
   margin: 0;
 }
 
-.learn progress {
-  width: 100%;
-}
-
-.learn h2 {
-  font-size: 1.15rem;
-}
-
-.stage-panel-head > button {
-  flex: none;
-  white-space: nowrap;
-}
-
-.key-moment > strong {
-  white-space: nowrap;
-}
-
 /* A long player name is cut before the clock and accuracy are pushed off the screen. */
 .player-strip > * {
   flex: none;
@@ -255,26 +192,28 @@
   white-space: nowrap;
 }
 
-@media (max-width: 44rem) {
-  .review-controls {
-    flex: 1 0 100%;
-  }
-
-  .review-controls button {
-    flex: 1;
-  }
-
-  .player-strip {
-    gap: 0.35rem;
-  }
-
-  .player-strip > strong + .muted {
-    display: none;
-  }
+/* On a phone both players share the row under the board: just the name and the clock. */
+.both-players {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1rem;
 }
 
-/* The deep scan of one game: one row at the top of the panel, in every view (D-373). */
+.both-players > .player-strip {
+  min-width: 0;
+  padding-left: 0;
+}
+
+.both-players .muted,
+.both-players .player-you,
+.both-players .player-accuracy {
+  display: none;
+}
+
+/* The deep scan while it runs or when it has something to say: a row of its own (D-373). */
 .deep-bar {
+  order: 1;
+  flex: 1 0 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

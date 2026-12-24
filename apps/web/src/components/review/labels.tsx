@@ -15,6 +15,21 @@ export const ICON: Record<MoveLabel, string> = {
   missed_win: '✕',
 };
 
+/** After the move: "14... Qxa5 is a blunder". */
+export const VERDICT: Record<MoveLabel, string> = {
+  brilliant: 'is brilliant',
+  great: 'is a great move',
+  best: 'is the best move',
+  excellent: 'is excellent',
+  good: 'is a good move',
+  book: 'is a known opening move',
+  forced: 'is the only legal move',
+  inaccuracy: 'is an inaccuracy',
+  mistake: 'is a mistake',
+  blunder: 'is a blunder',
+  missed_win: 'misses a win',
+};
+
 /** What each label means, shown next to the counts so nobody has to guess. */
 export const MEANING: Record<MoveLabel, string> = {
   brilliant: 'Best move, a piece sacrifice, and clearly better than the next best.',

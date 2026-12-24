@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   changedVerdicts,
   clockText,
@@ -14,49 +14,68 @@ import {
   type Color,
   type Eval,
   type Game,
+  type GameReview,
+  type MoveTime,
   type ReviewedMove,
   firstMoverOf,
   moverOf,
 } from '@movetrace/core';
 import { Board } from '../components/Board';
-import { BoardStage } from '../components/BoardStage';
+import { BoardPlaceholder, BoardStage, useRoomBesideBoard } from '../components/BoardStage';
 import { EvalBar } from '../components/EvalBar';
-import { DeepScanBar, DeepScanResult } from '../components/review/DeepScan';
+import { LineButtons, LineMoves, LineStatus } from '../components/LinePanel';
+import { PlayButtons, PlayDetails, PlayStatus } from '../components/PlayPanel';
+import { BoardStatus } from '../components/puzzle-parts';
+import { DeepScanControl, DeepScanResult } from '../components/review/DeepScan';
 import { EvalGraph, MARKED } from '../components/review/EvalGraph';
 import { BADGE_FILL, ICON } from '../components/review/labels';
-import { LinePanel } from '../components/LinePanel';
-import { useLineWalk } from '../components/useLineWalk';
-import { lineHere, type WalkLine } from '../line-walk';
-import { PlayPanel } from '../components/PlayPanel';
-import { usePlayOut } from '../components/usePlayOut';
-import { LearnPanel } from '../components/review/LearnPanel';
+import { LearnButtons, LearnDetails, LearnStatus } from '../components/review/LearnPanel';
 import { MoveList } from '../components/review/MoveList';
-import { errorArrows, errorLines, MoveNote, type ShownLine } from '../components/review/MoveNote';
+import {
+  errorArrows,
+  errorLines,
+  MoveNote,
+  MoveStatus,
+  type ShownLine,
+} from '../components/review/MoveNote';
 import { KeyMoments, Summary } from '../components/review/Summary';
-import { useLearn } from '../components/review/useLearn';
+import { useLearn, type Learn } from '../components/review/useLearn';
+import { StepButtons } from '../components/StepButtons';
+import { useLineWalk } from '../components/useLineWalk';
+import { usePlayOut } from '../components/usePlayOut';
 import '../components/review/review.css';
 import { db, type DeepScan, type GameReviewAnalysis } from '../db';
 import { ENGINE_NAME } from '../engine/engine';
-import { useGameReview } from '../engine/review';
-import { hrefFor } from '../nav';
+import { useGameReview, type ReviewProgress } from '../engine/review';
+import { lineHere, type WalkLine } from '../line-walk';
+import { go as goTo, hrefFor } from '../nav';
 import { play } from '../puzzles';
 import { loadOpeningNames, withoutEco, type OpeningNames } from '../opening-names';
 import { reportError } from '../errors';
+import { useKept } from '../visits';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
+/** Where the review is open. The address says it, so Back goes from the moves to the summary. */
+interface Place {
+  /** The move to start at: -1 is the starting position. Null is the summary. */
+  ply: number | null;
+  /** Finding better moves for your own mistakes. */
+  learning: boolean;
+}
+
 /**
  * Game review (decisions D-051 and D-052). Like Chess.com's Game Review: the whole game is
- * analyzed first (with a progress bar), then a summary opens, and from there you walk
- * through the moves with a coach panel. No engine runs while you step, so it never waits.
+ * analyzed first, then a summary opens, and from there you walk through the moves. No engine
+ * runs while you step, so it never waits.
  */
-export function ReviewPage({ gameId, initialPly }: { gameId: string; initialPly: number | null }) {
+export function ReviewPage({ gameId, ...place }: { gameId: string } & Place) {
   const [attempt, setAttempt] = useState(0);
   return (
     <ReviewLoader
       key={attempt}
       gameId={gameId}
-      initialPly={initialPly}
+      place={place}
       onRetry={() => setAttempt((n) => n + 1)}
     />
   );
@@ -64,62 +83,122 @@ export function ReviewPage({ gameId, initialPly }: { gameId: string; initialPly:
 
 function ReviewLoader({
   gameId,
-  initialPly,
+  place,
   onRetry,
 }: {
   gameId: string;
-  initialPly: number | null;
+  place: Place;
   onRetry: () => void;
 }) {
   const state = useGameReview(gameId);
-  if (state.status === 'loading') return <p className="muted">Loading...</p>;
-  if (state.status === 'missing')
-    return (
-      <section>
-        <h1>Game review</h1>
+  if (state.status === 'loading') return <EmptyReview />;
+  if (state.status === 'analyzing')
+    return <Reviewing game={state.game} progress={state.progress} />;
+  if (state.status === 'ready')
+    return <Review game={state.game} analysis={state.analysis} place={place} />;
+  return (
+    <section className="page-column">
+      <h1>Game review</h1>
+      {state.status === 'missing' ? (
         <p>This game isn&apos;t in this browser. Import it first.</p>
-        <a href={hrefFor('games')}>Back to games</a>
-      </section>
-    );
-  if (state.status === 'failed')
-    return (
-      <section>
-        <h1>Game review</h1>
-        <p className="error" role="alert">
-          Stockfish stopped before the review was done: {state.message}
-        </p>
-        <p className="muted">
-          The positions already analyzed are kept. Trying again only analyzes the rest.
-        </p>
-        <button type="button" onClick={onRetry}>
-          Try again
-        </button>
-      </section>
-    );
-  if (state.status === 'analyzing') {
-    const { done, total, restarts } = state.progress;
-    return (
-      <section className="page-column review-loading" data-testid="review-progress">
-        <h1>Game review</h1>
-        <div className="card">
-          <h2>Reviewing the game</h2>
-          <progress value={done} max={total} aria-label="Review progress" />
-          <p>
-            {done} of {total} positions. Stockfish looks at every move and the best two replies, so
-            it can tell great moves from good ones. This happens once; next time the review opens at
-            once.
+      ) : state.status === 'empty' ? (
+        <p>This game ended before the first move, so there is nothing to review.</p>
+      ) : (
+        <>
+          <p className="error" role="alert">
+            Stockfish stopped before the review was done: {state.message}
           </p>
-          {restarts > 0 && (
-            <p className="muted small" role="status" data-testid="review-restarts">
-              An engine stopped answering and was restarted
-              {restarts > 1 ? ` (${restarts} times)` : ''}. The review goes on.
+          <p className="muted">
+            The positions already analyzed are kept. Trying again only analyzes the rest.
+          </p>
+          <button type="button" onClick={onRetry}>
+            Try again
+          </button>
+        </>
+      )}
+      <p>
+        <a href={hrefFor('games')}>Back to your games</a>
+      </p>
+    </section>
+  );
+}
+
+/** The page with nothing in it yet, so it doesn't jump when the review is there. */
+function EmptyReview() {
+  return (
+    <section className="review-page">
+      <BoardStage
+        board={<BoardPlaceholder />}
+        panelLabel="Game review"
+        panel={
+          <>
+            <h1 className="sr-only">Game review</h1>
+            <p className="muted status-wait">Loading...</p>
+          </>
+        }
+      />
+    </section>
+  );
+}
+
+/** While Stockfish looks at the game: how far it is, and the game going by on the board. */
+function Reviewing({ game, progress }: { game: Game; progress: ReviewProgress }) {
+  const plies = useMemo(() => pliesFromPgn(game.pgn), [game.pgn]);
+  const roomBeside = useRoomBesideBoard();
+  const { done, total, restarts } = progress;
+  const at = plies[Math.min(done, plies.length) - 1];
+  const status = (
+    <BoardStatus side={game.color} title="Reviewing the game">
+      {done} of {total} positions
+    </BoardStatus>
+  );
+  // The names are where they will be, so only their numbers come in later.
+  const strip = (you: boolean) => (
+    <PlayerStrip
+      name={you ? game.account : game.opponent}
+      rating={you ? game.playerRating : game.opponentRating}
+      color={you === (game.color === 'white') ? 'white' : 'black'}
+      you={you}
+      accuracy={null}
+      clock={null}
+    />
+  );
+  return (
+    <section className="review-page" data-testid="review-progress">
+      <h1 className="sr-only">Game review</h1>
+      <BoardStage
+        top={roomBeside ? strip(false) : status}
+        bottom={roomBeside && strip(true)}
+        board={
+          <Board
+            size="large"
+            moveInput={false}
+            draw={false}
+            fen={at?.fenAfter ?? plies[0]!.fenBefore}
+            lastMove={at?.uci}
+            orientation={game.color}
+          />
+        }
+        panelLabel="Game review"
+        panel={
+          <>
+            {roomBeside && status}
+            <progress value={done} max={total} aria-label="Review progress" />
+            <p className="muted">
+              Stockfish looks at every move of your game against {game.opponent}. It does this once:
+              the next time, the review opens at once.
             </p>
-          )}
-        </div>
-      </section>
-    );
-  }
-  return <Review game={state.game} analysis={state.analysis} initialPly={initialPly} />;
+            {restarts > 0 && (
+              <p className="muted small" role="status" data-testid="review-restarts">
+                An engine stopped answering and was restarted
+                {restarts > 1 ? ` (${restarts} times)` : ''}. The review goes on.
+              </p>
+            )}
+          </>
+        }
+      />
+    </section>
+  );
 }
 
 /** The opening names, or none if the file can't be loaded: the review works without them. */
@@ -153,16 +232,15 @@ function reviewLines(move: ReviewedMove): ReviewLine[] {
   }));
 }
 
-type View = 'summary' | 'moves' | 'learn';
-
+/** Everything about the game that stays while you go from the summary to the moves and back. */
 function Review({
   game,
   analysis,
-  initialPly,
+  place,
 }: {
   game: Game;
   analysis: GameReviewAnalysis;
-  initialPly: number | null;
+  place: Place;
 }) {
   const openings = useOpeningNames();
   // A scan that finishes while the page is open shows up here, but the review only changes
@@ -170,8 +248,7 @@ function Review({
   const saved = useLiveQuery(() => db.gameReviews.get(game.id), [game.id]);
   const deep = saved?.deep ?? analysis.deep;
   const [showDeep, setShowDeep] = useState(!!analysis.deep);
-  const [ply, setPly] = useState(initialPly);
-  if (!openings) return <p className="muted">Loading...</p>;
+  if (!openings) return <EmptyReview />;
   return (
     <ReviewReport
       key={showDeep ? 'deep' : 'normal'}
@@ -180,10 +257,11 @@ function Review({
       deep={deep}
       showDeep={showDeep && !!deep}
       onShowDeep={(on) => {
-        setPly(null);
         setShowDeep(on);
+        // The other scan has other key moves, so it starts with its own summary.
+        if (place.ply !== null || place.learning) goTo('review', { game: game.id });
       }}
-      initialPly={ply}
+      place={place}
       openings={openings}
     />
   );
@@ -195,7 +273,7 @@ function ReviewReport({
   deep,
   showDeep,
   onShowDeep,
-  initialPly,
+  place,
   openings,
 }: {
   game: Game;
@@ -204,11 +282,9 @@ function ReviewReport({
   /** The review is built from the deep scan instead of the normal one. */
   showDeep: boolean;
   onShowDeep: (on: boolean) => void;
-  initialPly: number | null;
+  place: Place;
   openings: OpeningNames;
 }) {
-  const you = game.color;
-  const them: Color = you === 'white' ? 'black' : 'white';
   const scan = showDeep && deep ? deep : analysis;
   const { review, normal, times } = useMemo(() => {
     const plies = pliesFromPgn(game.pgn);
@@ -223,6 +299,93 @@ function ReviewReport({
       times: moveTimes(plies, game.timeControl),
     };
   }, [game, analysis, scan, openings]);
+  const yourErrors = useMemo(
+    () => review.moves.filter((m) => m.color === game.color && ERROR_LABELS.includes(m.label)),
+    [review, game.color],
+  );
+  const learn = useLearn(yourErrors);
+  const [orientation, setOrientation] = useState<Color>(game.color);
+  const tools = (
+    <div className="review-tools" data-testid="deep-scan">
+      {place.ply === null && !place.learning ? (
+        <h1>Game review</h1>
+      ) : (
+        <>
+          <a className="back-link" href={hrefFor('review', { game: game.id })}>
+            Summary
+          </a>
+          <h1 className="sr-only">Game review</h1>
+        </>
+      )}
+      <DeepScanControl game={game} ready={!!deep} showing={showDeep} onShow={onShowDeep} />
+      <button
+        type="button"
+        className="secondary small-button"
+        aria-label="Flip board"
+        title="Flip board"
+        onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
+      >
+        Flip
+      </button>
+    </div>
+  );
+  return (
+    <ReviewView
+      // Each step in the browser's history is its own view, with its own move on the board.
+      key={`${place.ply}:${place.learning}`}
+      game={game}
+      review={review}
+      normal={normal}
+      times={times}
+      scan={scan}
+      place={place}
+      learn={learn}
+      errors={yourErrors}
+      orientation={orientation}
+      tools={tools}
+    />
+  );
+}
+
+function ReviewView({
+  game,
+  review,
+  normal,
+  times,
+  scan,
+  place,
+  learn,
+  errors,
+  orientation,
+  tools,
+}: {
+  game: Game;
+  review: GameReview;
+  /** The review of the normal scan: the same one, unless the deep scan shows. */
+  normal: GameReview;
+  times: MoveTime[];
+  scan: Pick<GameReviewAnalysis, 'depth' | 'positions'>;
+  place: Place;
+  learn: Learn;
+  /** Your own errors, in game order. */
+  errors: ReviewedMove[];
+  orientation: Color;
+  /** Back to the summary, the deep scan, and flipping the board. */
+  tools: ReactNode;
+}) {
+  const you = game.color;
+  const them: Color = you === 'white' ? 'black' : 'white';
+  const roomBeside = useRoomBesideBoard();
+  const view = place.learning ? 'learn' : place.ply === null ? 'summary' : 'moves';
+  const last = review.moves.length - 1;
+  const inGame = (ply: number) => Math.min(last, Math.max(-1, ply));
+  /** -1 is the starting position; otherwise the position after move `at`. */
+  const [at, setAt] = useKept('at', inGame(place.ply ?? -1));
+  /** A move of an engine line on the board instead of the game's position (D-095). */
+  const [shown, setShown] = useState<ShownLine | null>(null);
+  const playOut = usePlayOut();
+  /** Playing an engine line on the board yourself (D-380). */
+  const walk = useLineWalk<ReviewLine>();
   const changes = useMemo(
     () => (review === normal ? [] : changedVerdicts(normal, review)),
     [normal, review],
@@ -235,24 +398,13 @@ function ReviewReport({
     () => new Map((mistakes ?? []).map((m) => [m.ply, m.motifs])),
     [mistakes],
   );
-  const yourErrors = useMemo(
-    () => review.moves.filter((m) => m.color === you && ERROR_LABELS.includes(m.label)),
-    [review, you],
-  );
-  const learn = useLearn(yourErrors);
-  const playOut = usePlayOut();
-  /** Playing an engine line on the board yourself (D-380). */
-  const walk = useLineWalk<ReviewLine>();
 
-  const last = review.moves.length - 1;
-  const [view, setView] = useState<View>(initialPly === null || last < 0 ? 'summary' : 'moves');
-  /** -1 is the starting position; otherwise the position after move `at`. */
-  const [at, setAt] = useState(() =>
-    initialPly !== null ? Math.min(last, Math.max(-1, initialPly)) : -1,
-  );
-  /** A move of an engine line on the board instead of the game's position (D-095). */
-  const [shown, setShown] = useState<ShownLine | null>(null);
-  const [orientation, setOrientation] = useState<Color>(you);
+  // The arrow keys work at once, without a click on the board first.
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (view !== 'summary')
+      root.current?.querySelector<HTMLElement>('.board-stage')?.focus({ preventScroll: true });
+  }, [view]);
 
   const names = {
     white: you === 'white' ? game.account : game.opponent,
@@ -271,11 +423,12 @@ function ReviewReport({
   }
   function go(ply: number) {
     clear();
-    setAt(Math.min(last, Math.max(-1, ply)));
+    setAt(inGame(ply));
   }
+  /** Walks through the moves from this one on. */
   function open(ply: number) {
-    go(ply);
-    setView('moves');
+    if (view === 'moves') go(ply);
+    else goTo('review', { game: game.id, ply: String(inGame(ply)) });
   }
   /** The position before an error, for you to play (D-181). */
   function tryMove(m: ReviewedMove, uci?: string) {
@@ -296,13 +449,7 @@ function ReviewReport({
     clear();
     walk.begin(line, done, uci);
   }
-  function startLearning() {
-    clear();
-    if (!learn.move) learn.restart();
-    setView('learn');
-  }
 
-  // The summary shows the starting position, like the first page of a report.
   const move =
     view === 'learn' ? learn.move : view === 'moves' && at >= 0 ? review.moves[at]! : null;
   const comment = useMemo(
@@ -337,7 +484,6 @@ function ReviewReport({
   const showError = !playOut.turns.length && !!playOut.start?.mistakeUci;
   const { fen: lineFen, lastMove: lineMove, arrow: lineArrow } = walk;
   const board = useMemo(() => {
-    const startFen = review.moves[0]?.fenBefore ?? START_FEN;
     if (playOut.fen && move)
       return {
         fen: playOut.fen,
@@ -363,6 +509,8 @@ function ReviewReport({
         label: `After ${step.label} ${step.san}, a move of the engine's line`,
       };
     if (view === 'learn' && move) {
+      if (learn.refusedBoard)
+        return { ...learn.refusedBoard, arrows: [], label: 'This move is not it' };
       const previous = review.moves[move.ply - 1];
       const tried = ['checking', 'solved'].includes(learn.status) ? learn.tried : null;
       return {
@@ -388,12 +536,14 @@ function ReviewReport({
         label: `After ${move.moveLabel} ${move.san}`,
       };
     }
+    // The summary shows how the game ended: that is what you remember of it.
+    const final = view === 'moves' ? undefined : review.moves.at(-1);
     return {
-      fen: startFen,
-      lastMove: null,
+      fen: final?.fenAfter ?? review.moves[0]?.fenBefore ?? START_FEN,
+      lastMove: final?.uci ?? null,
       arrows: [],
       badge: null,
-      label: 'Starting position',
+      label: final ? 'The end of the game' : 'Starting position',
     };
   }, [
     step,
@@ -403,6 +553,7 @@ function ReviewReport({
     review,
     learn.status,
     learn.tried,
+    learn.refusedBoard,
     playOut.fen,
     playOut.lastMove,
     showError,
@@ -414,7 +565,9 @@ function ReviewReport({
   // An engine line keeps the score it was found with: the better line that of the position
   // before the move, the other one that of the position after it.
   const evalAt = !move
-    ? 0
+    ? view === 'moves'
+      ? 0
+      : review.moves.length
     : onLine?.line === 'best' || view === 'learn' || playOut.active
       ? onLine?.line === 'game' && onLine.index >= 0
         ? move.ply + 1
@@ -467,7 +620,7 @@ function ReviewReport({
 
   const strip = (c: Color) => {
     // The clock as it stood at this point of the game.
-    const upTo = view === 'moves' ? at : view === 'learn' && move ? move.ply - 1 : -1;
+    const upTo = view === 'moves' ? at : view === 'learn' && move ? move.ply - 1 : last;
     const from = moverOf(upTo, firstMoverOf(game.pgn)) === c ? upTo : upTo - 1;
     return (
       <PlayerStrip
@@ -482,14 +635,103 @@ function ReviewReport({
   };
   const top: Color = orientation === you ? them : you;
   const opening = review.opening?.name ?? openingVariation(game.pgn);
+  const played = move ? `${move.moveLabel} ${move.san}` : '';
+
+  const status =
+    playOut.active && move ? (
+      <PlayStatus playOut={playOut} playedSan={played} mine={move.color === you} />
+    ) : walk.active ? (
+      <LineStatus walk={walk} />
+    ) : view === 'learn' ? (
+      <LearnStatus learn={learn} errors={errors} />
+    ) : move && comment ? (
+      <MoveStatus move={move} comment={comment} />
+    ) : view === 'moves' ? (
+      <BoardStatus side={you} title="Starting position">
+        Step through the moves, or play them on the board.
+      </BoardStatus>
+    ) : (
+      <BoardStatus
+        side={you}
+        tone={game.result === 'win' ? 'right' : game.result === 'loss' ? 'wrong' : 'ask'}
+        title={`You ${game.result === 'draw' ? 'drew' : game.result === 'win' ? 'won' : 'lost'}`}
+      >
+        {opening}
+      </BoardStatus>
+    );
+
+  const actions =
+    playOut.active && move ? (
+      <PlayButtons playOut={playOut} />
+    ) : walk.active ? (
+      <LineButtons walk={walk} />
+    ) : view === 'learn' ? (
+      <LearnButtons
+        learn={{
+          ...learn,
+          next: () => {
+            clear();
+            learn.next();
+          },
+        }}
+        errors={errors}
+        gameId={game.id}
+      />
+    ) : view === 'moves' ? (
+      <div className="action-row review-buttons">
+        <StepButtons at={at} last={last} go={go} />
+        <button
+          type="button"
+          onClick={() => nextKey && go(nextKey.ply)}
+          disabled={!nextKey}
+          title="The next error, great move, or end of the known opening"
+          data-testid="next-key"
+        >
+          Next key move
+        </button>
+      </div>
+    ) : (
+      <div className="review-start">
+        {errors.length > 0 && (
+          <button
+            type="button"
+            className="big-button"
+            onClick={() => {
+              if (!learn.move) learn.restart();
+              goTo('review', { game: game.id, learn: '1' });
+            }}
+            data-testid="start-learn"
+          >
+            Learn from your {errors.length} {errors.length === 1 ? 'mistake' : 'mistakes'}
+          </button>
+        )}
+        <button
+          type="button"
+          className={errors.length ? 'secondary big-button' : 'big-button'}
+          onClick={() => open(-1)}
+          data-testid="start-review"
+        >
+          Walk through the game
+        </button>
+      </div>
+    );
 
   return (
-    <section className="review-page" data-testid="review">
+    <section className="review-page" data-testid="review" ref={root}>
       <BoardStage
         onKeyDown={onKey}
         label={`Game replay at move ${at + 1}. Use the arrow keys to step through the moves.`}
-        top={strip(top)}
-        bottom={strip(top === 'white' ? 'black' : 'white')}
+        top={roomBeside ? strip(top) : status}
+        bottom={
+          roomBeside ? (
+            strip(top === 'white' ? 'black' : 'white')
+          ) : (
+            <div className="both-players">
+              {strip(you)}
+              {strip(them)}
+            </div>
+          )
+        }
         board={
           <div className="engine-board bar-left">
             <EvalBar value={evalNow} fen={board.fen} orientation={orientation} />
@@ -500,11 +742,11 @@ function ReviewReport({
               orientation={orientation}
               lastMove={board.lastMove}
               arrows={board.arrows}
-              badge={board.badge}
+              badge={walk.badge ?? board.badge}
               hint={asking && learn.hint ? (move?.bestUci?.slice(0, 2) ?? null) : null}
               onMove={
                 playOut.onMove ??
-                (asking && learn.status !== 'checking'
+                (asking && learn.status !== 'checking' && !learn.refusedBoard
                   ? (uci) => void learn.answer(uci)
                   : walk.active
                     ? walk.onMove
@@ -530,76 +772,25 @@ function ReviewReport({
             </>
           )
         }
+        actions={actions}
         panelLabel="Game review"
         panel={
           <>
-            <div className="stage-panel-head">
-              {view !== 'summary' && (
-                <button
-                  type="button"
-                  className="secondary small-button"
-                  onClick={() => {
-                    clear();
-                    setView('summary');
-                  }}
-                >
-                  ← Summary
-                </button>
-              )}
-              <h1>{view === 'learn' ? 'Your mistakes' : 'Game review'}</h1>
-              <button
-                type="button"
-                className="secondary small-button flip-button"
-                aria-label="Flip board"
-                title="Flip board"
-                onClick={() => setOrientation((o) => (o === 'white' ? 'black' : 'white'))}
-              >
-                Flip
-              </button>
-            </div>
-
-            <DeepScanBar game={game} ready={!!deep} showing={showDeep} onShow={onShowDeep} />
-
+            {tools}
+            {roomBeside && status}
             {view === 'summary' && (
               <>
-                <p className="small review-header">
-                  <span className={`result-${game.result}`}>
-                    You {game.result === 'draw' ? 'drew' : game.result === 'win' ? 'won' : 'lost'}
-                  </span>
-                  {opening && <> · {opening}</>} ·{' '}
-                  <a href={game.url} target="_blank" rel="noreferrer">
-                    Open on Chess.com
-                  </a>
-                </p>
-                <Story
-                  lines={reviewStory(review, {
+                <ul className="why" data-testid="review-story">
+                  {reviewStory(review, {
                     you,
                     names,
                     result: game.result,
                     termination: terminationOf(game.pgn),
-                  })}
-                />
-                {yourErrors.length > 0 && (
-                  <button
-                    type="button"
-                    className="big-button"
-                    onClick={startLearning}
-                    data-testid="start-learn"
-                  >
-                    Learn from your {yourErrors.length}{' '}
-                    {yourErrors.length === 1 ? 'mistake' : 'mistakes'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={yourErrors.length ? 'secondary big-secondary' : 'big-button'}
-                  onClick={() => open(-1)}
-                  disabled={last < 0}
-                  data-testid="start-review"
-                >
-                  Walk through the game
-                </button>
-                {showDeep && (
+                  }).map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ul>
+                {review !== normal && (
                   <DeepScanResult
                     normal={normal}
                     review={review}
@@ -610,60 +801,45 @@ function ReviewReport({
                 )}
                 <Summary review={review} times={times} names={names} you={you} onPick={open} />
                 <p className="row small">
+                  <a href={game.url} target="_blank" rel="noreferrer">
+                    Open on Chess.com
+                  </a>
                   <a href={hrefFor('analysis', { game: game.id })}>Free analysis board</a>
                 </p>
                 <p className="muted small">
-                  Reviewed by {ENGINE_NAME} at depth {scan.depth} in your browser. Percentages are
-                  chances to win. Chess.com uses another engine and formula, so its labels and
-                  accuracy will differ.
+                  Reviewed by {ENGINE_NAME} at depth {scan.depth} in your browser. A deep scan looks
+                  further ahead and finds more mistakes. Chess.com uses another engine and formula,
+                  so its labels and accuracy will differ.
                 </p>
               </>
             )}
 
             {view === 'moves' && (
               <>
-                <div className="review-buttons">
-                  <Controls at={at} last={last} go={go} />
-                  <button
-                    type="button"
-                    onClick={() => nextKey && go(nextKey.ply)}
-                    disabled={!nextKey}
-                    title="The next error, great move, or end of the known opening"
-                    data-testid="next-key"
-                  >
-                    Next key move →
-                  </button>
-                </div>
                 {move && playOut.active ? (
-                  <PlayPanel
+                  <PlayDetails
                     playOut={playOut}
-                    playedSan={`${move.moveLabel} ${move.san}`}
                     gameWin={move.winAfter}
                     mine={move.color === you}
-                    onStop={playOut.stop}
                   />
                 ) : walk.active ? (
-                  <LinePanel walk={walk} back="Back to the game" />
-                ) : move && comment ? (
-                  <MoveNote
-                    move={move}
-                    comment={comment}
-                    time={times[move.ply] ?? null}
-                    name={names[move.color]}
-                    motifs={motifsByPly.get(move.ply)}
-                    shown={shown}
-                    onShow={setShown}
-                    onPlay={() => playLine(playLines[0]!)}
-                    onTry={() => tryMove(move)}
-                    was={changes.find((c) => c.ply === move.ply)?.was}
-                  />
+                  <LineMoves walk={walk} />
                 ) : (
-                  <div className="move-note" data-testid="move-note">
-                    <p>
-                      <strong>Starting position.</strong> Step with the arrow keys, play the moves
-                      on the board, or go straight from one key move to the next.
-                    </p>
-                  </div>
+                  move &&
+                  comment && (
+                    <MoveNote
+                      move={move}
+                      comment={comment}
+                      time={times[move.ply] ?? null}
+                      name={names[move.color]}
+                      motifs={motifsByPly.get(move.ply)}
+                      shown={shown}
+                      onShow={setShown}
+                      onPlay={() => playLine(playLines[0]!)}
+                      onTry={() => tryMove(move)}
+                      was={changes.find((c) => c.ply === move.ply)?.was}
+                    />
+                  )
                 )}
                 <MoveList review={review} at={at} onPick={go} />
                 <p className="row small">
@@ -676,19 +852,12 @@ function ReviewReport({
             )}
 
             {view === 'learn' && (
-              <LearnPanel
-                learn={{
-                  ...learn,
-                  next: () => {
-                    clear();
-                    learn.next();
-                  },
-                }}
+              <LearnDetails
+                learn={learn}
                 walk={walk}
                 onPlay={() => playLine(playLines[0]!)}
-                errors={yourErrors}
+                errors={errors}
                 comment={comment}
-                gameId={game.id}
                 shown={shown}
                 onShow={setShown}
                 onReview={open}
@@ -698,17 +867,6 @@ function ReviewReport({
         }
       />
     </section>
-  );
-}
-
-/** The game in a few sentences (D-092). */
-function Story({ lines }: { lines: string[] }) {
-  return (
-    <ul className="review-story" data-testid="review-story">
-      {lines.map((s) => (
-        <li key={s}>{s}</li>
-      ))}
-    </ul>
   );
 }
 
@@ -746,28 +904,6 @@ function PlayerStrip({
           </span>
         )}
       </span>
-    </div>
-  );
-}
-
-function Controls({ at, last, go }: { at: number; last: number; go: (ply: number) => void }) {
-  const button = (text: string, label: string, to: number, disabled: boolean): ReactNode => (
-    <button
-      type="button"
-      className="secondary"
-      onClick={() => go(to)}
-      disabled={disabled}
-      aria-label={label}
-    >
-      {text}
-    </button>
-  );
-  return (
-    <div className="replay-controls review-controls">
-      {button('⏮', 'First position', -1, at === -1)}
-      {button('◀', 'Previous move', at - 1, at === -1)}
-      {button('▶', 'Next move', at + 1, at >= last)}
-      {button('⏭', 'Last move', last, at >= last)}
     </div>
   );
 }

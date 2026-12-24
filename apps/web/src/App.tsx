@@ -142,7 +142,8 @@ export function App() {
         <ReviewPage
           key={gameId}
           gameId={gameId}
-          initialPly={params.has('ply') && Number.isInteger(ply) ? ply : null}
+          ply={params.has('ply') && Number.isInteger(ply) ? ply : null}
+          learning={params.has('learn')}
         />
       );
       break;

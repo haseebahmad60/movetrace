@@ -12,10 +12,11 @@ import { hrefFor } from '../../nav';
 import { LabelIcon } from './labels';
 
 /**
- * Start and follow the deep scan of a game (D-370, D-371). It sits at the top of the review's
- * panel in every view, so you never have to look for it (D-373).
+ * Start and follow the deep scan of a game (D-370, D-371). The button is in the row at the top
+ * of the review's panel in every view, so you never have to look for it (D-373). What it has to
+ * say, while it runs or when it is done, gets a line of its own under that row.
  */
-export function DeepScanBar({
+export function DeepScanControl({
   game,
   ready,
   showing,
@@ -39,7 +40,7 @@ export function DeepScanBar({
 
   if (mine?.status === 'running')
     return (
-      <div className="deep-bar" data-testid="deep-scan">
+      <div className="deep-bar">
         <progress value={mine.done} max={mine.total || 1} aria-label="Deep scan progress" />
         <span className="small">
           Deep scan: {mine.done} of {mine.total || '...'}
@@ -56,7 +57,7 @@ export function DeepScanBar({
 
   if (ready)
     return (
-      <div className="deep-bar" data-testid="deep-scan">
+      <div className="deep-bar">
         <span className="small" role="status">
           {showing ? 'You see the deep scan' : 'The deep scan is ready'}
         </span>
@@ -71,40 +72,40 @@ export function DeepScanBar({
       </div>
     );
 
+  const other = run?.status === 'running' ? run.game : null;
   return (
-    <div className="deep-bar" data-testid="deep-scan">
-      <span className="small">Finds more mistakes</span>
+    <>
       <button
         type="button"
         className="secondary small-button"
-        title="Looks further ahead than the normal scan. Takes a minute or two on a laptop."
+        title="Looks further ahead than the normal scan and finds more mistakes. Takes a minute or two on a laptop."
         onClick={() => void startDeepScan(game)}
-        disabled={run?.status === 'running' || analysis.running}
+        disabled={other !== null || analysis.running}
         data-testid="start-deep"
       >
         Deep scan
       </button>
       {mine?.status === 'failed' && (
-        <span className="error small deep-hint" role="alert">
-          The deep scan stopped: {mine.message}. Press it again to go on.
-        </span>
+        <p className="deep-bar error small" role="alert">
+          The deep scan stopped: {mine.message}. Press Deep scan again to go on.
+        </p>
       )}
-      {run?.status === 'running' ? (
-        <span className="muted small deep-hint">
-          One at a time:{' '}
-          <a href={hrefFor('review', { game: run.game.id })}>
-            your game against {run.game.opponent}
-          </a>{' '}
-          is being scanned.
-        </span>
+      {other ? (
+        <p className="deep-bar muted small">
+          <span>
+            One deep scan at a time:{' '}
+            <a href={hrefFor('review', { game: other.id })}>your game against {other.opponent}</a>{' '}
+            is being scanned.
+          </span>
+        </p>
       ) : (
         analysis.running && (
-          <span className="muted small deep-hint">
-            Your games are being analyzed. Try again after that.
-          </span>
+          <p className="deep-bar muted small">
+            Your games are being analyzed. A deep scan can start after that.
+          </p>
         )
       )}
-    </div>
+    </>
   );
 }
 

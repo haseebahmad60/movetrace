@@ -45,7 +45,7 @@ test('deep scan a game, leave the page meanwhile, and switch between both scans'
   await expect(start).toBeInViewport({ ratio: 1 });
   await main.getByTestId('start-review').click();
   await expect(start).toBeInViewport({ ratio: 1 });
-  await main.getByRole('button', { name: '← Summary' }).click();
+  await main.getByRole('link', { name: 'Summary' }).click();
   await main.getByTestId('start-learn').click();
   await expect(start).toBeInViewport({ ratio: 1 });
   await card.getByTestId('start-deep').click();

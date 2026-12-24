@@ -365,137 +365,6 @@ select {
   color: var(--text);
 }
 
-/* Puzzles (D-141): the page's title and filters, above the board or left of it. */
-.puzzle-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1.25rem;
-}
-
-.puzzle-top > * {
-  margin: 0;
-}
-
-.puzzle-top > .card {
-  flex-basis: 100%;
-}
-
-.puzzle-prompt p {
-  margin: 0 0 0.35rem;
-}
-
-.puzzle .stage-panel .row {
-  gap: 0.5rem;
-}
-
-.puzzle .stage-panel .puzzle-prompt {
-  font-size: 1.1rem;
-}
-
-.puzzle .stage-top .puzzle-prompt {
-  margin-top: 0.75rem;
-}
-
-@media (min-width: 80rem) {
-  .puzzle .puzzle-filters {
-    flex: 1 0 100%;
-    flex-wrap: nowrap;
-  }
-
-  .puzzle .puzzle-filters label {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .puzzle .puzzle-filters select {
-    width: 100%;
-  }
-}
-
-/* The success moment beside the board (D-171). */
-.solved-card {
-  margin: 0;
-}
-
-.solved-card h2 {
-  margin: 0 0 0.35rem;
-  color: var(--accent);
-  font-size: 1.6rem;
-}
-
-.solved-card.helped h2 {
-  color: var(--warning);
-}
-
-.solved-card p {
-  margin: 0 0 0.35rem;
-}
-
-.solved-gains {
-  display: flex;
-  align-items: center;
-}
-
-.line-steps {
-  display: flex;
-  gap: 0.35rem;
-}
-
-/* The switch and the countdown to the next puzzle (D-221). */
-.auto-next {
-  display: grid;
-  gap: 0.35rem;
-  margin: 0 0 0.75rem;
-}
-
-.auto-next label {
-  display: flex;
-  flex-direction: row;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.auto-next-bar {
-  display: block;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--border);
-}
-
-.auto-next-bar span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  transform-origin: left;
-  animation: auto-next-fill linear both;
-}
-
-@keyframes auto-next-fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auto-next-bar {
-    display: none;
-  }
-}
-
-.line-steps span {
-  width: 1.75rem;
-  height: 0.4rem;
-  border-radius: 999px;
-  background: var(--border);
-  transition: background 0.2s;
-}
-
-.line-steps span.done {
-  background: var(--accent);
-}
-
 /* A wide page with no board on it right now: text stays at a width that reads well. */
 .page-column {
   max-width: 64rem;
@@ -512,35 +381,6 @@ select {
   aspect-ratio: 1;
 }
 
-.filters-toggle {
-  display: none;
-}
-
-.puzzle-filters {
-  margin: 0;
-}
-
-/* Until the filters have a column of their own, they fold away, so the board keeps its height. */
-@media (max-width: 79.99rem) {
-  .filters-toggle {
-    display: inline-block;
-  }
-
-  .puzzle-filters:not(.open) {
-    display: none;
-  }
-
-  .puzzle-filters.open {
-    flex-basis: 100%;
-    order: 1;
-  }
-}
-
-.clickable-row {
-  cursor: pointer;
-}
-
-.clickable-row:hover,
 .selected-row {
   background: var(--accent-soft);
 }
@@ -856,12 +696,6 @@ label.check {
   color: var(--accent-strong);
 }
 
-.replay-tabs {
-  display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
-}
-
 /* A choice inside a page, such as a phase or a number of games. */
 .tab {
   background: transparent;
@@ -918,36 +752,22 @@ label.check {
   color: var(--accent);
 }
 
-.replay-controls button {
-  min-width: 2.75rem;
-}
-
-.stage-panel .explanation > p:first-child {
-  margin-top: 0;
-}
-
-.explanation .why {
-  padding-left: 1.1rem;
-  margin: 0.5rem 0;
-}
-
-.explanation .why li {
-  margin-bottom: 0.35rem;
-}
-
 .puzzle-explanation {
-  margin-top: 1rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.puzzle-explanation > * {
+  margin: 0;
 }
 
 .puzzle-explanation h2 {
-  margin: 0;
   font-size: 1.05rem;
 }
 
 .line-title {
-  margin: 0.6rem 0 0.25rem;
+  margin: 0 0 0.25rem;
   color: var(--muted);
 }
 
@@ -1008,7 +828,6 @@ label.check {
   stroke: var(--border);
 }
 
-.chart-value,
 .chart-label {
   font-size: 12px;
   fill: var(--muted);
@@ -1018,26 +837,33 @@ label.check {
   list-style: none;
   padding: 0;
   margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 0 1.5rem;
 }
 
+/* One row: the name with its count on the right, and a line about it. */
 .session {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 0.75rem;
   width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.1rem;
-  padding: 0.65rem 0;
+  padding: 0.45rem 0;
   border: 0;
   border-bottom: 1px solid var(--border);
   border-radius: 0;
   background: transparent;
   color: var(--text);
   font-weight: 400;
+  line-height: 1.35;
   text-align: left;
+  text-decoration: none;
+}
+
+.session > .muted {
+  grid-column: 1 / -1;
+}
+
+.session-count {
+  font-variant-numeric: tabular-nums;
 }
 
 .session:hover:not(:disabled) {
@@ -1238,42 +1064,20 @@ label.check {
   margin-bottom: 1.25rem;
 }
 
-.active-moment {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.review-main {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-  margin-top: 1rem;
-}
-
-.review-main:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
-
-.move-note {
-  padding: 0.25rem 0;
-}
-
+/* A score sheet: a row per move number, White and Black side by side. */
 .review-moves {
   list-style: none;
-  margin: 0 0 1rem;
+  position: relative;
+  margin: 0;
   padding: 0;
   max-height: 22rem;
   overflow-y: auto;
-  columns: 2;
-  column-gap: 1rem;
 }
 
 .review-moves li {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  break-inside: avoid;
 }
 
 .review-moves .muted {
@@ -1283,32 +1087,15 @@ label.check {
 
 .review-moves .move {
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
   text-align: left;
+  white-space: nowrap;
 }
 
-.review-summary-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
-  gap: 2rem;
-  align-items: start;
-}
-
-.review-summary .accuracy-row td {
-  font-size: 1.6rem;
-  font-weight: 700;
-}
-
-.label-meaning {
-  display: block;
-  font-weight: 400;
-}
-
-.move-note-title {
-  font-size: 1.05rem;
-}
-
-.move-note-label {
-  font-weight: 700;
+.review-moves .move:not(.current) {
+  border-color: transparent;
 }
 
 .eval-graph.small svg {
@@ -1388,12 +1175,6 @@ label.check {
   flex: 1;
 }
 
-@media (max-width: 60rem) {
-  .review-summary-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* Pages about one board use the whole window (D-140, components/BoardStage.tsx). */
 .main.wide {
   max-width: none;
@@ -1430,18 +1211,6 @@ label.check {
   background: var(--surface);
   border: 1px solid var(--border);
   font-weight: 700;
-}
-
-.stage-panel-head {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.stage-panel-head h1 {
-  margin: 0;
-  font-size: 1.4rem;
-  white-space: nowrap;
 }
 
 .small-button {
@@ -1495,18 +1264,6 @@ label.check {
   padding: 0.8rem 1rem;
   font-size: 1.05rem;
   font-weight: 700;
-}
-
-.big-controls {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.5rem;
-  margin: 0.75rem 0;
-}
-
-.big-controls button {
-  padding: 0.6rem 0;
-  font-size: 1.2rem;
 }
 
 .label-icon {
@@ -1569,13 +1326,6 @@ label.check {
   background: #a8322a;
 }
 
-.review-moves .move {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  white-space: nowrap;
-}
-
 /* A problem with the whole app, above the page (D-054). */
 .notice {
   margin: 1rem 0;
@@ -1585,21 +1335,10 @@ label.check {
 }
 
 /* Puzzles: try again, rating, themes (D-055). */
-.result-draw {
-  color: var(--gold-text);
-  font-weight: 600;
-}
-
 .theme-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
-}
-
-.badge.theme-tag {
-  margin-left: 0;
-  border: 0;
-  cursor: pointer;
 }
 
 /* Openings: highlights, explorer and score bars (D-056). */
@@ -1897,18 +1636,6 @@ a.tab {
   gap: 0.5rem;
   color: var(--muted);
   font-size: 0.9rem;
-}
-
-.card-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.card-head h2 {
-  margin: 0;
 }
 
 .segmented {

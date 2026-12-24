@@ -1,0 +1,299 @@
+/*
+  Where a page asks for a move (D-474, puzzle-parts.tsx): the status, the buttons, and what a
+  try was worth. The status and the buttons never change their place while you solve.
+*/
+.board-status {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  /* A title and two lines: the longest text there is. */
+  min-height: 4rem;
+}
+
+/* The panel is narrow, so the title often takes two lines there. */
+.stage-panel .board-status {
+  min-height: 4.6rem;
+}
+
+.status-square {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius);
+  color: #fff;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.light-square {
+  background: var(--board-light);
+}
+
+.status-square piece {
+  position: static;
+  display: block;
+  width: 90%;
+  height: 90%;
+}
+
+.status-square svg {
+  width: 70%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tone-right .status-square {
+  background: #2f6b4f;
+}
+
+.tone-helped .status-square,
+.tone-close .status-square {
+  background: #a8701a;
+}
+
+.tone-wrong .status-square {
+  background: #a93a29;
+}
+
+.status-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 650;
+  font-stretch: 108%;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.tone-right .status-title {
+  color: var(--accent);
+}
+
+.tone-helped .status-title,
+.tone-close .status-title {
+  color: var(--warning);
+}
+
+.tone-wrong .status-title {
+  color: var(--danger);
+}
+
+.status-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.6rem;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+/* An answer is often there at once: the words only come when it takes longer. */
+.status-wait {
+  animation: status-wait 0.2s 0.35s backwards;
+}
+
+@keyframes status-wait {
+  from {
+    opacity: 0;
+  }
+}
+
+.line-steps {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+
+.line-steps span {
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 1px solid var(--field);
+  border-radius: 50%;
+}
+
+.line-steps span.done {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.why {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.why li + li {
+  margin-top: 0.3rem;
+}
+
+.action-row {
+  display: flex;
+  /* Only with a wide font: better a second row than a button over the edge. */
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.action-row > button {
+  flex: 1 1 auto;
+  padding-inline: 0.5rem;
+  white-space: nowrap;
+}
+
+.stage-actions .big-button {
+  margin: 0;
+}
+
+.next-puzzle {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.next-puzzle > * {
+  margin: 0;
+}
+
+.next-puzzle > p,
+.next-puzzle > label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 1.5rem;
+  text-align: center;
+}
+
+/* The button fills up while the page waits to go on by itself (D-221). */
+.big-button.filling {
+  background: linear-gradient(var(--accent-strong) 0 0) 0 0 / 0 100% no-repeat var(--accent);
+  animation: filling linear both;
+}
+
+@keyframes filling {
+  to {
+    background-size: 100% 100%;
+  }
+}
+
+/* Then the line under the button says it. */
+@media (prefers-reduced-motion: reduce) {
+  .big-button.filling {
+    animation: none;
+  }
+
+  .status-wait {
+    animation-duration: 0s;
+  }
+}
+
+/* The key for a button, where there is a keyboard to press it on. */
+kbd {
+  display: none;
+  margin-left: 0.6rem;
+  padding: 0 0.4rem;
+  border: 1px solid currentcolor;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  kbd {
+    display: inline-block;
+  }
+}
+
+/* What is being practiced, above the board, and the way out of it. */
+.puzzle-set {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.puzzle-set > * {
+  margin: 0;
+}
+
+.puzzle-set > :last-child:not(p) {
+  flex: none;
+}
+
+/* Theme and order, side by side and as wide as the column. */
+.puzzle-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem 0.75rem;
+}
+
+.puzzle-filters label {
+  display: grid;
+  gap: 0.2rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.puzzle-filters select {
+  width: 100%;
+  min-width: 0;
+}
+
+/* The two lines behind a mistake, each a row of buttons. */
+.mistake-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+/* After a puzzle: its themes, to go on with one of them. */
+.puzzle-facts,
+.puzzle-facts ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+}
+
+.puzzle-facts > * {
+  margin: 0;
+}
+
+.puzzle-facts ul {
+  padding: 0;
+  list-style: none;
+}
+
+/* What a try was worth: XP, the rating, the streak. */
+.gains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 1rem;
+  font-weight: 600;
+}
+
+/* Step through moves. Drawn, because some systems show the usual signs as blue pictures. */
+.step-buttons {
+  display: flex;
+  /* Grows before the button beside it does: these get pressed the most. */
+  flex: 1000 1 9rem;
+  gap: 0.35rem;
+}
+
+.step-buttons > button {
+  flex: 1 1 2rem;
+  display: grid;
+  place-items: center;
+  min-height: 2.6rem;
+  padding: 0;
+}
+
+.step-buttons svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: currentcolor;
+}

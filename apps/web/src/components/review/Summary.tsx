@@ -120,9 +120,9 @@ export function KeyMoments({ review, you, onPick }: Pick<Props, 'review' | 'you'
                 <strong>
                   {m.moveLabel} {m.san}
                 </strong>
-                <span className="muted">
-                  {m.color === you ? 'you' : 'opponent'}, {MOVE_LABEL_TEXT[m.label].toLowerCase()}
-                </span>
+                {/* The mark says it to the eye. */}
+                <span className="sr-only">{MOVE_LABEL_TEXT[m.label]}</span>
+                <span className="muted">{m.color === you ? 'you' : 'opponent'}</span>
                 <span className="key-moment-cost">
                   {Math.round(m.winBefore)}% → {Math.round(m.winAfter)}%
                 </span>

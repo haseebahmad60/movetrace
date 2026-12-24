@@ -52,12 +52,8 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(detail.getByText(/was better/)).toBeVisible();
   await detail.getByRole('button', { name: 'Next move' }).click();
   await expect(detail.locator('.move.current')).toHaveCount(1);
-  await detail.getByRole('button', { name: 'The better line' }).click();
   await detail.getByRole('button', { name: 'Back to the original position' }).click();
-  await expect(detail.getByRole('button', { name: 'Start' })).toHaveAttribute(
-    'aria-current',
-    'step',
-  );
+  await expect(detail.locator('.move.current')).toHaveCount(0);
   // The live engine: an eval bar beside the board and the best line in chess notation.
   await expect(detail.getByTestId('engine-score')).toHaveText(/^(\+|-)?(\d+\.\d|#\d+|-#\d+)$/, {
     timeout: 30_000,
@@ -68,19 +64,19 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   // Game review: the whole game is analyzed first, then opens at the mistake.
   await detail.getByRole('link', { name: 'Review the whole game' }).click();
   const review = main.getByTestId('review');
-  const note = review.getByTestId('move-note');
-  await expect(note).toContainText(/\d+\.(\.\.)? \S+ by /, { timeout: 120_000 });
+  const status = review.getByTestId('move-status');
+  await expect(status).toContainText(/\d+\.(\.\.)? \S+ (is|misses)/, { timeout: 120_000 });
   await review.getByRole('button', { name: 'Next move' }).click();
   await expect(review.locator('.review-moves .move.current')).toHaveCount(1);
   await page.keyboard.press('ArrowLeft');
   await expect(review.getByTestId('eval-bar')).toBeVisible();
 
   // The summary: accuracy and counts for both players, the graph and key moments.
-  await review.getByRole('button', { name: '← Summary' }).click();
+  await review.getByRole('link', { name: 'Summary' }).click();
   await expect(review.getByTestId('review-summary')).toContainText('Accuracy');
   await expect(review.getByTestId('review-summary')).toContainText('Brilliant');
   await review.getByTestId('eval-graph').click();
-  await expect(note).toContainText(/\d+\.(\.\.)? \S+ by /);
+  await expect(status).toContainText(/\d+\.(\.\.)? \S+ (is|misses)/);
 
   // The analysis board is separate: a free board with the live engine.
   await review.getByRole('link', { name: 'Analyze this position' }).click();
@@ -145,8 +141,8 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   // Any key means "I'm reading this", so auto-next waits (D-221).
   await page.keyboard.press('Shift');
   const solved = main.getByTestId('puzzle-solved');
-  await expect(solved.getByRole('heading')).toHaveText(/You found|Checkmate!/);
-  await expect(solved).toContainText(/In the game you played .+ This time you got it right\./);
+  await expect(solved.locator('.status-title')).toHaveText(/You found|Checkmate!/);
+  await expect(puzzle).toContainText(/In the game you played .+ This time you got it right\./);
   await expect(main.getByTestId('rating-change')).toContainText('+');
   await expect(main.getByTestId('theme-picker')).toBeVisible();
 

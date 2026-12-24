@@ -14,6 +14,9 @@ describe('formatEval', () => {
   it('writes mates', () => {
     expect(formatEval({ mate: 3 }, START)).toBe('#3');
     expect(formatEval({ mate: -2 }, START)).toBe('-#2');
+    // The side to move is checkmated: the game is over.
+    expect(formatEval({ mate: 0 }, START)).toBe('0-1');
+    expect(formatEval({ mate: 0 }, START.replace(' w ', ' b '))).toBe('1-0');
   });
 });
 

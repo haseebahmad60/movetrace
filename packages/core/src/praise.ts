@@ -17,10 +17,8 @@ export interface SolvedPuzzle {
   moves: string[];
   /** The engine's line from `fen`, or empty when it isn't known. */
   line: string[];
-  /** The mistake from the game, and the win chance (0-100) before and after it. */
+  /** The mistake from the game. */
   playedUci: string;
-  winBefore: number;
-  winAfter: number;
   /** A hint or the second try was used. */
   usedHelp: boolean;
   /** The opponent's move just before the puzzle, so taking back isn't told as a win. */
@@ -88,7 +86,7 @@ export function praiseFor(p: SolvedPuzzle): Praise {
 
   const game = sans(p.fen, [p.playedUci]).san[0];
   const versusGame = game
-    ? `In the game you played ${game}, and your winning chance fell from ${Math.round(p.winBefore)}% to ${Math.round(p.winAfter)}%. ${p.usedHelp ? 'Now you know the better move.' : 'This time you got it right.'}`
+    ? `In the game you played ${game}. ${p.usedHelp ? 'Now you know the better move.' : 'This time you got it right.'}`
     : '';
 
   let title: string;

@@ -11,7 +11,7 @@ import {
   type SessionSummary,
 } from '@movetrace/core';
 import { heavy } from '../heavy';
-import { go } from '../nav';
+import { go, hrefFor } from '../nav';
 import { planHref } from '../plan';
 import { useReport } from '../report';
 import { LichessMore } from './LichessMore';
@@ -23,39 +23,33 @@ export function startSession(id: SessionId, focus: MistakeFilter | null) {
 }
 
 /**
- * The six training sessions, each with how many puzzles it has right now. A session is a
- * short set with one purpose and a summary at the end (decision D-044).
+ * The training sessions, each with how many puzzles it has right now. A session is a short set
+ * with one purpose and a summary at the end (decision D-044). The Lichess puzzles come last:
+ * your own mistakes go first (D-300).
  */
 export function SessionPicker() {
   const choices = useReport(heavy.sessions, 'Training sessions');
   return (
     <div className="card" data-testid="sessions">
       <h2>Training sessions</h2>
-      {/* Above the list: on a laptop its end is out of sight. */}
-      <LichessMore filter={{}} />
-      {/* The cards show straight away and only their counts fill in, so nothing below
-          moves while the counts load. */}
       <ul className="sessions">
         {SESSIONS.map((s) => {
           const n = choices?.counts[s.id];
           // The priority can also be one repeated mistake: then it opens that drill.
           const plan = s.id === 'focus' ? choices?.plan : null;
-          const count =
-            n === undefined
-              ? 'Counting...'
-              : n === 0 && !plan
-                ? 'Nothing to train yet'
-                : s.id === 'daily'
-                  ? describeWaiting(choices!.daily)
-                  : plan
-                    ? planText(plan).title
-                    : `${n} ${n === 1 ? 'puzzle' : 'puzzles'}`;
+          const about =
+            s.id === 'daily' && n
+              ? `${describeWaiting(choices!.daily)}.`
+              : plan
+                ? `${planText(plan).title}.`
+                : s.description;
           return (
             <li key={s.id}>
               <button
                 type="button"
                 className="session"
-                disabled={!n && !plan}
+                // The counts take a moment. Until then only the priority isn't known yet.
+                disabled={choices ? !n && !plan : s.id === 'focus'}
                 onClick={() =>
                   plan
                     ? (window.location.hash = planHref(plan))
@@ -63,12 +57,22 @@ export function SessionPicker() {
                 }
               >
                 <strong>{s.title}</strong>
-                <span className="small muted">{s.description}</span>
-                <span className="small">{count}</span>
+                {n !== undefined && !plan && (
+                  <span className="small session-count">
+                    {n === 0 ? 'none yet' : `${n} ${n === 1 ? 'puzzle' : 'puzzles'}`}
+                  </span>
+                )}
+                <span className="small muted">{about}</span>
               </button>
             </li>
           );
         })}
+        <li>
+          <a className="session" href={hrefFor('puzzles', { lichess: 'auto' })}>
+            <strong>Lichess puzzles</strong>
+            <span className="small muted">New ones for your weak spots, when yours are done.</span>
+          </a>
+        </li>
       </ul>
     </div>
   );

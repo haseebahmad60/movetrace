@@ -22,32 +22,32 @@ export const SESSIONS: readonly SessionDef[] = [
   {
     id: 'daily',
     title: 'Daily review',
-    description: 'Reviews whose date has come, with new puzzles mixed in.',
+    description: 'Due reviews, with new puzzles mixed in.',
   },
   {
     id: 'focus',
     title: 'Training priority',
-    description: 'One weakness at a time: what the home page tells you to work on.',
+    description: 'What the home page tells you to work on.',
   },
   {
     id: 'recent',
     title: 'Recent mistakes',
-    description: 'Mistakes from your last 20 games, while you still remember them.',
+    description: 'From your last 20 games, while they are fresh.',
   },
   {
     id: 'time',
     title: 'Time pressure',
-    description: 'Mistakes you made with under a minute on your clock.',
+    description: 'Made with under a minute on your clock.',
   },
   {
     id: 'dejavu',
     title: 'Deja vu',
-    description: 'Mistakes in positions and pawn structures you keep reaching.',
+    description: 'In positions you keep reaching.',
   },
   {
     id: 'blunders',
     title: 'Blunder recovery',
-    description: 'Your most damaging blunders, worst first.',
+    description: 'Your most damaging ones, worst first.',
   },
 ];
 
