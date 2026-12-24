@@ -89,6 +89,11 @@ export function AppearanceSection() {
               />
             }
           />
+          <Row
+            name="draw-arrows"
+            title="Draw arrows"
+            help="Hold the right mouse button on a board and drag. A right-click alone circles a square. Shift makes it green, Ctrl red and Alt purple. A left-click clears everything. Without a right button, hold Shift and drag."
+          />
         </div>
         <Suspense fallback={<div className="board-preview" />}>
           <BoardPreview />

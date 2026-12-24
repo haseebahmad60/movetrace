@@ -655,6 +655,17 @@ The line, and how many of its moves are on the board. The position, whose turn i
 **Q: A new text box broke a keyboard shortcut. How?**
 On the puzzle page N opens the next puzzle once this one is over. Now there is a move box at that point, and "Nf3" starts with N. The key handler skips events from that box, and a browser test types moves there (`feedback.spec.ts`).
 
+## Drawing on the board
+
+**Q: chessground has fixed keys for the arrow colors. How did you change them without changing the library?**
+On a press, our own listener runs first (capture phase) and asks for the next frame. chessground then starts the arrow, and also waits for the next frame to paint it. Callbacks for one frame run in the order they were asked for, so ours sets the color just before the arrow is painted (`startDrawing` in `Board.tsx`).
+
+**Q: What could make a drawn arrow disappear while the position stays the same?**
+React runs the effect again when any prop changes, for example the app's own arrows. The effect gives chessground the position, and chessground then drops what the player drew, even if the position is the same. So the board remembers which position it shows, and hands the drawings back until that changes.
+
+**Q: How do you know your tests work?**
+I took the fix out and ran them. The test "drawings stay after a flip" still passed: it looked in the moment before the board was redrawn, when the circle was still there. Now it waits first, and it fails without the fix. "Something is still there" needs a wait. "Something has appeared" doesn't, because the test tool waits for that by itself.
+
 ## Measuring progress
 
 **Q: Why did you replace accuracy with the rating?**

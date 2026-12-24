@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectDrawing } from './draw';
 import { openPage } from './nav';
 
 // The live-test fixes (Dec 20): sample games without a Chess.com username, boards that fit
@@ -19,7 +20,9 @@ async function expectBigCenteredBoard(page: Page) {
   expect(box.width).toBeGreaterThan(height * 0.8);
 }
 
-test('sample games, boards that fit, no sideways scroll, typed moves', async ({ page }) => {
+test('sample games, boards that fit and can be drawn on, no sideways scroll, typed moves', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1366, height: 650 });
   await page.goto('/');
   const main = page.getByRole('main');
@@ -32,6 +35,7 @@ test('sample games, boards that fit, no sideways scroll, typed moves', async ({ 
   const detail = main.getByTestId('mistake-detail');
   await expect(detail.locator('piece').first()).toBeVisible();
   await expectBigCenteredBoard(page);
+  await expectDrawing(page);
   await page.keyboard.press('ArrowRight');
   await expect(detail.getByRole('button', { name: 'Start' })).not.toHaveAttribute('aria-current');
   await detail.getByRole('list', { name: 'Your mistakes' }).getByRole('button').nth(1).click();
@@ -48,19 +52,23 @@ test('sample games, boards that fit, no sideways scroll, typed moves', async ({ 
   const box = (await strip.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(650);
   await expectBigCenteredBoard(page);
+  await expectDrawing(page);
 
   // So is the analysis board, and the opening explorer's.
   await main.getByRole('link', { name: 'Analyze this position' }).click();
   await expect(main.getByTestId('analysis').locator('piece').first()).toBeVisible();
   await expectBigCenteredBoard(page);
+  await expectDrawing(page);
   await page.goto('/#/openings?view=explorer');
   await expect(main.getByTestId('explorer').locator('piece').first()).toBeVisible();
   await expectBigCenteredBoard(page);
+  await expectDrawing(page);
 
   // And the puzzle's.
   await openPage(page, 'Puzzles');
   await expect(main.getByTestId('puzzle')).toHaveAttribute('data-status', 'solving');
   await expectBigCenteredBoard(page);
+  await expectDrawing(page);
 
   // On a phone, no page scrolls sideways; tables scroll in their own box.
   await page.setViewportSize({ width: 390, height: 844 });

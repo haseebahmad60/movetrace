@@ -1236,6 +1236,14 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Considered:** Showing two decimals ("0.02 points" is still no reason to train it). A higher bar, like 0.1 (with 200 games, real repeated mistakes cost 0.05 to 0.15, so most advice would go).
 **Trade-off:** Such a mistake is not lost. It stays in the Deja vu list and in the puzzles.
 
+## D-420: Draw arrows with the right mouse button, as on Chess.com
+
+**Chose:** On every board, holding the right button and dragging draws an arrow, and a right-click alone circles a square. Shift makes it green, Ctrl red and Alt purple; without a key it is yellow. Drawing the same arrow again takes it back, and a left-click clears everything. Drawings stay until the position on the board changes. Shift with the left button works too, for a laptop without a good right button. chessground has all of this built in. We turned it on and changed the colors.
+**Why:** Haseeb asked for the arrows of Chess.com. These are its buttons and keys, taken from its help page, so nobody has to learn new ones. Two things differ. Alt is blue there, and this app has no blue. And a right-click there fills the square, in red without a key, while chessground draws a circle in the color of the arrows.
+**Details:** An arrow ends where the button is released. chessground would move it to the nearest square a queen or knight can reach, which is wrong for a plan like "king to h5". The board on the home page can't be drawn on, because it is a link.
+**Considered:** Bent arrows for knight moves, as Chess.com draws them. chessground only draws straight ones, the app's own arrows are straight as well, and players have asked Chess.com for straight ones since 2020. Drawing on a phone: Chess.com doesn't have it either, and it needs a button that switches between moving and drawing. Keeping the arrows of every move while you step through a game, which needs a place to save them.
+**Trade-off:** The app's own arrows are green, red and yellow too, so in the review you have to remember which ones are yours. Purple is never the app's.
+
 ## D-430: A reviewed game counts as analyzed
 
 **Chose:** When a game review is done and the game has no analysis yet, the review's normal scan is saved as its analysis too. The game gets its accuracy in the Games list, its mistakes and its puzzles, and it no longer waits for "Analyze". Games reviewed before this change are counted once, when the app opens. This replaces a part of D-052, where the review was only a cache.

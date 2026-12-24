@@ -10,5 +10,5 @@ export default function HomeBoard({
   color: 'white' | 'black';
   label: string;
 }) {
-  return <Board fen={fen} orientation={color} label={label} />;
+  return <Board fen={fen} orientation={color} label={label} draw={false} />;
 }

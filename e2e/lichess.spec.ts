@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type * as ChessJs from '../apps/web/node_modules/chess.js';
 import { expect, test, type Page } from '@playwright/test';
+import { expectDrawing } from './draw';
 
 // chess.js is a dependency of the web app, not of the root folder.
 const { Chess } = createRequire(new URL('../apps/web/package.json', import.meta.url))(
@@ -88,6 +89,7 @@ test('solve, miss and skip Lichess puzzles of a theme', async ({ page }) => {
 test('a wrong move gets a reason and one more chance', async ({ page }) => {
   await page.goto('/#/puzzles?lichess=hanging_piece');
   await expect(board(page)).toHaveAttribute('data-status', 'solving');
+  await expectDrawing(page);
   const id = (await board(page).getAttribute('data-id'))!;
   const files = ['1200', '1400', '1600'].map((b) =>
     readFileSync(`apps/web/public/lichess-puzzles/hanging_piece-${b}.csv`, 'utf8'),

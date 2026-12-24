@@ -572,6 +572,16 @@ The home page could say that a mistake "costs you about 0.0 points every 20 game
 - Weak spots on the Mistakes page: a cheap one says "It costs you hardly any points." The others said "points points", that is fixed too.
 - Learn note 57 is updated. No API or database change.
 
+## Draw arrows on the boards (Dec 24)
+
+Haseeb asked for the arrows of Chess.com on every kind of board. Branch `claude/project-thread-kr8xet`.
+
+- Right button and drag for an arrow, right-click for a circle, left-click to clear. Shift, Ctrl and Alt change the color (D-420).
+- It works on puzzles, Lichess puzzles, mistakes, the review, analysis, the opening explorer, Deja vu with its drill, and the board in Settings, where a line of text explains it. Browser tests draw on each of them.
+- Learn note 90. No API or database change.
+- Not built: drawing on a phone, and bent arrows for knight moves.
+- Not tried: a real Windows browser. Windows opens the right-click menu when the button is released, also beside the board. That is stopped, and a test plays those events.
+
 ## A reviewed game counts as analyzed (Dec 24)
 
 Haseeb asked why a game he had reviewed still had no accuracy in the Games list. Branch `claude/project-thread-9xjg2u`.
