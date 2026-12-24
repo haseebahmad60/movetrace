@@ -1,4 +1,5 @@
 import { firstRange, type RatingReport } from '@movetrace/core';
+import { loadDejaVu } from './dejavu';
 import { isWeakness, type Plan, type Week } from './plan';
 import { loadCarryOver, loadComparison, loadPlan, loadWeek } from './priority';
 import { sessionChoices, themeCounts } from './puzzle-queue';
@@ -66,6 +67,7 @@ export const JOBS = {
   repeated: findRepeated,
   sessions: sessionsJob,
   themes: themeCounts,
+  dejaVu: () => loadDejaVu(),
 };
 
 export type Job = keyof typeof JOBS;

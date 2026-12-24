@@ -29,12 +29,15 @@ setKeysWorkerFactory(() => {
   return w;
 });
 
-let queue: Promise<void> = Promise.resolve();
+const waiting: ToWorker[] = [];
+let busy = false;
 let generation = -1;
 
-self.onmessage = (e: MessageEvent<ToWorker>) => {
-  const { id, job, account, generation: asked } = e.data;
-  queue = queue.then(async () => {
+async function work() {
+  if (busy) return;
+  busy = true;
+  for (let next = waiting.shift(); next; next = waiting.shift()) {
+    const { id, job, account, generation: asked } = next;
     setScopeAccount(account);
     // Dexie tells this worker about changes too, but maybe a moment after the page asked.
     if (asked !== generation) resetDejaVuCache();
@@ -44,7 +47,15 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
     } catch (err) {
       send({ type: 'failed', id, message: err instanceof Error ? err.message : String(err) });
     }
-  });
+  }
+  busy = false;
+}
+
+self.onmessage = (e: MessageEvent<ToWorker>) => {
+  // Somebody is looking at an empty Deja vu page. The other sums fill in numbers later on.
+  if (e.data.job === 'dejaVu') waiting.unshift(e.data);
+  else waiting.push(e.data);
+  void work();
 };
 
 send({ type: 'ready' });

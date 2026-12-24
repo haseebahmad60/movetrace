@@ -25,12 +25,12 @@ import '../components/dejavu/dejavu.css';
 import { go, hrefFor } from '../nav';
 import {
   dejaVuLines,
-  loadDejaVu,
   loadImportNews,
   type DejaVuData,
   type ImportNews as News,
   type PatternKind,
 } from '../dejavu';
+import { dejaVuForPage } from '../dejavu-load';
 import { useDataGeneration } from '../generation';
 import { loadMoveTests, openTests, runMoveTests } from '../move-tests';
 import { reportError } from '../errors';
@@ -167,7 +167,10 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
     const timer = setTimeout(
       () => {
         setError(null);
-        loadDejaVu((done, total) => !cancelled && setReading({ done, total })).then(
+        dejaVuForPage(
+          (done, total) => !cancelled && setReading({ done, total }),
+          () => !cancelled,
+        ).then(
           async (d) => {
             const known = await loadMoveTests();
             const latest = await loadImportNews(d, known);

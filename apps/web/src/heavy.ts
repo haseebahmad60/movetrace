@@ -132,4 +132,5 @@ export const heavy = {
   repeated: () => jobs.run('repeated'),
   sessions: () => jobs.run('sessions'),
   themes: () => jobs.run('themes'),
+  dejaVu: () => jobs.run('dejaVu'),
 };

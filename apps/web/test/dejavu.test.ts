@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
 import { applyImport, buildBackup, parseBackup } from '../src/backup';
 import { db, type StoredMistake } from '../src/db';
@@ -13,6 +13,7 @@ import {
   setKeysWorkerFactory,
   type KeysWorker,
 } from '../src/dejavu';
+import { dejaVuForPage } from '../src/dejavu-load';
 import { dataGeneration } from '../src/generation';
 import { replayKeys } from '../src/keys';
 import { resetSyncForTests } from '../src/sync';
@@ -105,6 +106,29 @@ beforeEach(async () => {
 afterEach(() => {
   restore?.();
   restore = null;
+  vi.restoreAllMocks();
+});
+
+describe("the Deja vu page's own copy (D-477)", () => {
+  it('reads new games first, and asks again only when something changed', async () => {
+    restore = workers().restore;
+    // There is no Worker here, so the sums run on the page and say so.
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const progress: [number, number][] = [];
+    const load = () =>
+      dejaVuForPage(
+        (done, total) => progress.push([done, total]),
+        () => true,
+      );
+    await db.games.put(game('1'));
+    const first = await load();
+    expect(first.games.map((g) => g.id)).toEqual(['chesscom:1']);
+    expect(await load()).toBe(first);
+    expect(progress).toEqual([[1, 1]]);
+    await db.games.put(game('2', PGN_B));
+    expect((await load()).games).toHaveLength(2);
+    expect(progress).toHaveLength(2);
+  });
 });
 
 describe('deja vu cache invalidation (D-061)', () => {
