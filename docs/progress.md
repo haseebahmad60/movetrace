@@ -563,3 +563,11 @@ Haseeb saw that "Import newest games" brought only rapid games. Branch `claude/p
 - Now it adds bullet, blitz, rapid and daily, and all four are ticked in the form (D-400).
 - Older blitz and bullet games come with one click on "Import all games". The Import page says so.
 - Variants like Chess960 are still skipped, because the app can't analyze them.
+
+## No more "0.0 points" advice (Dec 24)
+
+The home page could say that a mistake "costs you about 0.0 points every 20 games". Haseeb asked to hide that.
+
+- Advice needs a cost of at least 0.05 points every 20 games now, the smallest that is not shown as 0.0 (D-410). Otherwise the page shows the daily training.
+- Weak spots on the Mistakes page: a cheap one says "It costs you hardly any points." The others said "points points", that is fixed too.
+- Learn note 57 is updated. No API or database change.

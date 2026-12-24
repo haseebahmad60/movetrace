@@ -44,6 +44,11 @@ const MIN_RATE_CHANCES = 10;
 export const COMPARED_GAMES = 500;
 /** Costs are given per this many games, so they stay readable. */
 export const COST_GAMES = 20;
+/**
+ * Less than this per COST_GAMES games is shown as "0.0 points". That is no reason to work on
+ * something, so it is never the one recommendation (D-410).
+ */
+export const MIN_COST = 0.05;
 
 export type WeaknessId = `motif:${Motif}` | `phase:${Phase}` | 'time' | 'wins';
 
