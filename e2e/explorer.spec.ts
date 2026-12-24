@@ -223,7 +223,7 @@ test('opening insights lead into the explorer, with Lichess numbers after a logi
 
   await main.getByRole('button', { name: 'Disconnect Lichess' }).click();
   await expect(main.getByTestId('connect-lichess')).toBeVisible();
-  await main.getByRole('link', { name: 'Insights' }).click();
+  await main.getByRole('link', { name: 'Overview' }).click();
   await expect(leak).toHaveCount(1);
   expect(await sideways()).toBe(0);
   expect(errors).toEqual([]);
