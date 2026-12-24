@@ -47,7 +47,7 @@ The number in row 1 comes from Lichess games of players above 1800, with the mov
 
 These are new features, so they wait for Haseeb's yes. The most useful comes first.
 
-1. Check endgames with 7 pieces or fewer against the free Lichess tables, so an endgame verdict is always right.
+1. Check endgames with 7 pieces or fewer against the free Lichess tables, so an endgame verdict is always right. Measured on Dec 24 and not built: it would change a verdict in 1 of 200 games (D-460).
 2. Read PGN files and Lichess games.
 3. "Don't show this puzzle again".
 4. Reset a password by email. Needs a free account at an email service.

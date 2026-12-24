@@ -1306,3 +1306,10 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** The free database has 500 MB for everyone. And a tag like `v7` of an action can be moved to other code.
 **Considered:** Limits per day (harder to explain, and a first upload is large).
 **Trade-off:** Pinned actions don't update by themselves.
+
+## D-460: No endgame tables
+
+**Chose:** The app doesn't ask Lichess's endgame tables. The engine stays the only judge.
+**Why:** We measured it first, on 2,400 games. The tables would change a verdict in 1 of 200 games, and the engine's best move was never wrong in 875 endgame positions. The numbers are in accuracy-check.md.
+**Considered:** Correcting every position with 7 pieces or fewer after the scan. Lichess stops answering after about 100 questions and wants a minute of silence, so a long analysis would need a queue, a second try later, and a rule for when you are offline.
+**Trade-off:** Up to 1 in 4 real mistakes in these rare endings is missed. They are close calls for the engine, with a score under 2.5 pawns.
