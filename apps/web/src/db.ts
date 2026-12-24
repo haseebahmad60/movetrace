@@ -253,3 +253,6 @@ db.version(8)
           .map((gameId) => ({ kind: 'game', payload: { gameId }, createdAt: now })),
       );
   });
+
+// Version 9 can list the deep scans without reading the big review rows (D-374).
+db.version(9).stores({ gameReviews: 'gameId, deep.depth' });

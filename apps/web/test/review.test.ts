@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import type { Game } from '@movetrace/core';
 import { db } from '../src/db';
 import type { WorkerLike } from '../src/engine/engine';
-import { timeLeft } from '../src/engine/deep';
+import { deepScannedGames, timeLeft } from '../src/engine/deep';
 import { analyzeDeep, analyzeForReview, forgetUnfinishedReviews } from '../src/engine/review';
 import { DEEP_SCAN } from '../src/engine/settings';
 
@@ -217,6 +217,17 @@ describe('analyzeForReview', () => {
       await analyzeDeep(GAME, quiet, { createWorker: factory().createWorker });
       await analyzeForReview(GAME, quiet, { createWorker: factory().createWorker });
       expect((await db.gameReviews.get(GAME.id))!.deep?.positions).toHaveLength(4);
+    });
+
+    it('makes the normal scan first for a game that was never reviewed (D-374)', async () => {
+      await db.games.put(GAME);
+      expect(await deepScannedGames()).toEqual(new Set());
+      await analyzeDeep(GAME, quiet, { createWorker: factory().createWorker });
+      const row = (await db.gameReviews.get(GAME.id))!;
+      expect(row.depth).toBe(14);
+      expect(row.positions).toHaveLength(4);
+      expect(row.deep).toMatchObject({ depth: DEEP_SCAN.depth });
+      expect(await deepScannedGames()).toEqual(new Set([GAME.id]));
     });
 
     it('saves nothing for a game that was removed meanwhile', async () => {
