@@ -451,6 +451,16 @@ Haseeb pasted a second review and asked to do it phase by phase. All five claims
 
 - The menu has five groups: Home, Games, Training, Insights, Settings (D-279). All old addresses work. The clock report is in the menu now.
 
+## Lichess puzzles for weak spots (Dec 24)
+
+Haseeb asked to go on with the recommended improvements. This is the first one.
+
+- 20,665 puzzles from Lichess's free set, by theme and level, as files in the app (D-300).
+- A page with sets of 10 for your weak spot, at your level (D-302). Links on the Mistakes and Puzzles pages, after a session, and on the home page when nothing else waits.
+- Your own mistakes stay first: these puzzles give no XP and change no schedule (D-301).
+- Learn note 65. No API change and no new database version. A backup can hold one new setting.
+- Not done: syncing this practice to the account. Checking the starting level with real players.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

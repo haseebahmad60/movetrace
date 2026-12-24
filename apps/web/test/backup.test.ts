@@ -232,6 +232,23 @@ describe('checking a file', () => {
       await expect(parse(withSetting('puzzleRating', 'high'))).rejects.toThrow('"puzzleRating"');
     });
 
+    it('takes the Lichess practice, and refuses a damaged one', async () => {
+      const rating = { rating: 1500, rd: 90, vol: 0.06, games: 3 };
+      const ok = { rating, done: { aB3xY: { at: 5, solved: true } } };
+      const r = await parse(withSetting('lichessPractice', ok));
+      expect(r.backup.settings[0]!.value).toEqual(ok);
+      for (const bad of [
+        'x',
+        { rating },
+        { rating: { rating: 1 }, done: {} },
+        { rating, done: { '<b>': { at: 5, solved: true } } },
+        { rating, done: { aB3xY: { at: 5 } } },
+      ])
+        await expect(parse(withSetting('lichessPractice', bad))).rejects.toThrow(
+          '"lichessPractice"',
+        );
+    });
+
     it('leaves out unknown and device-only settings, and says so', async () => {
       const b = valid();
       b.settings = [

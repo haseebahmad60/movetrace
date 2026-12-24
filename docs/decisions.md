@@ -1018,3 +1018,26 @@ The other parts of the review's training phase were there already: whether pract
 **Trade-off:** A page of another group is now two clicks away. The number of waiting puzzles shows on "Training" while you are elsewhere. With the Tab key, a group's pages come right after the group, although they are drawn at the end of the row.
 
 The review also asked for sample sizes next to advice. The advice on the home page has them already ("Measured in 40 games", D-251).
+
+## D-300: Lichess puzzles come with the app as plain files
+
+**Chose:** 20,665 puzzles from Lichess's public puzzle set (CC0), in 140 small files: 14 themes, 10 rating bands, up to 150 puzzles each (`apps/web/public/lichess-puzzles`, made by `scripts/build-lichess-puzzles.ts`). The browser downloads the two files around the player's level, about 25 kB. Taken are puzzles with a settled rating, at least 300 plays and at least 85 popularity points of 100. No puzzle is in two files.
+**Why:** A weak spot often has three or four own mistakes. After a few rounds you know them by heart, and then you train memory. The same idea in new positions trains the idea.
+**Considered:** All 6.2 million in Postgres (300 MB compressed, too much for the free plan, and it needs a server for each puzzle). Lichess's puzzle API (depends on another site, and it would learn who trains what). The player's own puzzles only (the reason above).
+**Trade-off:** 1.8 MB in the repo. About 300 puzzles per theme and level; after that the page says that they are done. They need internet, so they are not in the offline set.
+
+## D-301: Own mistakes first, Lichess second
+
+**Chose:** Lichess puzzles have their own page (`#/puzzles?lichess=fork`). Links to it are next to a weak spot, after a session, above the session list, and on the home page when nothing else waits. They give no XP, don't count for the daily goal, and change neither the puzzle rating nor any review date. The theme is the weak spot that costs the most (D-250). If no weak spot is clear, it is the tactic that cost the most points in the last 100 analyzed games, and the page says that this is not a weak spot.
+**Why:** The app is about the mistakes you repeat. If other puzzles gave the same XP, the easy way to a streak would be to never look at your own mistakes.
+**Considered:** Mixing them into the daily queue (then nobody knows which are their own). XP for them (above, and every server table for attempts expects a mistake behind each puzzle).
+**Trade-off:** Practice here is not synced to the account. A backup carries it, as with the Deja vu drills.
+
+## D-302: A level of its own on Lichess's scale
+
+**Chose:** The practice has its own Glicko-2 rating. It starts from recent Chess.com ratings, moved to Lichess's scale (`approximateLichessRating`), with a wide deviation. Each next puzzle is picked after the last one is rated, 100 points below the level, so about two of three get solved. Quick tactics are 250 below. A missed puzzle can come back after a day.
+**Why:** The puzzle rating of own mistakes is an estimate on the Chess.com scale (D-058). Lichess's puzzle ratings are measured from real tries on another scale. One number for both would be wrong for both. In a simulation of 30 players who start 400 points off, the level is on average within 80 points of the real one after 30 puzzles.
+**Considered:** Fixed easy, normal and hard levels (the player has to guess). Using the puzzle rating with a fixed offset.
+**Trade-off:** Two numbers. The second one is shown only at the end of a set.
+
+A wrong move is checked by the engine only to say why it is wrong. If the engine finds it nearly as good, it doesn't count as a miss, as with own puzzles (D-244).
