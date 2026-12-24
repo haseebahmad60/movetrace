@@ -273,31 +273,41 @@
   }
 }
 
-/* The deep scan of one game (D-370). */
-.deep-scan {
+/* The deep scan of one game: one row at the top of the panel, in every view (D-373). */
+.deep-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.6rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.deep-bar progress,
+.deep-hint {
+  flex: 1 0 100%;
+}
+
+.deep-result {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 0.5rem;
   padding: 0.75rem 0;
   border-block: 1px solid var(--border);
 }
 
-.deep-scan > *,
-.deep-ready {
+.deep-result > * {
   margin: 0;
 }
 
-.deep-scan h2 {
+.deep-result h2 {
   font-size: 1rem;
 }
 
-.deep-scan progress,
 .deep-changes {
   width: 100%;
-}
-
-.deep-changes {
   padding: 0;
   list-style: none;
 }

@@ -37,27 +37,40 @@ test('deep scan a game, leave the page meanwhile, and switch between both scans'
   const game = '#/review?game=chesscom:186351176784';
   await page.evaluate((hash) => (window.location.hash = hash), game);
   const card = main.getByTestId('deep-scan');
-  await expect(card.getByTestId('start-deep')).toBeEnabled({ timeout: 120_000 });
+  const start = card.getByTestId('start-deep');
+  await expect(start).toBeEnabled({ timeout: 120_000 });
+
+  // Easy to find (D-373): inside a small laptop window without scrolling, in every view.
+  await page.setViewportSize({ width: 1366, height: 625 });
+  await expect(start).toBeInViewport({ ratio: 1 });
+  await main.getByTestId('start-review').click();
+  await expect(start).toBeInViewport({ ratio: 1 });
+  await main.getByRole('button', { name: '← Summary' }).click();
+  await main.getByTestId('start-learn').click();
+  await expect(start).toBeInViewport({ ratio: 1 });
   await card.getByTestId('start-deep').click();
   await expect(card.getByRole('progressbar', { name: 'Deep scan progress' })).toBeVisible();
 
   // Stopping and starting again goes on; leaving the page doesn't stop it.
-  await expect(card).toContainText(/[1-9]\d* of \d+ positions/);
+  await expect(card).toContainText(/Deep scan: [1-9]\d* of \d+/);
   await card.getByRole('button', { name: 'Stop' }).click();
   await card.getByTestId('start-deep').click();
-  await expect(card).toContainText(/[1-9]\d* of \d+ positions/);
+  await expect(card).toContainText(/Deep scan: [1-9]\d* of \d+/);
   await page.evaluate(() => (window.location.hash = '#/games'));
   const chip = page.getByTestId('deep-chip');
   await expect(chip).toContainText('Deep scan ready', { timeout: 240_000 });
   await chip.click();
 
   // Opened after it was done, so the review is the deep one.
-  await expect(card).toContainText('Your stats, mistakes and puzzles stay with the normal scan');
+  await expect(card).toContainText('You see the deep scan');
+  await expect(main.getByTestId('deep-result')).toContainText(
+    'Your stats, mistakes and puzzles stay with the normal scan',
+  );
   await expect(chip).toHaveCount(0);
   await expect(main).toContainText('at depth 18');
-  await card.getByRole('button', { name: 'Show the normal scan' }).click();
+  await card.getByTestId('switch-scan').click();
   await expect(main).toContainText('at depth 14');
-  await card.getByTestId('show-deep').click();
+  await card.getByTestId('switch-scan').click();
   await expect(main).toContainText('at depth 18');
   expect(await mistakes()).toBe(before);
 
