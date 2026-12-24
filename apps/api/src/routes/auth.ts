@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import {
+  countOtherSessions,
   createSession,
   deleteOtherSessions,
   deleteSession,
@@ -94,8 +95,19 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
         ...req.user,
         hasPassword: Boolean(row?.passwordHash),
         google: Boolean(row?.googleSub),
+        otherSessions: await countOtherSessions(
+          db,
+          req.user!.id,
+          req.cookies[SESSION_COOKIE] ?? '',
+        ),
       },
     };
+  });
+
+  /** Logs the user out in every other browser: a lost phone, a computer at school (D-343). */
+  app.post('/api/auth/logout-others', { preHandler: requireUser }, async (req, reply) => {
+    await deleteOtherSessions(db, req.user!.id, req.cookies[SESSION_COOKIE] ?? '');
+    return reply.code(204).send();
   });
 
   /**
