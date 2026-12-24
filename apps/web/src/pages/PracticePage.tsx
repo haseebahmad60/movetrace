@@ -10,8 +10,11 @@ import {
 import { AutoNextNote, useAutoNext } from '../components/AutoNext';
 import { Board, MoveInput } from '../components/Board';
 import { BoardStage, useRoomBesideBoard } from '../components/BoardStage';
+import { LinePanel, PlayLineButton } from '../components/LinePanel';
 import { Line, type ShownMove } from '../components/PuzzleExplanation';
 import { LineSteps, Reasons, RIGHT_FILL, sanOf } from '../components/puzzle-parts';
+import { useLineWalk } from '../components/useLineWalk';
+import { lineHere } from '../line-walk';
 import { PRACTICE_SET, usePractice } from '../components/usePractice';
 import { go, hrefFor } from '../nav';
 import { bestTopic, loadTopics, type PracticeTopics } from '../practice';
@@ -92,11 +95,14 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
   const { puzzle, phase, fen, best } = p;
   /** After the puzzle: a move of the solution, shown on the board. */
   const [shown, setShown] = useState<ShownMove | null>(null);
+  /** After the puzzle: playing the solution on the board (D-380). */
+  const walk = useLineWalk();
   const roomBeside = useRoomBesideBoard();
   const over = phase === 'solved' || phase === 'failed';
 
   const next = () => {
     setShown(null);
+    walk.stop();
     p.next();
   };
   const auto = useAutoNext(phase === 'solved' ? (puzzle?.id ?? null) : null, next);
@@ -106,6 +112,8 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
     if (!over) return;
     const onKey = (e: KeyboardEvent) => {
       const onControl = e.target instanceof Element && e.target.closest('button, a, select');
+      // Typing a move of the line must not skip the puzzle.
+      if (e.target instanceof Element && e.target.closest('.move-input')) return;
       if (e.key === 'n' || e.key === 'N' || (e.key === 'Enter' && !onControl)) next();
     };
     window.addEventListener('keydown', onKey);
@@ -196,6 +204,7 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
   const last = p.moves.at(-1) ?? puzzle?.opening ?? null;
   /** The position after the last move on the board. */
   const boardFen = () => {
+    if (walk.fen) return walk.fen;
     if (shown) return shown.fen;
     if (phase === 'intro') return puzzle!.before;
     const mine = p.moves.length % 2 === 1;
@@ -207,6 +216,14 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
     const before = p.moves.length - (p.moves.length % 2);
     return before === 0 ? puzzle!.fen : p.solution[before - 1]!.fen;
   };
+
+  const solution = puzzle ? [{ start: puzzle.fen, steps: p.solution }] : [];
+  /** A piece moved after the puzzle: go on with the solution from the position on the board. */
+  const follow = (uci: string) => {
+    const here = lineHere(solution, boardFen(), uci);
+    if (here) walk.begin(here.line, here.done, uci);
+  };
+  const canFollow = over && !walk.active && lineHere(solution, boardFen()) !== null;
 
   const prompt = (
     <div className="puzzle-prompt">
@@ -247,15 +264,17 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
               moveInput={false}
               fen={boardFen()}
               orientation={side}
-              onMove={canMove ? (uci) => void p.answer(uci) : undefined}
+              onMove={canMove ? (uci) => void p.answer(uci) : canFollow ? follow : walk.onMove}
               celebrate={phase === 'solved'}
               badge={
-                (phase === 'replying' || phase === 'solved') && !shown && last
+                (phase === 'replying' || phase === 'solved') && !shown && !walk.active && last
                   ? { square: last.slice(2, 4), text: '✓', fill: RIGHT_FILL }
                   : null
               }
-              arrow={phase === 'failed' && !shown ? best : null}
-              lastMove={shown ? shown.uci : phase === 'intro' ? null : last}
+              arrow={walk.active ? walk.arrow : phase === 'failed' && !shown ? best : null}
+              lastMove={
+                walk.active ? walk.lastMove : shown ? shown.uci : phase === 'intro' ? null : last
+              }
               hint={canMove && p.hinted && best ? best.slice(0, 2) : null}
               label={`Puzzle position. Your opponent just played ${sanOf(puzzle.before, puzzle.opening)}.`}
             />
@@ -312,13 +331,25 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
                   <span className="muted small">or press N</span>
                 </p>
                 <AutoNextNote auto={auto} solved={phase === 'solved'} />
-                <Line
-                  title="The solution"
-                  name="best"
-                  steps={p.solution}
-                  shown={shown}
-                  onShow={setShown}
-                />
+                {walk.active ? (
+                  <LinePanel walk={walk} back="Back to the solution" />
+                ) : (
+                  <>
+                    <Line
+                      title="The solution"
+                      name="best"
+                      steps={p.solution}
+                      shown={shown}
+                      onShow={setShown}
+                    />
+                    <PlayLineButton
+                      onClick={() => {
+                        setShown(null);
+                        walk.begin(solution[0]!);
+                      }}
+                    />
+                  </>
+                )}
                 <p className="small">
                   Difficulty {puzzle.rating}, measured on Lichess.{' '}
                   <a

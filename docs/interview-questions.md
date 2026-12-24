@@ -646,3 +646,11 @@ Stats compare games. If some games were scanned deeper, they would show more mis
 
 **Q: How do you keep a long job running when the user leaves the page?**
 Its state is in a module, not in a component (`engine/deep.ts`). Components read it with `useSyncExternalStore`. Leaving a page removes the component, and the job goes on.
+
+## Playing a line on the board
+
+**Q: What state does "play the line yourself" need?**
+The line, and how many of its moves are on the board. The position, whose turn it is and whether it is finished are all computed from that (`useLineWalk.ts`). Less state means fewer ways to be wrong.
+
+**Q: A new text box broke a keyboard shortcut. How?**
+On the puzzle page N opens the next puzzle once this one is over. Now there is a move box at that point, and "Nf3" starts with N. The key handler skips events from that box, and a browser test types moves there (`feedback.spec.ts`).

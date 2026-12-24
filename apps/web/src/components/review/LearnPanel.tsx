@@ -1,6 +1,8 @@
 import { lineSteps, MOVE_LABEL_TEXT, type MoveComment, type ReviewedMove } from '@movetrace/core';
 import { hrefFor } from '../../nav';
 import { MoveInput } from '../Board';
+import { LinePanel } from '../LinePanel';
+import type { LineWalk } from '../useLineWalk';
 import { LabelIcon } from './labels';
 import { ErrorLines, Sentences, type ShownLine } from './MoveNote';
 import type { Learn, LearnResult } from './useLearn';
@@ -22,6 +24,8 @@ export function LearnPanel({
   gameId,
   shown,
   onShow,
+  onPlay,
+  walk,
   onReview,
 }: {
   learn: Learn;
@@ -31,6 +35,9 @@ export function LearnPanel({
   gameId: string;
   shown: ShownLine | null;
   onShow: (line: ShownLine | null) => void;
+  /** Play the better line on the board yourself (D-380). */
+  onPlay: () => void;
+  walk: LineWalk;
   /** Opens the walk-through at a move. */
   onReview: (ply: number) => void;
 }) {
@@ -96,13 +103,14 @@ export function LearnPanel({
             The better move was <strong className="lbl-best">{san(move.bestUci)}</strong>.
           </p>
         )}
-        {done && comment && (
+        {done && comment && !walk.active && (
           <>
             <Sentences comment={comment} list />
-            <ErrorLines move={move} shown={shown} onShow={onShow} />
+            <ErrorLines move={move} shown={shown} onShow={onShow} onPlay={onPlay} />
           </>
         )}
       </div>
+      {walk.active && <LinePanel walk={walk} back="Back to the explanation" />}
 
       {done ? (
         <button type="button" className="big-button" onClick={learn.next} data-testid="learn-next">

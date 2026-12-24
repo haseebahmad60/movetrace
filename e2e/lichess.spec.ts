@@ -67,6 +67,17 @@ test('solve, miss and skip Lichess puzzles of a theme', async ({ page }) => {
     .click();
   await expect(main(page)).toContainText('Puzzle 2 of 10');
 
+  // Play the solution on the board (D-380): your moves, with the answers in between.
+  await main(page).getByTestId('play-line').click();
+  const line = main(page).getByTestId('line-panel');
+  for (let i = 0; i < 8; i++) {
+    await expect(line).toHaveAttribute('data-status', /find|done/);
+    if ((await line.getAttribute('data-status')) === 'done') break;
+    await play(page, (await line.getAttribute('data-next'))!);
+  }
+  await expect(line).toContainText('That is the whole line.');
+  await line.getByTestId('line-stop').click();
+
   // A skipped puzzle does not count.
   await main(page).getByRole('button', { name: 'Next puzzle' }).click();
   await main(page).getByRole('button', { name: 'Skip' }).click();

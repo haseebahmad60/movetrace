@@ -5,6 +5,8 @@ import { ensureLines, hasLines } from '../explain';
 import { hrefFor } from '../nav';
 import { Board } from './Board';
 import { BoardStage } from './BoardStage';
+import { LinePanel, PlayLineButton } from './LinePanel';
+import { useLineWalk } from './useLineWalk';
 import { PlayPanel } from './PlayPanel';
 import { usePlayOut } from './usePlayOut';
 import { EngineBoard, EngineLine, useLiveEngine } from './EngineView';
@@ -71,7 +73,9 @@ export function MistakeDetail({
   const last = steps.length - 1;
   const playOut = usePlayOut();
   const playing = playOut.active;
-  const fen = playOut.fen ?? (at < 0 ? m.fenBefore : steps[at]!.fen);
+  /** Playing the line on the board instead of stepping through it (D-380). */
+  const walk = useLineWalk();
+  const fen = playOut.fen ?? walk.fen ?? (at < 0 ? m.fenBefore : steps[at]!.fen);
   const orientation = e.mover;
   const next = steps[at + 1];
 
@@ -103,11 +107,19 @@ export function MistakeDetail({
     );
   }
 
+  function playLine(done: number, uci?: string) {
+    walk.begin({ start: m.fenBefore, steps }, done, uci);
+  }
+
   function onKey(ev: KeyboardEvent) {
     // While you type a move, the arrows belong to the text box.
     if (ev.target instanceof HTMLInputElement) return;
     if (playing) {
       if (ev.key === 'Escape') playOut.stop();
+      return;
+    }
+    if (walk.active) {
+      if (ev.key === 'Escape') walk.stop();
       return;
     }
     if (ev.key === 'ArrowRight') setAt((i) => Math.min(last, i + 1));
@@ -122,14 +134,18 @@ export function MistakeDetail({
     ? playOut.turns.length
       ? []
       : [{ uci: m.playedUci, brush: 'red' as const }]
-    : at < 0
-      ? [
-          { uci: m.playedUci, brush: 'red' as const },
-          { uci: m.bestUci, brush: 'green' as const },
-        ]
-      : next
-        ? [{ uci: next.uci, brush: 'yellow' as const }]
-        : [];
+    : walk.active
+      ? walk.arrow
+        ? [{ uci: walk.arrow, brush: 'green' as const }]
+        : []
+      : at < 0
+        ? [
+            { uci: m.playedUci, brush: 'red' as const },
+            { uci: m.bestUci, brush: 'green' as const },
+          ]
+        : next
+          ? [{ uci: next.uci, brush: 'yellow' as const }]
+          : [];
 
   return (
     <div data-testid="mistake-detail" data-best={m.bestUci} data-side={orientation} ref={root}>
@@ -148,14 +164,34 @@ export function MistakeDetail({
               fen={fen}
               orientation={orientation}
               arrows={arrows}
-              lastMove={playing ? playOut.lastMove : at < 0 ? null : steps[at]!.uci}
-              onMove={playing ? playOut.onMove : at < 0 ? tryMove : undefined}
+              lastMove={
+                playing
+                  ? playOut.lastMove
+                  : walk.active
+                    ? walk.lastMove
+                    : at < 0
+                      ? null
+                      : steps[at]!.uci
+              }
+              onMove={
+                playing
+                  ? playOut.onMove
+                  : walk.active
+                    ? walk.onMove
+                    : at < 0
+                      ? tryMove
+                      : next
+                        ? (uci) => playLine(at + 1, uci)
+                        : undefined
+              }
               label={
                 playing
                   ? `Playing on from before your move ${e.played?.san ?? ''}`
-                  : at < 0
-                    ? `Position before your move. Red arrow: your move ${e.played?.san ?? ''}. Green arrow: the better move ${e.best?.san ?? ''}.`
-                    : `After ${steps[at]!.label} ${steps[at]!.san}`
+                  : walk.active
+                    ? 'Playing the line'
+                    : at < 0
+                      ? `Position before your move. Red arrow: your move ${e.played?.san ?? ''}. Green arrow: the better move ${e.best?.san ?? ''}.`
+                      : `After ${steps[at]!.label} ${steps[at]!.san}`
               }
             />
           </EngineBoard>
@@ -169,6 +205,8 @@ export function MistakeDetail({
               mine
               onStop={playOut.stop}
             />
+          ) : walk.active ? (
+            <LinePanel walk={walk} back="Back to the explanation" />
           ) : (
             <>
               <button
@@ -267,6 +305,9 @@ export function MistakeDetail({
                   </li>
                 ))}
               </ol>
+              {line === 'best' && steps.length > 0 && (
+                <PlayLineButton onClick={() => playLine(0)} />
+              )}
               <div className="explanation">
                 <p>
                   <strong className={`kind-${m.kind}`}>{KIND_LABEL[m.kind]}</strong>

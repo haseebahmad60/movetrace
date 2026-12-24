@@ -11,6 +11,7 @@ import {
   type MoveTime,
   type ReviewedMove,
 } from '@movetrace/core';
+import { PlayLineButton } from '../LinePanel';
 import { LabelIcon } from './labels';
 import '../play-panel.css';
 
@@ -37,6 +38,7 @@ export function MoveNote({
   motifs,
   shown,
   onShow,
+  onPlay,
   onTry,
   was,
 }: {
@@ -48,6 +50,8 @@ export function MoveNote({
   motifs: Motif[] | undefined;
   shown: ShownLine | null;
   onShow: (line: ShownLine | null) => void;
+  /** Play the better line on the board yourself (D-380). */
+  onPlay: () => void;
   /** Puts the position before this error on the board, to play it yourself (D-181). */
   onTry: () => void;
   /** The normal scan's label, where the deep scan says something else (D-372). */
@@ -85,7 +89,7 @@ export function MoveNote({
         </button>
       )}
       <Sentences comment={comment} list={error} />
-      {error && <ErrorLines move={move} shown={shown} onShow={onShow} />}
+      {error && <ErrorLines move={move} shown={shown} onShow={onShow} onPlay={onPlay} />}
       {error && !shown && <ArrowKey move={move} />}
     </div>
   );
@@ -109,15 +113,18 @@ export function ErrorLines({
   move,
   shown,
   onShow,
+  onPlay,
 }: {
   move: ReviewedMove;
   shown: ShownLine | null;
   onShow: (line: ShownLine | null) => void;
+  onPlay: () => void;
 }) {
   const lines = errorLines(move);
   return (
     <div className="review-lines" data-testid="review-lines">
       <Line title="Better was" name="best" steps={lines.best} shown={shown} onShow={onShow} />
+      {lines.best.length > 0 && <PlayLineButton onClick={onPlay} />}
       <Line title="What happens now" name="game" steps={lines.game} shown={shown} onShow={onShow} />
       {shown ? (
         <button type="button" className="secondary small-button" onClick={() => onShow(null)}>

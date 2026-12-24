@@ -1173,3 +1173,16 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** Stats compare games, so all games need the same scan. A game with a deep scan would show more mistakes than the others only because we looked harder. A puzzle that disappears would also take its schedule with it.
 **Considered:** Replacing the normal analysis (unfair stats). A switch for it (hard to explain).
 **Trade-off:** The Mistakes page can call a move a mistake while the deep scan says it was fine. The move's note in the review says so. The deep scan isn't synced or in a backup, because it can be made again.
+
+## D-380: Play a line yourself on the board
+
+**Chose:** After a puzzle, and for each error in the review and on the Mistakes page, a button "Play these moves yourself". You move for the side that starts, and the other side answers with the line's own moves. A wrong move goes back and can be tried again. Moving a piece does the same without the button, when the position on the board belongs to a line.
+**Why:** Haseeb had to click move buttons (e3, f4) to see the right moves. Playing them is closer to a real game than reading them.
+**Considered:** A button that plays the line by itself (you only watch). Asking the engine about every move (that is "Try a better move", D-181; here the line is known, so it answers at once).
+**Trade-off:** Another good move is refused too, because it is not this line. The text says "not the next move of this line", not "wrong". It changes no XP, rating or schedule.
+
+## D-381: Pieces move in the review and stay in the game on the analysis board
+
+**Chose:** In the walk through a game you can move pieces. The game's next move goes on in the game. The engine's choice starts its line. Any other move gets an answer from the engine (the panel of D-181). On the analysis board, the game's next move now goes on in the game instead of starting your own line.
+**Why:** A board that ignores your pieces feels broken, and the arrow keys are not for everyone.
+**Considered:** Saving side lines in the move list, as Lichess does. That is a bigger change, and the analysis board is already there for free tries.
