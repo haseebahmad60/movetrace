@@ -975,7 +975,7 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** The analysis and the game review send the moves since the last capture or pawn move with each position (`positionHistories` in `packages/core/src/repetition.ts`). If the game ended on a threefold repetition or the fifty-move rule, the app scores the final position as 0.00 itself (`drawAtEnd`) and the explanation names the rule. Older analyses stay. The Games page offers a new one, only for games that come back to a position.
 **Why:** A position alone doesn't say how often it was on the board. In 39 public games that ended by repetition, knowing the history changed the mistakes in 12. Sending the moves is not enough: in 7 of the 39 the engine still called the final position clearly winning, because it scores the moves that could follow, and the game is over. One of our four sample games shows it: 91 half-moves in, a rook check threw away a win by repetition, and the app never said so. In the other three, which repeat nothing, not one score changed.
 **Considered:** Analyzing every game again (about 9 in 10 never repeat a position, so nothing would change). Doing it without asking (it takes the computer's time, and mistakes can change).
-**Trade-off:** Puzzle answers and the analysis board still look at the position alone. A puzzle answer that repeats moves can pass there; the move from the game can't. The reason for a draw is not sent to the account yet.
+**Trade-off:** Puzzle answers and the analysis board still look at the position alone. A puzzle answer that repeats moves can pass there; the move from the game can't. The reason for a draw is sent to the account since D-278.
 
 ## D-275: Sacrifices are checked with known puzzles
 
@@ -1000,6 +1000,15 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 - _Checkpoints inside a game_: a game takes about 6 seconds, and finished games are saved. A checkpoint would save a few seconds, rarely.
 
 **Trade-off:** The numbers come from a test database in Node (`apps/web/test/scale.test.ts`), not from a phone. If a report feels slow with a real library, start there.
+
+## D-278: The engine's lines are synced with each mistake
+
+**Chose:** A mistake is sent with its best line, the line that punishes it, and the rule that drew the game (`best_line`, `refutation_line`, `drawn_by`). The lines are text with spaces in between, at most 8 moves.
+**Why:** On a new device a puzzle had only its first move. The app had to search the rest with the engine when you opened it, and until then the puzzle could be shorter than on your first computer.
+**Considered:** Syncing whole analyses (every position of every game, about 50 times more data, and only Insights would use it).
+**Trade-off:** Mistakes already in the account get their lines only when their game is sent again. Until then the app searches them as before. If an old browser tab sends a game, its lines are cleared, because they could belong to an older best move.
+
+The other parts of the review's training phase were there already: whether practice shows in later games is D-253, and other good answers are D-190 and D-244. New tests cover answers that save a draw, and lines that end early.
 
 ## D-300: Lichess puzzles come with the app as plain files
 

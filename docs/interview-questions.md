@@ -547,6 +547,9 @@ The file name contains a hash of the content, so browsers keep it until it chang
 **Q: A reviewer showed you a slow function. Why didn't you make it faster?**
 I measured it where the app uses it. `shuffledOrder` is slow for 10,000 items, but the app never gives it more than 300. Faster code would have been harder to read and nobody would notice (D-277).
 
+**Q: Why store a line of moves as text and not in its own table?**
+It is always read and written as a whole, with its mistake. Nobody asks the database for "all lines with Nf3 in third place". A table would add a join and many small rows for nothing (`best_line`, D-278).
+
 ## Lichess puzzles
 
 **Q: You use a data set with 6 million rows. Where does it live?**

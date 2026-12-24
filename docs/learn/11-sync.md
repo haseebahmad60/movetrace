@@ -27,7 +27,7 @@ Everything is saved in the browser first. When you're logged in, the app sends y
 
 - **Idempotent** means doing it twice has the same effect as once. Upserts make game sync idempotent, and the unique index on (user, mistake, attempted_at) makes attempt sync idempotent. So retrying a sync that half-worked is always safe.
 - **Why games before progress:** a review points at a mistake row. If the mistake isn't on the server yet, there's nothing to point at.
-- **What's not synced:** PGNs and engine evals. They're big and can be rebuilt (re-import, re-analyze). After a pull, puzzles still work because each mistake carries its position, best move and win chance.
+- **What's not synced:** PGNs and engine evals. They're big and can be rebuilt (re-import, re-analyze). After a pull, puzzles still work because each mistake carries its position, best move, win chance and the engine's two lines (D-278).
 
 ## Common mistakes
 
