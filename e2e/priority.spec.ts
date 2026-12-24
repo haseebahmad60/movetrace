@@ -156,4 +156,14 @@ test('a clear gap to the opponents is the priority, with ten puzzles of it', asy
   await main.getByText('You and your opponents, side by side').click();
   const row = main.getByTestId('weakness-table').getByRole('row', { name: /in the opening/ });
   await expect(row).toContainText('You more often');
+
+  // More of the same from Lichess, with the reason (D-300).
+  await main
+    .getByTestId('insights')
+    .getByRole('link', { name: 'More from Lichess' })
+    .first()
+    .click();
+  await expect(main.getByTestId('practice')).toHaveAttribute('data-status', 'solving');
+  await expect(main.getByTestId('practice-theme')).toHaveValue('opening');
+  await expect(main.getByTestId('practice-about')).toContainText('A weak spot of yours.');
 });

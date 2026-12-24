@@ -60,10 +60,10 @@ export default defineConfig({
   plugins: [react(), serviceWorker()],
   // The commit this build was made from, sent with error reports (D-200). Cloudflare sets it.
   define: { __RELEASE__: JSON.stringify(process.env.CF_PAGES_COMMIT_SHA ?? 'local') },
-  // Source maps turn "index-a1b2.js:1:4242" in a report back into a file and a line. The code
-  // is public anyway, and browsers only fetch them with the developer tools open.
   // Its own file per part, because the workers load some parts only when needed.
   worker: { format: 'es' },
+  // Source maps turn "index-a1b2.js:1:4242" in a report back into a file and a line. The code
+  // is public anyway, and browsers only fetch them with the developer tools open.
   build: {
     sourcemap: true,
     rolldownOptions: {

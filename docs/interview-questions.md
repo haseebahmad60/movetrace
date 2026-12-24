@@ -578,3 +578,17 @@ A stamp of cheap counts says whether anything changed. It can miss rare cases, s
 
 **Q: Some page loads hung and you could not reproduce it. What did you do?**
 I said so, and handled the symptom: a time limit, a message with a reload button, and a report with the page's name for the next time (D-324).
+
+## Lichess puzzles
+
+**Q: You use a data set with 6 million rows. Where does it live?**
+Nowhere at runtime. A script picks 20,665 rows and writes static files by theme and level (`build-lichess-puzzles.ts`, D-300). The data is read-only and the same for everyone, so a database would only add cost and a point of failure.
+
+**Q: How does the script read a file of over a gigabyte?**
+As a stream, line by line. For each of the 140 files it keeps at most a few thousand candidates, so memory stays small. It takes about 30 seconds.
+
+**Q: How do you choose the difficulty?**
+Every puzzle has a rating from real tries on Lichess. The player has a Glicko-2 rating on the same scale. After each puzzle the rating is updated, and the next puzzle is picked 100 points below it. A test simulates 30 players who start 400 points wrong and checks that after 30 puzzles the level is right within 80 points on average.
+
+**Q: Why don't these puzzles give XP?**
+XP steers what people do. The app should steer to their own mistakes (D-301).
