@@ -260,6 +260,18 @@ describe('weaknessTrend (D-253)', () => {
     );
   });
 
+  it('compares one time control only, the one with the most games on both sides (D-441)', () => {
+    // Nothing changed in rapid. The bullet games that came later have more errors.
+    const bullet = at(200, 30, 6).map((g) => ({ ...g, timeClass: 'bullet' as const }));
+    const t = weaknessTrend([...at(0, 15, 1), ...at(100, 15, 1), ...bullet], 'motif:fork', 50);
+    expect(t).toMatchObject({
+      timeClass: 'rapid',
+      before: { rate: 5, games: 15 },
+      after: { rate: 5, games: 15 },
+      verdict: null,
+    });
+  });
+
   it('gives no verdict on few games, and no rate for an empty side', () => {
     expect(weaknessTrend([...at(0, 15, 2), ...at(100, 9, 0)], 'motif:fork', 50).verdict).toBeNull();
     expect(weaknessTrend(at(0, 15, 2), 'motif:fork', 50)).toMatchObject({ after: null });

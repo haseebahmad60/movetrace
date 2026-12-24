@@ -7,11 +7,12 @@ const day = (at: number) =>
 
 /** Whether the weakness is getting better, with both numbers. Practice is a fact, not a cause. */
 function trendText({ trend, since, tries, priority }: WeaknessPlan): string {
-  const { before, after, verdict } = trend;
+  const { before, after, verdict, timeClass } = trend;
+  const kind = timeClass ? `${timeClass} ` : '';
   const unit = priority.insight.unit === '%' ? '%' : '';
   const per = priority.insight.unit === '%' ? '' : ' per 100 moves';
   if (since !== null && (after?.games ?? 0) < MIN_TREND_GAMES)
-    return `You practiced it ${plural(tries, 'time')} since ${day(since)} and played ${plural(after?.games ?? 0, 'analyzed game')} after that. From ${MIN_TREND_GAMES} games on, this says whether it helps.`;
+    return `You practiced it ${plural(tries, 'time')} since ${day(since)} and played ${plural(after?.games ?? 0, `analyzed ${kind}game`)} after that. From ${MIN_TREND_GAMES} games on, this says whether it helps.`;
   if (!before || !after || Math.min(before.games, after.games) < MIN_TREND_GAMES) return '';
   const numbers = `${after.rate}${unit}${per}, before that ${before.rate}${unit}`;
   const change =
@@ -21,8 +22,8 @@ function trendText({ trend, since, tries, priority }: WeaknessPlan): string {
         ? 'Clearly worse.'
         : 'No clear change yet.';
   return since !== null
-    ? `Since you started to practice it on ${day(since)}: ${numbers}. ${change}`
-    : `In the newer half of your games: ${numbers}. ${change}`;
+    ? `Since you started to practice it on ${day(since)}, in ${kind}games: ${numbers}. ${change}`
+    : `In the newer half of your ${kind}games: ${numbers}. ${change}`;
 }
 
 export function planText(p: Plan) {

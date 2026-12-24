@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { estimateMinutes, nextBatch } from '../components/NextStep';
+import { GameFilters } from '../components/GameFilters';
 import { ImportNewest } from '../components/ImportNewest';
 import { StatTiles } from '../components/StatTiles';
 import { DeepScanLink, isLongGame } from '../components/DeepScanLink';
-import { deepScannedGames } from '../engine/deep';
+import { deepScannedGames, useDeepScan } from '../engine/deep';
 import { DEFAULT_DEPTH, defaultPoolSize } from '../engine/settings';
 import { ENGINE_NAME } from '../engine/engine';
 import {
@@ -14,7 +15,8 @@ import {
   stopAnalysis,
   useAnalysisRun,
 } from '../engine/run';
-import { go, hrefFor } from '../nav';
+import { gameFilterFrom, gameFilterParams, isFiltered, matchesGame } from '../game-filter';
+import { go, hrefFor, replaceParams } from '../nav';
 import { gamesToRecheck, loadOverview } from '../stats';
 
 const PAGE_ROWS = 300;
@@ -31,15 +33,17 @@ function accuracyClass(a: number): string {
   return 'acc-poor';
 }
 
-export function GamesPage() {
+export function GamesPage({ params }: { params: URLSearchParams }) {
   const o = useLiveQuery(() => loadOverview(), []);
   const run = useAnalysisRun();
+  const deep = useDeepScan();
+  const filter = useMemo(() => gameFilterFrom(params), [params]);
   const recheck = useLiveQuery(gamesToRecheck, []) ?? [];
   // The number the run will really use: the Settings choice, else one per spare core.
   const engines = useLiveQuery(engineCores, []) ?? defaultPoolSize();
   const deepScanned = useLiveQuery(deepScannedGames, []);
-  /** Null until the player changes it: then the default batch (10 first, then 50). */
-  const [chosen, setChosen] = useState<number | null>(null);
+  /** What is typed in the box, null until then. A text, so it can be empty while you type. */
+  const [chosen, setChosen] = useState<string | null>(null);
   // Long lists render in pages of 300 rows, so 2,000+ games stay quick to show.
   const [shown, setShown] = useState(PAGE_ROWS);
 
@@ -63,10 +67,16 @@ export function GamesPage() {
       </section>
     );
 
+  const waiting = new Set(o.pending.map((g) => g.id));
   const p = run.progress;
   const left = p ? minutesLeft(p) : null;
-  const limit = chosen ?? nextBatch(o.games - o.pending.length);
-  const batch = Math.min(limit, o.pending.length);
+  const filtered = isFiltered(filter);
+  const rows = o.rows.filter((r) => matchesGame(filter, r.game, !waiting.has(r.game.id)));
+  const pending = o.pending.filter((g) => matchesGame(filter, g, false));
+  const standard = nextBatch(o.games - o.pending.length);
+  // An empty box, or zero, means the default: 10 games first, then 50.
+  const limit = Math.floor(Number(chosen)) || standard;
+  const batch = Math.min(limit, pending.length);
 
   return (
     <section>
@@ -76,13 +86,22 @@ export function GamesPage() {
       </div>
       <StatTiles o={o} numbers={o} />
 
+      <GameFilters
+        filter={filter}
+        rows={o.rows}
+        onChange={(next) => {
+          setShown(PAGE_ROWS);
+          replaceParams('games', gameFilterParams(next));
+        }}
+      />
+
       <div className="card">
-        {o.pending.length > 0 || run.running ? (
+        {pending.length > 0 || run.running ? (
           <>
             <p>
               <strong>
-                {o.pending.length} {o.pending.length === 1 ? 'game is' : 'games are'} waiting for
-                analysis.
+                {pending.length} {filtered && 'of these '}
+                {pending.length === 1 ? 'game is' : 'games are'} waiting for analysis.
               </strong>{' '}
               <span className="muted">
                 Stockfish runs in {engines} background {engines === 1 ? 'worker' : 'workers'} on
@@ -96,10 +115,10 @@ export function GamesPage() {
                 <input
                   type="number"
                   min={1}
-                  max={o.pending.length || 1}
-                  value={limit}
+                  max={pending.length || 1}
+                  value={chosen ?? standard}
                   disabled={run.running}
-                  onChange={(e) => setChosen(Math.max(1, Number(e.target.value)))}
+                  onChange={(e) => setChosen(e.target.value)}
                 />
               </label>
               {run.running ? (
@@ -109,8 +128,8 @@ export function GamesPage() {
               ) : (
                 <button
                   type="button"
-                  onClick={() => startAnalysis(o.pending.slice(0, limit))}
-                  disabled={!o.pending.length}
+                  onClick={() => startAnalysis(pending.slice(0, limit))}
+                  disabled={!pending.length}
                 >
                   Analyze {batch} {batch === 1 ? 'game' : 'games'}
                 </button>
@@ -120,6 +139,8 @@ export function GamesPage() {
               )}
             </div>
           </>
+        ) : filtered ? (
+          <p>{rows.length ? 'All of these games are analyzed.' : 'No game fits these filters.'}</p>
         ) : (
           <p>
             All {o.games} games are analyzed.{' '}
@@ -138,6 +159,9 @@ export function GamesPage() {
             </button>
             <span className="muted">about {estimateMinutes(recheck.length)} min</span>
           </div>
+        )}
+        {run.running && !p?.done && deep?.status === 'running' && (
+          <p role="status">Your games are next: the deep scan finishes first.</p>
         )}
         {p && (
           <div role="status" data-testid="analysis-progress">
@@ -172,7 +196,7 @@ export function GamesPage() {
       </div>
 
       <div className="table-scroll">
-        <table className="table">
+        <table className="table games-table">
           <caption className="muted small table-caption">
             <span>
               Accuracy and errors come from {ENGINE_NAME} at depth {DEFAULT_DEPTH}, run in your
@@ -199,7 +223,7 @@ export function GamesPage() {
             </tr>
           </thead>
           <tbody>
-            {o.rows.slice(0, shown).map((r) => (
+            {rows.slice(0, shown).map((r) => (
               <tr key={r.game.id}>
                 <td>{new Date(r.game.playedAt).toLocaleDateString()}</td>
                 <td className="cap">{r.game.timeClass}</td>
@@ -210,11 +234,11 @@ export function GamesPage() {
                 </td>
                 <td className={`result-${r.game.result} cap`}>{r.game.result}</td>
                 <td className="small">{r.opening ?? <span className="muted">Unknown</span>}</td>
-                <td>{r.moves}</td>
+                <td className="game-moves">{r.moves}</td>
                 {r.accuracy === null ? (
                   <td className="muted">Not analyzed yet</td>
                 ) : (
-                  <td className={accuracyClass(r.accuracy)}>{r.accuracy}%</td>
+                  <td className={`game-accuracy ${accuracyClass(r.accuracy)}`}>{r.accuracy}%</td>
                 )}
                 <td className="game-links">
                   <a
@@ -238,11 +262,11 @@ export function GamesPage() {
           </tbody>
         </table>
       </div>
-      {o.rows.length > shown && (
+      {rows.length > shown && (
         <p className="muted">
-          Showing the newest {shown} of {o.rows.length} games.{' '}
+          Showing the newest {shown} of {rows.length} games.{' '}
           <button type="button" className="secondary" onClick={() => setShown(shown + PAGE_ROWS)}>
-            Show {Math.min(PAGE_ROWS, o.rows.length - shown)} more
+            Show {Math.min(PAGE_ROWS, rows.length - shown)} more
           </button>
         </p>
       )}

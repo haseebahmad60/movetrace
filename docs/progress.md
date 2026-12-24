@@ -591,3 +591,15 @@ Haseeb asked why a game he had reviewed still had no accuracy in the Games list.
 - A deep scan still changes no numbers.
 - The suggested batch stays at 10 until 10 games are analyzed.
 - Learn note 91. No API change, no new version of the browser's database.
+
+## Fixing weak spots in what we built (Dec 24)
+
+Haseeb asked for a phase that finds and fixes what is weak, compared with open-source and closed-source apps. No lessons, no new features. Branch `claude/project-thread-6bre9w`.
+
+- The comparison, the ranked problems and what could come next: [weakness-review.md](weakness-review.md).
+- Puzzles: a double click counts once, and a late engine answer can't land on another puzzle (D-440).
+- "Better" or "worse" for a weakness compares games of one time control only (D-441).
+- "Analyze" waits for a running deep scan. A new version of the site waits for a deep scan and an import (D-442).
+- Games page: filters, analysis of the filtered games, cards on a phone, a number box that can be emptied (D-443).
+- Learn note 92. No API change, no new version of the browser's database.
+- Open: a real Chess.com import and "Connect Lichess" need Haseeb's own browser.

@@ -80,7 +80,7 @@ export function WeekCard() {
           {improved.trend.before!.rate}
           {improved.unit === '%' ? '%' : ''} to {improved.trend.after!.rate}
           {improved.unit === '%' ? '%' : ' per 100 moves'} between the older and the newer half of
-          your games.
+          your {improved.trend.timeClass} games.
         </p>
       )}
     </div>

@@ -148,6 +148,13 @@ export function PuzzlesPage({
   const counts = useLiveQuery(themeCounts, []);
   const roomBeside = useRoomBesideBoard();
   const started = useRef(0);
+  /**
+   * Goes up with every puzzle that comes on the board. The engine and the database answer
+   * later, and an answer about a puzzle that is gone must not touch the new one (D-440).
+   */
+  const turn = useRef(0);
+  /** The turn whose result is saved: each puzzle on the board counts once. */
+  const saved = useRef(-1);
 
   // Leaving the page ends the session: send the results now instead of after the delay.
   useEffect(() => () => flushSync(), []);
@@ -165,6 +172,7 @@ export function PuzzlesPage({
       : { first };
     void loadPuzzleQueue(order, filter, opts).then((q) => {
       if (cancelled) return;
+      turn.current++;
       setResults([]);
       setEnded(false);
       setQueue(q);
@@ -235,26 +243,32 @@ export function PuzzlesPage({
 
   const finish = useCallback(
     async (p: Puzzle, solved: boolean, usedHelp: boolean, movesDone: number) => {
-      const result = await recordAttempt(
-        p,
-        solved,
-        Math.round((Date.now() - started.current) / 1000),
-        usedHelp,
-        movesDone,
-      );
-      setXp(result.xp);
-      setRatingChange(result.rating);
-      setSchedule(describeSchedule(result.review, result.early));
+      const mine = turn.current;
+      if (saved.current === mine) return;
+      saved.current = mine;
+      const seconds = Math.round((Date.now() - started.current) / 1000);
+      let result: Awaited<ReturnType<typeof recordAttempt>> | null = null;
+      try {
+        result = await recordAttempt(p, solved, seconds, usedHelp, movesDone);
+      } catch (err) {
+        reportError(err, 'Saving a puzzle');
+      }
+      if (turn.current !== mine) return;
+      // A full disk must not leave the page waiting: the answer still shows.
+      if (!result) setEngineError("This try couldn't be saved, so it doesn't count.");
+      setXp(result?.xp ?? null);
+      setRatingChange(result?.rating ?? null);
+      setSchedule(result && describeSchedule(result.review, result.early));
       setStatus(solved ? 'solved' : 'failed');
       setStreak((n) => (solved && !usedHelp ? n + 1 : 0));
-      if (session) {
+      if (session && result) {
         const m = await db.mistakes.get(p.id);
         setResults((r) => [
           ...r,
           {
             puzzleId: p.id,
             solved,
-            seconds: Math.round((Date.now() - started.current) / 1000),
+            seconds,
             kind: p.kind,
             motifs: m?.motifs ?? [],
             phase: m?.phase ?? 'middlegame',
@@ -262,12 +276,14 @@ export function PuzzlesPage({
         ]);
       }
     },
-    [started, session],
+    [session],
   );
 
   const onMove = useCallback(
     async (uci: string) => {
-      if (!puzzle || !step || status !== 'solving') return;
+      if (!puzzle || !step || status !== 'solving' || saved.current === turn.current) return;
+      const mine = turn.current;
+      const gone = () => turn.current !== mine;
       setPlayed(uci);
       setLastMove(uci);
       setStatus('checking');
@@ -276,6 +292,7 @@ export function PuzzlesPage({
       const usedHelp = wrong > 0 || helped;
       try {
         const verdict = await judgeMove(step, uci);
+        if (gone()) return;
         if (!verdict.correct) {
           setRefused({ san: sanOf(step.fen, uci), ...verdict });
           if (verdict.close || wrong === 0) {
@@ -296,9 +313,11 @@ export function PuzzlesPage({
           nextStep(step, uci, moveNo, puzzle.moves),
           new Promise((resolve) => setTimeout(resolve, REPLY_MS)),
         ]);
+        if (gone()) return;
       } catch (err) {
         // The engine broke (it is replaced on the next try). Let the player move again.
         reportError(err, 'Judging a puzzle move');
+        if (gone()) return;
         setEngineError("The engine couldn't check that move. Try it again.");
         setPlayed(null);
         setLastMove(null);
@@ -326,8 +345,8 @@ export function PuzzlesPage({
     const onKey = (e: KeyboardEvent) => {
       // Enter on a button or link (a move of the explanation) presses that instead.
       const onControl = e.target instanceof Element && e.target.closest('button, a, select');
-      // Typing a move of the line must not skip the puzzle.
-      if (e.target instanceof Element && e.target.closest('.move-input')) return;
+      // Typing a move of the line, or a letter to pick a theme, must not skip the puzzle.
+      if (e.target instanceof Element && e.target.closest('.move-input, select')) return;
       if (e.key === 'n' || e.key === 'N' || (e.key === 'Enter' && !onControl)) nextPuzzle();
     };
     window.addEventListener('keydown', onKey);
@@ -336,6 +355,8 @@ export function PuzzlesPage({
 
   function nextPuzzle() {
     const p = queue?.[index + 1];
+    turn.current++;
+    setEngineError(null);
     if (session && !p) setEnded(true);
     setIndex(index + 1);
     setStatus('solving');

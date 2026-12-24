@@ -1251,3 +1251,30 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Details:** A game that has an analysis keeps it, so opening a review never changes your puzzles. A deep scan still changes nothing (D-372). Started from the Games list, it makes the normal scan first, and that one counts. The suggested batch stays at 10 games until 10 are analyzed. Before, one reviewed game would have made the first batch 50.
 **Considered:** Showing only the accuracy in the list (then the list says "analyzed", but the mistakes and puzzles are missing). Using a saved analysis to open the review faster (it has no second-best move, which brilliant and great moves need).
 **Trade-off:** In a game analyzed before its review, the two numbers can differ a little, because they come from two runs of the engine.
+
+## D-440: A puzzle on the board counts once
+
+**Chose:** Each puzzle that comes on the board gets a number, its turn (`turn` in `PuzzlesPage.tsx`). A result is saved only if this turn has none yet. An answer of the engine that belongs to an older turn is thrown away. If saving fails, the answer still shows, with "This try couldn't be saved, so it doesn't count."
+**Why:** A double click on "Show the answer" saved two tries. Changing the order while the opponent was answering put the old position on the new puzzle. Both come from work that ends later than the page expects.
+**Considered:** Disabling the buttons while something runs (React draws the disabled button a moment too late for a double click, and it doesn't help with the engine). A check in the database (the same puzzle may be solved twice on one day, so two tries look right there).
+
+## D-441: A weakness is compared within one time control
+
+**Chose:** `weaknessTrend` compares the newer half of your games with the older half in one time control only: the one with the most games on both sides. The text names it, like "in your rapid games". This changes a part of D-253.
+**Why:** Players make more mistakes in fast games. We simulated a player who never changes, from 135 real games in each time control, 40 games against 40. Rapid first and bullet after was called "worse" in 27% of the tries. Rapid against rapid: 0.3%. Since D-400 the import brings every time control, so this mix is common.
+**Considered:** Correcting the numbers for each time control (it needs the usual error rate of every time control at every level). A higher bar (it hides real changes too).
+**Trade-off:** If you play many time controls a little, there may be no answer yet.
+
+## D-442: One big engine job at a time, and no reload while it runs
+
+**Chose:** "Analyze" waits until a running deep scan is done, and the page says so. A new version of the site waits for the analysis, a deep scan and an import before it reloads. An account can't be removed while a deep scan runs.
+**Why:** Together they ran 6 engines on 4 cores. And the reload only knew about the normal analysis, so a deep scan of a minute or two was lost.
+**Considered:** Stopping the deep scan when "Analyze" starts (the work so far is lost). Saving a half-done scan (more code for a rare case).
+**Trade-off:** An open review still starts at once, also during an analysis, because you are looking at it and waiting.
+
+## D-443: Filters on the Games page, and cards on a phone
+
+**Chose:** Filters for time control, result, analyzed or not, and opponent. They are in the address, so back and reload keep them. "Analyze" takes its games from the filtered list. On a phone each game is a small card. The box with the number of games can be empty while you type.
+**Why:** Chess.com filters its game list and we didn't. With all time controls imported (D-400) you could not analyze only rapid. On a phone the "Review" link was off the screen.
+**Considered:** A date filter (the list is already newest first). A table that scrolls sideways on the phone (you have to know that there is more).
+**Details:** Typing an opponent's name replaces the address instead of adding to the history, so "back" doesn't step through the letters.

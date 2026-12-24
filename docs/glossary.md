@@ -561,3 +561,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Brush**: chessground's word for the color and width of an arrow. We pick one by its name, like "green".
 
 **Mutation testing**: Break the code on purpose and run the tests. If they still pass, they don't test that part.
+
+**Confounder**: Something else that changed between two groups and explains the difference. Faster games are one when you compare your old games with your new ones (D-441).
+
+**Ref (React)**: A box that keeps a value between renders without drawing the page again. Code that waited for something can read the newest value from it (D-440).

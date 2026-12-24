@@ -84,6 +84,11 @@ export function go(page: PageId, params: Record<string, string> = {}) {
   window.scrollTo(0, 0);
 }
 
+/** Changes the page's own choices, like a filter, without a new step for the Back button. */
+export function replaceParams(page: PageId, params: Record<string, string>) {
+  window.location.replace(hrefFor(page, params));
+}
+
 function subscribe(onChange: () => void) {
   window.addEventListener('hashchange', onChange);
   return () => window.removeEventListener('hashchange', onChange);

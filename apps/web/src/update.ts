@@ -1,5 +1,7 @@
+import { deepScanRunning } from './engine/deep';
 import { analysisRunning } from './engine/run';
 import { reportAfterReload } from './errors';
+import { importRunning } from './import-run';
 
 /*
  * A new version of the site has new file names, and the old files go away. A tab that was
@@ -16,12 +18,12 @@ export interface ReloadCheck {
   /** When this tab last reloaded itself, or null. */
   last: number | null;
   online: boolean;
-  /** A reload would stop the engine, so the player decides. */
-  analyzing: boolean;
+  /** An analysis, a deep scan or an import runs. A reload would stop it, so the player decides. */
+  busy: boolean;
 }
 
-export function shouldReload({ now, last, online, analyzing }: ReloadCheck): boolean {
-  return online && !analyzing && (last === null || now - last > RELOAD_GAP_MS);
+export function shouldReload({ now, last, online, busy }: ReloadCheck): boolean {
+  return online && !busy && (last === null || now - last > RELOAD_GAP_MS);
 }
 
 /** Vite sends "vite:preloadError" when a part of the app can't be loaded. */
@@ -33,7 +35,7 @@ export function watchForUpdates() {
         now: Date.now(),
         last: saved === null ? null : Number(saved),
         online: navigator.onLine,
-        analyzing: analysisRunning(),
+        busy: analysisRunning() || deepScanRunning() || importRunning(),
       };
       if (!shouldReload(check)) return;
       sessionStorage.setItem(KEY, String(check.now));

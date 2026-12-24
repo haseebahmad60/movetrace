@@ -112,8 +112,8 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
     if (!over) return;
     const onKey = (e: KeyboardEvent) => {
       const onControl = e.target instanceof Element && e.target.closest('button, a, select');
-      // Typing a move of the line must not skip the puzzle.
-      if (e.target instanceof Element && e.target.closest('.move-input')) return;
+      // Typing a move of the line, or a letter to pick a theme, must not skip the puzzle.
+      if (e.target instanceof Element && e.target.closest('.move-input, select')) return;
       if (e.key === 'n' || e.key === 'N' || (e.key === 'Enter' && !onControl)) next();
     };
     window.addEventListener('keydown', onKey);
