@@ -474,6 +474,17 @@ Haseeb asked to go on with the recommended improvements. This is the first one.
 - The few hung loads of Dec 23 could not be reproduced. The live site was opened 543 times in a row, also while two updates went live. The slowest took 3 seconds. No cause is proven. A load over 10 seconds now offers a reload and is reported (D-324).
 - Not done: Deja vu, Games and Progress still do their sums on the page.
 
+## A clearer Settings page (Dec 24)
+
+Haseeb wrote "improve settings". He named no problem, so I tried every button of the old page first and fixed what was wrong. Then I rebuilt the page.
+
+- Four faults are gone: a second account that looked synced while it had no puzzles (D-344), "Clear this browser" that left you logged in (D-345), a login form for logged-in players without internet, and answers that came out of sight (D-340).
+- The page has six sections, links that stay in view, and one row for each setting.
+- New: board colors, letters and numbers, dots on possible moves, and a board to try them on (D-341). Getting new games when the app opens (D-346). Removing one Chess.com account (D-342). Logging out other devices (D-343). How much is saved here, and when you made the last backup.
+- Learn note 75. The API has two new routes and migration `0010`, which only adds a column and two indexes. No new version of the browser's database.
+- Not done: resetting a forgotten password (needs an email service), changing your email address, sounds, other piece sets.
+- Known: a browser that logged out before this update doesn't know whose data it has, so it can't ask the first time another account logs in.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.
