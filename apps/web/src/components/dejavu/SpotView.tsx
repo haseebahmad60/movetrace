@@ -195,7 +195,7 @@ export function SpotView({
               </tbody>
             </table>
             {moves.length < spot.moves.length && (
-              <button type="button" className="nav-link small" onClick={() => setAllMoves(true)}>
+              <button type="button" className="link-button small" onClick={() => setAllMoves(true)}>
                 Show all {spot.moves.length} moves
               </button>
             )}

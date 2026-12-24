@@ -85,10 +85,13 @@ const minutes = (s: number) =>
 export function SessionEnd({
   session,
   summary,
+  empty,
   filter,
 }: {
   session: SessionId;
   summary: SessionSummary;
+  /** There was nothing to train, so nothing is "done" either. */
+  empty: boolean;
   /** What the session practiced, to offer more of the same from Lichess. */
   filter: MistakeFilter;
 }) {
@@ -110,8 +113,12 @@ export function SessionEnd({
 
   return (
     <div className="card" data-testid="session-summary">
-      <h2>{title}: done</h2>
-      {summary.attempted === 0 ? (
+      <h2>
+        {title}: {empty ? 'nothing waiting' : 'done'}
+      </h2>
+      {empty ? (
+        <p>There is nothing to train in this session right now.</p>
+      ) : summary.attempted === 0 ? (
         <p>You didn't finish any puzzles in this session.</p>
       ) : (
         <>

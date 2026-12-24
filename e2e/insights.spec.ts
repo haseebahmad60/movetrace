@@ -131,6 +131,11 @@ test('insights answer questions with filters, and the tutor compares levels', as
   expect(await sideways()).toBe(0);
   await main.getByRole('link', { name: 'Insights' }).click();
   await expect(box).toBeVisible();
+  // On a phone the questions are one list to pick from.
+  await box.getByLabel('Question', { exact: true }).selectOption('Do I relax when I am winning?');
+  await expect(
+    box.getByRole('heading', { name: 'Errors per 100 moves by how you stood' }),
+  ).toBeVisible();
   expect(await sideways()).toBe(0);
   expect(errors).toEqual([]);
 });

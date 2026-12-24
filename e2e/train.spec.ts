@@ -180,7 +180,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   // A training session: start one, end it, and get a summary with a suggestion.
   await openPage(page, 'Puzzles');
   await main.getByRole('button', { name: /^Blunder recovery/ }).click();
-  await expect(main.getByTestId('session-banner')).toContainText('Blunder recovery.');
+  await expect(main.getByTestId('session-banner')).toContainText('Blunder recovery');
   await main.getByRole('button', { name: 'End session' }).click();
   await expect(main.getByTestId('session-summary')).toContainText('Blunder recovery: done');
 

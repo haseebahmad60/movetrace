@@ -443,8 +443,12 @@ export function PuzzlesPage({
   const set = sessionDef ? (
     <div className="puzzle-set" data-testid="session-banner">
       <p>
-        <strong>{sessionDef.title}.</strong>
-        {focus && session === 'focus' && ` Practicing ${describeFilter(filter)}.`}
+        <strong>{sessionDef.title}</strong>
+        {focus && session === 'focus' ? (
+          <span className="muted"> Practicing {describeFilter(filter)}.</span>
+        ) : (
+          roomBeside && <span className="muted"> {sessionDef.description}</span>
+        )}
       </p>
       {!ended && (
         <button type="button" className="nav-link" onClick={() => setEnded(true)}>
@@ -505,7 +509,12 @@ export function PuzzlesPage({
     return (
       <section className="page-column">
         <h1>Puzzles</h1>
-        <SessionEnd session={session} summary={summary} filter={filter} />
+        <SessionEnd
+          session={session}
+          summary={summary}
+          empty={!ended && summary.attempted === 0}
+          filter={filter}
+        />
       </section>
     );
   if (!puzzle || !step)

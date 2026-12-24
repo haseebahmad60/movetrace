@@ -96,6 +96,7 @@ export function ImportPage() {
                   <button
                     type="button"
                     disabled={busy}
+                    aria-label={`Import newest games of ${a.username}`}
                     onClick={() => void startImportNewestOf(a.username)}
                   >
                     Import newest games
@@ -104,6 +105,7 @@ export function ImportPage() {
                     type="button"
                     className="secondary"
                     disabled={busy}
+                    aria-label={`Import all games of ${a.username}`}
                     onClick={() => void startImportAll(a.username)}
                   >
                     Import all games

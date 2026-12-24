@@ -290,7 +290,12 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
                       {sorted.slice(0, shown).map((m) => (
                         <tr key={m.id} className="row-open" onClick={rowClick(() => open(m.id))}>
                           <td className={`kind-${m.kind}`}>
-                            <button type="button" className="row-button" onClick={() => open(m.id)}>
+                            <button
+                              type="button"
+                              className="row-button"
+                              aria-label={`${KIND_LABEL[m.kind]}: ${moveLabel(m)} ${m.playedSan}`}
+                              onClick={() => open(m.id)}
+                            >
                               {KIND_LABEL[m.kind]}
                             </button>
                           </td>

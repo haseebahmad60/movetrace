@@ -6,9 +6,13 @@
 }
 
 .spot-panel > *,
-.spot-panel .why,
+.spot-panel p,
 .dejavu-notes p {
   margin: 0;
+}
+
+.spot-panel .why {
+  margin: 0.5rem 0 0;
 }
 
 .spot-moves th[scope='row'] {
@@ -38,12 +42,22 @@ summary.spot-group {
   cursor: pointer;
 }
 
-/* The main filter: always in sight, one button per phase. Two by two in the narrow column. */
+/* The main filter: always in sight, one button per phase. Two by two in a narrow column. */
+.stage-title:has(> .phase-filter) {
+  container-type: inline-size;
+}
+
 .phase-filter {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  grid-template-columns: 1fr 1fr;
   gap: 0.35rem;
   margin-top: 0.5rem;
+}
+
+@container (min-width: 27rem) {
+  .phase-filter {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 
 .phase-filter .tab {
@@ -120,6 +134,10 @@ summary.spot-group {
 
 .dejavu-news p {
   margin: 0;
+}
+
+.page-column > .dejavu-filters {
+  margin-top: 0.75rem;
 }
 
 .dejavu-filters summary {

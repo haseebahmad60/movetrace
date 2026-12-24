@@ -224,6 +224,16 @@ kbd {
   flex: none;
 }
 
+/* A word to click, in line with the edge above it. */
+.puzzle-set > .nav-link {
+  padding-right: 0;
+}
+
+.puzzle-set p > .muted {
+  display: block;
+  font-size: 0.85rem;
+}
+
 /* Theme and order, side by side and as wide as the column. */
 .puzzle-filters {
   display: grid;

@@ -332,9 +332,9 @@ function GamesHere({ visits }: { visits: Visit[] }) {
             <a href={hrefFor('review', { game: g.id, ply: String(ply) })}>
               {RESULT_WORD[g.result]} against {g.opponent}
               {g.opponentRating !== null && ` (${g.opponentRating})`}
-            </a>{' '}
+            </a>
             <span className="muted">
-              {g.sans[ply]} · {g.timeClass} · {day(g.playedAt)}
+              {g.sans[ply]}, {g.timeClass}, {day(g.playedAt)}
             </span>
           </li>
         ))}

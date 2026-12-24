@@ -422,7 +422,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
         <label>
           Playing as
           <select value={filters.color} onChange={(e) => set({ color: e.target.value })}>
-            <option value="">White and Black</option>
+            <option value="">Both</option>
             <option value="white">White</option>
             <option value="black">Black</option>
           </select>

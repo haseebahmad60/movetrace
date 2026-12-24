@@ -927,6 +927,45 @@ label.check {
   gap: 0.35rem;
 }
 
+/* The clock report: one bar per time range, to compare at a glance. */
+.clock-rate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+}
+
+.clock-bar {
+  flex: 0 1 12rem;
+  height: 0.6rem;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.clock-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.fold {
+  margin: 1.25rem 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+/* The table above it already ends in a line. */
+.table-scroll + .fold {
+  margin-top: 0;
+  border-top: 0;
+}
+
+.fold > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
 /* Phase 3: trends, openings, training sessions. */
 .charts {
   display: grid;
@@ -1571,7 +1610,12 @@ label.check {
   padding: 0;
   margin: 0.25rem 0 1rem;
   display: grid;
-  gap: 0.35rem;
+  gap: 0.6rem;
+}
+
+.games-here li {
+  display: grid;
+  justify-items: start;
 }
 
 /* Title, views and filters share a row where they fit, which leaves more height for the board. */
@@ -1579,18 +1623,26 @@ label.check {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.5rem;
-  margin-bottom: 1rem;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
 }
 
-.openings-top h1,
+/* On its own line, as on Progress. */
+.openings-top h1 {
+  flex-basis: 100%;
+  margin-bottom: 0.6rem;
+}
+
 .openings-top .filters {
   margin: 0;
 }
 
-/* Beside the board every line counts: the label and its choice share one. */
+/* Beside the board every line counts. */
 .stage-top .openings-top {
   gap: 0.5rem 1.5rem;
+}
+
+.stage-top .openings-top h1 {
   margin: 0;
 }
 
@@ -1598,13 +1650,7 @@ label.check {
   gap: 0.5rem 0.75rem;
 }
 
-.stage-top .filters label {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.stage-top .filters select {
+.inline-label select {
   width: auto;
   margin: 0;
 }
@@ -1658,6 +1704,11 @@ a.tab {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.leak-list,
+.line-list {
+  max-width: 46rem;
 }
 
 .leak-list li,
@@ -2182,6 +2233,11 @@ a.tab {
   margin-top: 1rem;
 }
 
+/* The questions as one list to pick from: only on a phone, below. */
+.question-pick {
+  display: none;
+}
+
 .insight-side h3 {
   margin: 1rem 0 0.25rem;
   font-size: 0.85rem;
@@ -2252,6 +2308,18 @@ button.question:hover:not(:disabled) {
   align-items: center;
   padding: 0.55rem 0;
   border-top: 1px solid var(--border);
+}
+
+/* The verdict, the numbers and the links, each on its own line. */
+.insight-note {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.insight-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
 }
 
 .insight-track {
@@ -2330,28 +2398,27 @@ button.question:hover:not(:disabled) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* All questions in one line that scrolls sideways, so the answer is on the first screen. */
+  /* One list to pick from, and the two choices side by side: the answer is on the first screen. */
   .question-groups {
-    display: flex;
-    margin-top: 0.75rem;
-    overflow-x: auto;
-    padding-bottom: 0.4rem;
-  }
-
-  .question-groups > div {
-    flex: none;
-  }
-
-  .question-groups h3 {
     display: none;
   }
 
-  .questions {
-    flex-direction: row;
+  .question-pick {
+    display: block;
+    width: 100%;
+    margin-top: 0.75rem;
   }
 
-  .question {
-    flex: none;
+  .insight-choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .insight-choices select {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0.5rem 0.25rem;
   }
 }
 

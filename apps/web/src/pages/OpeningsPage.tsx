@@ -141,20 +141,20 @@ function Openings({
           </a>
         ))}
       </nav>
-      <div className="filters">
-        <label>
+      <div className="filters progress-choices">
+        <label className="inline-label">
           Playing as
           <select
             // The explorer is about one side at a time.
             value={view === 'explorer' ? color || 'white' : color}
             onChange={(e) => setParam({ color: e.target.value })}
           >
-            {view !== 'explorer' && <option value="">White and Black</option>}
+            {view !== 'explorer' && <option value="">Both</option>}
             <option value="white">White</option>
             <option value="black">Black</option>
           </select>
         </label>
-        <label>
+        <label className="inline-label">
           Time control
           <select value={timeClass} onChange={(e) => setParam({ tc: e.target.value })}>
             <option value="">All</option>
