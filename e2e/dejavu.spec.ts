@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectDrawing } from './draw';
 
 /*
  * Deja vu (D-130 to D-133): the costliest position first with the usual move and the better
@@ -111,9 +112,12 @@ test('deja vu shows the habit, the better move and a drill that remembers rounds
     .getByTestId('spot-moves')
     .evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth);
   expect(hidden).toBe(0);
+  await expectDrawing(page);
 
   await main.getByTestId('drill-start').click();
   const drill = main.getByTestId('drill');
+  await expect(drill).toBeVisible();
+  await expectDrawing(page);
   const move = main.getByLabel(/type a move/i);
   // The usual mistake is refused with a reason.
   await move.fill('Nxe5');
@@ -222,6 +226,7 @@ test('the phase buttons narrow pawn structures and positions down', async ({ pag
   const structure = main.getByTestId('structure');
   await expect(structure).toContainText('in the endgame');
   await expect(structure).toContainText('17. Ka2');
+  await expectDrawing(page);
   await phase('Opening').click();
   await expect(structure).toContainText('None of your moves went wrong');
   await expect(structure).toContainText('in the opening');

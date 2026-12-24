@@ -555,3 +555,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Multiple comparisons**: If you test ten things, one of them looks special by luck more often than you think. That is why the limit goes up.
 
 **Statistical power**: The chance to notice a real change. 20 games against 20 have almost none for accuracy.
+
+**Modifier key**: Shift, Ctrl or Alt. A mouse event says which of them were held down (`e.shiftKey`), so one click can mean four things (D-420).
+
+**Brush**: chessground's word for the color and width of an arrow. We pick one by its name, like "green".
+
+**Mutation testing**: Break the code on purpose and run the tests. If they still pass, they don't test that part.

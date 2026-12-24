@@ -3,6 +3,7 @@ import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import { Chess, SQUARES } from 'chess.js';
 import { useEffect, useRef, useState } from 'react';
+import { drawBrush } from '../draw';
 import { usePref } from '../prefs';
 import { isPromotion, parseTypedMove, PROMOTION_PIECES, promotionUci } from '../promotion';
 import 'chessground/assets/chessground.base.css';
@@ -38,6 +39,8 @@ export interface BoardProps {
    * beside an eval bar turns it off here and places <MoveInput> itself.
    */
   moveInput?: boolean;
+  /** Right-click and drag draws arrows (D-420). Off where the board is only a link. */
+  draw?: boolean;
 }
 
 /** Legal destinations for every piece, in the Map form chessground wants. */
@@ -74,6 +77,7 @@ export function Board({
   size = 'normal',
   fitHeight = size === 'large',
   moveInput = true,
+  draw = true,
 }: BoardProps) {
   const el = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -83,7 +87,9 @@ export function Board({
   const coordinates = usePref('coordinates');
   const showDests = usePref('moveDots') === 'on';
   /** The first position and side, so a new board starts on them instead of sliding in. */
-  const first = useRef({ fen, orientation });
+  const first = useRef({ fen, orientation, draw });
+  /** The position on the board now. The player's own arrows belong to it. */
+  const shownFen = useRef(fen);
   /** A pawn move to the last rank, waiting for the player to pick a piece (D-048). */
   const [promotion, setPromotion] = useState<{ fen: string; from: string; to: string } | null>(
     null,
@@ -96,18 +102,38 @@ export function Board({
       fen: first.current.fen,
       orientation: first.current.orientation,
       premovable: { enabled: false },
-      drawable: { enabled: false, visible: true },
+      drawable: {
+        enabled: first.current.draw,
+        // An arrow ends on the square where the button is released, not on the nearest move.
+        defaultSnapToValidMove: false,
+      },
       animation: { duration: 150 },
     });
+    // No blue in this app, so chessground's fourth color is purple here.
+    api.current.state.drawable.brushes.blue.color = '#68217a';
     // chessground remembers where the board is on screen and forgets it only on scroll or
     // resize. If something above the board changes height (the header wraps, a message
     // appears), the board moves and clicks would land on the wrong squares. So measure
     // again on every press, before chessground handles it (capture phase).
     const remeasure = () => api.current?.state.dom.bounds.clear();
     node.addEventListener('mousedown', remeasure, { capture: true });
+    const startDrawing = (e: MouseEvent) => {
+      // chessground has its own keys for the colors. It starts the arrow right after this and
+      // paints it in the next frame, so ours goes in just before that.
+      requestAnimationFrame(() => {
+        const drawing = api.current?.state.drawable.current;
+        if (drawing) drawing.brush = drawBrush(e);
+      });
+      // Windows opens the browser's menu where the right button is released. chessground stops
+      // that on the board only, and an arrow can end beside it.
+      if (e.button === 2)
+        document.addEventListener('contextmenu', (menu) => menu.preventDefault(), { once: true });
+    };
+    if (first.current.draw) node.addEventListener('mousedown', startDrawing, { capture: true });
     node.addEventListener('touchstart', remeasure, { capture: true, passive: true });
     return () => {
       node.removeEventListener('mousedown', remeasure, { capture: true });
+      node.removeEventListener('mousedown', startDrawing, { capture: true });
       node.removeEventListener('touchstart', remeasure, { capture: true });
       api.current?.destroy();
     };
@@ -115,6 +141,10 @@ export function Board({
 
   useEffect(() => {
     const turn = fen.split(' ')[1] === 'b' ? 'black' : 'white';
+    // chessground drops the player's arrows whenever it gets a position, also the same one.
+    // This runs for other reasons too (a new engine arrow), so hand them back until it changes.
+    const drawn = shownFen.current === fen ? api.current?.state.drawable.shapes : [];
+    shownFen.current = fen;
     api.current?.set({
       fen,
       orientation,
@@ -134,6 +164,7 @@ export function Board({
           }
         : { color: undefined, dests: new Map() },
       drawable: {
+        shapes: drawn,
         autoShapes: [
           ...[...(arrow ? [{ uci: arrow, brush: 'green' }] : []), ...(arrows ?? [])].map((a) => ({
             orig: a.uci.slice(0, 2) as Key,
