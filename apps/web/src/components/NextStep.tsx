@@ -1,11 +1,11 @@
 import { describeWaiting, FOCUS_LENGTH, MIN_PEER_GAMES } from '@movetrace/core';
-import { defaultPoolSize } from '../engine/analyze';
+import { defaultPoolSize } from '../engine/settings';
 import { measuredSecondsPerGame, minutesLeft, startAnalysis, useAnalysisRun } from '../engine/run';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { importSample } from '../importer';
 import { go, hrefFor } from '../nav';
-import { doneToday, isWeakness, planHref, type Plan } from '../priority';
+import { doneToday, isWeakness, planHref, type Plan } from '../plan';
 import { loadProgress } from '../progress';
 import type { Overview } from '../stats';
 import { planPosition, planText } from './plan-text';

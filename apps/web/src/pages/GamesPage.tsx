@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { estimateMinutes, nextBatch } from '../components/NextStep';
 import { ImportNewest } from '../components/ImportNewest';
 import { StatTiles } from '../components/StatTiles';
-import { DEFAULT_DEPTH, defaultPoolSize } from '../engine/analyze';
+import { DEFAULT_DEPTH, defaultPoolSize } from '../engine/settings';
 import { ENGINE_NAME } from '../engine/engine';
 import {
   engineCores,

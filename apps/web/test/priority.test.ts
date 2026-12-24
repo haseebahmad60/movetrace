@@ -10,14 +10,8 @@ import {
 import { db } from '../src/db';
 import { setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
 import { replayKeys } from '../src/keys';
-import {
-  doneToday,
-  isWeakness,
-  loadCarryOver,
-  loadPlan,
-  loadWeek,
-  planHref,
-} from '../src/priority';
+import { loadCarryOver, loadPlan, loadWeek } from '../src/priority';
+import { doneToday, isWeakness, planHref } from '../src/plan';
 import { planText } from '../src/components/plan-text';
 
 /** Deja vu replays games in a worker; here it runs in-process. */

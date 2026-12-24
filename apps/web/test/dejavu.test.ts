@@ -5,7 +5,6 @@ import { db, type StoredMistake } from '../src/db';
 import { drillOf, loadDrills, saveDrillRound } from '../src/drills';
 import { saveLatestImport } from '../src/latest-import';
 import {
-  dataGeneration,
   dejaVuLines,
   loadDejaVu,
   loadImportNews,
@@ -14,6 +13,7 @@ import {
   setKeysWorkerFactory,
   type KeysWorker,
 } from '../src/dejavu';
+import { dataGeneration } from '../src/generation';
 import { replayKeys } from '../src/keys';
 import { resetSyncForTests } from '../src/sync';
 

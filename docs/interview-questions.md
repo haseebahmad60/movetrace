@@ -539,6 +539,14 @@ It only got the position, and a position has no history. Now it gets the moves s
 **Q: You changed the analysis. Do all users have to analyze their games again?**
 No. The change matters only in games that come back to a position, about 1 in 13. The app finds them from saved position keys and offers a new analysis for those (`gamesToRecheck`).
 
+## Loading and speed
+
+**Q: Why put libraries in a separate file?**
+The file name contains a hash of the content, so browsers keep it until it changes. Our code changes often, React does not. Together they would both be downloaded after each update (`vite.config.ts`, D-276).
+
+**Q: A reviewer showed you a slow function. Why didn't you make it faster?**
+I measured it where the app uses it. `shuffledOrder` is slow for 10,000 items, but the app never gives it more than 300. Faster code would have been harder to read and nobody would notice (D-277).
+
 ## Lichess puzzles
 
 **Q: You use a data set with 6 million rows. Where does it live?**

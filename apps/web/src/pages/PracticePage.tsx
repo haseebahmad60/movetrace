@@ -16,7 +16,7 @@ import { PRACTICE_SET, usePractice } from '../components/usePractice';
 import { go, hrefFor } from '../nav';
 import { bestTopic, loadTopics, type PracticeTopics } from '../practice';
 import { play } from '../puzzles';
-import { useReport } from '../priority';
+import { useReport } from '../report';
 
 /**
  * Puzzles from Lichess that train the player's weak spots (D-300). `choice` is a theme, or

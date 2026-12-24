@@ -9,7 +9,7 @@ import {
   type ReviewPosition,
 } from '@movetrace/core';
 import { db, type GameReviewAnalysis } from '../db';
-import { DEFAULT_DEPTH } from './analyze';
+import { DEFAULT_DEPTH } from './settings';
 import { Engine, EngineError, type WorkerFactory } from './engine';
 import { engineCores } from './run';
 import { reportError } from '../errors';

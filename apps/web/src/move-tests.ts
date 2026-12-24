@@ -7,7 +7,7 @@ import {
   type Spot,
 } from '@movetrace/core';
 import { db } from './db';
-import { DEFAULT_DEPTH } from './engine/analyze';
+import { DEFAULT_DEPTH } from './engine/settings';
 import { Engine } from './engine/engine';
 import { play } from './puzzles';
 
