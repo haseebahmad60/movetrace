@@ -1,4 +1,4 @@
-import { filterToParams, MIN_PEER_GAMES, type WeaknessRow } from '@movetrace/core';
+import { filterToParams, MIN_COST, MIN_PEER_GAMES, type WeaknessRow } from '@movetrace/core';
 import { heavy } from '../heavy';
 import { hrefFor } from '../nav';
 import { useReport } from '../report';
@@ -75,7 +75,9 @@ export function WeakSpots() {
               <p>
                 {i.text}{' '}
                 <span className="muted small">
-                  Costs you about {points(i.extraCost)} points more than them every 20 games.
+                  {i.extraCost >= MIN_COST
+                    ? `It costs you about ${points(i.extraCost)} more than them every 20 games.`
+                    : 'It costs you hardly any points.'}
                 </span>
               </p>
               <span className="weak-spot-links">

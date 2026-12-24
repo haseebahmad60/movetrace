@@ -111,4 +111,4 @@ The speed was measured with 1,680 analyzed games and a processor slowed down 3 t
 - **"Holding your level" is not proof that nothing changed.** Over 100 games, a real gain of 50 points looks like luck. More games will tell.
 - **A rating compares you with other players.** If they all get better as fast as you, it stands still.
 - **Unrated games are guessed.** Chess.com's list has them, but the import doesn't save which ones they are. We leave a game out when its result should have moved the rating and didn't.
-- The home page's advice told one test player "it costs you about 0.0 points every 20 games". That is another part of the app, and we didn't change it.
+- The home page's advice told one test player "it costs you about 0.0 points every 20 games". That is another part of the app, and it was fixed later (D-410).

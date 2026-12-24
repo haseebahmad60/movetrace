@@ -52,6 +52,17 @@ describe('pickPriority (D-251)', () => {
     expect(pickPriority([], [spot('b', [40, 0])], all)).toBeNull();
   });
 
+  it('has no answer when the biggest cost would read as 0.0 points (D-410)', () => {
+    const many = (n: number) => [...ids(s), ...Array.from({ length: n }, (_, i) => `x${i}`)];
+    const small = spot('a', [12, 12]);
+    // 0.24 points in 200 games is 0.02 in 20.
+    expect(pickPriority([], [small], many(196))).toBeNull();
+    expect(pickPriority([insight(0.04)], [small], many(196))).toBeNull();
+    expect(pickPriority([insight(0.05)], [small], many(196))?.kind).toBe('weakness');
+    // The same mistake in fewer games is worth it.
+    expect(pickPriority([], [small], many(16))).toMatchObject({ kind: 'repeat', cost: 0.24 });
+  });
+
   it('leaves out drilled mistakes and ones from long ago', () => {
     expect(pickPriority([], [s], all, () => true)).toBeNull();
     expect(

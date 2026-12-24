@@ -43,7 +43,10 @@ export function visitText(v: SpotVisit): { mark: string; text: string } {
   return { mark: 'visit-right', text: 'right' };
 }
 
-/** "1.2 points". One slip costs at least 0.1, so this never says 0. */
+/**
+ * "1.2 points". One slip costs at least 0.1, so a sum of slips never says 0. A cost per 20
+ * games can: check it against MIN_COST first.
+ */
 export function points(cost: number): string {
   const shown = cost.toFixed(1);
   return `${shown} ${shown === '1.0' ? 'point' : 'points'}`;

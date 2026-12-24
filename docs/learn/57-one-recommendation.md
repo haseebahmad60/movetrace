@@ -1,6 +1,6 @@
 # 57. One recommendation, and does practice help?
 
-Decisions D-250 to D-253. Read note 51 and note 55 first.
+Decisions D-250 to D-253, and D-410. Read note 51 and note 55 first.
 
 ## What it does
 
@@ -13,7 +13,7 @@ The home page tells you one thing to work on. It says why, how sure it is, and o
 3. **Ask if the gap is clear.** `compareRatios` looks at how much the gap changes from game to game. Only a gap bigger than 2.5 standard errors counts.
 4. **Give it a price.** The extra errors, times what they cost on average, become points per 20 games.
 5. **Price the repeated mistakes.** Deja vu knows how much each one cost in your newest 200 games.
-6. **Pick one.** `pickPriority` takes the highest price. A mistake you just drilled rests until it comes back.
+6. **Pick one.** `pickPriority` takes the highest price. If even that is below `MIN_COST`, it would be shown as "0.0 points", so there is no advice (D-410). A mistake you just drilled rests until it comes back.
 7. **Say it.** `planText` turns the numbers into sentences. `planHref` makes the link to the exercise.
 8. **Tell the week.** `weekSummary` compares the last 7 days with the 7 before.
 9. **Check later games.** `carryOver` splits the returns to an old mistake into "practiced before" and "not practiced".
