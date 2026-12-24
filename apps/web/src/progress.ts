@@ -1,11 +1,14 @@
 import {
   DEFAULT_DAILY_GOAL,
   maxPuzzleMoves,
+  onePerPosition,
   progressOf,
+  puzzleStage,
   type Progress,
   type PuzzleInfo,
 } from '@movetrace/core';
 import { db, type StoredMistake } from './db';
+import { scopedMistakes } from './scope';
 import { queueSync } from './sync';
 
 export async function dailyGoal(): Promise<number> {
@@ -53,4 +56,27 @@ export async function loadProgress(now = Date.now()): Promise<Progress> {
     now,
     offsetMinutes: new Date(now).getTimezoneOffset(),
   });
+}
+
+/** Where the player's own mistakes stand, one per position like in the puzzle queue. */
+export interface Learned {
+  /** Solved often enough in a row, so they don't come back. */
+  learned: number;
+  /** Tried, and still on the schedule. */
+  learning: number;
+  /** Never tried. */
+  waiting: number;
+}
+
+export async function loadLearned(): Promise<Learned> {
+  const [mistakes, reviews] = await Promise.all([scopedMistakes(), db.reviews.toArray()]);
+  const reviewed = new Map(reviews.map((r) => [r.puzzleId, r]));
+  const out: Learned = { learned: 0, learning: 0, waiting: 0 };
+  for (const m of onePerPosition(mistakes, reviewed)) {
+    const stage = puzzleStage(reviewed.get(m.id), 0);
+    if (stage === 'retired') out.learned++;
+    else if (stage === 'new') out.waiting++;
+    else out.learning++;
+  }
+  return out;
 }

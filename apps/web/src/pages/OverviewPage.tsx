@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { reportError } from '../errors';
-import { TrendTeaser } from '../components/Improvement';
 import { ImportNewest } from '../components/ImportNewest';
 import { NextStep } from '../components/NextStep';
+import { RatingTeaser } from '../components/RatingTrend';
 import { StatTiles } from '../components/StatTiles';
 import { WeekCard } from '../components/WeekCard';
 import { Loading } from '../components/Slow';
@@ -54,10 +54,11 @@ function Home({ o, saved }: { o: HomeStart; saved: Plan | null | undefined }) {
         <div className="home-columns">
           {/* The week needs every position of every game, so it waits for the quick numbers. */}
           {o.games > 0 && (numbers ? <WeekCard /> : <div className="card week" />)}
-          {o.analyzed > 0 && (
+          {numbers && (
             <div>
-              {numbers && <LatestGames rows={numbers.latest} />}
-              {numbers?.trend && <TrendTeaser trend={numbers.trend} />}
+              {numbers.latest.length > 0 && <LatestGames rows={numbers.latest} />}
+              {/* Needs no analysis, so it is there right after an import. */}
+              {numbers.rating && <RatingTeaser report={numbers.rating} />}
             </div>
           )}
         </div>

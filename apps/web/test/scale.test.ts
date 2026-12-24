@@ -2,9 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import { insight, peerReport, positionKey, structureKey, type Game } from '@movetrace/core';
 import { db, type GameAnalysis, type StoredMistake } from '../src/db';
-import { loadClockReport, loadRecurring } from '../src/reports';
+import { loadClockReport, loadPlayChanges } from '../src/reports';
 import { loadGameFacts } from '../src/facts';
 import { loadPlan, loadWeek } from '../src/priority';
+import { loadPlayed } from '../src/rating';
 import { loadHomeStart, loadOverview, loadGameStats } from '../src/stats';
 import { loadPuzzleQueue, sessionChoices, themeCounts } from '../src/puzzles';
 import { dejaVuLines, loadDejaVu, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
@@ -141,9 +142,16 @@ describe(`with ${GAMES} analyzed games`, () => {
     expect(Object.values(r.all).reduce((s, c) => s + c.errors, 0)).toBe(GAMES * 5);
   }, 60_000);
 
-  it('builds the recurring weaknesses card', async () => {
-    const r = await timed('loadRecurring', () => loadRecurring());
-    expect(r.recentGames).toBe(20);
+  it('says what changed, for every range', async () => {
+    const r = await timed('loadPlayChanges', () => loadPlayChanges());
+    // 20, 50, 100, 200 and half of all blitz games.
+    expect(r.blitz!.byWindow.map((c) => c.window)).toEqual([20, 50, 100, 200, 666]);
+  }, 60_000);
+
+  it('loads the games behind the rating', async () => {
+    const { classes, rated } = await timed('loadPlayed', () => loadPlayed());
+    expect(classes[0]).toMatchObject({ timeClass: 'blitz', games: 1333, analyzed: 1333 });
+    expect(rated).toHaveLength(GAMES);
   }, 60_000);
 
   it('finds and ranks the deja vu page', async () => {

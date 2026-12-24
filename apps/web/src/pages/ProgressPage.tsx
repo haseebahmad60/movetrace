@@ -1,22 +1,27 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import {
+  firstRange,
   mainDepth,
   MIN_WINDOW,
-  timeClassesByGames,
-  type GameStat,
+  RANGES,
+  ratingReport,
+  type RatedGame,
   type TimeClass,
 } from '@movetrace/core';
-import { Improvement } from '../components/Improvement';
 import { InsightExplorer } from '../components/InsightExplorer';
-import { TutorReport } from '../components/TutorReport';
+import { PlayTrend } from '../components/PlayTrend';
 import { Practice } from '../components/Practice';
-import { PracticeCarryOver, Recurring } from '../components/Recurring';
+import { RatingTrend } from '../components/RatingTrend';
+import { Loading } from '../components/Slow';
+import { TutorReport } from '../components/TutorReport';
 import { loadDejaVu } from '../dejavu';
-import { loadGameFacts } from '../facts';
-import { hrefFor, useRoute } from '../nav';
-import { loadGameStats } from '../stats';
 import { reportError } from '../errors';
+import { loadGameFacts } from '../facts';
+import { heavy } from '../heavy';
+import { go, hrefFor, useRoute } from '../nav';
+import { accountsOf, loadPlayed, type PlayedClass } from '../rating';
+import { useReport } from '../report';
 
 const VIEWS = [
   { id: 'trends', label: 'Trends' },
@@ -32,13 +37,41 @@ function toView(x: string | null): ViewId {
   return VIEWS.find((v) => v.id === x)?.id ?? OLD_VIEWS[x ?? ''] ?? 'trends';
 }
 
+/** "All games" in the address. */
+const ALL = 'all';
+
+function toRange(x: string | null, games: number): number | null {
+  if (x === ALL) return null;
+  return RANGES.find((r) => String(r) === x && r < games) ?? firstRange(games);
+}
+
+/**
+ * Four views of the same games. The time control and the number of games live in the address
+ * like the view does, so they stay when you change the view, go back or open a bookmark.
+ */
 export function ProgressPage() {
   const { params } = useRoute();
-  const view: ViewId = toView(params.get('view'));
-  const [choice, setChoice] = useState<TimeClass | ''>('');
-  const stats = useLiveQuery(() => loadGameStats(), []);
-  const classes = stats ? timeClassesByGames(stats) : [];
-  const timeClass = choice || classes[0]?.timeClass;
+  const view = toView(params.get('view'));
+  const played = useReport(loadPlayed, 'Progress');
+  const classes = played?.classes ?? [];
+  const current = classes.find((c) => c.timeClass === params.get('tc')) ?? classes[0];
+  const range = toRange(params.get('last'), current?.games ?? 0);
+
+  /** The address of this page with some choices changed. An empty one is left out. */
+  const choose = (change: Record<string, string>) => {
+    const next = { ...Object.fromEntries(params), ...change };
+    return Object.fromEntries(Object.entries(next).filter(([, v]) => v));
+  };
+  /** Changing a choice should not jump to the top of the page. */
+  const stay = (change: Record<string, string>) => {
+    const at = window.scrollY;
+    go('progress', choose(change));
+    window.scrollTo(0, at);
+  };
+  const kept = (['tc', 'last'] as const).flatMap((k) => {
+    const v = params.get(k);
+    return v ? [[k, v] as const] : [];
+  });
 
   return (
     <section>
@@ -48,7 +81,10 @@ export function ProgressPage() {
           {VIEWS.map((v) => (
             <a
               key={v.id}
-              href={hrefFor('progress', v.id === 'trends' ? {} : { view: v.id })}
+              href={hrefFor('progress', {
+                ...(v.id === 'trends' ? {} : { view: v.id }),
+                ...Object.fromEntries(kept),
+              })}
               className={v.id === view ? 'view active' : 'view'}
               aria-current={v.id === view ? 'page' : undefined}
             >
@@ -56,61 +92,135 @@ export function ProgressPage() {
             </a>
           ))}
         </nav>
-        {view !== 'practice' && classes.length > 0 && (
-          <label className="inline-label">
-            Time control
-            <select value={timeClass} onChange={(e) => setChoice(e.target.value as TimeClass)}>
-              {classes.map((c) => (
-                <option key={c.timeClass} value={c.timeClass}>
-                  {c.timeClass} ({c.games} analyzed)
-                </option>
-              ))}
-            </select>
-          </label>
+        {view !== 'practice' && current && (
+          <div className="progress-choices">
+            <label className="inline-label">
+              Time control
+              <select value={current.timeClass} onChange={(e) => stay({ tc: e.target.value })}>
+                {classes.map((c) => (
+                  <option key={c.timeClass} value={c.timeClass}>
+                    {c.timeClass} ({c.analyzed} of {c.games} analyzed)
+                  </option>
+                ))}
+              </select>
+            </label>
+            {view === 'trends' && current.games > RANGES[0] && (
+              <div className="segmented" role="group" aria-label="Games to look at">
+                <span className="segmented-label">Games</span>
+                {RANGES.filter((r) => r < current.games).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={r === range ? 'tab active' : 'tab'}
+                    aria-label={`Last ${r} games`}
+                    aria-pressed={r === range}
+                    onClick={() => stay({ last: String(r) })}
+                  >
+                    {r}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className={range === null ? 'tab active' : 'tab'}
+                  aria-label="All games"
+                  aria-pressed={range === null}
+                  onClick={() => stay({ last: ALL })}
+                >
+                  All
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
 
       {view === 'practice' ? (
         <Practice />
-      ) : !stats ? (
-        <p className="muted">Loading...</p>
-      ) : !timeClass ? (
+      ) : !played ? (
+        <Loading what="The Progress page" />
+      ) : !current ? (
         <div className="card" data-testid="improvement">
           <h2>Nothing to measure yet</h2>
           <p>
-            <a href={hrefFor('games')}>Analyze some games</a> first. Trends start at{' '}
-            {MIN_WINDOW * 2} games.
+            <a href={hrefFor('import')}>Import your games</a> first. Your rating shows here right
+            away, and your moves after an analysis.
           </p>
         </div>
       ) : view === 'trends' ? (
-        <>
-          <Improvement stats={stats} timeClass={timeClass} />
-          <Recurring />
-          <PracticeCarryOver />
-        </>
+        <Trends rated={played.rated} current={current} range={range} />
+      ) : current.analyzed === 0 ? (
+        <NotAnalyzed timeClass={current.timeClass} />
       ) : (
-        <FactsView view={view} stats={stats} timeClass={timeClass} params={params} />
-      )}
-
-      {view !== 'practice' && (
-        <p>
-          <a href={hrefFor('clock')}>Clock report</a>{' '}
-          <span className="muted small">How often you go wrong with little time left.</span>
-        </p>
+        <FactsView view={view} timeClass={current.timeClass} params={params} />
       )}
     </section>
+  );
+}
+
+function NotAnalyzed({ timeClass }: { timeClass: TimeClass }) {
+  return (
+    <div className="card" data-testid="improvement">
+      <h2>Your moves</h2>
+      <p>
+        <a href={hrefFor('games')}>Analyze some {timeClass} games</a> to see your accuracy, your
+        blunders and what changed. A comparison starts at {MIN_WINDOW * 2} games.
+      </p>
+    </div>
+  );
+}
+
+/** The rating first: it is there at once, and it says more than accuracy does (D-390). */
+function Trends({
+  rated,
+  current: { timeClass, analyzed },
+  range,
+}: {
+  rated: RatedGame[];
+  current: PlayedClass;
+  range: number | null;
+}) {
+  const stats = useReport(heavy.stats, 'Accuracy trend');
+  const changes = useReport(heavy.playChanges, 'What changed in your play');
+  const games = rated.filter((g) => g.timeClass === timeClass);
+  const accounts = accountsOf(games);
+  const report = accounts.length === 1 ? ratingReport(games, range) : null;
+  return (
+    <>
+      {report ? (
+        <RatingTrend report={report} />
+      ) : (
+        <div className="card" data-testid="rating-trend">
+          <h2>Are you improving?</h2>
+          <p>
+            {accounts.length > 1
+              ? `These games are from ${accounts.join(' and ')}, and each account has its own rating. Choose one account at the top of the page to see how its rating changed.`
+              : `Your ${timeClass} games came without a rating.`}
+          </p>
+        </div>
+      )}
+      {analyzed === 0 ? (
+        <NotAnalyzed timeClass={timeClass} />
+      ) : !stats ? (
+        <Loading what="Your accuracy" className="card muted" />
+      ) : (
+        <PlayTrend
+          stats={stats}
+          changes={changes && (changes[timeClass] ?? null)}
+          timeClass={timeClass}
+          range={range}
+        />
+      )}
+    </>
   );
 }
 
 /** The two views that need every move of every game. Loaded only when one is open. */
 function FactsView({
   view,
-  stats,
   timeClass,
   params,
 }: {
   view: 'insights' | 'tutor';
-  stats: GameStat[];
   timeClass: TimeClass;
   params: URLSearchParams;
 }) {
@@ -120,10 +230,10 @@ function FactsView({
   useEffect(() => {
     if (missing) loadDejaVu().catch((err: unknown) => reportError(err, 'Position keys'));
   }, [missing]);
-  if (!data) return <p className="muted">Reading your games...</p>;
+  if (!data) return <Loading what="This view" />;
   // One engine depth, like the trends: accuracy depends on it (D-042).
-  const depth = mainDepth(stats.filter((g) => g.timeClass === timeClass));
   const all = data.games.filter((g) => g.timeClass === timeClass);
+  const depth = mainDepth(all);
   const games = all.filter((g) => g.depth === depth);
   const skipped = all.length - games.length;
   return (

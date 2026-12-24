@@ -3,13 +3,14 @@ import type { GameResult, TimeClass } from './game';
 import type { Motif } from './motifs';
 
 /*
- * Is the player getting better? (decision D-042)
+ * Do the moves get better? (decision D-042). Whether the player does is a question for the
+ * rating (rating-trend.ts, D-390): accuracy says too little about it.
  *
  * Rules that keep the answer honest:
  * - Compare like with like: one time control at a time, and only games analyzed at the
  *   same engine depth (accuracy depends on the depth).
  * - Compare the last N games with the N before them, and say "better" or "worse" only
- *   when the difference is bigger than the noise: more than twice the standard error of
+ *   when the difference is bigger than the noise: more than CHANGE_SE standard errors of
  *   the difference (a Welch-style check). Otherwise "no clear change".
  * - Below N games in either group, say "not enough games" instead of a number to trust.
  */
@@ -46,19 +47,31 @@ export interface Comparison {
   previous: number | null;
   recentN: number;
   previousN: number;
+  /** A difference up to this is the usual swing between games. Null when it is unknown. */
+  swing: number | null;
   verdict: Verdict;
 }
 
 /** Games on each side of the comparison (D-110). It was 10, which swings too much. */
 export const WINDOW = 20;
-/** The windows the player can pick, when there are enough games for both sides. */
-export const WINDOWS = [20, 50, 100] as const;
+/** How many of the last games the player can look at. All games is the other choice (null). */
+export const RANGES = [20, 50, 100, 200] as const;
+/** The range to start with: the longest up to this one that the games fill. */
+const FIRST_RANGE = 100;
+
+export function firstRange(games: number): number | null {
+  return RANGES.findLast((r) => r <= FIRST_RANGE && r < games) ?? null;
+}
+
 /** With fewer than two full windows, two halves of at least this many games still compare. */
 export const MIN_WINDOW = 10;
 
-/** The window for `games` analyzed games: the wanted one, half of what there is, or 0. */
-export function windowFor(games: number, wanted: number = WINDOW): number {
-  const window = Math.min(wanted, Math.floor(games / 2));
+/**
+ * The window for `games` analyzed games: the wanted one, half of what there is, or 0. Null
+ * wants all games, so the newer half against the older one.
+ */
+export function windowFor(games: number, wanted: number | null = WINDOW): number {
+  const window = Math.min(wanted ?? Infinity, Math.floor(games / 2));
   return window >= MIN_WINDOW ? window : 0;
 }
 
@@ -71,9 +84,16 @@ function variance(xs: number[]): number {
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
 /**
+ * A change is called better or worse only beyond this many standard errors (D-391). The page
+ * compares about ten things at once, and with 2.5 something always seems to have changed: on
+ * real games in shuffled order, where nothing can have changed, 1 view in 7 still said
+ * "clearly". With 3 it is fewer than 1 in 20 (learn note 85).
+ */
+export const CHANGE_SE = 3;
+
+/**
  * Compares two groups of numbers. `higherIsBetter` says which way is good.
- * The verdict needs `minN` values in each group and a difference above twice its
- * standard error.
+ * The verdict needs `minN` values in each group and a difference beyond the usual swing.
  */
 export function compare(
   recent: number[],
@@ -86,13 +106,15 @@ export function compare(
     previous: previous.length ? round1(mean(previous)) : null,
     recentN: recent.length,
     previousN: previous.length,
+    swing: null,
     verdict: 'not enough games',
   };
   if (recent.length < minN || previous.length < minN) return out;
   const diff = mean(recent) - mean(previous);
   const se = Math.sqrt(variance(recent) / recent.length + variance(previous) / previous.length);
+  out.swing = round1(CHANGE_SE * se);
   // With no spread at all, any difference is real; with spread, it must beat the noise.
-  const clear = se === 0 ? diff !== 0 : Math.abs(diff) > 2 * se;
+  const clear = se === 0 ? diff !== 0 : Math.abs(diff) > CHANGE_SE * se;
   if (!clear) out.verdict = 'no clear change';
   else out.verdict = diff > 0 === higherIsBetter ? 'better' : 'worse';
   return out;
@@ -105,10 +127,9 @@ export function mainDepth(games: readonly { depth: number | null }[]): number | 
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-const points = (r: GameResult) => (r === 'win' ? 100 : r === 'draw' ? 50 : 0);
-
 /** One game on the charts, with the average of the games up to and including it. */
 export interface TrendPoint {
+  id: string;
   playedAt: number;
   accuracy: number;
   blunders: number;
@@ -130,10 +151,6 @@ export interface ImprovementReport {
   otherDepth: number;
   accuracy: Comparison;
   blundersPerGame: Comparison;
-  errorsPerGame: Comparison;
-  score: Comparison;
-  /** The last `window` games against every game before them. */
-  accuracyVsHistory: Comparison;
   /** Every game, oldest first, for the charts. */
   series: TrendPoint[];
 }
@@ -149,7 +166,7 @@ const ROLLING_MIN = 5;
 export function improvementReport(
   all: GameStat[],
   timeClass: TimeClass,
-  wanted: number = WINDOW,
+  wanted: number | null = WINDOW,
 ): ImprovementReport {
   const analyzed = all.filter((g) => g.timeClass === timeClass && g.accuracy !== null);
   const depth = mainDepth(analyzed);
@@ -158,7 +175,6 @@ export function improvementReport(
   // Too few games to compare: "recent" is all of them, and there is nothing before.
   const recent = games.slice(0, window || games.length);
   const previous = games.slice(recent.length, window * 2);
-  const older = games.slice(recent.length);
 
   const pick = (list: GameStat[], f: (g: GameStat) => number) => list.map(f);
   const chronological = [...games].reverse();
@@ -166,6 +182,7 @@ export function improvementReport(
   const series: TrendPoint[] = chronological.map((g, i) => {
     const block = i + 1 >= rolling ? chronological.slice(i + 1 - rolling, i + 1) : null;
     return {
+      id: g.id,
       playedAt: g.playedAt,
       accuracy: g.accuracy!,
       blunders: g.blunders,
@@ -191,75 +208,6 @@ export function improvementReport(
       pick(previous, (g) => g.blunders),
       false,
     ),
-    errorsPerGame: compare(
-      pick(recent, (g) => g.errors),
-      pick(previous, (g) => g.errors),
-      false,
-    ),
-    score: compare(
-      pick(recent, (g) => points(g.result)),
-      pick(previous, (g) => points(g.result)),
-      true,
-    ),
-    accuracyVsHistory: compare(
-      pick(recent, (g) => g.accuracy!),
-      pick(older, (g) => g.accuracy!),
-      true,
-    ),
     series,
   };
-}
-
-/** Time controls with analyzed games, most games first. */
-export function timeClassesByGames(all: GameStat[]): { timeClass: TimeClass; games: number }[] {
-  const counts = new Map<TimeClass, number>();
-  for (const g of all)
-    if (g.accuracy !== null) counts.set(g.timeClass, (counts.get(g.timeClass) ?? 0) + 1);
-  return [...counts]
-    .map(([timeClass, games]) => ({ timeClass, games }))
-    .sort((a, b) => b.games - a.games);
-}
-
-/**
- * A comparison in words, always with the numbers and the direction first, then how sure
- * we can be. "Down 8 points (89% to 81%)" and "could still be normal variation" rather
- * than hiding a visible change behind "no clear change".
- */
-export interface ChangeText {
-  /** Like "Down 8 points (89% to 81%)". Null when a side has no games. */
-  change: string | null;
-  /** Good, bad or neither for the player, from the direction alone. */
-  tone: 'good' | 'bad' | 'neutral';
-  /** How much to trust it, in plain words. */
-  certainty: string;
-}
-
-export function describeChange(
-  c: Comparison,
-  higherIsBetter: boolean,
-  unit = '',
-  pointsWord = unit === '%' ? 'points' : '',
-): ChangeText {
-  if (c.recent === null || c.previous === null)
-    return { change: null, tone: 'neutral', certainty: 'Not enough games to compare yet.' };
-  const diff = round1(c.recent - c.previous);
-  const from = `${c.previous}${unit}`;
-  const to = `${c.recent}${unit}`;
-  const size = `${Math.abs(diff)}${pointsWord ? ` ${pointsWord}` : ''}`;
-  const change =
-    diff === 0
-      ? `No change (${from} both times)`
-      : `${diff > 0 ? 'Up' : 'Down'} ${size} (${from} to ${to})`;
-  const tone = diff === 0 ? 'neutral' : diff > 0 === higherIsBetter ? 'good' : 'bad';
-  const n = Math.min(c.recentN, c.previousN);
-  let certainty: string;
-  if (c.verdict === 'not enough games')
-    certainty = `Only ${n} ${n === 1 ? 'game' : 'games'} on one side, so treat this as a first sign.`;
-  else if (c.verdict === 'no clear change')
-    certainty =
-      diff === 0
-        ? 'Steady.'
-        : `Could still be normal variation: results swing a lot over ${n} games.`;
-  else certainty = 'Bigger than the usual swing between games, so this looks real.';
-  return { change, tone, certainty };
 }

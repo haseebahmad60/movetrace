@@ -6,7 +6,7 @@ Decisions D-048, D-049 and D-050.
 
 - **Promotion.** Moving a pawn to the last rank opens a small picker over the board: queen, knight, rook or bishop. Cancel puts the pawn back. A puzzle whose answer is a knight promotion is only solved by picking the knight.
 - **Live engine.** Next to the mistake replay and the Deja vu board there is an eval bar, and below it the score ("+1.3", "#3"), the depth and Stockfish's best line written out ("12... Nc5 13. Nb5 Nxe4").
-- **Trends.** "Are you improving?" always says what changed ("Down 8 points (89% to 81%)") and then how sure we can be.
+- **Trends.** The Progress page always says what changed ("81%, down from 89%") and then if luck can do that.
 
 ## How it works, step by step
 
@@ -14,7 +14,7 @@ Decisions D-048, D-049 and D-050.
 2. **Live engine.** `useLiveEval(fen)` in `engine/live.ts` asks one shared Stockfish worker to search the position to depth 18. `Engine.analyze` now takes an `onInfo` callback, called for every depth, so the bar moves while the engine thinks. When the position changes, `engine.stop()` sends UCI `stop`, Stockfish answers at once, and the newest position is searched next. Old answers are dropped because their FEN doesn't match.
 3. **Eval bar.** `evalBarWhite` turns the score into White's share with the same win-chance curve used for mistakes, so small advantages are visible and big ones flatten out. A mate fills the bar.
 4. **Best line.** `lineToSan` plays the UCI moves with chess.js and writes them like a score sheet.
-5. **Trends.** `describeChange(comparison, higherIsBetter, unit)` returns the change text, a tone (good, bad, neutral) and a certainty sentence from the existing 2·SE test.
+5. **Trends.** `NowAndBefore` writes the two numbers and the direction. Then it says "Clearly better", "Clearly worse" or "Can be luck (±6.3)", from the test in `compare`. (Until D-391 this was `describeChange` in core.)
 
 ## Files to read, in this order
 
@@ -22,7 +22,7 @@ Decisions D-048, D-049 and D-050.
 2. `packages/core/src/live-eval.ts` and its test
 3. `apps/web/src/engine/engine.ts` (`analyze` with `onInfo`, `stop`)
 4. `apps/web/src/engine/live.ts`, then `apps/web/src/components/EngineView.tsx`
-5. `describeChange` in `packages/core/src/trends.ts`, then `Change` in `apps/web/src/components/Improvement.tsx`
+5. `compare` in `packages/core/src/trends.ts`, then `NowAndBefore` in `apps/web/src/components/PlayTrend.tsx`
 6. The promotion test in `e2e/pages.spec.ts`
 
 ## Behind the scenes

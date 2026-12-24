@@ -1179,7 +1179,7 @@ label.check {
 
 .chart-value,
 .chart-label {
-  font-size: 10px;
+  font-size: 12px;
   fill: var(--muted);
 }
 
@@ -2193,6 +2193,12 @@ a.tab {
 .segmented {
   display: flex;
   gap: 0.25rem;
+  align-items: center;
+}
+
+.segmented-label {
+  margin-right: 0.35rem;
+  color: var(--muted);
 }
 
 .tile-label {
@@ -2200,25 +2206,49 @@ a.tab {
   color: var(--muted);
 }
 
-.trend-change {
-  font-size: 0.9rem;
+.progress-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: center;
 }
 
-.trend-change .small {
-  display: block;
-}
-
-.chart-box {
+.trend-chart .chart-box {
   position: relative;
+  /* The plot measures this box, so the plot itself must not make it wider. */
+  overflow: hidden;
 }
 
-.trend-dot {
-  fill: var(--muted);
+.trend-chart svg {
+  display: block;
+  width: auto;
+  cursor: pointer;
+}
+
+/* The numbers above two charts start and end at the same height. */
+.trend-chart .chart-now {
+  margin: 0 0 0.5rem;
+}
+
+.chart-now .tile-value {
+  margin-right: 0.35rem;
+}
+
+.trend-dots {
+  fill: none;
+  stroke: var(--muted);
+  stroke-linecap: round;
   opacity: 0.35;
 }
 
 .trend-dot.active {
-  opacity: 1;
+  fill: var(--text);
+}
+
+/* What luck alone can do to a rating (D-390). */
+.trend-band {
+  fill: var(--muted);
+  opacity: 0.14;
 }
 
 .trend-line {
@@ -2239,6 +2269,12 @@ a.tab {
   stroke: var(--muted);
 }
 
+.chart-end {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--text);
+}
+
 .chart-tip {
   position: absolute;
   top: 0;
@@ -2255,8 +2291,17 @@ a.tab {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.25rem 1rem;
   margin: 0.25rem 0;
+}
+
+.key-dot,
+.key-line,
+.key-band,
+.key-part {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.25rem;
 }
 
 .key-dot {
@@ -2270,8 +2315,14 @@ a.tab {
 .key-line {
   width: 1rem;
   height: 2px;
-  margin-left: 0.75rem;
   background: var(--accent);
+}
+
+.key-band {
+  width: 1rem;
+  height: 0.75rem;
+  background: var(--muted);
+  opacity: 0.25;
 }
 
 .chart-table .table-scroll {
@@ -2281,6 +2332,61 @@ a.tab {
 
 .finding {
   font-size: 1.1rem;
+}
+
+/* Fixed, so the columns of the two tables stand under each other. */
+.changes {
+  table-layout: fixed;
+}
+
+.changes th:first-child {
+  width: 34%;
+}
+
+.changes th:nth-child(2),
+.changes th:nth-child(3) {
+  width: 17%;
+}
+
+.changes .keep {
+  white-space: nowrap;
+}
+
+.changes td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Learned, in training, not tried yet (D-392). */
+.mistake-bar {
+  display: flex;
+  gap: 2px;
+  height: 0.75rem;
+}
+
+.mistake-bar span {
+  min-width: 3px;
+  border-radius: 2px;
+}
+
+.key-part {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+}
+
+.mistake-bar .learned,
+.key-part.learned {
+  background: var(--accent);
+}
+
+.mistake-bar .learning,
+.key-part.learning {
+  background: var(--heat-1);
+}
+
+.mistake-bar .waiting,
+.key-part.waiting {
+  background: var(--border);
 }
 
 .peer-list,

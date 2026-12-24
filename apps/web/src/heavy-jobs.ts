@@ -1,11 +1,8 @@
-import {
-  improvementReport,
-  timeClassesByGames,
-  type Comparison,
-  type TimeClass,
-} from '@movetrace/core';
+import { firstRange, type RatingReport } from '@movetrace/core';
 import type { Plan, Week } from './plan';
 import { loadCarryOver, loadComparison, loadPlan, loadWeek } from './priority';
+import { oneRating, playedClasses, ratedGames } from './rating';
+import { loadPlayChanges } from './reports';
 import { homeStamp, savePlan } from './saved-plan';
 import { loadGameStats, loadOverview, type GameRow, type HomeNumbers } from './stats';
 
@@ -18,25 +15,23 @@ import { loadGameStats, loadOverview, type GameRow, type HomeNumbers } from './s
 export interface Numbers extends HomeNumbers {
   /** The newest analyzed games. */
   latest: GameRow[];
-  /** The accuracy trend in the most played time control. */
-  trend: { timeClass: TimeClass; games: number; accuracy: Comparison } | null;
+  /** The rating in the time control that the Progress page opens with. */
+  rating: RatingReport | null;
 }
 
 const LATEST = 5;
 
 async function loadNumbers(): Promise<Numbers> {
   const { accuracy, blundersPerGame, conversion, rows } = await loadOverview();
-  const stats = await loadGameStats();
-  const top = timeClassesByGames(stats)[0];
-  const report = top && improvementReport(stats, top.timeClass);
+  const games = rows.map((r) => r.game);
+  const analyzed = new Set(rows.filter((r) => r.accuracy !== null).map((r) => r.game.id));
+  const top = playedClasses(games, (id) => analyzed.has(id))[0];
   return {
     accuracy,
     blundersPerGame,
     conversion,
     latest: rows.filter((r) => r.accuracy !== null).slice(0, LATEST),
-    trend: report
-      ? { timeClass: top.timeClass, games: report.games, accuracy: report.accuracy }
-      : null,
+    rating: top ? oneRating(ratedGames(games), top.timeClass, firstRange(top.games)) : null,
   };
 }
 
@@ -54,6 +49,8 @@ export const JOBS = {
   week: (): Promise<Week> => loadWeek(),
   comparison: loadComparison,
   carryOver: loadCarryOver,
+  stats: loadGameStats,
+  playChanges: loadPlayChanges,
 };
 
 export type Job = keyof typeof JOBS;

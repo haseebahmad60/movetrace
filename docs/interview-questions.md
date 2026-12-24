@@ -73,7 +73,7 @@ Two conditions. Geometry: after the attacker's first move, a bishop, rook or que
 Ranking multiplies the share by the average cost (win chance lost) and by min(1, examples / 15). Three of four is 75% but rests on four mistakes; thirty of seventy-five is 40% and much better evidence. Each line also shows its sample size and a reliability label. `rankScore` in `packages/core/src/insights.ts`.
 
 **Q: How do you decide whether a player is improving?**
-`compare` in packages/core/src/trends.ts. Last 20 games against the 20 before (two halves when there are 20 to 39 games, D-110), one time control, one engine depth. 'Better' only if the difference is more than twice the standard error of the difference; below 10 games on either side it says 'not enough games'. This stops random swings from being reported as progress.
+From the rating, not from the accuracy (`ratingReport` in packages/core/src/rating-trend.ts, D-390). A rating moves by luck too, so the change is compared with how far a player of constant strength would drift over as many games. More than two of those usual swings is a yes. For the moves, `compare` in trends.ts puts the last games against the ones before, one time control and one engine depth, and needs 3 standard errors for "better".
 
 **Q: Why do you only compare games analyzed at the same depth?**
 Accuracy comes from engine evaluations, and a deeper search finds more errors. Mixing depths would change the number without the player changing. `mainDepth` picks the most common depth and the report says how many games it left out.
@@ -230,7 +230,7 @@ All requests go through one `PoliteFetcher`: a promise-chain queue so only one r
 Every wait has a timeout (30 s to start, 60 s per position) and the worker's `onerror` rejects the waiting call. The engine then terminates its worker and rejects all later calls. The pool replaces it and retries the game once; a game that fails twice is marked failed with the reason. Finished games are already saved, so nothing is lost. `apps/web/src/engine/engine.ts`, `analyze.ts`, D-039.
 
 **Q: Why did you draw the charts by hand instead of using a chart library?**
-Two line charts with up to a few dozen points each. A library like Recharts adds over 100 kB to the bundle. The SVG is about 60 lines in components/Improvement.tsx and includes a hidden table for screen readers.
+Three line charts. A library like Recharts adds over 100 kB to the bundle. The chart is one component (components/TrendChart.tsx) that measures its own width, so the text has the same size on a phone, and every number is also in a table.
 
 **Q: How does the live engine keep up when the player steps quickly through moves?**
 apps/web/src/engine/live.ts keeps only the newest position wanted. A new request sends UCI `stop` to Stockfish, which answers at once; the loop then searches the newest position. Answers carry their FEN, and the view ignores ones that don't match the board.
@@ -312,7 +312,7 @@ A Menu button below 76rem (aria-expanded, aria-controls), tables inside horizont
 Every color is a CSS variable; `:root[data-theme='dark']` overrides them. theme.ts sets data-theme before React renders, from localStorage, so there is no flash. 'Same as my device' follows prefers-color-scheme live.
 
 **Q: Accuracy fell from 89% to 81% and the app said 'no clear change'. Was it wrong?**
-Statistically no: ten games swing a lot, and the 2·SE test didn't call it. But it read as wrong. Now `describeChange` (packages/core/src/trends.ts) always shows the numbers and direction first, then the certainty in words (D-049).
+Statistically no: ten games swing a lot, and the test didn't call it. But it read as wrong. Now the page always shows the numbers and the direction first, then says if luck can do that (`NowAndBefore` in components/PlayTrend.tsx, D-049).
 
 **Q: How do you show "time trouble causes blunders" honestly?**
 You don't claim it. The clock report (`packages/core/src/clock-report.ts`) shows errors per 100 of the player's own moves in each clock range, with sample sizes, split by time control, and says that hard positions also eat clock time. Counting only errors ("most blunders were under 10 s") has no denominator and misleads (D-066).
@@ -654,3 +654,23 @@ The line, and how many of its moves are on the board. The position, whose turn i
 
 **Q: A new text box broke a keyboard shortcut. How?**
 On the puzzle page N opens the next puzzle once this one is over. Now there is a move box at that point, and "Nf3" starts with N. The key handler skips events from that box, and a browser test types moves there (`feedback.spec.ts`).
+
+## Measuring progress
+
+**Q: Why did you replace accuracy with the rating?**
+I measured how well each one can answer. In rapid, 100 rating points are worth half a point of accuracy, but the accuracy of one game swings by five points. So 20 games against 20 only notice a jump of about 680 rating points. The rating uses every game and already knows how strong the opponents were (docs/progress-review.md).
+
+**Q: Your formula says how much of a rating change is luck. How did you check it?**
+With real games. Over 20 games nobody's strength changes much, so the changes there should be as wide as the formula says. I cut rating histories from Lichess into 142,857 pieces of 20 games, and the real spread was 0.99 times the formula. Over 200 games it was 1.23 times, because by then some players really have changed.
+
+**Q: The test needs 3 standard errors. Why not the usual 2?**
+The page makes about ten comparisons at once. With 2, one of them would look clear all the time. I put the games of real players in random order, where nothing can have changed, and counted. With 2.5 standard errors 12 to 15 of 100 views still said "clearly", with 3 it was 3 to 5.
+
+**Q: You found that your own test data was wrong. What happened?**
+The real swing looked 1.2 times as large as my formula, so I added a factor of 1.2 and a story for it (good days and bad days). Then I saw ratings that jumped back and forth between two levels. Lichess of 2013 kept two ratings under one name. When I followed one rating at a time, the factor was 0.99, and I deleted mine. If a formula needs a correction, look at the data first.
+
+**Q: Why do the choices on the Progress page live in the address?**
+Then the back button, a reload, a bookmark and the other views all know them, and there is one source of truth. With `useState` the time control was lost as soon as you switched the view (`ProgressPage.tsx`).
+
+**Q: How can a click on "Last 50" answer at once?**
+The worker works out all ranges for all time controls in one go (`loadPlayChanges`). Reading the games is the slow part, and comparing them five times costs little.

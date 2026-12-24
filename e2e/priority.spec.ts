@@ -131,7 +131,7 @@ test('a repeated mistake is the priority when the opponents err as much', async 
   await step.getByRole('button', { name: 'Drill it' }).click();
   await expect(main.getByTestId('drill')).toBeVisible();
 
-  await page.goto('/#/progress');
+  await page.goto('/#/progress?view=practice');
   await expect(main.getByTestId('carry-over')).toContainText('After you practiced them');
   expect(errors).toEqual([]);
 });

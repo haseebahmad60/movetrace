@@ -286,7 +286,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Weighted random sample**: Picking n items at random where heavier items are more likely. We use Efraimidis and Spirakis: give each item the key random^(1/weight) and keep the n largest.
 
-**Welch's t-test**: A way to compare two averages when the groups can have different spreads. Movetrace uses its simple form: a difference beyond twice the standard error counts as real.
+**Welch's t-test**: A way to compare two averages when the groups can have different spreads. Movetrace uses its simple form: a difference beyond a few standard errors counts as real (3 on the Progress page, D-391).
 
 **Win probability**: An engine evaluation turned into "chance to win" (0 to 100%). A drop from 60% to 30% matters a lot; a drop from +9 to +7 pawns doesn't. That's why we score mistakes this way and not in centipawns.
 
@@ -539,3 +539,19 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Deep scan**: A second, longer look at one game (depth 18 instead of 14). It only changes that game's review (D-370).
 
 **Precision and recall**: Two sides of "how good is a detector". Precision: how many of the flagged moves are real mistakes. Recall: how many of the real mistakes get flagged.
+
+**Standard deviation**: How far values usually are from their average. About 68 of 100 are within one of it, and 95 of 100 within two.
+
+**Random walk**: A path where each step goes up or down by chance. It strays from the start without any reason. A rating does that when your strength stays the same (D-390).
+
+**Mean reversion**: Being pulled back to an average. A rating above your real strength tends to fall again, so luck can't carry it off forever.
+
+**Usual swing**: How far a rating moves by luck alone over some games, one standard deviation of it (`usualSwing`, D-390).
+
+**False alarm (false positive)**: A test says that something changed, but it was luck. A strict limit gives fewer of them, and misses more real changes.
+
+**Permutation test**: Put the data in random order and measure again. What you still find is luck (D-391).
+
+**Multiple comparisons**: If you test ten things, one of them looks special by luck more often than you think. That is why the limit goes up.
+
+**Statistical power**: The chance to notice a real change. 20 games against 20 have almost none for accuracy.

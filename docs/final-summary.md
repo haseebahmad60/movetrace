@@ -73,7 +73,8 @@ Each step builds on the one before. Read the learn note, then the files it lists
 6. **The server**: 09 (database and migrations), 10 (sessions and auth), 11 (sync).
 7. **Plan v2**: 15 (sharper training), then 16 (gamification).
 8. **Quality and shipping**: 13 (testing), 14 (deployment).
-9. **The Dec 17 audit**: 29 (puzzle correctness), 30 (data safety), 31 (tactics and recovery), 32 (clock report and recurring weaknesses), 33 (performance), 61 (opening without internet). Each one starts from a real bug or gap, so read the decision first (D-057 to D-070), then the test that reproduces it.
+9. **The Dec 17 audit**: 29 (puzzle correctness), 30 (data safety), 31 (tactics and recovery), 32 (clock report), 33 (performance), 61 (opening without internet). Each one starts from a real bug or gap, so read the decision first (D-057 to D-070), then the test that reproduces it.
 10. **The Dec 22 improvements**: 36 (puzzle feedback and reviews), with docs/improvement-report.md for how the problems were found.
 11. **The better game review**: 38 (comments from the board, counting material, learn from your mistakes).
-12. **Review**: read docs/decisions.md top to bottom, then answer docs/interview-questions.md out loud without looking, and check against the code.
+12. **Measuring progress**: 85 (are you improving?), with docs/progress-review.md for the numbers. A good exercise in telling a real change from luck.
+13. **Review**: read docs/decisions.md top to bottom, then answer docs/interview-questions.md out loud without looking, and check against the code.

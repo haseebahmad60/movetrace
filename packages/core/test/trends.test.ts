@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   compare,
-  describeChange,
+  firstRange,
   improvementReport,
   mainDepth,
-  timeClassesByGames,
   windowFor,
-  type Comparison,
   type GameStat,
 } from '../src/trends';
 
@@ -50,6 +48,8 @@ describe('compare', () => {
     expect(c.verdict).toBe('no clear change');
     expect(c.recent).toBe(77.8);
     expect(c.previous).toBe(76.9);
+    // Three standard errors: two such groups hardly ever differ by more by chance.
+    expect(c.swing).toBe(14.6);
   });
 });
 
@@ -85,6 +85,12 @@ describe('improvementReport', () => {
     expect([windowFor(200, 50), windowFor(80, 50), windowFor(40), windowFor(19)]).toEqual([
       50, 40, 20, 0,
     ]);
+    // All games: the newer half against the older one.
+    expect([windowFor(801, null), windowFor(19, null)]).toEqual([400, 0]);
+  });
+
+  it('starts with the last 100 games, or the longest range there are games for', () => {
+    expect([500, 101, 100, 21, 20, 3].map(firstRange)).toEqual([100, 100, 50, 20, null, null]);
   });
 
   it('gives every game and a moving average for the chart', () => {
@@ -122,48 +128,8 @@ describe('improvementReport', () => {
 });
 
 describe('helpers', () => {
-  it('mainDepth and timeClassesByGames', () => {
+  it('mainDepth is the depth of most games', () => {
     const games = [game({}), game({}), game({ depth: 12, timeClass: 'blitz' })];
     expect(mainDepth(games)).toBe(14);
-    expect(timeClassesByGames(games)).toEqual([
-      { timeClass: 'rapid', games: 2 },
-      { timeClass: 'blitz', games: 1 },
-    ]);
-  });
-});
-
-describe('describeChange', () => {
-  const c = (recent: number, previous: number, verdict: Comparison['verdict'], n = 10) => ({
-    recent,
-    previous,
-    recentN: n,
-    previousN: n,
-    verdict,
-  });
-
-  it('always shows the numbers and the direction, even within normal variation', () => {
-    const t = describeChange(c(81, 89, 'no clear change'), true, '%');
-    expect(t.change).toBe('Down 8 points (89% to 81%)');
-    expect(t.tone).toBe('bad');
-    expect(t.certainty).toMatch(/normal variation/);
-  });
-
-  it('calls a clear change real, and judges the direction by what is good', () => {
-    const t = describeChange(c(0.4, 1.2, 'worse'), false);
-    expect(t.change).toBe('Down 0.8 (1.2 to 0.4)');
-    expect(t.tone).toBe('good');
-    expect(t.certainty).toMatch(/looks real/);
-  });
-
-  it('says how few games there are', () => {
-    const t = describeChange(c(80, 70, 'not enough games', 3), true, '%');
-    expect(t.change).toBe('Up 10 points (70% to 80%)');
-    expect(t.certainty).toMatch(/Only 3 games/);
-  });
-
-  it('handles a missing side', () => {
-    expect(describeChange({ ...c(80, 0, 'not enough games'), previous: null }, true).change).toBe(
-      null,
-    );
   });
 });

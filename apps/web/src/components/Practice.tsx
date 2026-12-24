@@ -1,8 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { previousDay } from '@movetrace/core';
+import { MIN_CARRY_OVER, previousDay, RETIRE_AFTER } from '@movetrace/core';
 import { db } from '../db';
+import { heavy } from '../heavy';
 import { hrefFor } from '../nav';
-import { loadProgress } from '../progress';
+import { loadLearned, loadProgress } from '../progress';
+import { useReport } from '../report';
 
 const WEEKS = 12;
 
@@ -13,7 +15,72 @@ function calendarDays(today: string): string[] {
   return days;
 }
 
-/** Level, daily goal, streak, the puzzle calendar and achievements. */
+/** How many of your own mistakes you have worked through (D-392). */
+function YourMistakes() {
+  const n = useLiveQuery(() => loadLearned(), []);
+  const all = n ? n.learned + n.learning + n.waiting : 0;
+  if (!n || !all) return null;
+  const parts = [
+    ['learned', n.learned, 'learned'],
+    ['learning', n.learning, 'in training'],
+    ['waiting', n.waiting, 'not tried yet'],
+  ] as const;
+  return (
+    <div className="card" data-testid="your-mistakes">
+      <h2>Your own mistakes</h2>
+      <div
+        className="mistake-bar"
+        role="img"
+        aria-label={parts.map(([, count, label]) => `${count} ${label}`).join(', ')}
+      >
+        {parts.map(
+          ([id, count]) =>
+            count > 0 && <span key={id} className={id} style={{ flexGrow: count, flexBasis: 0 }} />,
+        )}
+      </div>
+      <p className="chart-key">
+        {parts.map(([id, count, label]) => (
+          <span key={id}>
+            <span className={`key-part ${id}`} /> <strong>{count}</strong> {label}
+          </span>
+        ))}
+      </p>
+      <p className="muted small">
+        A mistake is learned when you solved its puzzle {RETIRE_AFTER} times in a row, with days or
+        weeks in between.
+      </p>
+    </div>
+  );
+}
+
+/** Does practice show in later games? (D-253) Silent until a practiced mistake came back. */
+function PracticeCarryOver() {
+  const c = useReport(heavy.carryOver, 'Practice in later games');
+  if (!c?.after.games) return null;
+  const said = (x: { games: number; right: number }) =>
+    `${x.right} of ${x.games} (${Math.round((x.right / x.games) * 100)}%)`;
+  return (
+    <div className="card" data-testid="carry-over">
+      <h2>Does practice show in your games?</h2>
+      <p>
+        Positions where you once went wrong came up again. After you practiced them, you played it
+        right {said(c.after)}.
+        {c.without.games > 0 && ` Without practice in between: ${said(c.without)}.`}{' '}
+        <strong>
+          {c.verdict === 'better'
+            ? 'Practiced positions go clearly better.'
+            : c.verdict === 'worse'
+              ? 'Practiced positions go clearly worse.'
+              : Math.min(c.after.games, c.without.games) < MIN_CARRY_OVER
+                ? `Too few games to compare yet: it takes ${MIN_CARRY_OVER} on each side.`
+                : 'No clear difference yet.'}
+        </strong>
+      </p>
+    </div>
+  );
+}
+
+/** What practice brought, then level, daily goal, streak, the calendar and achievements. */
 export function Practice() {
   const progress = useLiveQuery(() => loadProgress(), []);
   const accounts = useLiveQuery(() => db.accounts.count(), []) ?? 0;
@@ -28,7 +95,8 @@ export function Practice() {
     <>
       {accounts > 1 && (
         <p className="muted small">
-          This page is about you as one player: puzzles from all your Chess.com accounts count.
+          Level, streak and achievements are about you as one player: puzzles from all your
+          Chess.com accounts count.
         </p>
       )}
       <div className="stats">
@@ -84,6 +152,9 @@ export function Practice() {
         </div>
       </div>
 
+      <YourMistakes />
+      <PracticeCarryOver />
+
       <div className="card">
         <h2>Puzzles in the last {WEEKS} weeks</h2>
         <div className="calendar" role="img" aria-label="Puzzles solved per day, last 12 weeks">
@@ -95,22 +166,24 @@ export function Practice() {
         </div>
       </div>
 
-      <h2>
-        Achievements ({earned} of {achievements.length})
-      </h2>
-      <ul className="achievements">
-        {sorted.map((a) => (
-          <li key={a.id} className={a.earned ? 'achievement earned' : 'achievement'}>
-            <strong>{a.title}</strong>
-            <span>{a.description}</span>
-            {!a.earned && (
-              <span className="muted">
-                {a.progress.value} / {a.progress.target}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className="card">
+        <h2>
+          Achievements ({earned} of {achievements.length})
+        </h2>
+        <ul className="achievements">
+          {sorted.map((a) => (
+            <li key={a.id} className={a.earned ? 'achievement earned' : 'achievement'}>
+              <strong>{a.title}</strong>
+              <span>{a.description}</span>
+              {!a.earned && (
+                <span className="muted">
+                  {a.progress.value} / {a.progress.target}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
     </>
   );
 }

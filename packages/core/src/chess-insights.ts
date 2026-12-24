@@ -17,7 +17,7 @@ import { PHASES } from './phase';
  * - Moves of one game are not independent: one bad day makes twenty bad moves. So the
  *   spread is measured between games, never between moves.
  * - Many numbers are compared at once, so a difference counts as clear only beyond 2.5
- *   standard errors, stricter than the 2 used for a single comparison (trends.ts).
+ *   standard errors, stricter than the usual 2 for a single comparison.
  * - Small groups are shown but marked, and never called clear.
  */
 
