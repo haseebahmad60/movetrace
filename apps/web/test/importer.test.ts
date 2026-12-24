@@ -99,12 +99,34 @@ describe('import newest (D-087)', () => {
     expect(await importNewest('tester')).toBe(0);
   });
 
-  it('keeps to the time controls imported before', async () => {
+  it('adds every time control, also when only rapid was imported before (D-400)', async () => {
     await importAccount({ username: 'tester', timeClasses: ['rapid'] });
-    months['2026/11']!.push(game(8, '2026-11-09', 'bullet'), game(9, '2026-11-09'));
+    asked = [];
+    months['2026/11']!.push(
+      game(8, '2026-11-09', 'bullet'),
+      game(9, '2026-11-09'),
+      game(10, '2026-11-09', 'blitz'),
+      game(11, '2026-11-09', 'daily'),
+    );
+    expect(await importNewest('tester')).toBe(4);
+    expect(await ids()).toEqual(
+      expect.arrayContaining(['chesscom:8', 'chesscom:9', 'chesscom:10', 'chesscom:11']),
+    );
+    // Still only the month of the last import. Older blitz games come with "Import all games".
+    expect(asked).toEqual(['2026/11']);
+    expect(await ids()).not.toContain('chesscom:4');
+  });
+
+  it('leaves no gap when a new time control stops halfway (D-400)', async () => {
+    await importAccount({ username: 'tester', timeClasses: ['rapid'] });
+    vi.setSystemTime(at('2026-12-20'));
+    months['2026/11']!.push(game(8, '2026-11-20', 'blitz'));
+    months['2026/12'] = [game(9, '2026-12-19', 'blitz')];
+    broken = '2026/11';
+    await expect(importNewest('tester')).rejects.toThrow('404');
+    broken = null;
     expect(await importNewest('tester')).toBe(1);
-    expect(await ids()).toContain('chesscom:9');
-    expect(await ids()).not.toContain('chesscom:8');
+    expect(await ids()).toContain('chesscom:8');
   });
 
   it('works for an account imported before the dates were kept', async () => {
@@ -126,7 +148,8 @@ describe('import newest (D-087)', () => {
     await expect(importAccount({ username: 'tester', timeClasses: ['rapid'] })).rejects.toThrow();
     expect((await account())!.lastImportedAt).toBeNull();
     broken = null;
-    expect(await importNewest('tester')).toBe(1);
+    // Game 1, and the blitz and daily games that the first import had left out.
+    expect(await importNewest('tester')).toBe(3);
     expect(await ids()).toContain('chesscom:1');
   });
 
@@ -156,7 +179,8 @@ describe('import newest (D-087)', () => {
     months['2026/12'] = [game(7, '2026-12-19')];
     const from = new Date(at('2026-12-01'));
     expect(await importAccount({ username: 'tester', timeClasses: ['rapid'], from })).toBe(1);
-    expect(await importNewest('tester')).toBe(1);
+    // Game 5, and the blitz game from October.
+    expect(await importNewest('tester')).toBe(2);
     expect(await ids()).toContain('chesscom:5');
   });
 

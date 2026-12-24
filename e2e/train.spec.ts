@@ -16,8 +16,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
 
   // Import: the fixture has 1 rapid, 2 blitz and 1 bullet game.
   await main.getByPlaceholder('username').fill('haseebatchess');
-  await main.getByLabel('blitz').check();
-  await main.getByLabel('bullet').check();
+  // Every time control is ticked at first (D-400).
   await main.getByRole('button', { name: 'Import' }).click();
   await expect(main.getByRole('status')).toHaveText('Done. 4 new games from haseebatchess.');
 

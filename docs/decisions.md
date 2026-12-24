@@ -559,7 +559,7 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 
 ## D-087: Import newest games, import all games, and a remembered username
 
-**Chose:** "Import newest games" is on the Import, Games and Overview pages. It takes the time controls imported before and asks only for the months since the last import. "Import all games" takes every time control and every month; it is a tick in the form and a button beside each account. The username field starts with the account imported last. The running import lives outside the pages (`import-run.ts`), like the analysis run.
+**Chose:** "Import newest games" is on the Import, Games and Overview pages. It takes the time controls imported before (every time control since D-400) and asks only for the months since the last import. "Import all games" takes every time control and every month; it is a tick in the form and a button beside each account. The username field starts with the account imported last. The running import lives outside the pages (`import-run.ts`), like the analysis run.
 Each account keeps `importedUntil`: per time control, the moment up to which everything is imported. No new database version, because Dexie needs one only for new indexes.
 **Why:** "Import new games" existed at the bottom of the Import page, but it used the form's ticks (only rapid at first), so new blitz games were skipped without a word. It also downloaded every month again. The username had to be typed each time.
 **Considered:** Starting from the newest stored game. Months arrive newest first, so an import that stops halfway would leave a hole that is never filled. Starting from the exact time of the last import: Chess.com publishes games with a delay, so a late one would be missed. That's why it reads the whole month again and skips known games. Importing by itself when the app opens (requests nobody asked for; easy to add later).
@@ -774,7 +774,7 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 
 ## D-196: Imports that explain themselves
 
-**Chose:** Blitz and rapid are both ticked at first. When nothing new came and some time controls were not ticked, the message says so. A running import says "importing now", not "stopped early". Games that ended before the first move are skipped, and ones that are already here can be analyzed.
+**Chose:** Blitz and rapid are both ticked at first (all four since D-400). When nothing new came and some time controls were not ticked, the message says so. A running import says "importing now", not "stopped early". Games that ended before the first move are skipped, and ones that are already here can be analyzed.
 **Why:** Only rapid was ticked, so a blitz player got "No new games" with a wrong reason. Three of about 128 test games had no moves. Their analysis failed every time, so the app never said "All caught up".
 
 ## D-197: A new password signs out the other browsers
@@ -1221,3 +1221,10 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** A bar on the Practice view: how many of your own mistakes are learned, in training, or not tried yet. The card "Does practice show in your games?" (D-253) moved there from Trends. Achievements come last.
 **Why:** Level, XP and streak say how much you did. They don't say if it helped.
 **Considered:** A chart of learned mistakes over time (an attempt knows its day, but nothing says when a puzzle became "learned", so old data would be a guess). Showing how often puzzles were solved (it drops when harder ones come, and that looks like getting worse).
+
+## D-400: "Import newest games" adds every time control
+
+**Chose:** The button takes bullet, blitz, rapid and daily games, whatever was imported before. A time control that is new here starts at the last import, like the others. In the import form all four are ticked at first. This replaces a part of D-087 and D-196.
+**Why:** Haseeb's newest games came in as rapid only. The first form ticked only rapid, later blitz and rapid, and the button silently kept to that choice. "Newest games" should mean all of them.
+**Considered:** Also fetching all older games of a new time control. That can be thousands of games from a button that promises the newest ones, and opening the app can press it by itself (D-346). "Import all games" does it, and the Import page says so.
+**Trade-off:** A player who wants only rapid must import with the form. The statistics are split by time control anyway.

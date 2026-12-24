@@ -92,9 +92,10 @@ export async function importAccount(
 }
 
 /**
- * Adds the games played since the last import, in the time controls imported before
- * (D-087). It asks Chess.com only for the months since then, usually one, so it takes a
- * second or two however many games there are.
+ * Adds the games played since the last import, in every time control (D-087, D-400). It
+ * asks Chess.com only for the months since then, usually one, so it takes a second or two
+ * however many games there are. A time control that was never imported starts there too: its
+ * older games come with "Import all games".
  *
  * It goes back to the start of the month, two days early, and skips the games already
  * here: Chess.com can publish a game hours after it was played.
@@ -106,15 +107,14 @@ export async function importNewest(
   const name = username.trim().toLowerCase();
   const account = await db.accounts.get(`chesscom:${name}`);
   const { covered } = await stored(name, account);
-  const timeClasses = TIME_CLASSES.filter((c) => covered[c] !== undefined);
-  // Nothing here yet (an account restored on a new device): newest means everything.
-  if (!timeClasses.length) return importAccount({ username, timeClasses: [] }, onProgress);
-  // The first import stopped halfway: finish it, or its older months would stay missing.
-  if (account && account.lastImportedAt === null)
-    return importAccount({ username, timeClasses }, onProgress);
-  const since = new Date(Math.min(...timeClasses.map((c) => covered[c]!)) - 2 * 86_400_000);
+  const marks = Object.values(covered);
+  // Nothing here yet (an account restored on a new device), or the first import stopped
+  // halfway: take everything, or the older months would stay missing.
+  if (!marks.length || account?.lastImportedAt === null)
+    return importAccount({ username, timeClasses: [] }, onProgress);
+  const since = new Date(Math.min(...marks) - 2 * 86_400_000);
   const from = new Date(Date.UTC(since.getUTCFullYear(), since.getUTCMonth(), 1));
-  return importAccount({ username, timeClasses, from }, onProgress);
+  return importAccount({ username, timeClasses: [], from }, onProgress);
 }
 
 /** The player's own accounts, last used first. The sample games' account is not one. */

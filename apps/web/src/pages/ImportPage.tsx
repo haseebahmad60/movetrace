@@ -11,11 +11,9 @@ import {
   startImportNewestOf,
   useImportRun,
 } from '../import-run';
-import { ownAccounts } from '../importer';
+import { ownAccounts, TIME_CLASSES } from '../importer';
 import { go, hrefFor } from '../nav';
 import { scopedGamesNewestFirst, useScopeAccount } from '../scope';
-
-const TIME_CLASSES: TimeClass[] = ['bullet', 'blitz', 'rapid', 'daily'];
 
 export function ImportPage() {
   const accounts = useLiveQuery(() => db.accounts.toArray(), []);
@@ -29,7 +27,7 @@ export function ImportPage() {
   const remembered = useLiveQuery(() => ownAccounts().then((a) => a[0]?.username ?? ''), []);
   const username = typed ?? remembered ?? '';
   const [everything, setEverything] = useState(false);
-  const [classes, setClasses] = useState<TimeClass[]>(['blitz', 'rapid']);
+  const [classes, setClasses] = useState<TimeClass[]>([...TIME_CLASSES]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const { running: busy, message, failed, added } = useImportRun();
@@ -120,8 +118,9 @@ export function ImportPage() {
             ))}
           </ul>
           <p className="muted small">
-            Newest adds what you played since the last import, in the time controls you imported
-            before. All adds every game on Chess.com: bullet, blitz, rapid and daily.
+            Both add bullet, blitz, rapid and daily games. Newest adds what you played since the
+            last import. All goes back to your first game on Chess.com, so use it once if older
+            blitz or bullet games are missing.
           </p>
           {accounts.length > 1 && (
             <p className="muted small" data-testid="shown-account">

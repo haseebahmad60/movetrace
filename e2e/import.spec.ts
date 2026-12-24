@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { fakeChessCom } from './chesscom';
 
 const month = JSON.parse(
   readFileSync(
@@ -64,4 +65,23 @@ test('import all games, then only the newest, then by itself', async ({ page }) 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: `${process.env.SHOTS}/import-phone.png`, fullPage: true });
   }
+});
+
+// Only rapid was imported first. The newest games still come in every time control (D-400).
+test('the newest games are not only rapid', async ({ page }) => {
+  await fakeChessCom(page);
+  const today = Math.max(...month.games.map((g) => g.end_time)) * 1000 + 60_000;
+  await page.clock.setFixedTime(today);
+  await page.goto('/#/import');
+  const main = page.getByRole('main');
+  await main.getByPlaceholder('username').fill('haseebatchess');
+  for (const name of ['bullet', 'blitz', 'daily']) await main.getByLabel(name).uncheck();
+  await main.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(main.getByRole('status')).toHaveText('Done. 1 new game from haseebatchess.');
+
+  await main.getByRole('button', { name: 'Import newest games' }).click();
+  await expect(main.getByRole('status')).toHaveText('Done. 3 new games from haseebatchess.');
+  await expect(main.getByTestId('accounts')).toContainText('4 games');
+  if (process.env.SHOTS)
+    await page.screenshot({ path: `${process.env.SHOTS}/import-fixed.png`, fullPage: true });
 });

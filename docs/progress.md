@@ -554,3 +554,12 @@ Haseeb asked for thorough research and a critical look at Progress, and to make 
 - Learn note 85. No API change, no new version of the browser's database, no new request to Chess.com.
 - Not tried: Haseeb's own games. A deep scan doesn't change any of these numbers.
 - Seen on the way, not changed: the advice on the home page can say "it costs you about 0.0 points every 20 games".
+
+## Newest games in every time control (Dec 24)
+
+Haseeb saw that "Import newest games" brought only rapid games. Branch `claude/project-thread-2kxom2`.
+
+- Cause: the button kept to the time controls of earlier imports, and the first form ticked only rapid.
+- Now it adds bullet, blitz, rapid and daily, and all four are ticked in the form (D-400).
+- Older blitz and bullet games come with one click on "Import all games". The Import page says so.
+- Variants like Chess960 are still skipped, because the app can't analyze them.
