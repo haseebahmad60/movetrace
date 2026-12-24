@@ -4,7 +4,7 @@ Decisions D-280 and D-281. Read note 33 first.
 
 ## What it does
 
-Open Movetrace once. From then on it opens without internet too. You can analyze games you already have, solve puzzles and look at every page. Importing games and syncing wait until you are online.
+Open Movetrace once. From then on it opens without internet too. You can analyze games you already have, solve puzzles and look at every page. Importing games, syncing and the Lichess puzzles wait until you are online.
 
 ## How it works, step by step
 
