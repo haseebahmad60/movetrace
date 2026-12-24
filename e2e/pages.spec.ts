@@ -23,9 +23,9 @@ test('every page opens with an empty database', async ({ page }) => {
   }
   await openPage(page, 'Puzzles');
   await expect(main.getByText('No puzzles due right now.')).toBeVisible();
-  // Progress links to the clock report too.
   await openPage(page, 'Progress');
-  await main.getByRole('link', { name: 'Clock report' }).click();
+  await expect(main.getByRole('link', { name: 'Import your games' })).toBeVisible();
+  await openPage(page, 'Clock');
   await expect(main.getByRole('heading', { level: 1, name: 'Clock report' })).toBeVisible();
   await expect(main.getByText('No analyzed games with clock times yet.')).toBeVisible();
 });
