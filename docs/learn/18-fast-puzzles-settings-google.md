@@ -6,7 +6,7 @@ Haseeb tried the live app with his 2,154 games and reported three things: puzzle
 
 ### What happened
 
-Opening Puzzles ran `loadPuzzleQueue` in `apps/web/src/puzzles.ts`. It did three slow things:
+Opening Puzzles ran `loadPuzzleQueue` (today in `apps/web/src/puzzle-queue.ts`). It did three slow things:
 
 1. **Deja vu first.** It waited for `loadDejaVu`, which replayed every game's PGN with chess.js to get its positions. About 5 ms a game, so 10 seconds for 2,000 games, on the main thread, every time the counts changed.
 2. **A cubic shuffle.** `shuffledOrder` (core) picks puzzles so no two from one game come within 10 of each other. For each pick it filtered all remaining puzzles, and for each of those it counted the puzzles left in its game. That's n × n × n steps. With 3,500 due puzzles: about 40 billion. It never finished.
@@ -17,7 +17,7 @@ Opening Puzzles ran `loadPuzzleQueue` in `apps/web/src/puzzles.ts`. It did three
 1. `shuffledOrder` keeps a map of "puzzles left per game" and "where each game was last used", updated after each pick. Now each pick is one pass: n × n in total.
 2. `sampleWeighted` (core) picks at most 300 due puzzles first, heavier (worse) mistakes more likely. It gives each puzzle the key `random ^ (1 / weight)` and keeps the 300 largest. That's a known trick (Efraimidis and Spirakis) that does a weighted sample in one pass and a sort.
 3. Position keys are cached per game in IndexedDB (`gameKeys` table, Dexie version 4). Analysis saves them for free, since it replays the game anyway. Games that were never analyzed get replayed once in a Web Worker (`apps/web/src/keys.worker.ts`), 100 at a time, so the page never freezes.
-4. Puzzles wait at most half a second for deja vu. If it isn't ready (a first visit after a big import), they load without the deja vu boost, which applies next time.
+4. Puzzles waited at most half a second for deja vu. Since D-470 they don't wait at all: the worker finds the repeated positions, and the queue uses its last answer (note 94).
 
 Result, measured in a Playwright test with 2,000 games and 3,500 mistakes: over 2 minutes with nothing on screen before; under 1 second after.
 

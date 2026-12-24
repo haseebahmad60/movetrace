@@ -4,7 +4,7 @@ Decision D-066. This note also had the card "Are old weaknesses coming back?" (D
 
 ## What it does
 
-- **Clock report** (`#/clock`, in the menu under Insights, and linked from Mistakes): how often you go wrong with under 10 seconds, 10 to 30, 30 to 60 and over 60 seconds on your clock when your turn began. Split by time control, with phase as counts. Each number links to those mistakes and puzzles.
+- **Clock report** (`#/clock`, in the menu under Stats): how often you go wrong with under 10 seconds, 10 to 30, 30 to 60 and over 60 seconds on your clock when your turn began. Split by time control, with phase as counts. Each number links to those mistakes and puzzles.
 
 ## How it works, step by step
 

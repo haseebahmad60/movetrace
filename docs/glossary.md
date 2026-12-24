@@ -575,3 +575,19 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Defense in depth**: Several walls behind each other, so one hole is not enough.
 
 **/64 (IPv6)**: The block of addresses one home or server gets. It has billions of them, so limits count the block (D-451).
+
+**Layout shift**: Something on the page moves because something else loaded or changed. You miss the button you wanted to press. A fixed place and size prevents it (D-474).
+
+**History entry**: One step for the Back button. `history.state` is a small object the browser stores with it and gives back when you return (D-473).
+
+**Scroll restoration**: Going back to the old place of a page after Back. The browser does it for normal pages. A page that React draws later has to do it itself.
+
+**ResizeObserver**: Tells your code when an element changes its size. Used to scroll again when a page has grown.
+
+**`<details>` and `<summary>`**: A part of a page that opens on a click, built into the browser. Works with the keyboard and needs no JavaScript.
+
+**Touch target**: The area that reacts to a finger. The accessibility rules (WCAG 2.2) want at least 24 by 24 px, and 44 is comfortable.
+
+**Safe area**: The part of a phone's screen that nothing covers, like the line at the bottom of an iPhone. `env(safe-area-inset-bottom)` gives its size.
+
+**Lazy building**: Making a thing only when it is needed. A puzzle is built when it comes on the board (D-470).

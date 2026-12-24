@@ -39,7 +39,7 @@ Four phases after plan v2 (D-038 to D-047, learn notes 20 to 23):
 1. **Reliability.** Sync deletes a queued row only after the server names it as saved, retries skipped rows after sending their game, runs by itself, and never runs twice at once. Every Stockfish wait has a timeout; a broken worker is replaced and the game retried once.
 2. **Learning.** Mistakes are explained from the engine's own line and the board, with a move-by-move replay. Five more tactics, each named only when the line proves it. Filters and "Practice these" everywhere; weak spots show their sample size.
 3. **Long-term improvement.** "Are you improving?" (last 10 vs 10 before, same time control and depth, verdict only beyond noise), the Openings page, deja vu details ("reached in 14 games, mistakes in 6"), and six training sessions with summaries.
-4. **Polish.** Menu on phones, accessibility fixes, dark theme, backup export/import, clear notes on what is local and what syncs. A board-click bug found through a CI trace.
+4. **Polish.** A phone layout, accessibility fixes, dark theme, backup export/import, clear notes on what is local and what syncs. A board-click bug found through a CI trace.
 
 ## Hardest problems
 

@@ -620,3 +620,18 @@ Haseeb asked to make the app safe against hacking. Branch `claude/project-thread
 
 - The question was if Lichess's endgame tables would make endgame verdicts better. They would, in 1 of 200 games (D-460, accuracy-check.md).
 - No code changed.
+
+## Better to look at and to use (Dec 24)
+
+Haseeb asked for better UI, UX and "other functioning related things", and no pile of new features. Branch `claude/project-thread-j4xk2b`.
+
+- What was wrong, how we know and what changed: [ux-review.md](ux-review.md). Decisions D-470 to D-480.
+- Faster: puzzles, home page and Deja vu (D-470, D-471, D-477).
+- One menu that stays put, a bar at the bottom on a phone, and a Back button that keeps your place (D-472, D-473).
+- One fixed place for the answer and one for the buttons on every board page (D-474).
+- Games, Mistakes and Import start with what you came for (D-475, D-476, D-479).
+- Empty pages have the one button that helps, and a player who solved everything reads when the next puzzle comes back (D-478).
+- A failed sync always tries again (D-480).
+- Learn notes 94 to 96. No API change, no new version of the browser's database. Saved games, puzzles, progress and logins stay as they are.
+- Checked: 576 tests in core, 370 in the web app, 120 in the API, 52 browser tests, an accessibility check of 15 pages, and pictures of every page before and after.
+- Open: a look at it on Haseeb's own laptop and phone.

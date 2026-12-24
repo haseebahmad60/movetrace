@@ -34,7 +34,7 @@ Why only first attempts count: after you have seen the answer, a repeat solve sa
 1. `packages/core/src/puzzle-themes.ts`: themes, `mateLength`, `maxPuzzleMoves`, `estimatePuzzleRating`.
 2. `packages/core/src/rating.ts`: `rate`, `expectedScore`, `puzzleScore`.
 3. `packages/core/src/filters.ts`: the new `theme` filter (in links as `?theme=mateIn2`).
-4. `apps/web/src/puzzles.ts`: `nextStep`, `recordAttempt`, `loadPuzzleRating`, `themeCounts`.
+4. `apps/web/src/puzzles.ts`: `nextStep`, `recordAttempt`, `loadPuzzleRating`. Then `themeCounts` in `apps/web/src/puzzle-queue.ts`.
 5. `apps/web/src/pages/PuzzlesPage.tsx`: the hint, the retry and the rating chip.
 6. Tests: `packages/core/test/puzzle-themes.test.ts`, `packages/core/test/rating.test.ts`, and the promotion test in `e2e/pages.spec.ts` (wrong move, try again, hint, solve).
 

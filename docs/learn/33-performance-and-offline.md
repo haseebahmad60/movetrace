@@ -34,7 +34,7 @@ Stockfish needs the page to be "cross-origin isolated", which depends on the COO
 ## Files to read, in order
 
 1. `apps/web/src/App.tsx` (lazy pages)
-2. `apps/web/src/puzzles.ts` (`loadPuzzleQueue`)
+2. `apps/web/src/puzzle-queue.ts` (`loadPuzzleQueue`)
 3. `packages/core/src/puzzle-themes.ts` (`mateLength` cache)
 4. `apps/web/test/scale.test.ts`
 5. `apps/web/scripts/engine-bench.mjs`

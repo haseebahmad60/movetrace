@@ -30,7 +30,7 @@ Phase 3 of the Dec 2026 brief. Decisions D-042, D-043 and D-044. Since D-390 the
 3. `packages/core/src/session.ts` and `packages/core/test/session.test.ts`
 4. `apps/web/src/stats.ts` (`loadGameStats`)
 5. `apps/web/src/components/PlayTrend.tsx`, then `apps/web/src/pages/OpeningsPage.tsx`
-6. `apps/web/src/puzzles.ts` (`puzzleContext`, `choose`, `loadPuzzleQueue`, `sessionChoices`)
+6. `apps/web/src/puzzle-queue.ts` (`puzzleContext`, `choose`, `loadPuzzleQueue`, `sessionChoices`)
 7. `apps/web/src/components/TrainingSessions.tsx` and the session parts of `apps/web/src/pages/PuzzlesPage.tsx`
 
 ## Behind the scenes
