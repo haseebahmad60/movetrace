@@ -1,16 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { setPref, usePref } from '../prefs';
 
-const STORAGE_KEY = 'movetrace:auto-next';
 /** Long enough to read the success message, short enough to keep the pace. */
 export const AUTO_NEXT_MS = 3000;
-
-function saved(): boolean {
-  try {
-    return localStorage.getItem(STORAGE_KEY) !== 'off';
-  } catch {
-    return true;
-  }
-}
 
 /**
  * Goes to the next puzzle by itself after a solve (D-221). `solvedId` is the puzzle just
@@ -19,7 +11,7 @@ function saved(): boolean {
  * looking at something, so the page then stays.
  */
 export function useAutoNext(solvedId: string | null, next: () => void) {
-  const [on, setOn] = useState(saved);
+  const on = usePref('autoNext') === 'on';
   /** The puzzle the player chose to stay on. */
   const [stayOn, setStayOn] = useState<string | null>(null);
   const waiting = on && solvedId !== null && stayOn !== solvedId;
@@ -50,14 +42,9 @@ export function useAutoNext(solvedId: string | null, next: () => void) {
     on,
     waiting,
     setOn: (v: boolean) => {
-      setOn(v);
+      setPref('autoNext', v ? 'on' : 'off');
       // Turning it on is about the next puzzles; this one is being read.
       setStayOn(solvedId);
-      try {
-        localStorage.setItem(STORAGE_KEY, v ? 'on' : 'off');
-      } catch {
-        // Private mode: the choice lasts until the tab closes.
-      }
     },
   };
 }

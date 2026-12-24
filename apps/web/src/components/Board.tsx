@@ -3,6 +3,7 @@ import type { Api } from 'chessground/api';
 import type { Key } from 'chessground/types';
 import { Chess, SQUARES } from 'chess.js';
 import { useEffect, useRef, useState } from 'react';
+import { usePref } from '../prefs';
 import { isPromotion, parseTypedMove, PROMOTION_PIECES, promotionUci } from '../promotion';
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
@@ -76,6 +77,10 @@ export function Board({
   const el = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
+  // The player's choices for every board (D-341).
+  const colors = usePref('boardColors');
+  const coordinates = usePref('coordinates');
+  const showDests = usePref('moveDots') === 'on';
   /** The first position and side, so a new board starts on them instead of sliding in. */
   const first = useRef({ fen, orientation });
   /** A pawn move to the last rank, waiting for the player to pick a piece (D-048). */
@@ -119,6 +124,7 @@ export function Board({
             free: false,
             color: turn,
             dests: legalDests(fen),
+            showDests,
             events: {
               // A promotion asks which piece first; every other move goes straight out.
               after: (from, to) =>
@@ -141,7 +147,7 @@ export function Board({
         ],
       },
     });
-  }, [fen, orientation, onMove, arrow, arrows, lastMove, hint, badge]);
+  }, [fen, orientation, onMove, arrow, arrows, lastMove, hint, badge, showDests]);
 
   // A large board fits the window's height too, so the last rank and whatever sits under
   // the board (player name, engine line, buttons) stay on screen on a laptop.
@@ -197,6 +203,8 @@ export function Board({
     <div
       ref={frame}
       className={`board-frame${size === 'large' ? ' large' : ''}${fitHeight ? ' fit' : ''}`}
+      data-board={colors}
+      data-coordinates={coordinates}
     >
       <div
         className="board-wrap"

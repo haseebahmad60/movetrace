@@ -75,17 +75,21 @@ export function importMessage(added: number, req: ImportRequest): string {
 
 type Progress = (doneMonths: number, totalMonths: number, added: number) => void;
 
-/** Runs one import per name, one after another. Does nothing while another import runs. */
+/**
+ * Runs one import per name, one after another. Does nothing while another import runs. Gives
+ * the number of new games, or null when it failed or never started.
+ */
 async function run(
   names: string[],
   importOne: (name: string, on: Progress) => Promise<number>,
   done: (added: number) => string,
-) {
-  if (state.running || !names.length) return;
+): Promise<number | null> {
+  if (state.running || !names.length) return null;
   let added = 0;
   let current = names[0]!;
   const say = (message: string) => set({ running: true, message, failed: false, added: null });
   let known: Set<string> | null = null;
+  let result: number | null = null;
   try {
     known = new Set(await db.games.toCollection().primaryKeys());
     for (const name of names) {
@@ -96,6 +100,7 @@ async function run(
       );
     }
     set({ running: false, message: done(added), failed: false, added });
+    result = added;
     if (added) void keepStorage();
   } catch (err) {
     reportError(err, 'Import');
@@ -107,6 +112,7 @@ async function run(
         reportError(err, 'Saving the latest import'),
       );
   }
+  return result;
 }
 
 export function startImport(req: ImportRequest) {
