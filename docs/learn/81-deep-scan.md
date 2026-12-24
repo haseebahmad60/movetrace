@@ -1,6 +1,6 @@
 # 81. A deep scan for one game
 
-Decisions D-370 to D-372. Read notes 06 (the Stockfish worker) and 26 (the game review) first.
+Decisions D-370 to D-373. Read notes 06 (the Stockfish worker) and 26 (the game review) first.
 
 ## What it does
 
@@ -19,7 +19,7 @@ Lichess does the same. An analysis you ask for gets 1 million nodes a position. 
 2. `analyzeDeep` in `engine/review.ts` gives the positions to several engines. It shares `searchGame` with the normal review. Only the settings differ (`DEEP_SCAN`).
 3. Each engine gets `go depth 18 nodes 3000000`. It stops at whichever comes first. About 1 position in 100 reaches the node limit.
 4. The result goes in the field `deep` of the game's row in `gameReviews`.
-5. The review page watches that row with `useLiveQuery` and offers "Show the deep scan".
+5. The review page watches that row with `useLiveQuery` and offers "Show it".
 6. `reviewGame` builds the review from the deep positions. `changedVerdicts` compares it with the normal one.
 
 ## Files to read, in this order
@@ -28,7 +28,7 @@ Lichess does the same. An analysis you ask for gets 1 million nodes a position. 
 2. `apps/web/src/engine/review.ts`: `searchGame`, then `analyzeDeep`
 3. `apps/web/src/engine/deep.ts`
 4. `packages/core/src/review.ts`: `changedVerdicts`
-5. `apps/web/src/components/review/DeepScanCard.tsx`
+5. `apps/web/src/components/review/DeepScan.tsx`: the bar in every view, and the result on the summary
 6. `apps/web/test/review.test.ts` and `e2e/deep-scan.spec.ts`
 
 ## Behind the scenes
