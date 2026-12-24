@@ -60,6 +60,19 @@ What changed (D-241, D-242): boards more than 4 squares apart need the same answ
 - 300 Lichess puzzles that start with a sacrifice: the app's engine plays the same move in 295, and none of the 300 is called a mistake or an inaccuracy (D-275).
 - 39 public games that ended by repetition: in 7 the engine called the drawn final position clearly winning, even when it knew the earlier moves. The app scores it as a draw now (D-274).
 
+## Would a deeper scan be better? (Dec 24)
+
+The same engine at several depths, on 216 of the judged moves, with two lines per position like the game review.
+
+| Scan                 | Flagged moves that are real | Real mistakes found | Work per position |
+| -------------------- | --------------------------- | ------------------- | ----------------- |
+| Normal (depth 14)    | 95.6%                       | 81%                 | 0.2 million nodes |
+| Depth 16             | 95.8%                       | 88%                 | 0.4 million       |
+| Depth 18 (deep scan) | 96.3%                       | 92%                 | 0.9 million       |
+| Depth 20             | 96.6%                       | 92%                 | 1.9 million       |
+
+So a deep scan finds more, but it is not more often right when it flags a move. The judge had about 300,000 nodes a move with the full network, so it is not far above depth 20 itself. The small differences between 18 and 20 say nothing. Decision D-370.
+
 ## What this does not show
 
 - The games are from Lichess. Its ratings are usually higher than Chess.com ratings for the same player.

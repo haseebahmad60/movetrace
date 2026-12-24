@@ -533,3 +533,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Scope**: Which part of the data a page is about. Here: one Chess.com account, or all of them (`scope.ts`, D-360).
 
 **Backfill**: Filling in a new field for data that was saved before the field existed (D-361).
+
+**Node**: One position the engine looked at while searching. Nodes measure work better than seconds, because they don't depend on the computer.
+
+**Deep scan**: A second, longer look at one game (depth 18 instead of 14). It only changes that game's review (D-370).
+
+**Precision and recall**: Two sides of "how good is a detector". Precision: how many of the flagged moves are real mistakes. Recall: how many of the real mistakes get flagged.

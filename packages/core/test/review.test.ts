@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { pliesFromPgn } from '../src/game';
-import { aboutOpponent, isSacrifice, reviewGame, type ReviewPosition } from '../src/review';
+import {
+  aboutOpponent,
+  changedVerdicts,
+  isSacrifice,
+  reviewGame,
+  type ReviewPosition,
+} from '../src/review';
 
 // 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6?? 4. Qxf7#
 const PLIES = pliesFromPgn('1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0');
@@ -104,5 +110,39 @@ describe('great moves', () => {
       pos(null),
     ]);
     expect(r.moves[3]!.label).toBe('best');
+  });
+});
+
+describe('changedVerdicts (D-372)', () => {
+  const normal = reviewGame(PLIES, POSITIONS);
+  const deeper = (change: Record<number, ReviewPosition>) =>
+    reviewGame(
+      PLIES,
+      POSITIONS.map((p, i) => change[i] ?? p),
+    );
+
+  it('finds nothing when both scans agree', () => {
+    expect(changedVerdicts(normal, deeper({}))).toEqual([]);
+  });
+
+  it('reports an error that is none, and a good move that is one', () => {
+    // 2. Qh5 was fine after all, and 1... e5 throws something away.
+    const deep = deeper({
+      1: { eval: { cp: 30 }, bestUci: 'c7c5' },
+      2: { eval: { cp: 350 }, bestUci: 'g1f3' },
+      3: { eval: { cp: 330 }, bestUci: 'b8c6' },
+    });
+    expect(changedVerdicts(normal, deep)).toEqual([
+      { ply: 1, was: 'best' },
+      { ply: 2, was: 'inaccuracy' },
+    ]);
+    expect(deep.moves[1]!.label).toBe('mistake');
+    expect(deep.moves[2]!.label).toBe('excellent');
+  });
+
+  it('leaves out a change between two good labels', () => {
+    const deep = deeper({ 0: { eval: { cp: 30 }, bestUci: 'd2d4' } });
+    expect(deep.moves[0]!.label).toBe('excellent');
+    expect(changedVerdicts(normal, deep)).toEqual([]);
   });
 });

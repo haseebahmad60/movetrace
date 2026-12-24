@@ -3,7 +3,9 @@ import { Chess } from 'chess.js';
 import type { Game } from '@movetrace/core';
 import { db } from '../src/db';
 import type { WorkerLike } from '../src/engine/engine';
-import { analyzeForReview, forgetUnfinishedReviews } from '../src/engine/review';
+import { timeLeft } from '../src/engine/deep';
+import { analyzeDeep, analyzeForReview, forgetUnfinishedReviews } from '../src/engine/review';
+import { DEEP_SCAN } from '../src/engine/settings';
 
 /**
  * A pretend Stockfish in MultiPV 2 mode: for any position it answers with the first two
@@ -183,6 +185,67 @@ describe('analyzeForReview', () => {
       await expect(run).rejects.toThrow(/Stopped/);
       expect(f.made).toHaveLength(2);
       expect(f.made.every((w) => w.terminated)).toBe(true);
+    });
+  });
+
+  describe('deep scan (D-370)', () => {
+    const quiet = () => {};
+
+    it('searches deeper with a limit, and is saved next to the normal scan', async () => {
+      const normal = await analyzeForReview(GAME, quiet, { createWorker: factory().createWorker });
+      const f = factory();
+      await analyzeDeep(GAME, quiet, { engines: 1, createWorker: f.createWorker });
+      const go = `go depth ${DEEP_SCAN.depth} nodes ${DEEP_SCAN.nodes}`;
+      expect(f.made[0]!.sent.filter((c) => c.startsWith('go'))).toEqual([go, go, go, go]);
+      const row = (await db.gameReviews.get(GAME.id))!;
+      expect(row.depth).toBe(14);
+      expect(row.positions).toEqual(normal.positions);
+      expect(row.deep).toMatchObject({ depth: DEEP_SCAN.depth });
+      expect(row.deep!.positions).toHaveLength(4);
+    });
+
+    it('never touches the analysis, the mistakes or the sync queue', async () => {
+      await analyzeForReview(GAME, quiet, { createWorker: factory().createWorker });
+      await analyzeDeep(GAME, quiet, { createWorker: factory().createWorker });
+      expect(await db.analyses.count()).toBe(0);
+      expect(await db.mistakes.count()).toBe(0);
+      expect(await db.syncQueue.count()).toBe(0);
+    });
+
+    it('stays when the normal scan is made again', async () => {
+      await analyzeForReview(GAME, quiet, { createWorker: factory().createWorker });
+      await analyzeDeep(GAME, quiet, { createWorker: factory().createWorker });
+      await analyzeForReview(GAME, quiet, { createWorker: factory().createWorker });
+      expect((await db.gameReviews.get(GAME.id))!.deep?.positions).toHaveLength(4);
+    });
+
+    it('saves nothing for a game that was removed meanwhile', async () => {
+      await analyzeDeep(GAME, quiet, { createWorker: factory().createWorker });
+      expect(await db.gameReviews.count()).toBe(0);
+    });
+
+    it('goes on where it was stopped, without mixing in normal positions', async () => {
+      const f = factory(['hang', 3]);
+      const controller = new AbortController();
+      const run = analyzeDeep(
+        GAME,
+        ({ done }) => done === 2 && setTimeout(() => controller.abort(), 5),
+        { engines: 1, createWorker: f.createWorker, signal: controller.signal },
+      );
+      await expect(run).rejects.toThrow(/Stopped/);
+
+      const normal = factory();
+      await analyzeForReview(GAME, quiet, { engines: 1, createWorker: normal.createWorker });
+      expect(normal.made[0]!.searches).toBe(4);
+      const again = factory();
+      await analyzeDeep(GAME, quiet, { engines: 1, createWorker: again.createWorker });
+      expect(again.made[0]!.searches).toBe(2);
+    });
+
+    it('says how long it takes once it knows its speed', () => {
+      expect(timeLeft(4_000, 4, 60)).toBeNull();
+      expect(timeLeft(20_000, 10, 60)).toBe(2);
+      expect(timeLeft(20_000, 10, 1)).toBe(1);
     });
   });
 });

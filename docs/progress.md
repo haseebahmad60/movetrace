@@ -519,3 +519,13 @@ Haseeb has two accounts and wrote that games and stats mix after importing the s
 - Analysis uses the lite Stockfish network at depth 14.
 - On a new browser, games have to be re-imported (or restored from a backup) for deja vu and the Games page. Puzzles and reviews come back from sync right away. Engine analysis is never synced; a backup carries it.
 - After a device takes over a newer analysis from another one, its Insights still use its own engine scores (D-273).
+
+## A deep scan for one game (Dec 24)
+
+Haseeb saw a fast and a deep scan in open source apps, and asked for research and then the feature.
+
+- Read the code of Lichess, fishnet, En Croissant, Chesskit and WintrChess, and measured four depths (accuracy-check.md).
+- A "Deep scan this game" button in the review. It finds 92 of 100 real mistakes instead of 81, and lists the moves where it disagrees with the normal scan (D-370).
+- It goes on while you use other pages (D-371). It changes no stats, mistakes or puzzles (D-372).
+- Learn note 81. No API change, no new version of the browser's database.
+- Not measured: the time on Haseeb's laptop. On the 4-core test machine a game took 20 to 30 seconds.

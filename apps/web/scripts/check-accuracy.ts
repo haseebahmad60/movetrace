@@ -11,6 +11,11 @@
 //   tsx check-accuracy.ts answers judged.jsonl answers.jsonl [part] [parts]
 //   tsx check-accuracy.ts again judged.jsonl again.jsonl [part] [parts]
 //   tsx check-accuracy.ts report judged*.jsonl answers*.jsonl again*.jsonl
+//   tsx check-accuracy.ts depths judged.jsonl depths.jsonl [part] [parts]
+//   tsx check-accuracy.ts depth-report judged.jsonl again.jsonl depths*.jsonl
+//
+// The last two chose the depth of the deep scan (D-370): how well the app's own engine agrees
+// with the judge at each depth, and what each depth costs.
 //
 // games.json is the sample made by `build-levels.ts pick`: random rated Lichess games (CC0).
 // tsx is installed in apps/api: `pnpm --filter @movetrace/api exec tsx ../web/scripts/...`.
@@ -97,6 +102,22 @@ interface Answer {
   drop: number;
 }
 
+/** What the engine said when it had finished one depth. */
+interface Rung {
+  eval: Eval;
+  bestUci: string;
+  nodes: number;
+  ms: number;
+}
+interface Climb {
+  id: string;
+  before: Rung[];
+  after: Rung[];
+}
+const DEPTHS = [14, 16, 18, 20];
+/** Moves per group, level and time control for the depth comparison. */
+const CLIMBS = { flagged: 10, near: 10, fine: 4 };
+
 const [step, ...args] = process.argv.slice(2);
 const part = Number(args[2] ?? 0);
 const parts = Number(args[3] ?? 1);
@@ -105,7 +126,9 @@ else if (step === 'judge') await judge(args[0]!, args[1]!);
 else if (step === 'answers') await answers(args[0]!, args[1]!);
 else if (step === 'again') await again(args[0]!, args[1]!);
 else if (step === 'report') report(args);
-else throw new Error('Steps: analyze, judge, answers, again, report');
+else if (step === 'depths') await depths(args[0]!, args[1]!);
+else if (step === 'depth-report') depthReport(args);
+else throw new Error('Steps: analyze, judge, answers, again, report, depths, depth-report');
 
 function readLines<T>(file: string): T[] {
   if (!existsSync(file)) return [];
@@ -143,6 +166,26 @@ function startEngine(file: string, hash: number) {
   return {
     stop: () => child.kill(),
     newGame: () => send('ucinewgame'),
+    /** Two lines, like the game review, with the score and the cost at every depth on the way. */
+    ladder: (fen: string, go: string) =>
+      new Promise<Rung[]>((resolve) => {
+        const rungs: Rung[] = [];
+        onLine = (line) => {
+          const info = parseInfoAnyLine(line);
+          const number = (name: string) => Number(line.match(` ${name} (\\d+)`)?.[1] ?? 0);
+          if (info?.multipv === 1 && info.pv.length)
+            rungs[info.depth] = {
+              eval: toWhiteView(info.score, fen),
+              bestUci: info.pv[0]!,
+              nodes: number('nodes'),
+              ms: number('time'),
+            };
+          if (line.startsWith('bestmove')) resolve(rungs);
+        };
+        send('setoption name MultiPV value 2');
+        send(`position fen ${fen}`);
+        send(`go ${go}`);
+      }),
     /** The `lines` best moves, best first. Empty lines when the game is over. */
     search: (fen: string, go: string, lines = 1) =>
       new Promise<{ eval: Eval; bestUci: string | null }[]>((resolve) => {
@@ -387,5 +430,104 @@ function report(files: string[]) {
       'wrong: good': a.filter((x) => x.verdict === 'wrong' && x.drop < INACCURACY_DROP).length,
     };
   });
+  console.table(rows);
+}
+
+/** Step 6: a part of the judged moves, searched by the app's engine to the last of DEPTHS. */
+async function depths(from: string, out: string) {
+  const count = new Map<string, number>();
+  const tasks = readLines<Judged>(from)
+    .sort((a, b) => (a.id < b.id ? -1 : 1))
+    .filter((j) => {
+      const cell = `${j.group} ${j.level} ${j.timeClass}`;
+      count.set(cell, (count.get(cell) ?? 0) + 1);
+      return count.get(cell)! <= CLIMBS[j.group];
+    });
+  const engine = startEngine(APP.file, 64);
+  // The node limit only stops a position that explodes; the report counts its last depth.
+  const go = `depth ${DEPTHS.at(-1)} nodes 4000000`;
+  await resume(tasks, out, async (t) => {
+    engine.newGame();
+    const before = await engine.ladder(t.fen, go);
+    const played = await engine.ladder(after(t.fen, t.played), go);
+    return [{ id: t.id, before, after: played } satisfies Climb];
+  });
+  engine.stop();
+}
+
+/** Step 7: agreement with the judge and cost, per depth. Samples are scaled up like in step 5. */
+function depthReport([judgedFile, againFile, ...climbFiles]: string[]) {
+  const deeper = new Map(readLines<Judged>(againFile!).map((j) => [j.id, j]));
+  const judged = new Map(
+    readLines<Judged>(judgedFile!).map((j) => [j.id, deeper.get(j.id) ?? j] as const),
+  );
+  const climbs = climbFiles.flatMap((f) => readLines<Climb>(f)).filter((c) => c.after.length);
+  const cellOf = (j: Judged) => `${j.group} ${j.level} ${j.timeClass}`;
+  const inCell = new Map<string, number>();
+  for (const c of climbs) {
+    const cell = cellOf(judged.get(c.id)!);
+    inCell.set(cell, (inCell.get(cell) ?? 0) + 1);
+  }
+  const at = (rungs: Rung[], depth: number) =>
+    rungs
+      .slice(0, depth + 1)
+      .filter(Boolean)
+      .at(-1)!;
+  const pct = (n: number, of: number) => `${((100 * n) / of).toFixed(1)}%`;
+  const median = (list: number[]) => list.sort((a, b) => a - b)[Math.floor(list.length / 2)]!;
+  const mean = (list: number[]) => list.reduce((s, n) => s + n, 0) / list.length;
+  const row = (name: string, seen: { j: Judged; drop: number; flagged: boolean }[]) => {
+    const sum = (keep: (x: (typeof seen)[number]) => boolean) =>
+      seen.filter(keep).reduce((s, { j }) => s + j.of / inCell.get(cellOf(j))!, 0);
+    const real = (x: (typeof seen)[number]) => x.j.kind !== null;
+    return {
+      name,
+      moves: seen.length,
+      'flagged and real': pct(
+        sum((x) => x.flagged && real(x)),
+        sum((x) => x.flagged),
+      ),
+      'real and flagged': pct(
+        sum((x) => x.flagged && real(x)),
+        sum(real),
+      ),
+      'points off, near and flagged': mean(
+        seen.filter((x) => x.j.group !== 'fine').map((x) => Math.abs(x.drop - x.j.drop)),
+      ).toFixed(1),
+    };
+  };
+  const rows: object[] = [
+    row(
+      'normal scan',
+      climbs.map((c) => {
+        const j = judged.get(c.id)!;
+        return { j, drop: j.appDrop, flagged: j.appKind !== null };
+      }),
+    ),
+  ];
+  for (const depth of DEPTHS) {
+    const seen = climbs.map((c) => {
+      const j = judged.get(c.id)!;
+      const [b, a] = [at(c.before, depth), at(c.after, depth)];
+      const mover = moverOf(j.ply);
+      const drop =
+        j.played === b.bestUci ? 0 : Math.max(0, winFor(b.eval, mover) - winFor(a.eval, mover));
+      const kind = classifyMove({
+        ply: j.ply,
+        evalBefore: b.eval,
+        evalAfter: a.eval,
+        playedUci: j.played,
+        bestUci: b.bestUci,
+      });
+      return { j, drop, flagged: kind !== null };
+    });
+    const rungs = climbs.flatMap((c) => [at(c.before, depth), at(c.after, depth)]);
+    rows.push({
+      ...row(`two lines, depth ${depth}`, seen),
+      'knodes, mean': Math.round(mean(rungs.map((r) => r.nodes)) / 1000),
+      'ms, median': median(rungs.map((r) => r.ms)),
+      'ms, mean': Math.round(mean(rungs.map((r) => r.ms))),
+    });
+  }
   console.table(rows);
 }

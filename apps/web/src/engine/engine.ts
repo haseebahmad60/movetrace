@@ -203,6 +203,8 @@ export class Engine {
     onInfo?: (partial: EngineResult & { depth: number }) => void,
     /** The moves that led to `fen`, so the engine knows what would be a repetition (D-274). */
     history?: PositionHistory,
+    /** Stop after this many positions, also before `depth`. */
+    nodes?: number,
   ): Promise<EngineResult> {
     return this.enqueue(() =>
       this.guarded<EngineResult>(this.moveTimeoutMs, 'analysis', (resolve) => {
@@ -238,7 +240,7 @@ export class Engine {
         };
         const moves = history?.moves.length ? ` moves ${history.moves.join(' ')}` : '';
         this.worker.postMessage(`position fen ${moves ? history!.fen : fen}${moves}`);
-        this.worker.postMessage(`go depth ${depth}`);
+        this.worker.postMessage(`go depth ${depth}${nodes ? ` nodes ${nodes}` : ''}`);
       }),
     );
   }
