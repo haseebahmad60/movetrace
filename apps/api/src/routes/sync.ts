@@ -4,6 +4,7 @@ import {
   eq,
   inArray,
   isNull,
+  notExists,
   notInArray,
   sql,
   type AnyColumn,
@@ -67,11 +68,11 @@ const mistakeSchema = z.object({
   drawnBy: z.enum(['repetition', 'fifty_moves']).optional(),
 });
 
+const username = z.string().trim().toLowerCase().min(1).max(50);
+const accountParams = z.object({ username });
+
 const gamesBody = z.object({
-  account: z.object({
-    platform: z.literal('chesscom'),
-    username: z.string().trim().toLowerCase().min(1).max(50),
-  }),
+  account: z.object({ platform: z.literal('chesscom'), username }),
   games: z
     .array(
       z.object({
@@ -407,7 +408,7 @@ async function accountState(db: Db, userId: string) {
   const accounts = await db
     .select({ platform: chessAccounts.platform, username: chessAccounts.username })
     .from(chessAccounts)
-    .where(eq(chessAccounts.userId, userId));
+    .where(and(eq(chessAccounts.userId, userId), isNull(chessAccounts.removedAt)));
   const [settings] = await db
     .select({ dailyGoal: users.dailyGoal })
     .from(users)
@@ -472,7 +473,8 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
         .values({ userId, platform: body.account.platform, username: body.account.username })
         .onConflictDoUpdate({
           target: [chessAccounts.userId, chessAccounts.platform, chessAccounts.username],
-          set: { lastSyncedAt: new Date() },
+          // Imported again after it was removed: it is back.
+          set: { lastSyncedAt: new Date(), removedAt: null },
         })
         .returning({ id: chessAccounts.id });
 
@@ -839,6 +841,73 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
       reviews: (await selectReviews(db, userId, START)).map((r) => toReviewState(puzzleIdOf(r), r)),
       attempts: (await selectAttempts(db, userId, START)).map(toClientAttempt),
     };
+  });
+
+  /**
+   * Removes a Chess.com account with its games and mistakes (D-342). The player's attempts at
+   * its puzzles stay, because the level and the streak are counted from them on every device.
+   * An attempt needs its mistake and that needs its game, so those few rows are kept as
+   * history, archived like a mistake that a newer analysis dropped (D-060). Everything else is
+   * deleted. Uploading a game of the account brings it back.
+   *
+   * The answer lists its games: a browser that restored only the puzzles has no games, and
+   * can't tell which puzzles came from this account.
+   */
+  app.delete('/api/sync/accounts/:username', { preHandler: requireUser }, async (req, reply) => {
+    const params = parseBody(accountParams, req.params, reply);
+    if (!params) return;
+    const userId = req.user!.id;
+
+    return db.transaction(async (tx) => {
+      const revision = await nextRevision(tx, userId);
+      const [account] = await tx
+        .select({ id: chessAccounts.id })
+        .from(chessAccounts)
+        .where(
+          and(
+            eq(chessAccounts.userId, userId),
+            eq(chessAccounts.platform, 'chesscom'),
+            eq(chessAccounts.username, params.username),
+          ),
+        );
+      if (!account) return { games: [] };
+
+      const itsGame = eq(games.accountId, account.id);
+      const itsGames = tx.select({ id: games.id }).from(games).where(itsGame);
+      const practiced = tx
+        .select({ id: puzzleAttempts.mistakeId })
+        .from(puzzleAttempts)
+        .where(eq(puzzleAttempts.userId, userId));
+      const removed = await tx
+        .select({ platformGameId: games.platformGameId, color: games.color })
+        .from(games)
+        .where(itsGame);
+
+      await tx
+        .delete(mistakes)
+        .where(and(inArray(mistakes.gameId, itsGames), notInArray(mistakes.id, practiced)));
+      await tx
+        .delete(games)
+        .where(
+          and(
+            itsGame,
+            notExists(
+              tx.select({ id: mistakes.id }).from(mistakes).where(eq(mistakes.gameId, games.id)),
+            ),
+          ),
+        );
+      await tx
+        .update(mistakes)
+        .set({ archivedAt: new Date(), revision })
+        .where(and(inArray(mistakes.gameId, itsGames), isNull(mistakes.archivedAt)));
+      if (await tx.$count(games, itsGame))
+        await tx
+          .update(chessAccounts)
+          .set({ removedAt: new Date() })
+          .where(eq(chessAccounts.id, account.id));
+      else await tx.delete(chessAccounts).where(eq(chessAccounts.id, account.id));
+      return { games: removed };
+    });
   });
 
   /** Saves user settings. Only the daily goal so far. */

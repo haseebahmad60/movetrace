@@ -139,7 +139,7 @@ test('two devices that practice the same puzzle end up in step', async ({ browse
   const phone = await (await browser.newContext()).newPage();
   for (const device of [laptop, phone]) {
     await logIn(device, 'two@example.com');
-    await expect(device.getByRole('status')).toContainText('Restored 1 mistakes');
+    await expect(device.getByText('Got 1 puzzle from your account.')).toBeVisible();
   }
 
   /** Answers the one puzzle, and says what the schedule looks like after a sync. */
@@ -176,8 +176,9 @@ test('two devices that practice the same puzzle end up in step', async ({ browse
     );
   const syncNow = async (page: Page) => {
     await page.goto('/#/settings');
-    await page.getByRole('button', { name: 'Sync now' }).click();
-    await expect(page.getByRole('status')).toContainText('Synced');
+    const row = page.getByTestId('sync');
+    await row.getByRole('button', { name: 'Sync now' }).click();
+    await expect(row.getByRole('status')).toContainText('Synced.');
   };
 
   // Neither knows of the other: the laptop misses the puzzle, the phone solves it later.

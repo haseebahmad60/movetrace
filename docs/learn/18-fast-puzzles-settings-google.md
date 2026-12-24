@@ -27,6 +27,8 @@ Code that's fine with 4 test games can be hopeless with 2,000 real ones. Test wi
 
 ## Part 2: the Settings page
 
+The page was rebuilt on Dec 24 with more settings. Note 75 describes it as it is now. This part is how it started.
+
 The old Account page held only login and the daily goal, and its name didn't say "settings". It's now **Settings** in the nav (`apps/web/src/pages/SettingsPage.tsx`), with sections in the order people look for them:
 
 - **Account**: Continue with Google, or email and password; Sync now, Log out.

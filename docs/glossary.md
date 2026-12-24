@@ -517,3 +517,15 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Long task**: Work that blocks the main thread for over 50 milliseconds. Browsers can list them, which is how the slow home page was measured.
 
 **Structured clone**: How the browser copies data between a page and a worker. It copies lists, objects and dates, but not functions.
+
+**localStorage**: A small store of texts in the browser. A page reads it at once, without waiting. Movetrace keeps small choices there, like the colors of the board (D-341).
+
+**Storage event**: What the browser sends to the other open tabs of a site when one tab changes localStorage. It is how a changed board color reaches them.
+
+**Store**: A value outside of React that several components read. When it changes, all of them render again (`useSyncExternalStore`). `login.ts` and `prefs.ts` are stores.
+
+**Deep link**: An address that opens one exact place in an app, such as `#/settings?section=data`.
+
+**Live region**: A part of a page that a screen reader reads out when its text changes, for example `role="status"`. It must be on the page before the text arrives.
+
+**Foreign key index**: An index on a column that points to another table. Without it, Postgres reads the whole table each time a row that it could point to is deleted (D-342).

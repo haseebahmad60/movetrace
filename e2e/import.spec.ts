@@ -9,8 +9,8 @@ const month = JSON.parse(
 ) as { games: { url: string; end_time: number }[] };
 
 // Import everything with one tick, come back later, and add only the new games.
-test('import all games, then only the newest', async ({ page }) => {
-  let played = month.games.slice(0, 3);
+test('import all games, then only the newest, then by itself', async ({ page }) => {
+  let played = month.games.slice(0, 2);
   await page.route('https://api.chess.com/**', (route) => {
     const url = route.request().url();
     return route.fulfill({
@@ -22,28 +22,39 @@ test('import all games, then only the newest', async ({ page }) => {
     });
   });
   // The saved games are from November, so "today" is just after the last one.
-  await page.clock.setFixedTime(Math.max(...month.games.map((g) => g.end_time)) * 1000 + 60_000);
+  const today = Math.max(...month.games.map((g) => g.end_time)) * 1000 + 60_000;
+  await page.clock.setFixedTime(today);
   await page.goto('/#/import');
   const main = page.getByRole('main');
   await main.getByPlaceholder('username').fill('haseebatchess');
   await main.getByLabel(/Import all my games/).check();
   await expect(main.getByLabel('rapid', { exact: true })).toBeDisabled();
   await main.getByRole('button', { name: 'Import all games' }).click();
-  await expect(main.getByRole('status')).toHaveText('Done. 3 new games from haseebatchess.');
+  await expect(main.getByRole('status')).toHaveText('Done. 2 new games from haseebatchess.');
 
   // The username is still there after a reload.
   await page.reload();
   await expect(main.getByPlaceholder('username')).toHaveValue('haseebatchess');
-  await expect(main.getByTestId('accounts')).toContainText('3 games');
+  await expect(main.getByTestId('accounts')).toContainText('2 games');
 
   // A game later: one click on the Games page adds it.
-  played = month.games;
+  played = month.games.slice(0, 3);
   await page.goto('/#/games');
   await main.getByRole('button', { name: 'Import newest games' }).click();
   await expect(main.getByTestId('import-newest')).toContainText('Done. 1 new game from');
-  await expect(main.getByText('4 games are waiting for analysis.')).toBeVisible();
+  await expect(main.getByText('3 games are waiting for analysis.')).toBeVisible();
   await main.getByRole('button', { name: 'Import newest games' }).click();
   await expect(main.getByTestId('import-newest')).toContainText('No new games.');
+
+  // Two hours and one game later: with the choice on Settings, opening the app adds it (D-346).
+  played = month.games;
+  await page.goto('/#/settings');
+  await main.getByLabel('When I open Movetrace').selectOption('Get my new games');
+  await page.clock.setFixedTime(today + 2 * 3_600_000);
+  await page.reload();
+  await expect(main.getByTestId('account-haseebatchess')).toContainText('4 games');
+  await page.goto('/#/games');
+  await expect(main.getByText('4 games are waiting for analysis.')).toBeVisible();
 
   if (process.env.SHOTS) {
     await page.screenshot({ path: `${process.env.SHOTS}/games.png` });

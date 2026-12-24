@@ -22,3 +22,13 @@ export async function storageKept(): Promise<boolean | null> {
     return null;
   }
 }
+
+/** About how much Movetrace saved in this browser, in megabytes. Null when it can't say. */
+export async function storageUsed(): Promise<number | null> {
+  try {
+    const usage = (await navigator.storage?.estimate?.())?.usage;
+    return usage ? Math.ceil(usage / 1_000_000) : null;
+  } catch {
+    return null;
+  }
+}

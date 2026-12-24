@@ -1,22 +1,8 @@
 import { formatEval, lineToSan } from '@movetrace/core';
 import { EvalBar } from './EvalBar';
-import { useState } from 'react';
 import { ENGINE_NAME } from '../engine/engine';
 import { LIVE_DEPTH, useLiveEval } from '../engine/live';
-
-const STORAGE_KEY = 'movetrace-live-engine';
-
-/** Whether the player wants the live engine on. Kept per browser, on by default. */
-function useEngineSwitch(): [boolean, (on: boolean) => void] {
-  const [on, setOn] = useState(() => localStorage.getItem(STORAGE_KEY) !== 'off');
-  return [
-    on,
-    (v) => {
-      localStorage.setItem(STORAGE_KEY, v ? 'on' : 'off');
-      setOn(v);
-    },
-  ];
-}
+import { setPref, usePref } from '../prefs';
 
 /**
  * The live engine on one position. <EngineBoard> and <EngineLine> both show it, so a page
@@ -25,8 +11,8 @@ function useEngineSwitch(): [boolean, (on: boolean) => void] {
  * for a move yourself, the engine must not show it (D-181).
  */
 export function useLiveEngine(fen: string, paused = false) {
-  const [wanted, setOn] = useEngineSwitch();
-  const on = wanted && !paused;
+  const on = usePref('liveEngine') === 'on' && !paused;
+  const setOn = (v: boolean) => setPref('liveEngine', v ? 'on' : 'off');
   return { fen, on, setOn, live: useLiveEval(fen, on) };
 }
 type LiveEngine = ReturnType<typeof useLiveEngine>;

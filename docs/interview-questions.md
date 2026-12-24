@@ -606,3 +606,26 @@ The page is network first. It names the files of its version, and those names co
 
 **Q: What bug did the browser test find that unit tests did not?**
 The saved script was not found. Our test server sends `Vary: Origin`, and a script tag sends an Origin header that our download didn't. The cache treated them as different. `ignoreVary` fixes it, and it is safe here because the files are the same for everyone.
+
+## Settings and accounts
+
+**Q: Someone logs in to a second account in the same browser. What can go wrong with a sync queue?**
+A row leaves the queue when the server has it. So after the first account synced, the queue is empty, and the app told the second account "Everything is synced" while it had nothing. Now the browser remembers whose data it holds and asks if it belongs in the new account too (`loggedInAs` in `sync.ts`, D-344).
+
+**Q: A button says "Clear this browser". What has to happen, and in which order?**
+Log out on the server first, then delete. The session cookie is httpOnly, so the page can't delete it, and with a living session the next visit brings everything back. If logging out fails, nothing is deleted and the page says so (`clearBrowser`, D-345).
+
+**Q: How do you show the difference between offline and logged out?**
+They are two states in one type, `unreachable` and `out` (`login.ts`). Only a 401 means logged out. A failed request says nothing about the login, so the page doesn't show a login form then.
+
+**Q: Where do you save a user's settings?**
+Where they are needed. Board colors are in localStorage, because it can be read before the first paint. The daily goal is also on the server, because the streak depends on it on every device. The look of the board isn't synced on purpose: a phone and a laptop may differ (D-341).
+
+**Q: Deleting 3,000 games took over 2 seconds. What did you do?**
+I measured it on a real Postgres. Deleting a mistake makes the database look for reviews and attempts that point to it, and there was no index on that column, so it read the whole table each time. Two indexes brought it from 2.2 to 0.13 seconds (migration `0010`).
+
+**Q: How can you delete someone's puzzles and keep their streak?**
+The streak is counted from the attempts, so those stay. On the server an attempt needs its mistake and its game. Those few rows are kept and marked as removed, and everything else is deleted (D-342).
+
+**Q: Tell me about a bug you found in your own new code.**
+The page should say "Your login has ended". A script that took pictures of every state found that the text never showed. Two checks ran shortly after each other, and the second one wiped the message of the first. I fixed the order, made the message stay, and added the case to the unit test and the browser test.

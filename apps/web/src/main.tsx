@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { watchDatabase } from './dbstatus';
+import { importOnOpen } from './import-on-open';
 import { initAutoSync } from './sync';
 import { finishLichessLogin } from './lichess';
 import { keepForOffline } from './offline';
@@ -25,7 +26,10 @@ void finishLichessLogin();
 import('./game-views')
   .then((m) => m.settleOldGames())
   .catch((err: unknown) => reportError(err, 'Settling old games'))
-  .finally(() => void initAutoSync());
+  .finally(() => void initAutoSync())
+  // The player's own choice on Settings; most of the time it does nothing.
+  .then(() => importOnOpen())
+  .catch((err: unknown) => reportError(err, 'Import when the app opens'));
 // A puzzle rating from before D-058 moves to the current scale once (D-075).
 // Loaded on its own, so the puzzle code stays out of the main bundle (D-068).
 import('./puzzles')

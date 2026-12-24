@@ -53,6 +53,18 @@ export async function deleteOtherSessions(db: Db, userId: string, keepToken: str
     .where(and(eq(sessions.userId, userId), ne(sessions.id, sessionIdFromToken(keepToken))));
 }
 
+/** In how many other browsers and devices the user is logged in. */
+export function countOtherSessions(db: Db, userId: string, thisToken: string): Promise<number> {
+  return db.$count(
+    sessions,
+    and(
+      eq(sessions.userId, userId),
+      ne(sessions.id, sessionIdFromToken(thisToken)),
+      gt(sessions.expiresAt, new Date()),
+    ),
+  );
+}
+
 export async function userForToken(db: Db, token: string) {
   const rows = await db
     .select({ id: users.id, email: users.email })

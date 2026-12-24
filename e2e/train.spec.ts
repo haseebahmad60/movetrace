@@ -196,9 +196,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await main.getByLabel('Email').fill('e2e@example.com');
   await main.getByLabel(/^Password/).fill('correct horse battery');
   await main.getByRole('button', { name: 'Create account' }).click();
-  await expect(main.getByRole('status')).toHaveText(
-    'Logged in. Restored 0 mistakes and 0 reviews, sent 4 games.',
-  );
+  await expect(main.getByText('Account created. Saved 4 games to your account.')).toBeVisible();
   await expect(main.getByText(/Logged in as/)).toContainText('e2e@example.com');
   // The queue is empty and the header says so.
   await expect(main.getByTestId('sync-details')).toContainText('Everything is synced.');

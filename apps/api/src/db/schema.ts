@@ -83,6 +83,11 @@ export const chessAccounts = pgTable(
     platform: text('platform', { enum: ['chesscom', 'lichess'] }).notNull(),
     username: text('username').notNull(),
     lastSyncedAt: timestamp('last_synced_at', { withTimezone: true }),
+    /**
+     * Set when the player removed the account but attempts at its puzzles are kept (D-342).
+     * It is not sent to browsers any more. Null means in use.
+     */
+    removedAt: timestamp('removed_at', { withTimezone: true }),
   },
   (t) => [
     uniqueIndex('chess_accounts_user_platform_username').on(t.userId, t.platform, t.username),
@@ -198,6 +203,9 @@ export const puzzleReviews = pgTable(
   (t) => [
     index('puzzle_reviews_user_revision_idx').on(t.userId, t.revision, t.id),
     uniqueIndex('puzzle_reviews_user_mistake').on(t.userId, t.mistakeId),
+    // Deleting a mistake looks for its reviews. Without this, each one read the whole table:
+    // removing 3,000 games took 2.2 s instead of 0.13 s (D-342).
+    index('puzzle_reviews_mistake_idx').on(t.mistakeId),
     index('puzzle_reviews_user_due_idx').on(t.userId, t.dueAt),
   ],
 );
@@ -233,6 +241,8 @@ export const puzzleAttempts = pgTable(
   (t) => [
     index('puzzle_attempts_user_revision_idx').on(t.userId, t.revision, t.id),
     index('puzzle_attempts_user_time_idx').on(t.userId, t.attemptedAt),
+    // As for the reviews (D-342).
+    index('puzzle_attempts_mistake_idx').on(t.mistakeId),
     // The same attempt sent twice (a retried sync) must not be stored twice.
     uniqueIndex('puzzle_attempts_dedupe').on(t.userId, t.mistakeId, t.attemptedAt),
   ],

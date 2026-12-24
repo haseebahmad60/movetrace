@@ -21,6 +21,36 @@ cg-board square.current-premove {
   background-color: rgba(150, 100, 20, 0.5);
 }
 
+/*
+  The marks on the boards of board-colors.css (D-341). Every mark has to stand out on each of
+  them: on green the picked-up piece and the last move are yellow, because green on green was
+  half as easy to see, and on the two strong boards the arrows are less see-through.
+*/
+[data-board='brown'] .cg-shapes,
+[data-board='green'] .cg-shapes {
+  opacity: 0.85;
+}
+
+[data-board='green'] square.last-move {
+  background-color: rgba(255, 234, 64, 0.5);
+}
+[data-board='green'] square.selected {
+  background-color: rgba(255, 234, 64, 0.62);
+}
+[data-board='green'] square.move-dest {
+  background: radial-gradient(rgba(16, 40, 20, 0.5) 22%, transparent 0);
+}
+[data-board='green'] square.oc.move-dest {
+  background: radial-gradient(transparent 80%, rgba(16, 40, 20, 0.4) 80%);
+}
+[data-board='green'] square.move-dest:hover {
+  background: rgba(16, 40, 20, 0.3);
+}
+
+[data-coordinates='off'] coords {
+  display: none;
+}
+
 .board-wrap {
   width: min(480px, 100%);
   aspect-ratio: 1;

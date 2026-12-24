@@ -1088,3 +1088,52 @@ A wrong move is checked by the engine only to say why it is wrong. If the engine
 **Why:** A few page loads hung on Dec 23. We could not make it happen again, so no cause is proven. A bad connection often gives no error, and before this change such a page waited forever.
 **Considered:** Reloading by itself (if the cause is the connection, it would interrupt a load that is nearly done).
 **Trade-off:** With a very slow connection, an update can show one visit late.
+
+## D-340: Settings is one page with six sections
+
+**Chose:** Account, Training, Appearance, Games and analysis, Your data and About, all on one page. Every setting is a row: what it does on the left, its control on the right (`Row` in `apps/web/src/components/settings/parts.tsx`). On a laptop the links to the sections stay in view, and `#/settings?section=data` opens the page at one of them. What a button did is said in its own row. Before something is deleted the page itself asks, and says what goes and what stays. "The server doesn't answer" is a login state of its own (`login.ts`).
+**Why:** The old page had one line for all messages, in the Account box at the top. If you deleted your account at the bottom, the answer came out of sight. Without internet the page showed a login form to a player who was logged in. And you could not see how much is saved, or when you made the last backup.
+**Considered:** Tabs, or a page for each section (the browser's own search would then find only what is on the open tab). A "Saved" note after every change (one sentence at the top says it for all of them). The browser's own confirm box (there is no room in it for a button that exports a backup first).
+**Trade-off:** The page is longer. On a laptop, without an account, it went from about 1,870 to 2,550 pixels. That is why the links stay in view.
+
+## D-341: The look of the board is a choice, saved in the browser
+
+**Chose:** Four boards (wood, brown, green, gray), letters and numbers at the edge or not, dots on possible moves or not. `prefs.ts` keeps them in localStorage, together with the older choices for auto-next and the live engine. Beside them is a real board with a mate in two from 1858, where you see every choice at once.
+**Why:** Many players know the green board from Chess.com or the brown one from Lichess. localStorage answers at once, so the board has the right colors when it first shows. IndexedDB answers a moment later, and the board would change in front of you.
+**Considered:** Syncing them to the account (a phone and a laptop may differ, and it needs a database change). More piece sets (each is another download, and some licenses don't allow it). A picture instead of a real board (it can't show the dots).
+**Trade-off:** There is no blue board, which other chess sites do have. No blue is a rule of this design.
+
+## D-342: Removing a Chess.com account keeps your tries
+
+**Chose:** "Remove" takes one Chess.com account out of this browser and, when you are logged in, out of your Movetrace account: its games, their analysis and its puzzles. Your tries at those puzzles stay. The server goes first (`DELETE /api/sync/accounts/:username`). If it can't be reached, nothing is removed.
+**Why:** The level and the streak are counted from the tries. An account you no longer play on should not take your streak with it. On the server a try needs its puzzle and a puzzle needs its game, so those rows stay as history. They are marked as removed and no browser gets them.
+**Considered:** Deleting the tries too (the reason above). Only hiding the account (its games would still count in Deja vu and in every number).
+**Trade-off:** Your other devices keep the account until you remove it there too. If such a device sends one of its games again, the account is back.
+
+Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, because for each deleted puzzle Postgres looked through all reviews and tries. Now it takes 0.13 seconds.
+
+## D-343: Log out everywhere else
+
+**Chose:** `GET /api/auth/me` also says in how many other browsers you are logged in. One button ends all those sessions (`POST /api/auth/logout-others`).
+**Why:** A lost phone stays logged in for weeks. Until now you had to change your password to stop that.
+**Considered:** A list of devices with their name and place. The server would have to save the browser and the internet address of each login, and it should not know that about you.
+
+## D-344: The browser knows which account has its data
+
+**Chose:** The browser remembers who logged in last (`syncUser`). If somebody else logs in and there are games or puzzles here, Settings asks: add them to this account, or leave them out. Until the answer, nothing from before is sent. After "Delete my account" everything goes back into the queue, so a new account gets it.
+**Why:** A change leaves the sync queue once an account has it. The app read an empty queue as "everything is synced", whoever was logged in. After a login to a second account it said exactly that, while the second account had no puzzles at all. If you then cleared the browser, they were gone.
+**Considered:** Sending everything to whoever logs in (on a shared computer your games would land in someone else's account). Emptying the browser at every logout (one wrong click would cost hours of analysis).
+**Trade-off:** A browser that logged out before this update doesn't know who was there. It can't ask the first time.
+
+## D-345: Clearing the browser logs out first
+
+**Chose:** "Clear this browser" ends the session on the server, then forgets the Lichess login, every choice and the database. If the server can't be reached, nothing is deleted and the page says so. The question says how many games and puzzles go, what is not in your account yet, and how long the analysis would take again. It has a button to export a backup first.
+**Why:** The login cookie is httpOnly, so the page can't delete it. It stayed, and at the next visit the app was logged in and brought the puzzles back. On a computer that isn't yours, that is the opposite of what you asked for.
+**Considered:** Deleting first and logging out after that (if the second step fails, you think you are logged out and you are not).
+**Trade-off:** While you are logged in and without internet, this button can't do its work. The browser's own "clear site data" still can.
+
+## D-346: New games when the app opens, if you want it
+
+**Chose:** A setting with three values: do nothing (as before), get my new games, or get them and analyze them. Chess.com is asked at most once an hour, only for accounts that already have games here, and by one tab only.
+**Why:** After an evening of games, opening the app always started with the same two clicks. It is off at first, because it sends a request to Chess.com, and an analysis keeps the computer busy.
+**Considered:** Asking every few minutes while the app is open (you play first and come here after that). Doing it on the server (it would need everybody's Chess.com name, and send all requests from one address).

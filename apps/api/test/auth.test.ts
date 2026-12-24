@@ -199,4 +199,34 @@ describe('account settings', () => {
   it('needs a login for both', async () => {
     expect((await send('DELETE', '/api/account', '')).statusCode).toBe(401);
   });
+
+  it('logs out every other browser, and says how many there are (D-343)', async () => {
+    const email = 'many@example.com';
+    const laptop = (await signUp(t.app, email, 'first password 1')).cookie;
+    const logIn = async () => {
+      const res = await t.app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { email, password: 'first password 1' },
+        headers: { origin: ORIGIN },
+      });
+      return `mt_session=${res.cookies.find((c) => c.name === 'mt_session')!.value}`;
+    };
+    const me = (cookie: string) =>
+      t.app.inject({ method: 'GET', url: '/api/auth/me', headers: { cookie } });
+
+    expect((await me(laptop)).json().user.otherSessions).toBe(0);
+    const phone = await logIn();
+    const school = await logIn();
+    expect((await me(laptop)).json().user.otherSessions).toBe(2);
+
+    expect((await send('POST', '/api/auth/logout-others', laptop)).statusCode).toBe(204);
+    expect((await me(phone)).statusCode).toBe(401);
+    expect((await me(school)).statusCode).toBe(401);
+    expect((await me(laptop)).json().user.otherSessions).toBe(0);
+  });
+
+  it('logging out other browsers needs a login', async () => {
+    expect((await send('POST', '/api/auth/logout-others', '')).statusCode).toBe(401);
+  });
 });
