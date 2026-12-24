@@ -73,6 +73,23 @@ The same engine at several depths, on 216 of the judged moves, with two lines pe
 
 So a deep scan finds more, but it is not more often right when it flags a move. The judge had about 300,000 nodes a move with the full network, so it is not far above depth 20 itself. The small differences between 18 and 20 say nothing. Decision D-370.
 
+## Would the endgame tables help? (Dec 24)
+
+Lichess has free tables with the exact result of every position with 7 pieces or fewer. We compared them with the normal scan (depth 14) on 2,400 random rated Lichess games, 800 to 2400, all but correspondence. 277 of them (12%) reach such an ending.
+
+| Question                                        | Answer                                                                                      |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Games where a verdict on a move would change    | 12 of 2,400, so 1 in 200. That counts the moves of both players                             |
+| Moves that would change                         | 19: 15 mistakes the app misses, 4 moves it wrongly calls a mistake                          |
+| Did the engine's best move ever spoil a result? | No, in 875 positions                                                                        |
+| Puzzle answers                                  | 1,201 moves: 4 good ones rejected, 1 bad one accepted, 42 more got "there is a better move" |
+
+The tables also got one wrong. They don't know the earlier moves, so they call a position won that the third repetition had made a draw. The app gets that right (D-274).
+
+Not built (D-460).
+
+About 50 games were compared position by position. There, every disagreement except that repetition had an engine score between 0.8 and 2.2 pawns. So in the other games we asked the tables only about scores between 0.3 and 6 pawns. A rare error outside that range could be missing from these numbers.
+
 ## What this does not show
 
 - The games are from Lichess. Its ratings are usually higher than Chess.com ratings for the same player.

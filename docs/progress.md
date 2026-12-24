@@ -615,3 +615,8 @@ Haseeb asked to make the app safe against hacking. Branch `claude/project-thread
 - The whole git history was searched for keys and passwords. None found.
 - Learn note 93. No database migration.
 - Open, for Haseeb: two-step login at all hosts, Dependabot alerts and a rule for `main` on GitHub.
+
+## Endgame tables: measured, not built (Dec 24)
+
+- The question was if Lichess's endgame tables would make endgame verdicts better. They would, in 1 of 200 games (D-460, accuracy-check.md).
+- No code changed.
