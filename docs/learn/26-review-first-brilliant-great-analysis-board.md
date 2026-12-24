@@ -9,7 +9,7 @@ The first review asked Stockfish about each position while you stepped through i
 ## How it works, step by step
 
 1. `useGameReview(gameId)` (`apps/web/src/engine/review.ts`) looks for a saved review analysis in the `gameReviews` table. If there is one, the review opens at once.
-2. If not, `analyzeForReview` starts one Stockfish worker per allowed core, each set to `MultiPV 2`. They take positions from a shared counter (`next++`), so faster workers do more. Each answer has the best move, its line, and the second-best move with its eval. Progress is reported after every position.
+2. If not (a finished scan also counts as the game's analysis, see note 91), `analyzeForReview` starts one Stockfish worker per allowed core, each set to `MultiPV 2`. They take positions from a shared counter (`next++`), so faster workers do more. Each answer has the best move, its line, and the second-best move with its eval. Progress is reported after every position.
 3. The result is saved, and `reviewGame` labels the moves.
 4. **Great:** the move played was the best, and the second-best move is at least 20 points of win chance worse. So it was the only good move.
 5. **Brilliant:** the best move, also a piece sacrifice (`isSacrifice` checks that a knight, bishop, rook or queen can be taken by something cheaper, or is undefended), at least 10 points better than the second-best move, and the player is not worse after it. Recaptures never count.

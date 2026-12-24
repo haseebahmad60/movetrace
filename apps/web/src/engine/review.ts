@@ -10,6 +10,7 @@ import {
 } from '@movetrace/core';
 import { db, type DeepScan, type GameReviewAnalysis } from '../db';
 import { DEEP_SCAN, DEFAULT_DEPTH, type ScanSettings } from './settings';
+import { countReview } from './analyze';
 import { Engine, EngineError, type WorkerFactory } from './engine';
 import { engineCores } from './run';
 import { reportError } from '../errors';
@@ -143,7 +144,10 @@ async function searchGame(
   return positions as ReviewPosition[];
 }
 
-/** The review's own scan of a game, saved. A deep scan made before stays. */
+/**
+ * The review's own scan of a game, saved. A deep scan made before stays. A game that wasn't
+ * analyzed yet is after this (D-430).
+ */
 export async function analyzeForReview(
   game: Game,
   onProgress: (p: ReviewProgress) => void,
@@ -160,7 +164,26 @@ export async function analyzeForReview(
     ...(deep && { deep }),
   };
   await db.gameReviews.put(result);
+  await count(game, result);
   return result;
+}
+
+/** The review is there either way, so a problem here must not hide it. */
+async function count(game: Game, review: GameReviewAnalysis) {
+  try {
+    await countReview(game, review);
+  } catch (err) {
+    reportError(err, 'Counting a reviewed game');
+  }
+}
+
+/** Counts saved reviews of games without an analysis (old-reviews.ts). */
+export async function countSavedReviews(gameIds: readonly string[]): Promise<void> {
+  for (const id of gameIds) {
+    const game = await db.games.get(id);
+    const review = game && (await savedReview(game));
+    if (review) await count(game, review);
+  }
 }
 
 /** The game's saved normal scan, if there is one the review can still use. */

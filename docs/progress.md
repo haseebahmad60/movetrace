@@ -571,3 +571,13 @@ The home page could say that a mistake "costs you about 0.0 points every 20 game
 - Advice needs a cost of at least 0.05 points every 20 games now, the smallest that is not shown as 0.0 (D-410). Otherwise the page shows the daily training.
 - Weak spots on the Mistakes page: a cheap one says "It costs you hardly any points." The others said "points points", that is fixed too.
 - Learn note 57 is updated. No API or database change.
+
+## A reviewed game counts as analyzed (Dec 24)
+
+Haseeb asked why a game he had reviewed still had no accuracy in the Games list. Branch `claude/project-thread-9xjg2u`.
+
+- Cause: the review saved its scan only for itself. The list reads another table, which only "Analyze" filled.
+- Now a finished review also saves the accuracy, mistakes and puzzles of a game that had none (D-430). Games reviewed earlier get theirs when the app opens.
+- A deep scan still changes no numbers.
+- The suggested batch stays at 10 until 10 games are analyzed.
+- Learn note 91. No API change, no new version of the browser's database.

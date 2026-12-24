@@ -176,10 +176,10 @@ export function GamesPage() {
           <caption className="muted small table-caption">
             <span>
               Accuracy and errors come from {ENGINE_NAME} at depth {DEFAULT_DEPTH}, run in your
-              browser. Chess.com uses a different engine and formula, so its numbers will differ.
-              Long games (rapid, daily, or 40 moves and more) have a deep scan here. It looks
-              further ahead and finds more mistakes, takes a minute or two, and doesn&apos;t change
-              these numbers.
+              browser. A game you review is analyzed too, so it gets its accuracy here. Chess.com
+              uses a different engine and formula, so its numbers will differ. Long games (rapid,
+              daily, or 40 moves and more) have a deep scan here. It looks further ahead and finds
+              more mistakes, takes a minute or two, and these numbers stay with the normal scan.
             </span>
           </caption>
           <thead>

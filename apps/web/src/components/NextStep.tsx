@@ -24,9 +24,9 @@ export const BATCH = 50;
  */
 export const FIRST_BATCH = 10;
 
-/** How many games the next run should take: FIRST_BATCH until some game is analyzed. */
+/** How many games the next run should take: FIRST_BATCH until that many are analyzed. */
 export function nextBatch(analyzed: number): number {
-  return analyzed ? BATCH : FIRST_BATCH;
+  return analyzed < FIRST_BATCH ? FIRST_BATCH : BATCH;
 }
 
 /**

@@ -16,7 +16,7 @@ Lichess does the same. An analysis you ask for gets 1 million nodes a position. 
 ## How it works, step by step
 
 1. You press the button. `startDeepScan` in `engine/deep.ts` saves "running" in a variable of the module and tells every component that listens.
-2. `analyzeDeep` in `engine/review.ts` gives the positions to several engines. It shares `searchGame` with the normal review. Only the settings differ (`DEEP_SCAN`). A game started from the Games list may have no normal review scan yet. Then that one runs first.
+2. `analyzeDeep` in `engine/review.ts` gives the positions to several engines. It shares `searchGame` with the normal review. Only the settings differ (`DEEP_SCAN`). A game started from the Games list may have no normal review scan yet. Then that one runs first, and it counts as the game's analysis (note 91).
 3. Each engine gets `go depth 18 nodes 3000000`. It stops at whichever comes first. About 1 position in 100 reaches the node limit.
 4. The result goes in the field `deep` of the game's row in `gameReviews`.
 5. The review page watches that row with `useLiveQuery` and offers "Show it".

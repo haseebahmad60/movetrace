@@ -8,9 +8,10 @@ import {
   positionKey,
   type ErrorTactics,
   type Game,
+  type GamePly,
   type PositionAnalysis,
 } from '@movetrace/core';
-import { db, type StoredMistake } from '../db';
+import { db, type GameReviewAnalysis, type StoredMistake } from '../db';
 import { stampAttempts } from '../attempt-stamps';
 import { queueSync } from '../sync';
 import { Engine, EngineError } from './engine';
@@ -38,6 +39,26 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
         : await engine.analyze(fen, depth, undefined, histories[i]),
     );
 
+  const found = await saveAnalysis(game, plies, {
+    depth,
+    positions,
+    ms: Math.round(performance.now() - start),
+  });
+  return found ?? 0;
+}
+
+/**
+ * Saves a game's evals and everything that comes from them. Returns the number of mistakes.
+ *
+ * `reviewedAt` is for a game that was reviewed and not analyzed (D-430). It stays as it is if
+ * it has an analysis or was removed. Then nothing is saved and the answer is null.
+ */
+async function saveAnalysis(
+  game: Game,
+  plies: GamePly[],
+  { depth, positions, ms }: { depth: number; positions: PositionAnalysis[]; ms: number },
+  reviewedAt?: number,
+): Promise<number | null> {
   const mistakes: StoredMistake[] = findMistakes(
     game.id,
     plies,
@@ -47,20 +68,18 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
   ).map((m) => ({ ...m, id: `${m.gameId}:${m.ply}` }));
   const keys = plies.map((p) => positionKey(p.fenBefore));
   const byPly = nameTactics(game, { depth, positions }, keys);
-  const ms = Math.round(performance.now() - start);
 
   // One transaction: either the game's evals and mistakes are all saved, or none are.
-  const tables = [db.analyses, db.mistakes, db.syncQueue, db.gameKeys, db.attempts];
-  await db.transaction('rw', tables, async () => {
+  const tables = [db.games, db.analyses, db.mistakes, db.syncQueue, db.gameKeys, db.attempts];
+  return db.transaction('rw', tables, async () => {
+    const last = await db.analyses.get(game.id);
+    if (reviewedAt !== undefined && (last || !(await db.games.get(game.id)))) return null;
     // Attempts keep the old puzzles' kind and length before the mistakes change (D-074).
     await stampAttempts(await db.mistakes.where('gameId').equals(game.id).primaryKeys());
     // Later than every analysis this browser knows of, also when its clock is slow (D-273).
-    const last = await db.analyses.get(game.id);
-    const analyzedAt = Math.max(
-      Date.now(),
-      (last?.analyzedAt ?? 0) + 1,
-      (last?.supersededAt ?? 0) + 1,
-    );
+    const analyzedAt =
+      reviewedAt ??
+      Math.max(Date.now(), (last?.analyzedAt ?? 0) + 1, (last?.supersededAt ?? 0) + 1);
     await db.analyses.put({ gameId: game.id, depth, positions, analyzedAt, ms, history: true });
     // The position keys come free here, so deja vu never has to replay this game again.
     await db.gameKeys.put({
@@ -71,8 +90,21 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
     await db.mistakes.where('gameId').equals(game.id).delete();
     await db.mistakes.bulkPut(mistakes);
     await queueSync('game', { gameId: game.id });
+    return mistakes.length;
   });
-  return mistakes.length;
+}
+
+/**
+ * Makes a reviewed game count as analyzed (D-430). The review scanned every position at the
+ * same depth, so its accuracy, mistakes and puzzles come from that scan and the engine
+ * doesn't run again. Only for the normal scan, never a deep one (D-372).
+ */
+export async function countReview(game: Game, review: GameReviewAnalysis): Promise<void> {
+  if (await db.analyses.get(game.id)) return;
+  // The second-best move belongs to the review only.
+  const positions = review.positions.map(({ second: _, ...p }) => p);
+  const { depth, createdAt } = review;
+  await saveAnalysis(game, pliesFromPgn(game.pgn), { depth, positions, ms: 0 }, createdAt);
 }
 
 /**

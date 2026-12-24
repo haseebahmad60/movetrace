@@ -1235,3 +1235,11 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** Two small slips in the same position are a repeated mistake. Spread over 200 games they cost about 0.02 points every 20 games. The page still put them first, because `pickPriority` took the biggest cost, however small. With one of our two real test players this happens as soon as the bigger mistake is drilled.
 **Considered:** Showing two decimals ("0.02 points" is still no reason to train it). A higher bar, like 0.1 (with 200 games, real repeated mistakes cost 0.05 to 0.15, so most advice would go).
 **Trade-off:** Such a mistake is not lost. It stays in the Deja vu list and in the puzzles.
+
+## D-430: A reviewed game counts as analyzed
+
+**Chose:** When a game review is done and the game has no analysis yet, the review's normal scan is saved as its analysis too. The game gets its accuracy in the Games list, its mistakes and its puzzles, and it no longer waits for "Analyze". Games reviewed before this change are counted once, when the app opens. This replaces a part of D-052, where the review was only a cache.
+**Why:** Haseeb reviewed a game and the Games list still said "Not analyzed yet". The review had scanned every position to the same depth, 14, so scanning it again brings nothing. It looks at the best two moves instead of one, and the accuracy formula uses only the best one, so the number can be compared.
+**Details:** A game that has an analysis keeps it, so opening a review never changes your puzzles. A deep scan still changes nothing (D-372). Started from the Games list, it makes the normal scan first, and that one counts. The suggested batch stays at 10 games until 10 are analyzed. Before, one reviewed game would have made the first batch 50.
+**Considered:** Showing only the accuracy in the list (then the list says "analyzed", but the mistakes and puzzles are missing). Using a saved analysis to open the review faster (it has no second-best move, which brilliant and great moves need).
+**Trade-off:** In a game analyzed before its review, the two numbers can differ a little, because they come from two runs of the engine.
