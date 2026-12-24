@@ -32,7 +32,8 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
     .getByRole('navigation')
     .getByRole('button', { name: /^Puzzles/ })
     .click();
-  await expect(main.getByTestId('sessions')).toContainText('7 new puzzles');
+  // One of them is a win thrown away by repeating moves (D-274).
+  await expect(main.getByTestId('sessions')).toContainText('8 new puzzles');
 
   const puzzle = main.getByTestId('puzzle');
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
@@ -47,7 +48,7 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   await expect(tryAgain).toContainText(`${m.playedSan} is the move you played in the game.`, {
     timeout: 30_000,
   });
-  await expect(tryAgain).toContainText(/best answer is/);
+  await expect(tryAgain).toContainText(/best answer is|for the third time/);
   await expect(main.getByTestId('puzzle-explanation')).toHaveCount(0);
 
   // The same move again fails the puzzle; now everything is explained.
@@ -83,8 +84,8 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   await page.reload();
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
   await expect(puzzle).not.toHaveAttribute('data-fen', skipped);
-  // The missed one waits until tomorrow, so 6 of the 7 are left.
-  await expect(main.getByText('Puzzle 1 of 6')).toBeVisible();
+  // The missed one waits until tomorrow, so 7 of the 8 are left.
+  await expect(main.getByText('Puzzle 1 of 7')).toBeVisible();
 
   // Auto-next: a solved puzzle moves on by itself (D-221).
   const solve = async () => {
@@ -106,7 +107,7 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   };
   await solve();
   await expect(main.getByTestId('auto-next')).toContainText('Next puzzle in a moment');
-  await expect(main.getByText('Puzzle 2 of 6')).toBeVisible();
+  await expect(main.getByText('Puzzle 2 of 7')).toBeVisible();
 
   // A key press keeps the page where it is.
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
@@ -115,5 +116,5 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   await expect(main.getByTestId('auto-next')).not.toContainText('Next puzzle in a moment');
   await page.waitForTimeout(3500);
   await expect(puzzle).toHaveAttribute('data-status', 'solved');
-  await expect(main.getByText('Puzzle 2 of 6')).toBeVisible();
+  await expect(main.getByText('Puzzle 2 of 7')).toBeVisible();
 });

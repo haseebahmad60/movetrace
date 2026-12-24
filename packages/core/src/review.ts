@@ -1,3 +1,4 @@
+import type { RuleDraw } from './repetition';
 import { Chess } from 'chess.js';
 import { gameAccuracy, phaseAccuracy } from './accuracy';
 import { capturedBy } from './balance';
@@ -84,6 +85,8 @@ export interface ReviewedMove {
   bestLine: string[];
   /** The engine's line after the move that was played: how it can be punished. */
   replyLine: string[];
+  /** This move ended the game in a draw by this rule (D-274). */
+  drawnBy?: RuleDraw;
   evalBefore: Eval;
   evalAfter: Eval;
   phase: Phase;
@@ -296,6 +299,7 @@ export function reviewGame(
       bestUci: before.bestUci,
       bestLine: before.pv ?? (before.bestUci ? [before.bestUci] : []),
       replyLine: after.pv ?? (after.bestUci ? [after.bestUci] : []),
+      ...(after.draw && { drawnBy: after.draw }),
       evalBefore: before.eval,
       evalAfter: after.eval,
       phase: phaseOf(p.ply),

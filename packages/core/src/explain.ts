@@ -4,6 +4,7 @@ import { forColor, type Color, type Eval } from './eval';
 import { canTakeBack, couldTake, factsText, moveFacts } from './move-facts';
 import { positionKey } from './position-key';
 import type { Mistake } from './mistakes';
+import type { RuleDraw } from './repetition';
 import { MOTIF_LABEL, type Motif } from './motifs';
 import { lineMotifs, lineOutcome, playUci, toC, VALUE, type LineOutcome } from './tactics';
 
@@ -216,7 +217,16 @@ export interface WrongMove {
   winAfter: number;
   /** True when this is the mistake from the game itself. */
   inGame: boolean;
+  /** The move ended the game in a draw by this rule, when it was played (D-274). */
+  drawnBy?: RuleDraw;
 }
+
+/** What such a move does, after its name. */
+export const DRAWN: Record<RuleDraw, string> = {
+  repetition: 'brings the same position for the third time, so the game is a draw.',
+  fifty_moves:
+    'is the fiftieth move in a row without a capture or a pawn move, so the game is a draw.',
+};
 
 /**
  * Why a puzzle answer is wrong, in short sentences: facts from the engine's line only, as
@@ -230,6 +240,7 @@ export function explainWrongMove(w: WrongMove): string[] {
   if (w.inGame) out.push(`${played.san} is the move you played in the game.`);
   const after = new Chess(played.fen);
   if (after.isStalemate()) return [...out, `${played.san} is stalemate, so the game is a draw.`];
+  if (w.inGame && w.drawnBy) return [...out, `${played.san} ${DRAWN[w.drawnBy]}`];
   const refutation = report(played.fen, w.line);
   if (refutation) {
     out.push(describeReply(w.fen, played, refutation.steps[0]!));
@@ -263,6 +274,7 @@ export function explainMistake(
     | 'clockBefore'
     | 'bestLine'
     | 'refutationLine'
+    | 'drawnBy'
   >,
   /**
    * The move before this one, when the caller knows the game. Taking back a piece is then
@@ -313,6 +325,7 @@ export function explainMistake(
   // What the opponent does about it.
   if (played && new Chess(played.fen).isStalemate())
     sentences.push(`${played.san} is stalemate, so the game is a draw.`);
+  else if (played && m.drawnBy) sentences.push(`${played.san} ${DRAWN[m.drawnBy]}`);
   else if (played && refutation) {
     const reply = refutation.steps[0]!;
     sentences.push(describeReply(m.fenBefore, played, reply));
