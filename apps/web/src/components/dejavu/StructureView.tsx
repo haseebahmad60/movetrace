@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import type { Phase, StructureSpot } from '@movetrace/core';
 import { hrefFor } from '../../nav';
-import { BoardStage } from '../BoardStage';
+import { BoardStage, useRoomBesideBoard } from '../BoardStage';
 import { Board } from '../Board';
 import { EngineBoard, EngineLine, useLiveEngine } from '../EngineView';
+import { BoardStatus } from '../puzzle-parts';
 import { moveNo, plural, points } from './text';
 
 /** One repeated pawn structure. It covers many positions, so there is no single better move. */
@@ -26,9 +27,23 @@ export function StructureView({
 }) {
   const when = phase ? ` in the ${phase}` : '';
   const engine = useLiveEngine(spot.exampleFen);
+  const roomBeside = useRoomBesideBoard();
+  const status = (
+    <BoardStatus
+      side={spot.color}
+      title={`Pawn structure as ${spot.color === 'white' ? 'White' : 'Black'}`}
+    >
+      The board shows one game with these pawns.
+    </BoardStatus>
+  );
   return (
     <BoardStage
-      top={top}
+      top={
+        <>
+          {top}
+          {!roomBeside && status}
+        </>
+      }
       side={side}
       panelLabel="This position"
       board={
@@ -36,10 +51,16 @@ export function StructureView({
           <Board size="large" fen={spot.exampleFen} orientation={spot.color} />
         </EngineBoard>
       }
+      actions={
+        puzzles > 0 && (
+          <button type="button" className="big-button" onClick={onPractice}>
+            Practice {plural(puzzles, 'puzzle')}
+          </button>
+        )
+      }
       panel={
         <div className="spot-panel" data-testid="structure">
-          <h2>Pawn structure as {spot.color}</h2>
-          <p className="muted small">The board shows one game with these pawns.</p>
+          {roomBeside && status}
           <p>
             You had these pawns in {plural(spot.games, 'game')}
             {when} and scored {spot.scorePct}% ({spot.record.wins} won, {spot.record.draws} drawn,{' '}
@@ -66,11 +87,6 @@ export function StructureView({
                 ))}
               </ul>
             </>
-          )}
-          {puzzles > 0 && (
-            <button type="button" className="big-button" onClick={onPractice}>
-              Practice {plural(puzzles, 'puzzle')} with these pawns
-            </button>
           )}
           <EngineLine engine={engine} />
         </div>

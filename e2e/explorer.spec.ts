@@ -181,10 +181,10 @@ test('opening insights lead into the explorer, with Lichess numbers after a logi
   await typed.press('Enter');
   await expect(path).toHaveText('1. e4e52. d4');
   await expect(main.getByText('None of your games go further')).toBeVisible();
-  await main.getByRole('button', { name: 'Back one move' }).click();
+  await main.getByRole('button', { name: 'Previous move' }).click();
   await main.getByTestId('explorer-moves').getByRole('button', { name: 'Nf3' }).click();
   await expect(path).toHaveText('1. e4e52. Nf3');
-  await main.getByRole('button', { name: 'Back one move' }).click();
+  await main.getByRole('button', { name: 'Previous move' }).click();
   await expect(main.getByTestId('explorer-games').getByRole('listitem')).toHaveCount(8);
 
   // Masters need no login.

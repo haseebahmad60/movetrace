@@ -12,8 +12,10 @@ import {
   openingFamily,
   type MistakeFilter,
 } from '@movetrace/core';
+import { useRoomBesideBoard } from '../components/BoardStage';
 import { KIND_LABEL, MistakeDetail } from '../components/MistakeDetail';
 import { MistakeList, moveLabel } from '../components/MistakeList';
+import { Switcher } from '../components/Switcher';
 import { WeakSpots } from '../components/WeakSpots';
 import { day } from '../dates';
 import { go, hrefFor } from '../nav';
@@ -55,6 +57,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
   // The open mistake is in the address, so Back closes it and a refresh keeps it.
   const selectedId = params.get('id');
   const [shown, setShown] = useKept('rows', SHOWN);
+  const roomBeside = useRoomBesideBoard();
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -75,7 +78,8 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
   if (!data || !view) return <p className="muted">Loading...</p>;
   const { sorted, openings } = view;
   const game = filter.gameId ? data.gameOf.get(filter.gameId) : undefined;
-  const selected = sorted.find((m) => m.id === selectedId) ?? null;
+  const at = sorted.findIndex((m) => m.id === selectedId);
+  const selected = sorted[at] ?? null;
 
   const counts = { blunder: 0, mistake: 0, missed_win: 0 };
   for (const m of sorted) counts[m.kind]++;
@@ -104,17 +108,28 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
         showGameLink={!filter.gameId}
         top={
           <div className="stage-title">
-            <h1>Mistakes</h1>
-            <p className="small">
-              <span className="muted">
-                {sorted.indexOf(selected) + 1} of {summary}
-              </span>{' '}
-              · <a href={hrefFor('mistakes', filterToParams(filter))}>Back to the table</a>
-            </p>
+            <h1 className={roomBeside ? undefined : 'sr-only'}>Mistakes</h1>
+            <div className="detail-nav">
+              <a className="back-link" href={hrefFor('mistakes', filterToParams(filter))}>
+                All
+              </a>
+              <Switcher
+                what="mistake"
+                at={at}
+                of={sorted.length}
+                onPick={(i) => open(sorted[i]!.id)}
+              >
+                {at + 1} of {summary}
+              </Switcher>
+            </div>
           </div>
         }
         side={
-          <MistakeList mistakes={sorted.slice(0, shown)} selected={selected.id} onSelect={open} />
+          <MistakeList
+            mistakes={sorted.slice(0, Math.max(shown, at + 5))}
+            selected={selected.id}
+            onSelect={open}
+          />
         }
       />
     );

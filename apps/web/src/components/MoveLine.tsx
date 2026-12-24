@@ -14,8 +14,8 @@ export function MoveLine({
 }: {
   title: string;
   steps: MoveStep[];
-  /** Whether the line starts with the better move or with the mistake. */
-  first: 'move-good' | 'move-bad';
+  /** Whether the line starts with the better move or with the mistake. Left out, it is neither. */
+  first?: 'move-good' | 'move-bad';
   /** The move on the board, or null when it is not one of these. */
   current: number | null;
   onPick: (index: number) => void;
@@ -29,7 +29,7 @@ export function MoveLine({
           <li key={i}>
             <button
               type="button"
-              className={`move ${i === current ? 'current' : ''} ${i === 0 ? first : ''}`}
+              className={`move ${i === current ? 'current' : ''} ${(i === 0 && first) || ''}`}
               aria-current={i === current ? 'step' : undefined}
               onClick={() => onPick(i)}
             >

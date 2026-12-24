@@ -26,12 +26,6 @@
   margin-right: auto;
 }
 
-.back-link::before {
-  content: '‹';
-  display: inline-block;
-  margin-right: 0.4rem;
-}
-
 .review-start {
   display: grid;
   gap: 0.5rem;

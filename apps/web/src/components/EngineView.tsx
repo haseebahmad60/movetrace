@@ -39,7 +39,7 @@ export function EngineBoard({
 /** The engine's switch, score, depth and best line written out. */
 export function EngineLine({ engine: { fen, on, setOn, live } }: { engine: LiveEngine }) {
   return (
-    <div className="engine-line" aria-live="polite">
+    <div className="engine-line">
       <label className="engine-switch">
         <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
         Live engine
@@ -48,9 +48,9 @@ export function EngineLine({ engine: { fen, on, setOn, live } }: { engine: LiveE
         (live ? (
           <>
             <strong data-testid="engine-score">{formatEval(live.eval, fen)}</strong>{' '}
-            <span className="muted small">
+            <span className="muted small" title={`${ENGINE_NAME}, running in your browser`}>
               depth {live.depth}
-              {live.done ? '' : ` of ${LIVE_DEPTH}`} · {ENGINE_NAME}
+              {live.done ? '' : ` of ${LIVE_DEPTH}`}
             </span>
             <p className="engine-pv" data-testid="engine-pv">
               {live.pv.length ? lineToSan(fen, live.pv) : 'No legal moves.'}

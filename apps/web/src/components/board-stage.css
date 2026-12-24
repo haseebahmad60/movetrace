@@ -25,6 +25,9 @@
 
 .stage-top {
   grid-area: top;
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
 }
 
 .stage-board {
@@ -84,7 +87,7 @@
   flex: 0 0 var(--bar);
 }
 
-.stage-title h1 {
+.stage-top h1 {
   margin: 0 0 0.25rem;
   font-size: 1.5rem;
 }
@@ -96,7 +99,7 @@
 
 /* The panel is narrow: tabs and tables are a size smaller, so they fit without scrolling. */
 .stage-panel .tab {
-  padding: 0.35rem 0.6rem;
+  padding: 0.35rem 0.5rem;
   font-size: 0.875rem;
 }
 
@@ -130,6 +133,36 @@
 .stage-side-card h2 {
   margin: 0 0 0.5rem;
   font-size: 1rem;
+}
+
+.back-link::before {
+  content: '‹';
+  display: inline-block;
+  margin-right: 0.4rem;
+}
+
+/* The one before or after, without going back to the list. */
+.detail-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.views + .detail-nav {
+  margin-top: 0.35rem;
+}
+
+.switcher {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.switcher button {
+  flex: none;
+  min-width: 2.25rem;
+  padding: 0.2rem 0;
 }
 
 /* A list to pick the next position from, in the left column: Deja vu and Mistakes. */

@@ -14,15 +14,19 @@ import {
 import { day } from '../../dates';
 import { drillOf, loadDrills } from '../../drills';
 import { hrefFor } from '../../nav';
-import { BoardStage } from '../BoardStage';
+import { BoardStage, useRoomBesideBoard } from '../BoardStage';
 import { Board } from '../Board';
 import { EngineBoard, EngineLine, useLiveEngine } from '../EngineView';
+import { BoardStatus } from '../puzzle-parts';
 import { ScoreBar } from '../ScoreBar';
+import { Switcher } from '../Switcher';
 import { moveNo, plural, points, statusSentence, visitText } from './text';
 import { drillPositions } from './useDrill';
 
 /** At most this many past games as dots; the newest are kept. */
 const DOTS = 24;
+/** Moves in the table before "Show all". The wrong and the best one are always there. */
+const MOVES = 5;
 
 /** One repeated position: the board, what you usually play, what it costs and the fix. */
 export function SpotView({
@@ -50,6 +54,7 @@ export function SpotView({
   onOpen: (s: Spot) => void;
 }) {
   const [at, setAt] = useState(0);
+  const [allMoves, setAllMoves] = useState(false);
   const many = spot.positions.length;
   const here = spot.positions[Math.min(at, many - 1)]!;
   const fen = here.fen;
@@ -64,16 +69,37 @@ export function SpotView({
   const latest = here.worst ?? spot.visits.at(-1)!;
   const since = drill?.doneAt ? visitsSince(spot, drill.doneAt) : null;
 
+  const moves = spot.moves.filter(
+    (m, i) => allMoves || i < MOVES || m.san === habit?.san || m.san === best?.san,
+  );
+
+  const roomBeside = useRoomBesideBoard();
+  const move = `Move ${Math.floor(here.ply / 2) + 1} as ${spot.color === 'white' ? 'White' : 'Black'}`;
+  const status = habit ? (
+    <BoardStatus side={spot.color} label="mistake" title={`${habit.san} goes wrong here`}>
+      {move}
+      {opening && `, ${opening}`}
+    </BoardStatus>
+  ) : (
+    <BoardStatus side={spot.color} title={move}>
+      {opening}
+    </BoardStatus>
+  );
+
   return (
     <BoardStage
-      top={top}
+      top={
+        <>
+          {top}
+          {!roomBeside && status}
+        </>
+      }
       side={side}
       panelLabel="This position"
       board={
         <EngineBoard engine={engine} orientation={spot.color}>
           <Board
             size="large"
-
             fen={fen}
             orientation={spot.color}
             arrows={[
@@ -84,56 +110,32 @@ export function SpotView({
           />
         </EngineBoard>
       }
+      actions={
+        drillPositions(spot).length > 0 && (
+          <button type="button" className="big-button" onClick={onDrill} data-testid="drill-start">
+            {drill?.doneAt
+              ? 'Drill it again'
+              : many > 1
+                ? 'Drill these positions'
+                : 'Drill this position'}
+          </button>
+        )
+      }
       panel={
         <div className="spot-panel" data-testid="spot" data-status={spot.status}>
-          <h2>
-            Move {Math.floor(here.ply / 2) + 1} as {spot.color}
-          </h2>
-          {opening && <p className="muted small">{opening}</p>}
-          <p data-testid="spot-summary">
-            {habit ? (
-              <>
-                <strong className="result-loss">{habit.san}</strong>{' '}
-                {many > 1
-                  ? `went wrong in ${plural(habit.slips, 'game')}, in nearly the same position each time. This situation has cost you about ${points(spot.cost)}.`
-                  : `goes wrong here. You played it in ${plural(habit.games, 'game')} of ${spot.games}, and this position has cost you about ${points(spot.cost)}.`}
-              </>
-            ) : (
-              <>
-                You reached this position in {plural(spot.games, 'game')}.
-                {best && (
-                  <>
-                    {' '}
-                    Stockfish plays <strong>{best.san}</strong>.
-                  </>
-                )}
-              </>
-            )}
-          </p>
-
+          {roomBeside && status}
           {many > 1 && (
-            <div className="spot-switch" data-testid="spot-switch">
-              <button
-                type="button"
-                className="secondary"
-                aria-label="Previous position"
-                onClick={() => setAt((at + many - 1) % many)}
-              >
-                ‹
-              </button>
-              <span className="small" aria-live="polite">
-                Position {at + 1} of {many}
-              </span>
-              <button
-                type="button"
-                className="secondary"
-                aria-label="Next position"
-                onClick={() => setAt((at + 1) % many)}
-              >
-                ›
-              </button>
-            </div>
+            <Switcher what="position" at={at} of={many} onPick={setAt} testId="spot-switch">
+              Position {at + 1} of {many}
+            </Switcher>
           )}
+          <p data-testid="spot-summary">
+            {habit
+              ? many > 1
+                ? `It went wrong in ${plural(habit.slips, 'game')}, in nearly the same position each time. That has cost you about ${points(spot.cost)}.`
+                : `You played it in ${plural(habit.games, 'game')} of ${spot.games}. This position has cost you about ${points(spot.cost)}.`
+              : `You reached this position in ${plural(spot.games, 'game')}.${best ? ` Stockfish plays ${best.san}.` : ''}`}
+          </p>
 
           {here.worst && (
             <div data-testid="spot-why">
@@ -146,27 +148,12 @@ export function SpotView({
                 )}
                 Why not {here.worst.san}?
               </p>
-              <ul className="why small">
+              <ul className="why">
                 {why.map((s) => (
                   <li key={s}>{s}</li>
                 ))}
               </ul>
             </div>
-          )}
-
-          {drillPositions(spot).length > 0 && (
-            <button
-              type="button"
-              className="big-button"
-              onClick={onDrill}
-              data-testid="drill-start"
-            >
-              {drill?.doneAt
-                ? 'Drill it again'
-                : many > 1
-                  ? 'Drill these positions'
-                  : 'Drill this position'}
-            </button>
           )}
 
           <div className="table-scroll">
@@ -182,7 +169,7 @@ export function SpotView({
                 </tr>
               </thead>
               <tbody>
-                {spot.moves.map((m) => (
+                {moves.map((m) => (
                   <tr key={m.san}>
                     <th scope="row">
                       {m.san}
@@ -207,6 +194,11 @@ export function SpotView({
                 ))}
               </tbody>
             </table>
+            {moves.length < spot.moves.length && (
+              <button type="button" className="nav-link small" onClick={() => setAllMoves(true)}>
+                Show all {spot.moves.length} moves
+              </button>
+            )}
           </div>
 
           <p data-testid="spot-status">{statusSentence(spot)}</p>

@@ -10,6 +10,7 @@ import {
 import { saveDrillRound } from '../../drills';
 import { judgeMove, nextStep, type LineStep } from '../../puzzles';
 import { reportError } from '../../errors';
+import { useRefusedMove } from '../puzzle-parts';
 
 export type DrillPhase = 'find' | 'checking' | 'wrong' | 'reply' | 'round-done';
 
@@ -52,6 +53,7 @@ export function useDrill(spot: Spot) {
   const [clean, setClean] = useState(true);
   const [state, setState] = useState<DrillState | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const { board: refusedBoard, show: showRefused, clear: clearRefused } = useRefusedMove();
   /** Goes up with every question, so a late engine answer is dropped. */
   const run = useRef(0);
   useEffect(
@@ -66,7 +68,8 @@ export function useDrill(spot: Spot) {
       const mine = ++run.current;
       const stale = () => run.current !== mine;
       const played = lineSteps(step.fen, [uci])[0];
-      if (!played) return;
+      if (!played || (phase !== 'find' && phase !== 'wrong')) return;
+      clearRefused();
       setTried(uci);
       setProblem(null);
       setPhase('checking');
@@ -83,6 +86,7 @@ export function useDrill(spot: Spot) {
           setClean(false);
           setPhase('wrong');
           setShown({ fen: step.fen, lastMove: null });
+          showRefused(step.fen, uci);
           return;
         }
         setWhy([]);
@@ -112,7 +116,7 @@ export function useDrill(spot: Spot) {
         setPhase('find');
       }
     },
-    [step, moves, clean, spot, position],
+    [step, phase, moves, clean, spot, position, showRefused, clearRefused],
   );
 
   const nextRound = useCallback(() => {
@@ -144,6 +148,8 @@ export function useDrill(spot: Spot) {
     moves,
     phase,
     shown,
+    /** A wrong move, for the moment it stays on the board. */
+    refusedBoard,
     tried,
     why,
     help,

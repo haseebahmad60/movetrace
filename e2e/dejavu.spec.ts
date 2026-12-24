@@ -145,8 +145,8 @@ test('deja vu shows the habit, the better move and a drill that remembers rounds
   await main.getByTestId('drill-start').click();
   await expect(main.getByTestId('drill-rounds')).toContainText('2 of 3');
   await round();
-  await expect(drill).toContainText('Drill done.');
-  await main.getByRole('button', { name: 'Back to the position' }).click();
+  await expect(drill).toContainText('Drill done');
+  await main.getByRole('button', { name: 'Go back' }).click();
   await expect(main.getByTestId('since-drill')).toBeVisible();
 });
 
@@ -179,7 +179,7 @@ test('the same mistake in two nearly equal positions is one entry, and both are 
   const at = main.getByTestId('spot-switch');
   await expect(at).toContainText('Position 1 of 2');
   await at.getByRole('button', { name: 'Next position' }).click();
-  await expect(main.getByRole('heading', { name: 'Move 5 as white' })).toBeVisible();
+  await expect(main.getByText('Move 5 as White')).toBeVisible();
 
   await main.getByTestId('drill-start').click();
   const drill = main.getByTestId('drill');
@@ -202,6 +202,34 @@ const LONG =
   '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6 dxc6 5. d4 exd4 6. Qxd4 Qxd4 7. Nxd4 Bd7 8. Be3 O-O-O ' +
   '9. Nd2 Nf6 10. O-O-O Re8 11. Rhe1 Bb4 12. a3 Bxd2+ 13. Bxd2 Rd8 14. Bg5 Rhe8 15. Bxf6 gxf6 ' +
   '16. Kb1 Kb8 17. Ka2 Ka7 18. Kb1 Kb8';
+
+test('on a phone the position, its button and the arrows to the next one share the first screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  const long = [5, 6, 7].map((n) => game(n, LONG, 'win'));
+  await load(page, {
+    ...backup,
+    games: [...games, ...long],
+    analyses: [...backup.analyses, ...long.map(analysis)],
+  });
+  const main = page.getByRole('main');
+  const drill = main.getByTestId('drill-start');
+  await expect(drill).toBeInViewport({ ratio: 1 });
+  await expect(main.getByText('Nxe5 goes wrong here')).toBeInViewport({ ratio: 1 });
+  await expect(main.locator('.board-stage .board-wrap')).toBeInViewport({ ratio: 1 });
+  // One mistake, and then the positions where nothing went wrong.
+  await expect(main.getByLabel('Game phase')).toContainText('All phases (1)');
+  await main.getByRole('button', { name: 'Next repeated position' }).click();
+  await expect(main.getByText('Nxe5 goes wrong here')).toHaveCount(0);
+  await main.getByRole('button', { name: 'Previous repeated position' }).click();
+
+  // The drill starts at the board, wherever the button was pressed.
+  await page.mouse.wheel(0, 300);
+  await drill.click();
+  await expect(main.getByText('Find a good move for White')).toBeInViewport({ ratio: 1 });
+  await expect(main.locator('.board-stage .board-wrap')).toBeInViewport({ ratio: 1 });
+});
 
 test('the phase buttons narrow pawn structures and positions down', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });

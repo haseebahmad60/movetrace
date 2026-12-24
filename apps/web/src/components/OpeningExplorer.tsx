@@ -43,6 +43,7 @@ import { Board, MoveInput } from './Board';
 import { BoardStage } from './BoardStage';
 import { EngineBoard, EngineLine, useLiveEngine } from './EngineView';
 import { ScoreBar } from './ScoreBar';
+import { StepButtons } from './StepButtons';
 
 const SOURCES = [
   { id: 'mine', label: 'Your games' },
@@ -198,6 +199,16 @@ export function OpeningExplorer({
             />
           </EngineBoard>
         }
+        actions={
+          <div className="action-row">
+            <StepButtons
+              at={at - 1}
+              last={line.length - 1}
+              go={(n) => setAt(n + 1)}
+              first="Start position"
+            />
+          </div>
+        }
         panelLabel="Moves from here"
         panel={
           <>
@@ -223,39 +234,8 @@ export function OpeningExplorer({
                 <span className="muted">Click a move or play one.</span>
               )}
             </p>
-            <div className="row replay-controls">
-              <button
-                type="button"
-                className="secondary"
-                disabled={!at}
-                onClick={() => {
-                  setLine([]);
-                  setAt(0);
-                }}
-              >
-                Start position
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                aria-label="Back one move"
-                disabled={!at}
-                onClick={() => setAt(at - 1)}
-              >
-                ◀
-              </button>
-              <button
-                type="button"
-                className="secondary"
-                aria-label="Forward one move"
-                disabled={at >= line.length}
-                onClick={() => setAt(at + 1)}
-              >
-                ▶
-              </button>
-            </div>
             <EngineLine engine={engine} />
-            <div className="replay-tabs" role="group" aria-label="Whose games">
+            <div className="segmented" role="group" aria-label="Whose games">
               {SOURCES.map((s) => (
                 <button
                   type="button"
@@ -282,14 +262,10 @@ export function OpeningExplorer({
                 onPlay={play}
               />
             )}
-          </>
-        }
-        side={
-          <>
-            {visits.length > 0 && <GamesHere visits={visits} />}
             <MoveInput fen={fen} onMove={play} />
           </>
         }
+        side={visits.length > 0 && <GamesHere visits={visits} />}
       />
     </section>
   );
