@@ -99,7 +99,12 @@ export async function logIn(kind: 'login' | 'signup', email: string, password: s
 }
 
 /** The server logged the player in through Google and sent them back to Settings. */
-export const cameFromGoogle = () => arrive('Logged in with Google.');
+export const cameFromGoogle = (passwordRemoved = false) =>
+  arrive(
+    passwordRemoved
+      ? 'Logged in with Google. The old password of this account was removed and its other logins were ended, because nobody had checked who chose it. You can set a new one below.'
+      : 'Logged in with Google.',
+  );
 
 /** "Yes, the games and puzzles of the earlier login belong in this account too" (D-344). */
 export async function addOtherData(): Promise<void> {

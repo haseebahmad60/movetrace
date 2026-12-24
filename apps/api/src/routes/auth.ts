@@ -15,8 +15,16 @@ import {
 import type { Config } from '../config';
 import type { Db } from '../db/client';
 import { users } from '../db/schema';
+import { isCommonPassword } from '../passwords';
+import { passwordGuesses } from '../rate-limit';
 import { parseBody } from '../validate';
 import { googleRoutes } from './google';
+
+const newPassword = z
+  .string()
+  .min(10, 'Password must be at least 10 characters')
+  .max(200, 'Password is too long')
+  .refine((p) => !isCommonPassword(p), 'That password is too easy to guess. Choose another one.');
 
 const credentials = z.object({
   email: z
@@ -24,16 +32,38 @@ const credentials = z.object({
     .trim()
     .toLowerCase()
     .pipe(z.email({ message: 'Enter a valid email address' })),
-  password: z
-    .string()
-    .min(10, 'Password must be at least 10 characters')
-    .max(200, 'Password is too long'),
+  /** Not checked against the rules for new ones, so an older easy password still logs in. */
+  password: z.string().min(1).max(200, 'Password is too long'),
 });
+const signupBody = credentials
+  .extend({ password: newPassword })
+  .refine((b) => b.password.toLowerCase() !== b.email, {
+    path: ['password'],
+    message: 'Your password must not be your email address',
+  });
 
 /** Signup and login are limited per IP address, to slow down password guessing. */
 const authRateLimit = { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } };
+/** Nobody needs many accounts, but a school or a phone network can share one address (D-451). */
+const signupRateLimit = { config: { rateLimit: { max: 30, timeWindow: '1 hour' } } };
 
 export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
+  const guesses = passwordGuesses(db, config.PROXY_SECRET);
+
+  /** Counts a password guess. After too many it answers 429 and returns false. */
+  async function mayGuess(reply: FastifyReply, account: string) {
+    const wait = await guesses.count(account);
+    if (wait === null) return true;
+    const minutes = Math.ceil(wait / 60);
+    void reply
+      .code(429)
+      .header('retry-after', wait)
+      .send({
+        error: `Too many wrong passwords. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
+      });
+    return false;
+  }
+
   async function startSession(reply: FastifyReply, userId: string) {
     const { token, expiresAt } = await createSession(db, userId, config.SESSION_DAYS);
     reply.setCookie(SESSION_COOKIE, token, {
@@ -45,8 +75,8 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
     });
   }
 
-  app.post('/api/auth/signup', authRateLimit, async (req, reply) => {
-    const body = parseBody(credentials, req.body, reply);
+  app.post('/api/auth/signup', signupRateLimit, async (req, reply) => {
+    const body = parseBody(signupBody, req.body, reply);
     if (!body) return;
     const existing = await db
       .select({ id: users.id })
@@ -66,6 +96,8 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
   app.post('/api/auth/login', authRateLimit, async (req, reply) => {
     const body = parseBody(credentials, req.body, reply);
     if (!body) return;
+    // Counted for unknown emails too: a limit only for real accounts would give them away.
+    if (!(await mayGuess(reply, body.email))) return;
     const [user] = await db.select().from(users).where(eq(users.email, body.email));
     // Google-only accounts have no password: check against the dummy hash, which fails.
     const ok = await verifyPassword(
@@ -74,6 +106,7 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
     );
     // Same message for "no such user" and "wrong password", so emails can't be probed.
     if (!user || !ok) return reply.code(401).send({ error: 'Wrong email or password' });
+    await guesses.forget(body.email);
     await startSession(reply, user.id);
     return { user: { id: user.id, email: user.email } };
   });
@@ -116,7 +149,7 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
    */
   const passwordChange = z.object({
     current: z.string().max(200).optional(),
-    next: credentials.shape.password,
+    next: newPassword,
   });
   app.post(
     '/api/auth/password',
@@ -125,8 +158,12 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config) {
       const body = parseBody(passwordChange, req.body, reply);
       if (!body) return;
       const [row] = await db.select().from(users).where(eq(users.id, req.user!.id));
-      if (row?.passwordHash && !(await verifyPassword(row.passwordHash, body.current ?? '')))
-        return reply.code(401).send({ error: 'Your current password is wrong' });
+      if (row?.passwordHash) {
+        if (!(await mayGuess(reply, row.id))) return;
+        if (!(await verifyPassword(row.passwordHash, body.current ?? '')))
+          return reply.code(401).send({ error: 'Your current password is wrong' });
+        await guesses.forget(row.id);
+      }
       await db
         .update(users)
         .set({ passwordHash: await hashPassword(body.next) })

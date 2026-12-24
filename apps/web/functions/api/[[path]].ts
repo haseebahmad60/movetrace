@@ -16,6 +16,9 @@ interface Env {
 export const onRequest = async (context: { request: Request; env: Env }) => {
   const url = new URL(context.request.url);
   const target = new URL(url.pathname + url.search, context.env.API_ORIGIN);
+  // The secret below must only ever go to our own API, whatever the path looks like.
+  if (target.origin !== new URL(context.env.API_ORIGIN).origin)
+    return new Response('Not found', { status: 404 });
   // Pass the original request on, with the browser's Origin header (used for the CSRF check).
   const request = new Request(target, context.request);
   // Tell the API who the user really is, so rate limits are per user, not per proxy.

@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply } from 'fastify';
+import { deleteAllSessions } from '../auth';
 import type { Config } from '../config';
 import type { Db } from '../db/client';
 import { users } from '../db/schema';
@@ -126,12 +127,24 @@ export function googleRoutes(
       .select({ id: users.id })
       .from(users)
       .where(eq(users.googleSub, profile.sub));
+    let passwordRemoved = false;
     if (!user) {
-      [user] = await db
-        .update(users)
-        .set({ googleSub: profile.sub })
-        .where(eq(users.email, profile.email))
-        .returning({ id: users.id });
+      // Sign-up doesn't check that an email is yours, so someone else may have made this
+      // account and be waiting for its owner. Google just proved who the owner is: the old
+      // password and every open login end here (D-450).
+      user = await db.transaction(async (tx) => {
+        const ofEmail = eq(users.email, profile.email);
+        const [old] = await tx
+          .select({ id: users.id, passwordHash: users.passwordHash })
+          .from(users)
+          .where(ofEmail)
+          .for('update');
+        if (!old) return undefined;
+        await tx.update(users).set({ googleSub: profile.sub, passwordHash: null }).where(ofEmail);
+        await deleteAllSessions(tx, old.id);
+        passwordRemoved = old.passwordHash !== null;
+        return { id: old.id };
+      });
     }
     if (!user) {
       [user] = await db
@@ -140,6 +153,8 @@ export function googleRoutes(
         .returning({ id: users.id });
     }
     await startSession(reply, user!.id);
-    return reply.redirect('/#/settings?signed_in=google');
+    return reply.redirect(
+      `/#/settings?signed_in=google${passwordRemoved ? '&password=removed' : ''}`,
+    );
   });
 }

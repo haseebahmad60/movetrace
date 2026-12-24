@@ -30,17 +30,18 @@ export function AccountSection({ params }: { params: URLSearchParams }) {
   const { login, news } = useLogin();
   const { signedIn } = useSyncStatus();
   const fromGoogle = params.get('signed_in') === 'google';
+  const passwordRemoved = params.get('password') === 'removed';
   const googleError = GOOGLE_ERRORS[params.get('error') ?? ''];
 
   useEffect(() => {
     if (fromGoogle) {
       // The address is cleaned, so a reload doesn't say it again.
       history.replaceState(null, '', hrefFor('settings'));
-      void cameFromGoogle();
+      void cameFromGoogle(passwordRemoved);
     } else void checkLogin();
     window.addEventListener('online', checkLogin);
     return () => window.removeEventListener('online', checkLogin);
-  }, [fromGoogle]);
+  }, [fromGoogle, passwordRemoved]);
   useEffect(() => clearLoginNews, []);
 
   // A sync can be the first to hear that the login ended.

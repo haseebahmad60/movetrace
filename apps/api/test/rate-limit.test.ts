@@ -20,12 +20,14 @@ describe('shared rate limits', () => {
     await t.close();
   });
 
+  // Another email each time: wrong passwords for one account have a limit too (D-451).
+  let n = 0;
   const login = (app: typeof second, remoteAddress = '203.0.113.7') =>
     app.inject({
       method: 'POST',
       url: '/api/auth/login',
       headers: { origin: ORIGIN },
-      payload: { email: 'nobody@example.com', password: 'wrong password' },
+      payload: { email: `nobody${n++}@example.com`, password: 'wrong password' },
       remoteAddress,
     });
 

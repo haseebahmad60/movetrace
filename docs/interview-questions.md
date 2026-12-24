@@ -700,3 +700,15 @@ It compared older games with newer ones, and the newer ones could be faster game
 
 **Q: How do you know that a new test is worth something?**
 I run it against the old code, and it must fail there. One of mine passed: a pawn in my test position blocked the move, so the bug could not happen. After I fixed the position it failed 4 times out of 4 on the old code.
+
+**Q: You limit logins per IP address. Is that enough?**
+No. An attacker can use thousands of addresses. So wrong passwords are also counted per account: 10 in 15 minutes, for unknown emails too, or the limit would show which ones exist. The count goes up before the password is checked, so guesses at the same moment can't slip through (`passwordGuesses` in `apps/api/src/rate-limit.ts`). The price: someone can lock a password login for 15 minutes on purpose.
+
+**Q: What can go wrong when you link a Google login to an existing account?**
+The account may have been made by someone else with your email, because sign-up doesn't confirm it. If the old password stayed, that person would share your account. Google has checked the email, so the first Google login removes the password and ends all sessions, in one transaction (`routes/google.ts`).
+
+**Q: React escapes text. Why also a Content-Security-Policy?**
+For the day something slips through, like a bad link or a hacked library. The browser then refuses scripts that are not ours and requests to places we don't use. The browser tests run with the same headers as the live site, so a policy that is too strict fails there first.
+
+**Q: Is your app secure?**
+I can say what I tested: `attacks.test.ts` has the attacks and they fail. I can't say it is impossible to hack. Open points are that sign-up shows if an email has an account, and that my own logins at the hosts must be protected with two steps.

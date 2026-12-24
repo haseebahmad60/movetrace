@@ -603,3 +603,15 @@ Haseeb asked for a phase that finds and fixes what is weak, compared with open-s
 - Games page: filters, analysis of the filtered games, cards on a phone, a number box that can be emptied (D-443).
 - Learn note 92. No API change, no new version of the browser's database.
 - Open: a real Chess.com import and "Connect Lichess" need Haseeb's own browser.
+
+## Security (Dec 24)
+
+Haseeb asked to make the app safe against hacking. Branch `claude/project-thread-evwkfp`.
+
+- Attacked a local copy, never the live site. Each attack is a test now: `apps/api/test/attacks.test.ts` and `e2e/security.spec.ts`.
+- Google linking, password guessing, common passwords and sign-ups: D-450, D-451.
+- The browser runs only our code, and no site can frame the app: D-452.
+- Storage limits, cleaner logs, safer GitHub Actions, no known vulnerable package: D-453.
+- The whole git history was searched for keys and passwords. None found.
+- Learn note 93. No database migration.
+- Open, for Haseeb: two-step login at all hosts, Dependabot alerts and a rule for `main` on GitHub.

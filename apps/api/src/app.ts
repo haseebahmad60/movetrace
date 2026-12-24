@@ -2,6 +2,7 @@ import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyRequest } from 'fastify';
 import { timingSafeEqual } from 'node:crypto';
+import { isIPv6 } from 'node:net';
 import { SESSION_COOKIE, userForToken } from './auth';
 import type { Config } from './config';
 import type { Db } from './db/client';
@@ -9,7 +10,7 @@ import { reportError, safeError } from './errors';
 import { rateLimitStore } from './rate-limit';
 import { authRoutes } from './routes/auth';
 import { statsRoutes } from './routes/stats';
-import { syncRoutes } from './routes/sync';
+import { SYNC_LIMITS, syncRoutes, type SyncLimits } from './routes/sync';
 
 /**
  * The user's IP address, for rate limiting. In production every request arrives through
@@ -27,6 +28,27 @@ export function clientIp(req: FastifyRequest, proxySecret: string | undefined): 
   // can't guess the secret one character at a time by measuring response times.
   return a.length === b.length && timingSafeEqual(a, b) ? ip : req.ip;
 }
+
+/**
+ * Whom an address counts as, for the limits (D-451). An IPv4 address is one visitor. With IPv6
+ * every home and every rented server gets at least a /64: billions of addresses that share
+ * the first four groups. Counting each one would mean no limit at all.
+ */
+export function rateLimitKey(ip: string): string {
+  if (!isIPv6(ip)) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return mapped[1]!;
+  // "::" stands for as many zero groups as are missing.
+  const [head = '', tail = ''] = ip.split('%')[0]!.toLowerCase().split('::');
+  const first = head ? head.split(':') : [];
+  const last = tail ? tail.split(':') : [];
+  const zeros = Array<string>(Math.max(0, 8 - first.length - last.length)).fill('0');
+  const groups = [...first, ...zeros, ...last].slice(0, 4);
+  return `${groups.map((g) => parseInt(g, 16).toString(16)).join(':')}::/64`;
+}
+
+/** What Postgres says about text with a zero byte in it. Only a hand-made request has one. */
+const BAD_TEXT = new Set(['22021', '22P05']);
 
 /**
  * Why a state-changing request is refused, or null when it may go on (see the CSRF hook
@@ -48,6 +70,8 @@ export interface AppDeps {
   db: Db;
   config: Config;
   logger?: boolean;
+  /** Smaller in tests. */
+  limits?: SyncLimits;
 }
 
 /**
@@ -57,10 +81,19 @@ export interface AppDeps {
  * which sends a fake request straight into Fastify. No port, no network.
  * The database is passed in, so tests can give it an in-memory PGlite database.
  */
-export async function buildApp({ db, config, logger = false }: AppDeps) {
+export async function buildApp({ db, config, logger = false, limits = SYNC_LIMITS }: AppDeps) {
   const app = Fastify({
     // A failed query's message holds its values (an email, say): keep those out of the logs.
-    logger: logger && { serializers: { err: safeError } },
+    // The address is logged without its query: Google's one-time login code comes in one.
+    logger: logger && {
+      serializers: {
+        err: safeError,
+        req: (req: { method: string; url: string }) => ({
+          method: req.method,
+          url: req.url.split('?')[0],
+        }),
+      },
+    },
     bodyLimit: 2 * 1024 * 1024,
   });
 
@@ -69,7 +102,7 @@ export async function buildApp({ db, config, logger = false }: AppDeps) {
   await app.register(rateLimit, {
     max: 300,
     timeWindow: '1 minute',
-    keyGenerator: (req) => clientIp(req, config.PROXY_SECRET),
+    keyGenerator: (req) => rateLimitKey(clientIp(req, config.PROXY_SECRET)),
     // The routes with their own limit count in the database (D-263).
     store: rateLimitStore(db, config.PROXY_SECRET),
   });
@@ -95,6 +128,20 @@ export async function buildApp({ db, config, logger = false }: AppDeps) {
     if (verdict) return reply.code(403).send({ error: verdict });
   });
 
+  /**
+   * Answers are private data, never pages (D-452): no cache may keep them, no site may show
+   * them in a frame, and a browser must not guess that one is HTML and run it.
+   */
+  app.addHook('onSend', async (_req, reply) => {
+    reply.headers({
+      'cache-control': 'no-store',
+      'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+      'referrer-policy': 'no-referrer',
+      'x-content-type-options': 'nosniff',
+      'x-frame-options': 'DENY',
+    });
+  });
+
   /** Looks up the session cookie once per request and sets req.user. */
   app.addHook('preHandler', async (req) => {
     const token = req.cookies[SESSION_COOKIE];
@@ -103,6 +150,8 @@ export async function buildApp({ db, config, logger = false }: AppDeps) {
 
   /** Unexpected errors: log and report the details, send the client a plain message. */
   app.setErrorHandler(async (err: Error & { statusCode?: number }, req, reply) => {
+    const { code } = (err.cause ?? err) as { code?: string };
+    if (code && BAD_TEXT.has(code)) return reply.code(400).send({ error: 'Invalid request' });
     const status = err.statusCode ?? 500;
     if (status >= 500) {
       // With its own text: without one, the log would repeat the uncleaned message.
@@ -115,7 +164,7 @@ export async function buildApp({ db, config, logger = false }: AppDeps) {
 
   app.get('/health', async () => ({ status: 'ok' }));
   authRoutes(app, db, config);
-  syncRoutes(app, db);
+  syncRoutes(app, db, limits);
   statsRoutes(app, db);
 
   return app;

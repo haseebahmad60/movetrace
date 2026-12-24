@@ -17,3 +17,6 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/visitor-keys@8.76.0'
   - typescript-eslint@8.76.0
   - vite@8.4.4
+overrides:
+  # An old esbuild that drizzle-kit brings along has a known hole in its dev server (D-453).
+  '@esbuild-kit/core-utils>esbuild': ^0.25.12
