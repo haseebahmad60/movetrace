@@ -1019,6 +1019,20 @@ The other parts of the review's training phase were there already: whether pract
 
 The review also asked for sample sizes next to advice. The advice on the home page has them already ("Measured in 40 games", D-251).
 
+## D-280: The app opens without internet, with a small service worker of our own
+
+**Chose:** `apps/web/src/sw.ts`, about 100 lines. The build writes it to `/sw.js` with the list of this version's files. After the first visit the browser saves all of them (about 3 MB, the engine is most of it). The page always comes from the site when there is a connection. The saved page is used only when the request fails. Files in `/assets` come from the saved copy first. `/api` is never touched. This replaces D-069.
+**Why:** The data was already in the browser. Only the page was missing. The fear in D-069 and D-195 was being stuck on an old version, and "network first" for the page rules that out. The worker also helps with updates: it keeps the version before, so a tab that is still open finds its old files.
+**Safe updates:** A version is saved completely or not at all. If the page and the files belong to different versions in the middle of a deploy (D-202), nothing is saved and the browser tries again later. The saved answers keep their COOP/COEP headers.
+**Considered:** vite-plugin-pwa (it does far more than we need, and the rules above would still have to be configured and tested). Saving only what the player has opened (then a page they never visited fails offline, with no warning).
+**Trade-off:** On a very slow connection that doesn't fail, the page waits for the site as before. Each update downloads the changed files once more in the background. To remove the worker one day, publish a `/sw.js` that unregisters itself; only deleting the file is not a clean way out.
+
+## D-281: Old backups are tested as they were written
+
+**Chose:** Tests that restore version 1, 2 and 3 backups with an analysis from before D-271 and D-274. They check that nothing is lost, that the missing clock is filled in, that the old judgement stays, and that the app offers a new analysis where the new rules matter.
+**Why:** A backup is opened when something has gone wrong. The analysis rules changed several times since the first version, and a browser that is up to date has already done its one-time repair, so the restore has to do it itself. It did; now a test keeps it that way.
+**Considered:** Analyzing every restored game again (hours of work for the player, and only about 1 game in 13 can change).
+
 ## D-300: Lichess puzzles come with the app as plain files
 
 **Chose:** 20,665 puzzles from Lichess's public puzzle set (CC0), in 140 small files: 14 themes, 10 rating bands, up to 150 puzzles each (`apps/web/public/lichess-puzzles`, made by `scripts/build-lichess-puzzles.ts`). The browser downloads the two files around the player's level, about 25 kB. Taken are puzzles with a settled rating, at least 300 plays and at least 85 popularity points of 100. No puzzle is in two files.
@@ -1042,16 +1056,35 @@ The review also asked for sample sizes next to advice. The advice on the home pa
 
 A wrong move is checked by the engine only to say why it is wrong. If the engine finds it nearly as good, it doesn't count as a miss, as with own puzzles (D-244).
 
-## D-280: The app opens without internet, with a small service worker of our own
+## D-320: The big sums run in a worker
 
-**Chose:** `apps/web/src/sw.ts`, about 100 lines. The build writes it to `/sw.js` with the list of this version's files. After the first visit the browser saves all of them (about 3 MB, the engine is most of it). The page always comes from the site when there is a connection. The saved page is used only when the request fails. Files in `/assets` come from the saved copy first. `/api` is never touched. This replaces D-069.
-**Why:** The data was already in the browser. Only the page was missing. The fear in D-069 and D-195 was being stuck on an old version, and "network first" for the page rules that out. The worker also helps with updates: it keeps the version before, so a tab that is still open finds its old files.
-**Safe updates:** A version is saved completely or not at all. If the page and the files belong to different versions in the middle of a deploy (D-202), nothing is saved and the browser tries again later. The saved answers keep their COOP/COEP headers.
-**Considered:** vite-plugin-pwa (it does far more than we need, and the rules above would still have to be configured and tested). Saving only what the player has opened (then a page they never visited fails offline, with no warning).
-**Trade-off:** On a very slow connection that doesn't fail, the page waits for the site as before. Each update downloads the changed files once more in the background. To remove the worker one day, publish a `/sw.js` that unregisters itself; only deleting the file is not a clean way out.
+**Chose:** The home page shows its top part from a quick read that opens no analysis (`loadHomeStart`). Everything that reads all games runs in one Web Worker (`apps/web/src/heavy.ts`): the headline numbers, the training priority, the week, the comparison with opponents and "does practice show in later games". If the worker fails, the same code runs on the page.
+**Why:** With 2,300 real games, on a page slowed down three times, the page was empty for 3 seconds and then froze for up to 3.7 seconds at a time. Now the top shows after 0.6 seconds and nothing freezes.
+**Considered:** Saving each game's numbers in a new table (a database upgrade, and one more thing that can be out of date). Doing the sums on the page in small steps (some are one long search, and the page still gets slower).
+**Trade-off:** The worker is a file of its own that repeats part of the code (about 190 kB, loaded after the page). It stops after a quiet minute to free the memory. Deja vu and the Games page still do their own sums on the page.
 
-## D-281: Old backups are tested as they were written
+## D-321: An engine line is played once
 
-**Chose:** Tests that restore version 1, 2 and 3 backups with an analysis from before D-271 and D-274. They check that nothing is lost, that the missing clock is filled in, that the old judgement stays, and that the app offers a new analysis where the new rules matter.
-**Why:** A backup is opened when something has gone wrong. The analysis rules changed several times since the first version, and a browser that is up to date has already done its one-time repair, so the restore has to do it itself. It did; now a test keeps it that way.
-**Considered:** Analyzing every restored game again (hours of work for the player, and only about 1 game in 13 can change).
+**Chose:** `replay` in `packages/core/src/tactics.ts` plays a line once and keeps the positions for as long as the line itself is in use. All tactic checks read from it.
+**Why:** Naming tactics was the slowest part of the first visit, and six checks each played the same line again. It is about four times faster. The labels of 1,412 errors in 450 real games are exactly the same as before.
+**Considered:** Another chess library (the legal moves would have to be proven equal everywhere).
+
+## D-322: Tactics are named during the analysis
+
+**Chose:** `analyzeGame` saves the tactics of both players with the position keys. The home page only does games from before this change.
+**Why:** The work was left for the first visit of the home page after an analysis, when the player is waiting.
+**Trade-off:** A few milliseconds more per analyzed game, which takes many seconds anyway.
+
+## D-323: The last advice shows at once
+
+**Chose:** The training priority is saved with a short stamp: how many games, analyses, mistakes and tries there are, the last drill, the account, the day and the version of the app. If the stamp still fits, the home page shows the saved advice right away. It is worked out again on every visit.
+**Why:** Nothing changed since the last visit in most cases, but the page showed "Finding what to work on" each time.
+**Considered:** Trusting the saved advice and not working it out again (a new analysis with the same number of mistakes would go unseen).
+**Trade-off:** In that rare case the advice changes some seconds after the page opens.
+
+## D-324: Silence is a failure too
+
+**Chose:** After 10 seconds of "Loading..." the page explains and offers a reload, and sends a report. When the site doesn't answer within 5 seconds, the service worker opens the saved page.
+**Why:** A few page loads hung on Dec 23. We could not make it happen again, so no cause is proven. A bad connection often gives no error, and before this change such a page waited forever.
+**Considered:** Reloading by itself (if the cause is the connection, it would interrupt a load that is nearly done).
+**Trade-off:** With a very slow connection, an update can show one visit late.

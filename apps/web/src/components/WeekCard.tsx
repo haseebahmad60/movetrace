@@ -1,5 +1,6 @@
 import './dejavu/dejavu.css';
 import type { SpotNews } from '@movetrace/core';
+import { heavy } from '../heavy';
 import { useReport } from '../report';
 import { hrefFor } from '../nav';
 import { plural } from './dejavu/text';
@@ -8,8 +9,6 @@ function change(now: number, before: number): string {
   if (now === before) return 'the same as the week before';
   return `${before} the week before`;
 }
-
-const loadWeek = () => import('../priority').then((m) => m.loadWeek());
 
 /** One old mistake that came up again, with a link to that game. */
 function News({ n }: { n: SpotNews }) {
@@ -32,7 +31,7 @@ function News({ n }: { n: SpotNews }) {
  * to do next stays with the advice at the top of the page.
  */
 export function WeekCard() {
-  const week = useReport(loadWeek, 'Your week');
+  const week = useReport(heavy.week, 'Your week');
   if (!week) return <div className="card week" />;
   const { summary: s, improved } = week;
   const news = [...s.wrong, ...s.right];

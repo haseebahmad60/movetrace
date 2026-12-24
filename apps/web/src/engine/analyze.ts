@@ -1,9 +1,12 @@
 import {
   drawAtEnd,
+  errorTactics,
   findMistakes,
+  gameFacts,
   pliesFromPgn,
   positionHistories,
   positionKey,
+  type ErrorTactics,
   type Game,
   type PositionAnalysis,
 } from '@movetrace/core';
@@ -42,6 +45,8 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
     game.color,
     game.timeControl,
   ).map((m) => ({ ...m, id: `${m.gameId}:${m.ply}` }));
+  const keys = plies.map((p) => positionKey(p.fenBefore));
+  const byPly = nameTactics(game, { depth, positions }, keys);
   const ms = Math.round(performance.now() - start);
 
   // One transaction: either the game's evals and mistakes are all saved, or none are.
@@ -58,12 +63,36 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
     );
     await db.analyses.put({ gameId: game.id, depth, positions, analyzedAt, ms, history: true });
     // The position keys come free here, so deja vu never has to replay this game again.
-    await db.gameKeys.put({ gameId: game.id, keys: plies.map((p) => positionKey(p.fenBefore)) });
+    await db.gameKeys.put({
+      gameId: game.id,
+      keys,
+      ...(byPly && { tactics: { analyzedAt, byPly } }),
+    });
     await db.mistakes.where('gameId').equals(game.id).delete();
     await db.mistakes.bulkPut(mistakes);
     await queueSync('game', { gameId: game.id });
   });
   return mistakes.length;
+}
+
+/**
+ * The tactics in both players' errors, for the comparison with opponents (D-250). Named here
+ * they cost a few milliseconds more per game. Left for the home page, it was half a minute
+ * of work at the first visit after a long analysis (D-322).
+ */
+function nameTactics(
+  game: Game,
+  analysis: { depth: number; positions: PositionAnalysis[] },
+  keys: readonly string[],
+): ErrorTactics | null {
+  try {
+    const facts = gameFacts(game, analysis, keys);
+    return facts && errorTactics(facts, game.pgn, analysis.positions, keys);
+  } catch (err) {
+    // The analysis is worth more than the labels. tagTactics tries again later.
+    reportError(err, 'Naming tactics');
+    return null;
+  }
 }
 
 /** A game the run could not analyze, and why. Shown on the Games page. */

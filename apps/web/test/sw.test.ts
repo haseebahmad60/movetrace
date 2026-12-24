@@ -56,9 +56,11 @@ async function worker(version: string, files: string[]) {
     install: () => wait('install'),
     activate: () => wait('activate'),
     /** The answer, or null when the worker leaves the request to the browser. */
-    get: async (url: string, init?: RequestInit): Promise<string | null> => {
+    get: async (url: string, init?: RequestInit, mode?: string): Promise<string | null> => {
       let answer: Promise<Response> | null = null;
       const request = new Request(new URL(url, ORIGIN), init);
+      // Only a browser can make a request of the mode "navigate".
+      if (mode) Object.defineProperty(request, 'mode', { value: mode });
       handlers.get('fetch')!({ request, respondWith: (p: Promise<Response>) => (answer = p) });
       return answer && (await (answer as Promise<Response>)).text();
     },
@@ -122,6 +124,25 @@ describe('service worker (D-280)', () => {
     expect(await w.get('/assets/app-1.js')).toBe('app 1');
     expect(await w.get('/engine/engine.wasm')).toBe('engine 1');
     await expect(w.get('/robots.txt')).rejects.toThrow('Failed to fetch');
+  });
+
+  it('a site that never answers: the page comes from the saved set after 5 seconds (D-324)', async () => {
+    const w = await deployAndStart(1);
+    vi.stubGlobal('fetch', () => new Promise(() => {}));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const open = (url: string) => {
+      let text: string | null = null;
+      void w.get(url, undefined, 'navigate').then((t) => (text = t));
+      return () => text;
+    };
+    const page = open('/');
+    const unknown = open('/privacy.html');
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(page()).toBeNull();
+    await vi.advanceTimersByTimeAsync(200);
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(page()).toContain('page 1'));
+    expect(unknown()).toBeNull();
   });
 
   it('with internet the page always comes from the site, so a new version shows at once', async () => {

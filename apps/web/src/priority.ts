@@ -58,6 +58,15 @@ const restingSpot = (drills: Drills) => (spot: Spot) => {
   return !!doneAt && spot.visits.at(-1)!.playedAt < doneAt;
 };
 
+/** The games' facts, kept as long as deja vu keeps the same games: advice and week both ask. */
+const factsCache = new WeakMap<DejaVuData['games'], Promise<GameFacts[]>>();
+function factsOf({ games }: Pick<DejaVuData, 'games'>): Promise<GameFacts[]> {
+  const kept = factsCache.get(games) ?? taggedFacts();
+  factsCache.set(games, kept);
+  kept.catch(() => factsCache.delete(games));
+  return kept;
+}
+
 /** The games' facts with their tactics named. The first time this takes some seconds. */
 async function taggedFacts(): Promise<GameFacts[]> {
   const data = await loadGameFacts();
@@ -85,7 +94,7 @@ function practiceOf(
 export async function loadPlan(now = Date.now()): Promise<Plan | null> {
   const dejaVu = await loadDejaVu();
   const [facts, mistakes, attempts, reviews, drills, skipped] = await Promise.all([
-    taggedFacts(),
+    factsOf(dejaVu),
     scopedMistakes(),
     db.attempts.toArray(),
     db.reviews.toArray(),
@@ -131,7 +140,7 @@ function middleOf(facts: readonly GameFacts[]): number {
 
 export async function loadWeek(now = Date.now()): Promise<Week> {
   const dejaVu = await loadDejaVu();
-  const [facts, attempts] = await Promise.all([taggedFacts(), db.attempts.toArray()]);
+  const [facts, attempts] = await Promise.all([factsOf(dejaVu), db.attempts.toArray()]);
   const summary = weekSummary({
     games: dejaVu.games.map((g) => ({
       id: g.id,

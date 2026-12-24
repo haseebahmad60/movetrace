@@ -62,13 +62,35 @@ worker.addEventListener('fetch', (event) => {
   event.respondWith(
     url.pathname.startsWith('/assets/')
       ? kept(request).then((hit) => hit ?? fetch(request))
-      : fetch(request).catch(async (err: unknown) => {
-          const hit = await kept(request);
-          if (hit) return hit;
-          throw err;
-        }),
+      : fromSite(request),
   );
 });
+
+/** A connection that is there but doesn't answer: after this long, open the kept page. */
+const SLOW_MS = 5_000;
+
+/**
+ * The site's answer, or the kept file when there is none. A bad connection often gives no
+ * error, only silence. Then a page that opens the app gets the kept one after 5 seconds
+ * (D-324). It belongs to a complete set, so its files are here too.
+ */
+async function fromSite(request: Request): Promise<Response> {
+  const answer = fetch(request);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<undefined>((resolve) => {
+    if (request.mode === 'navigate') timer = setTimeout(() => resolve(undefined), SLOW_MS);
+  });
+  try {
+    const first = await Promise.race([answer, slow]);
+    return first ?? (await kept(request)) ?? (await answer);
+  } catch (err) {
+    const hit = await kept(request);
+    if (hit) return hit;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** The names of the complete sets, newest first. */
 async function completeSets(): Promise<string[]> {

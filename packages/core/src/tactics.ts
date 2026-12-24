@@ -1,4 +1,4 @@
-import { Chess, type Square } from 'chess.js';
+import { Chess, type Move, type Square } from 'chess.js';
 import type { Color } from './eval';
 
 /*
@@ -54,26 +54,70 @@ export interface LineOutcome {
   captures: { ply: number; square: string; piece: string }[];
 }
 
-/** Plays `line` from `fen` and measures what the side to move gains. */
-export function lineOutcome(fen: string, line: string[], maxPlies = 8): LineOutcome {
+/** A line played out once, with everything the detectors ask about it. */
+interface Replay {
+  /** The position before each move, and the last one. fens[0] is where the line starts. */
+  fens: string[];
+  moves: Move[];
+  /** The starting side's material lead in each of those positions. */
+  leads: number[];
+  /** The last position is checkmate. */
+  mate: boolean;
+}
+
+/** A tactic may start on ply 4 (START_PLIES), and its proof is up to 8 plies long. */
+const REPLAY_PLIES = 12;
+
+/**
+ * chess.js is slow at playing moves, and every detector reads the same line. So a line is
+ * played once and kept for as long as the list itself is in use (D-321).
+ */
+const replays = new WeakMap<readonly string[], Replay>();
+
+function replay(fen: string, line: string[]): Replay {
+  const kept = replays.get(line);
+  if (kept?.fens[0] === fen) return kept;
   const chess = new Chess(fen);
   const attacker = chess.turn();
   const lead = () => material(chess, attacker) - material(chess, other(attacker));
-  const start = lead();
-  const captures: LineOutcome['captures'] = [];
-  let played = 0;
-  for (const uci of line.slice(0, maxPlies)) {
-    const mover = chess.turn();
+  const r: Replay = { fens: [fen], moves: [], leads: [lead()], mate: false };
+  for (const uci of line.slice(0, REPLAY_PLIES)) {
     const m = playUci(chess, uci);
     if (!m) break;
-    if (mover === attacker && m.captured)
-      captures.push({ ply: played, square: m.to, piece: m.captured });
-    played++;
+    r.moves.push(m);
+    r.fens.push(m.after);
+    r.leads.push(lead());
   }
+  r.mate = chess.isCheckmate();
+  replays.set(line, r);
+  return r;
+}
+
+/** The rest of a line from an even ply on, without playing it again. */
+function replayFrom(r: Replay, line: string[], start: number): string[] {
+  const sub = line.slice(start);
+  replays.set(sub, {
+    fens: r.fens.slice(start),
+    moves: r.moves.slice(start),
+    leads: r.leads.slice(start),
+    mate: r.mate,
+  });
+  return sub;
+}
+
+/** Plays `line` from `fen` and measures what the side to move gains. */
+export function lineOutcome(fen: string, line: string[], maxPlies = 8): LineOutcome {
+  const r = replay(fen, line);
+  const played = Math.min(maxPlies, r.moves.length);
+  const captures: LineOutcome['captures'] = [];
+  r.moves.slice(0, played).forEach((m, ply) => {
+    if (ply % 2 === 0 && m.captured) captures.push({ ply, square: m.to, piece: m.captured });
+  });
   return {
     played,
-    swing: lead() - start,
-    mate: chess.isCheckmate() && chess.turn() !== attacker,
+    swing: r.leads[played]! - r.leads[0]!,
+    // Nobody moves after a checkmate, so it can only be the line's last position.
+    mate: r.mate && played === r.moves.length && played % 2 === 1,
     captures,
   };
 }
@@ -129,12 +173,13 @@ interface LineTactic {
 }
 
 /** Pins and skewers created by the attacker's first move with a bishop, rook or queen. */
-function lineTactics(fen: string, first: string): { pins: LineTactic[]; skewers: LineTactic[] } {
-  const chess = new Chess(fen);
-  const attacker = chess.turn();
-  const m = playUci(chess, first);
+function lineTactics(fen: string, line: string[]): { pins: LineTactic[]; skewers: LineTactic[] } {
+  const { fens, moves } = replay(fen, line);
+  const m = moves[0];
   const out = { pins: [] as LineTactic[], skewers: [] as LineTactic[] };
   if (!m) return out;
+  const chess = new Chess(fens[1]);
+  const attacker = m.color;
   const piece = chess.get(m.to);
   if (!piece) return out;
   for (const d of dirsOf(piece.type)) {
@@ -156,7 +201,7 @@ function lineTactics(fen: string, first: string): { pins: LineTactic[]; skewers:
  */
 export function isPin(fen: string, line: string[]): boolean {
   if (!line.length) return false;
-  const { pins } = lineTactics(fen, line[0]!);
+  const { pins } = lineTactics(fen, line);
   if (!pins.length) return false;
   const o = lineOutcome(fen, line);
   // The pinned piece itself must fall, still on its square (D-065).
@@ -174,7 +219,7 @@ function capturedLater(o: LineOutcome, piece: { square: string; type: string }):
  */
 export function isSkewer(fen: string, line: string[]): boolean {
   if (!line.length) return false;
-  const { skewers } = lineTactics(fen, line[0]!);
+  const { skewers } = lineTactics(fen, line);
   if (!skewers.length) return false;
   const o = lineOutcome(fen, line);
   return works(o) && skewers.some((s) => capturedLater(o, s.back));
@@ -190,11 +235,11 @@ export function isSkewer(fen: string, line: string[]): boolean {
  */
 export function isDiscoveredAttack(fen: string, line: string[]): boolean {
   if (!line.length) return false;
-  const chess = new Chess(fen);
-  const attacker = chess.turn();
-  const from = line[0]!.slice(0, 2);
-  const m = playUci(chess, line[0]!);
+  const { fens, moves } = replay(fen, line);
+  const m = moves[0];
   if (!m) return false;
+  const chess = new Chess(fens[1]);
+  const { from, color: attacker } = m;
   const targets: { square: Square; type: string }[] = [];
   // Look outward from the square the piece left: a slider behind it, a target in front.
   for (const d of [...ROOK_DIRS, ...BISHOP_DIRS]) {
@@ -251,24 +296,26 @@ export function isRemovingTheDefender(fen: string, line: string[]): boolean {
  */
 export function isDeflection(fen: string, line: string[]): boolean {
   if (line.length < 3) return false;
-  const chess = new Chess(fen);
-  const attacker = chess.turn();
-  const victim = other(attacker);
-  const first = playUci(chess, line[0]!);
-  if (!first || !(first.captured || chess.inCheck())) return false;
+  const { fens, moves } = replay(fen, line);
+  const [first, answer] = moves;
+  if (!first) return false;
+  const chess = new Chess(fens[1]);
+  const victim = other(first.color);
+  if (!first.captured && !chess.inCheck()) return false;
   const reply = line[1]!;
   const third = line[2]!;
   const landing = third.slice(2, 4) as Square;
   const guardedBefore = chess.attackers(landing, victim).includes(reply.slice(0, 2) as Square);
   if (!guardedBefore) return false;
-  if (!playUci(chess, reply)) return false;
+  if (!answer) return false;
+  const later = new Chess(fens[2]);
   // Moving away, not recapturing on the landing square itself.
   if (reply.slice(2, 4) === landing) return false;
   // Forced: it takes the piece that gave the check or captured, or it answers the check.
   if (reply.slice(2, 4) !== first.to && !first.san.endsWith('+')) return false;
   // It was the last guard: nothing else covers the square now.
-  if (chess.attackers(landing, victim).length) return false;
-  return works(lineOutcome(fen, line)) && works(lineOutcome(chess.fen(), line.slice(2)));
+  if (later.attackers(landing, victim).length) return false;
+  return works(lineOutcome(fen, line)) && works(lineOutcome(fens[2]!, line.slice(2)));
 }
 
 /**
@@ -278,10 +325,11 @@ export function isDeflection(fen: string, line: string[]): boolean {
  */
 export function isLineFork(fen: string, line: string[]): boolean {
   if (line.length < 3) return false;
-  const chess = new Chess(fen);
-  const attacker = chess.turn();
-  const m = playUci(chess, line[0]!);
+  const { fens, moves } = replay(fen, line);
+  const m = moves[0];
   if (!m) return false;
+  const chess = new Chess(fens[1]);
+  const attacker = m.color;
   const forker = chess.get(m.to);
   if (!forker) return false;
   const targets: { square: string; type: string }[] = [];
@@ -314,15 +362,13 @@ const START_PLIES = [0, 2, 4];
 /** Every line tactic found, in a fixed order. */
 export function lineMotifs(fen: string, line: string[]): LineMotif[] {
   const found = new Set<LineMotif>();
+  const r = replay(fen, line);
   const whole = works(lineOutcome(fen, line));
-  const chess = new Chess(fen);
-  let at = 0;
   for (const start of START_PLIES) {
-    // Walk to the position where this attempt starts.
-    for (; at < start; at++) if (!line[at] || !playUci(chess, line[at]!)) return order(found);
-    const sub = line.slice(start);
-    if (!sub.length) break;
-    const here = chess.fen();
+    // The line is over, or stopped at an illegal move, before this attempt starts.
+    if (start >= line.length || start > r.moves.length) break;
+    const sub = replayFrom(r, line, start);
+    const here = r.fens[start]!;
     // A later start counts only when the whole line wins too: the attacker must not have
     // given material away on the moves before it.
     if (start > 0 && !whole) break;

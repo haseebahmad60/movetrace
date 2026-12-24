@@ -18,7 +18,7 @@ import {
 } from '@movetrace/core';
 import { db } from './db';
 import { reportError } from './errors';
-import { loadComparison } from './priority';
+import { heavy } from './heavy';
 import { CHECK_DEPTH, judgeMove, puzzleEngine, type Verdict } from './puzzles';
 import { scopedGamesNewestFirst, scopedMistakes } from './scope';
 
@@ -123,7 +123,7 @@ export interface PracticeTopics {
 
 export async function loadTopics(): Promise<PracticeTopics> {
   const [{ insights }, games, mistakes, analyzed] = await Promise.all([
-    loadComparison(),
+    heavy.comparison(),
     scopedGamesNewestFirst(),
     scopedMistakes(),
     db.analyses.toCollection().primaryKeys(),

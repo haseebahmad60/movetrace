@@ -5,10 +5,11 @@ import { db, type GameAnalysis, type StoredMistake } from '../src/db';
 import { loadClockReport, loadRecurring } from '../src/reports';
 import { loadGameFacts } from '../src/facts';
 import { loadPlan, loadWeek } from '../src/priority';
-import { loadOverview, loadGameStats } from '../src/stats';
+import { loadHomeStart, loadOverview, loadGameStats } from '../src/stats';
 import { loadPuzzleQueue, sessionChoices, themeCounts } from '../src/puzzles';
 import { dejaVuLines, loadDejaVu, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
 import { replayKeys } from '../src/keys';
+import { JOBS } from '../src/heavy-jobs';
 
 /** Deja vu replays games in a worker; here it runs in-process. */
 setKeysWorkerFactory(() => {
@@ -124,6 +125,7 @@ async function timed<T>(label: string, f: () => Promise<T>): Promise<T> {
 
 describe(`with ${GAMES} analyzed games`, () => {
   it('loads the games overview', async () => {
+    await timed('loadHomeStart', () => loadHomeStart());
     const o = await timed('loadOverview', () => loadOverview());
     expect(o.games).toBe(GAMES);
     expect(o.analyzed).toBe(GAMES);
@@ -188,4 +190,11 @@ describe(`with ${GAMES} analyzed games`, () => {
     await timed('sessionChoices (first, fills key cache)', () => sessionChoices());
     await timed('sessionChoices (cached keys)', () => sessionChoices());
   }, 60_000);
+
+  it('every job of the worker gives something that can be copied to the page (D-320)', async () => {
+    for (const [name, job] of Object.entries(JOBS)) {
+      const result = await timed<unknown>(`job ${name}`, job);
+      expect(structuredClone(result), name).toEqual(result);
+    }
+  }, 120_000);
 });

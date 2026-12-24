@@ -7,7 +7,7 @@ import { importSample } from '../importer';
 import { go, hrefFor } from '../nav';
 import { doneToday, isWeakness, planHref, type Plan } from '../plan';
 import { loadProgress } from '../progress';
-import type { Overview } from '../stats';
+import type { HomeStart } from '../stats';
 import { planPosition, planText } from './plan-text';
 import { Trace } from './Trace';
 
@@ -87,7 +87,7 @@ function Today() {
 const PLAN_WAIT_MS = 2_500;
 
 /** Starts the analysis of the newest games that wait for it. */
-function AnalyzeMore({ o }: { o: Overview }) {
+function AnalyzeMore({ o }: { o: HomeStart }) {
   const batch = o.pending.slice(0, BATCH);
   if (!batch.length) return null;
   return (
@@ -104,7 +104,7 @@ function AnalyzeMore({ o }: { o: Overview }) {
   );
 }
 
-function Waiting({ o }: { o: Overview }) {
+function Waiting({ o }: { o: HomeStart }) {
   const n = Math.min(BATCH, o.pending.length);
   return (
     <p className="small">
@@ -122,7 +122,7 @@ function Waiting({ o }: { o: Overview }) {
 }
 
 /** The training priority (D-251): what, why, whether it gets better, and the exercise. */
-function PlanStep({ o, plan }: { o: Overview; plan: Plan }) {
+function PlanStep({ o, plan }: { o: HomeStart; plan: Plan }) {
   const text = planText(plan);
   return (
     <Felt position={planPosition(plan)}>
@@ -161,7 +161,7 @@ function PlanStep({ o, plan }: { o: Overview; plan: Plan }) {
  * says where you are in import, analyze, train (Nielsen heuristics 1 and 6).
  * `plan` is the training priority: undefined while it is worked out, null when there is none.
  */
-export function NextStep({ o, plan }: { o: Overview; plan: Plan | null | undefined }) {
+export function NextStep({ o, plan }: { o: HomeStart; plan: Plan | null | undefined }) {
   const run = useAnalysisRun();
   const [waited, setWaited] = useState(false);
   useEffect(() => {
@@ -248,7 +248,7 @@ export function NextStep({ o, plan }: { o: Overview; plan: Plan | null | undefin
 
   if (o.next) {
     const m = o.next;
-    const game = o.rows.find((r) => r.game.id === m.gameId)?.game;
+    const game = o.nextGame;
     const color = m.fenBefore.split(' ')[1] === 'b' ? 'black' : 'white';
     const side = color === 'black' ? 'Black' : 'White';
     const first = { first: m.id };

@@ -31,32 +31,37 @@ export interface GameRow {
   opening: string | null;
 }
 
-export interface Overview {
+/** What the home page needs to say what to do next. Quick, because no analysis is read. */
+export interface HomeStart {
   games: number;
   analyzed: number;
   pending: Game[];
-  /** Average of the analyzed games' accuracies. */
-  accuracy: number | null;
   /** Points per game: a win is 1, a draw 0.5. Over all imported games. */
   scorePct: number | null;
-  blundersPerGame: number | null;
-  mistakesTotal: number;
   /** Reviews that are due, and puzzles never tried (D-081). */
   waiting: Waiting;
   /** The puzzle to start with: the most expensive new one, else the most overdue review. */
   next: StoredMistake | null;
+  /** The game that puzzle is from. */
+  nextGame: Game | null;
+}
+
+/** The numbers that come from the engine's scores. */
+export interface HomeNumbers {
+  /** Average of the analyzed games' accuracies. */
+  accuracy: number | null;
+  blundersPerGame: number | null;
   /** Analyzed games where you were winning at some point, and how many you won. */
   conversion: Conversion;
+}
+
+export interface Overview extends HomeStart, HomeNumbers {
+  mistakesTotal: number;
   rows: GameRow[];
 }
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
 
-/**
- * Everything the Overview and Games pages show at the top, computed from the browser
- * database. Accuracy is computed from the stored engine evals each time (it takes a few
- * milliseconds for hundreds of games), so it never goes stale.
- */
 /**
  * Analyzed games that come back to a position, from before the engine knew the earlier moves
  * (D-274). A new analysis can change their mistakes; in all other games it would not.
@@ -71,12 +76,55 @@ export async function gamesToRecheck(): Promise<Game[]> {
   return (await scopedGamesNewestFirst()).filter((g) => old.has(g.id));
 }
 
+async function homeStart(
+  games: Game[],
+  analyzed: ReadonlySet<string>,
+  mistakes: StoredMistake[],
+  now: number,
+): Promise<HomeStart> {
+  const reviewed = new Map((await db.reviews.toArray()).map((r) => [r.puzzleId, r]));
+  const puzzles = onePerPosition(mistakes, reviewed);
+  const scoreAvg = avg(games.map((g) => (g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0)));
+  const next = nextPuzzle(puzzles, reviewed, await skippedPuzzles(now), now);
+  const pending = games.filter((g) => !analyzed.has(g.id));
+  return {
+    games: games.length,
+    // Also a game without moves, which has no accuracy.
+    analyzed: games.length - pending.length,
+    pending,
+    scorePct: scoreAvg === null ? null : Math.round(scoreAvg * 100),
+    waiting: countWaiting(
+      puzzles.map((m) => m.id),
+      reviewed,
+      now,
+    ),
+    next,
+    nextGame: games.find((g) => g.id === next?.gameId) ?? null,
+  };
+}
+
+/**
+ * The top of the home page. An analysis is the biggest thing in the database, so this only
+ * asks which games have one (D-320).
+ */
+export async function loadHomeStart(now = Date.now()): Promise<HomeStart> {
+  const [games, analyzed, mistakes] = await Promise.all([
+    scopedGamesNewestFirst(),
+    db.analyses.toCollection().primaryKeys(),
+    scopedMistakes(),
+  ]);
+  return homeStart(games, new Set(analyzed), mistakes, now);
+}
+
+/**
+ * Everything the Games page shows, computed from the browser database. Accuracy is computed
+ * from the stored engine evals each time, so it never goes stale.
+ */
 export async function loadOverview(now = Date.now()): Promise<Overview> {
-  const [games, analyses, mistakes, reviews] = await Promise.all([
+  const [games, analyses, mistakes] = await Promise.all([
     scopedGamesNewestFirst(),
     db.analyses.toArray(),
     scopedMistakes(),
-    db.reviews.toArray(),
   ]);
   const analysisOf = new Map(analyses.map((a) => [a.gameId, a]));
   const counts = new Map<string, { blunders: number; mistakes: number }>();
@@ -98,30 +146,14 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
     };
   });
   const done = rows.filter((r) => r.accuracy !== null);
-  const points = games.map((g) => (g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0));
-  const reviewed = new Map(reviews.map((r) => [r.puzzleId, r]));
-  const puzzles = onePerPosition(mistakes, reviewed);
-  const waiting = countWaiting(
-    puzzles.map((m) => m.id),
-    reviewed,
-    now,
-  );
-
-  const scoreAvg = avg(points);
   const accAvg = avg(done.map((r) => r.accuracy!));
   return {
-    games: games.length,
-    // Not `done`: a game without moves is analyzed too, but has no accuracy.
-    analyzed: games.filter((g) => analysisOf.has(g.id)).length,
-    pending: games.filter((g) => !analysisOf.has(g.id)),
+    ...(await homeStart(games, new Set(analysisOf.keys()), mistakes, now)),
     accuracy: accAvg === null ? null : Math.round(accAvg * 10) / 10,
-    scorePct: scoreAvg === null ? null : Math.round(scoreAvg * 100),
     blundersPerGame: done.length
       ? Math.round((done.reduce((s, r) => s + r.blunders, 0) / done.length) * 10) / 10
       : null,
     mistakesTotal: mistakes.length,
-    waiting,
-    next: nextPuzzle(puzzles, reviewed, await skippedPuzzles(now), now),
     conversion: conversion(
       games.flatMap((g) => {
         const a = analysisOf.get(g.id);

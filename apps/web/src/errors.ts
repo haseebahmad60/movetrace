@@ -20,6 +20,8 @@ const DSN =
 
 /** The version of the app, filled in by vite.config.ts. */
 declare const __RELEASE__: string;
+/** Changes with every update. Not filled in outside a build. */
+export const release = () => (typeof __RELEASE__ === 'undefined' ? 'dev' : __RELEASE__);
 
 type Sdk = typeof Sentry;
 let sdk: Promise<Sdk> | null = null;
@@ -95,7 +97,7 @@ export function fromExtension(event: SentryEvent): boolean {
 export function sentryOptions(names: () => Promise<string[]>): BrowserOptions {
   return {
     dsn: DSN,
-    release: __RELEASE__,
+    release: release(),
     environment: 'production',
     // No automatic extras: no breadcrumbs (they hold addresses and clicks), no sessions.
     defaultIntegrations: false,
@@ -129,11 +131,18 @@ function loadSdk(): Promise<Sdk> {
   return sdk;
 }
 
+/** In a worker: who gets the reports instead. The page has what a report needs. */
+let forward: ((err: unknown, where: string) => void) | null = null;
+export function forwardReports(to: (err: unknown, where: string) => void) {
+  forward = to;
+}
+
 /**
  * Tells the console, and on the live site also Sentry. `where` is a fixed text that names
  * the place in the app, never anything about the player.
  */
 export function reportError(err: unknown, where: string): void {
+  if (forward) return forward(err, where);
   console.error(`${where}:`, err);
   if (!live() || leaving || isExpected(err)) return;
   const error = err instanceof Error ? err : new Error(String(err));

@@ -451,6 +451,13 @@ Haseeb pasted a second review and asked to do it phase by phase. All five claims
 
 - The menu has five groups: Home, Games, Training, Insights, Settings (D-279). All old addresses work. The clock report is in the menu now.
 
+## Second outside review, phase 6: offline and restore (Dec 23)
+
+- After the first visit, Movetrace opens without internet: analysis, puzzles and all pages work (D-280). Importing and syncing need a connection. Learn note 61.
+- An open tab still finds its files after an update, because the version before is kept.
+- Old backups (versions 1 to 3) are restored in tests, with an analysis from before the new rules (D-281). No bug found.
+- To check after this goes live: open the site once, turn off the internet, reload.
+
 ## Lichess puzzles for weak spots (Dec 24)
 
 Haseeb asked to go on with the recommended improvements. This is the first one.
@@ -461,12 +468,11 @@ Haseeb asked to go on with the recommended improvements. This is the first one.
 - Learn note 65. No API change and no new database version. A backup can hold one new setting.
 - Not done: syncing this practice to the account. Checking the starting level with real players.
 
-## Second outside review, phase 6: offline and restore (Dec 23)
+## Faster start (Dec 24)
 
-- After the first visit, Movetrace opens without internet: analysis, puzzles and all pages work (D-280). Importing and syncing need a connection. Learn note 61.
-- An open tab still finds its files after an update, because the version before is kept.
-- Old backups (versions 1 to 3) are restored in tests, with an analysis from before the new rules (D-281). No bug found.
-- To check after this goes live: open the site once, turn off the internet, reload.
+- The home page shows its top part after 0.6 s where it took 3.0 s, and never freezes (2,300 real games, page slowed down three times). D-320 to D-323, learn note 70.
+- The few hung loads of Dec 23 could not be reproduced. The live site was opened 543 times in a row, also while two updates went live. The slowest took 3 seconds. No cause is proven. A load over 10 seconds now offers a reload and is reported (D-324).
+- Not done: Deja vu, Games and Progress still do their sums on the page.
 
 ## Open asks for Haseeb
 
