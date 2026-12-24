@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openPage } from './nav';
 
 /*
  * The Openings page's insights and explorer (D-100, D-101): an insight links to its position,
@@ -157,7 +158,7 @@ test('opening insights lead into the explorer, with Lichess numbers after a logi
   });
   await main.getByRole('button', { name: "Add what's new" }).click();
   await expect(main.getByTestId('backup')).toContainText('Imported.');
-  await page.getByRole('navigation').getByRole('button', { name: 'Openings' }).click();
+  await openPage(page, 'Openings');
 
   // The repeated mistake, the line that goes badly, and the repertoire.
   const leak = main.getByTestId('opening-leaks').getByRole('listitem');

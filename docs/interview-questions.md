@@ -532,3 +532,37 @@ Two reviews can be merged, so it matters if two devices worked without knowing o
 
 **Q: How did you repair data that was already wrong?**
 In the background after the start, in groups of 200 games, each group in one transaction. It moves rows and deletes nothing the player did. If it fails, the app still works and it tries again at the next start (`settleOldGames`).
+
+**Q: Why did a strong engine call a drawn game winning?**
+It only got the position, and a position has no history. Now it gets the moves since the last capture or pawn move (`positionHistories`, D-274). The final position still needs a rule of our own, because an engine always assumes that play goes on.
+
+**Q: You changed the analysis. Do all users have to analyze their games again?**
+No. The change matters only in games that come back to a position, about 1 in 13. The app finds them from saved position keys and offers a new analysis for those (`gamesToRecheck`).
+
+## Loading and speed
+
+**Q: Why put libraries in a separate file?**
+The file name contains a hash of the content, so browsers keep it until it changes. Our code changes often, React does not. Together they would both be downloaded after each update (`vite.config.ts`, D-276).
+
+**Q: A reviewer showed you a slow function. Why didn't you make it faster?**
+I measured it where the app uses it. `shuffledOrder` is slow for 10,000 items, but the app never gives it more than 300. Faster code would have been harder to read and nobody would notice (D-277).
+
+**Q: Why store a line of moves as text and not in its own table?**
+It is always read and written as a whole, with its mistake. Nobody asks the database for "all lines with Nf3 in third place". A table would add a join and many small rows for nothing (`best_line`, D-278).
+
+**Q: How did you change the navigation without breaking links?**
+The groups exist only in the menu (`GROUPS` in `nav.ts`). The address still names only the page. A test goes through every old address and checks the page it opens (`nav.test.ts`, D-279).
+
+## Offline
+
+**Q: How does the app open without internet?**
+A service worker saves all files of a version after the first visit. When the request for the page fails, it answers with the saved one (`sw.ts`, D-280). The data was in IndexedDB already.
+
+**Q: Service workers are known for showing old versions. How do you avoid that?**
+The page is network first. It names the files of its version, and those names contain a hash of the content. So a new page can only ask for new files. The saved page is used only when the site can't be reached.
+
+**Q: What if a deploy happens while the files are being saved?**
+`addAll` saves all files or none. After that I check that the page names only files from this version. If not, the set is deleted and the browser tries again later.
+
+**Q: What bug did the browser test find that unit tests did not?**
+The saved script was not found. Our test server sends `Vary: Origin`, and a script tag sends an Origin header that our download didn't. The cache treated them as different. `ignoreVary` fixes it, and it is safe here because the files are the same for everyone.

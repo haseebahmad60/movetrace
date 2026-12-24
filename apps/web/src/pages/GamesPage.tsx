@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { estimateMinutes, nextBatch } from '../components/NextStep';
 import { ImportNewest } from '../components/ImportNewest';
 import { StatTiles } from '../components/StatTiles';
-import { DEFAULT_DEPTH, defaultPoolSize } from '../engine/analyze';
+import { DEFAULT_DEPTH, defaultPoolSize } from '../engine/settings';
 import { ENGINE_NAME } from '../engine/engine';
 import {
   engineCores,
@@ -13,7 +13,7 @@ import {
   useAnalysisRun,
 } from '../engine/run';
 import { go, hrefFor } from '../nav';
-import { loadOverview } from '../stats';
+import { gamesToRecheck, loadOverview } from '../stats';
 
 const PAGE_ROWS = 300;
 
@@ -32,6 +32,7 @@ function accuracyClass(a: number): string {
 export function GamesPage() {
   const o = useLiveQuery(() => loadOverview(), []);
   const run = useAnalysisRun();
+  const recheck = useLiveQuery(gamesToRecheck, []) ?? [];
   // The number the run will really use: the Settings choice, else one per spare core.
   const engines = useLiveQuery(engineCores, []) ?? defaultPoolSize();
   /** Null until the player changes it: then the default batch (10 first, then 50). */
@@ -121,6 +122,19 @@ export function GamesPage() {
             All {o.games} games are analyzed.{' '}
             <a href={hrefFor('puzzles')}>Train on your mistakes</a>.
           </p>
+        )}
+        {!run.running && recheck.length > 0 && (
+          <div className="row">
+            <span>
+              {recheck.length} {recheck.length === 1 ? 'game repeats' : 'games repeat'} a position.
+              MoveTrace now counts repetitions as draws, so a new analysis can change{' '}
+              {recheck.length === 1 ? 'its' : 'their'} mistakes.
+            </span>
+            <button type="button" className="secondary" onClick={() => startAnalysis(recheck)}>
+              Analyze {recheck.length === 1 ? 'it' : 'them'} again
+            </button>
+            <span className="muted">about {estimateMinutes(recheck.length)} min</span>
+          </div>
         )}
         {p && (
           <div role="status" data-testid="analysis-progress">

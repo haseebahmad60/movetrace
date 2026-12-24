@@ -1,6 +1,8 @@
 import {
+  drawAtEnd,
   findMistakes,
   pliesFromPgn,
+  positionHistories,
   positionKey,
   type Game,
   type PositionAnalysis,
@@ -9,21 +11,10 @@ import { db, type StoredMistake } from '../db';
 import { stampAttempts } from '../attempt-stamps';
 import { queueSync } from '../sync';
 import { Engine, EngineError } from './engine';
+import { DEFAULT_DEPTH, defaultPoolSize } from './settings';
 import { reportError } from '../errors';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-
-/** Search depth per position. Chosen by the Phase B benchmark (docs/decisions.md D-013). */
-export const DEFAULT_DEPTH = 14;
-
-/**
- * How many engines to run at once. Each engine is a single-threaded worker,
- * so we use one per CPU core, keeping one core free for the page itself.
- */
-export function defaultPoolSize(): number {
-  const cores = navigator.hardwareConcurrency || 2;
-  return Math.max(1, Math.min(6, cores - 1));
-}
 
 /** Runs the engine on every position of one game and saves the evals and mistakes. */
 export async function analyzeGame(engine: Engine, game: Game, depth: number): Promise<number> {
@@ -32,11 +23,17 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
   // A game without moves (imported before D-196) still has one position: the start.
   const fens = [...plies.map((p) => p.fenBefore), plies.at(-1)?.fenAfter ?? START_FEN];
 
+  const histories = positionHistories(plies);
+  const draw = drawAtEnd(plies);
+
   await engine.newGame();
   const positions: PositionAnalysis[] = [];
-  for (const fen of fens) {
-    positions.push(await engine.analyze(fen, depth));
-  }
+  for (const [i, fen] of fens.entries())
+    positions.push(
+      draw && i === plies.length
+        ? { eval: { cp: 0 }, bestUci: null, pv: [], draw }
+        : await engine.analyze(fen, depth, undefined, histories[i]),
+    );
 
   const mistakes: StoredMistake[] = findMistakes(
     game.id,
@@ -59,7 +56,7 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
       (last?.analyzedAt ?? 0) + 1,
       (last?.supersededAt ?? 0) + 1,
     );
-    await db.analyses.put({ gameId: game.id, depth, positions, analyzedAt, ms });
+    await db.analyses.put({ gameId: game.id, depth, positions, analyzedAt, ms, history: true });
     // The position keys come free here, so deja vu never has to replay this game again.
     await db.gameKeys.put({ gameId: game.id, keys: plies.map((p) => positionKey(p.fenBefore)) });
     await db.mistakes.where('gameId').equals(game.id).delete();

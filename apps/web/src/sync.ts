@@ -328,8 +328,8 @@ const isOlder = (analysis: GameAnalysis | undefined, serverAnalyzedAt: number) =
   !analysis || Math.max(analysis.analyzedAt, analysis.supersededAt ?? 0) < serverAnalyzedAt;
 
 /**
- * A mistake from the server as it is stored here. The server has no engine lines, so those
- * of `before` stay when it is still the same mistake with the same best move.
+ * A mistake from the server as it is stored here. When the server has no engine lines (sent
+ * before D-278), those of `before` stay if it is still the same mistake and best move.
  */
 function fromServer(m: ServerMistake, gameId: string, before?: StoredMistake): StoredMistake {
   const { platformGameId: _p, ...rest } = m;
@@ -344,8 +344,11 @@ function fromServer(m: ServerMistake, gameId: string, before?: StoredMistake): S
     drop: Math.round((m.winBefore - m.winAfter) * 10) / 10,
     // Null when the other device ran an older version: the clock here is right.
     clockBefore: m.clockBefore ?? (same ? before.clockBefore : null) ?? null,
-    ...(same && before.bestLine && { bestLine: before.bestLine }),
-    ...(same && before.refutationLine && { refutationLine: before.refutationLine }),
+    ...(same && !m.drawnBy && before.drawnBy && { drawnBy: before.drawnBy }),
+    ...(same && !m.bestLine && before.bestLine && { bestLine: before.bestLine }),
+    ...(same &&
+      !m.refutationLine &&
+      before.refutationLine && { refutationLine: before.refutationLine }),
   };
 }
 
@@ -554,6 +557,9 @@ function toServerMistake(m: StoredMistake) {
     positionKey: m.positionKey,
     structureKey: m.structureKey,
     motifs: m.motifs,
+    ...(m.bestLine && { bestLine: m.bestLine }),
+    ...(m.refutationLine && { refutationLine: m.refutationLine }),
+    ...(m.drawnBy && { drawnBy: m.drawnBy }),
   };
 }
 

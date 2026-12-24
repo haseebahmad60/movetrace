@@ -43,6 +43,8 @@ export interface GameAnalysis {
    * device at this moment (D-273). The positions are still this device's.
    */
   supersededAt?: number;
+  /** The engine knew the moves before each position (D-274). Missing on older analyses. */
+  history?: true;
 }
 
 export interface StoredMistake extends Mistake {
@@ -98,6 +100,8 @@ export interface GameReviewAnalysis {
   depth: number;
   positions: ReviewPosition[];
   createdAt: number;
+  /** As in GameAnalysis (D-274). */
+  history?: true;
 }
 
 export interface GameKeys {

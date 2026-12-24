@@ -969,3 +969,66 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Why:** The last upload won. A phone with last month's analysis could bring back old mistakes and archive new ones. Also, a mistake dropped on one device stayed on the others for good.
 **Considered:** A revision per game, as for reviews in D-261. It is stricter, but two analyses can't be merged, so all it could say is "conflict", and then the newer analysis is the one to keep anyway. Merging both sets (then dropped mistakes come back).
 **Trade-off:** This does trust device clocks a little. `analyzeGame` always picks a time later than any analysis it knows of, so a slow clock can only lose against an analysis it has not seen. After catching up, Insights on that device still read its own engine scores, because those are never synced.
+
+## D-274: The engine hears the whole story, and a finished repetition is a draw
+
+**Chose:** The analysis and the game review send the moves since the last capture or pawn move with each position (`positionHistories` in `packages/core/src/repetition.ts`). If the game ended on a threefold repetition or the fifty-move rule, the app scores the final position as 0.00 itself (`drawAtEnd`) and the explanation names the rule. Older analyses stay. The Games page offers a new one, only for games that come back to a position.
+**Why:** A position alone doesn't say how often it was on the board. In 39 public games that ended by repetition, knowing the history changed the mistakes in 12. Sending the moves is not enough: in 7 of the 39 the engine still called the final position clearly winning, because it scores the moves that could follow, and the game is over. One of our four sample games shows it: 91 half-moves in, a rook check threw away a win by repetition, and the app never said so. In the other three, which repeat nothing, not one score changed.
+**Considered:** Analyzing every game again (about 9 in 10 never repeat a position, so nothing would change). Doing it without asking (it takes the computer's time, and mistakes can change).
+**Trade-off:** Puzzle answers and the analysis board still look at the position alone. A puzzle answer that repeats moves can pass there; the move from the game can't. The reason for a draw is sent to the account since D-278.
+
+## D-275: Sacrifices are checked with known puzzles
+
+**Chose:** `apps/web/scripts/check-sacrifices.ts` takes Lichess puzzles with the theme "sacrifice" and asks if the app would call the right move a mistake.
+**Why:** The accuracy check of D-240 uses random games, and sacrifices are rare there. Result on Dec 23, 2026: 300 sacrifices, 295 of them the engine's own choice, none called a mistake or an inaccuracy.
+**Trade-off:** These sacrifices all win something within a few moves. A long-term sacrifice, for an attack or a better position, is not covered.
+
+## D-276: Libraries in their own file, heavy sums after the first screen
+
+**Chose:** The build puts React and Dexie in a `vendor` file (`apps/web/vite.config.ts`). The engine pool and the training priority load when they are needed (`apps/web/src/plan.ts` has the small part the home page shows, `priority.ts` the sums).
+**Why:** One file of 551 kB changed with every update, so every visitor downloaded all of it again. Now the app's own file is 218 kB (76 kB compressed), and the 316 kB of libraries stay in the browser's cache until we update them. A first visit downloads about the same as before (174 kB compressed, it was 180).
+**Considered:** Letting the bundler split by itself (29 small files for one screen). Loading chess.js later (a database upgrade needs it, and an upgrade can't wait for a download).
+**Trade-off:** `packages/core` is one entry, so parts that only later pages use still come with the first file, about 45 kB. Splitting that package would make every import longer to write.
+
+## D-277: Measured and left alone: puzzle order, reports, checkpoints
+
+**Chose:** No change to three things the second review called slow.
+**Why:**
+
+- _Puzzle order_: `shuffledOrder` takes 2.5 seconds for 10,000 puzzles. But the app first picks at most 300 (`SESSION_SIZE`), and 300 take a few milliseconds. With 10,000 mistakes in the test library, the whole queue takes 60 ms.
+- _Reports_: they do read every saved analysis. With 2,000 games that is 0.1 to 0.2 seconds each, and 0.6 for the move facts the first time.
+- _Checkpoints inside a game_: a game takes about 6 seconds, and finished games are saved. A checkpoint would save a few seconds, rarely.
+
+**Trade-off:** The numbers come from a test database in Node (`apps/web/test/scale.test.ts`), not from a phone. If a report feels slow with a real library, start there.
+
+## D-278: The engine's lines are synced with each mistake
+
+**Chose:** A mistake is sent with its best line, the line that punishes it, and the rule that drew the game (`best_line`, `refutation_line`, `drawn_by`). The lines are text with spaces in between, at most 8 moves.
+**Why:** On a new device a puzzle had only its first move. The app had to search the rest with the engine when you opened it, and until then the puzzle could be shorter than on your first computer.
+**Considered:** Syncing whole analyses (every position of every game, about 50 times more data, and only Insights would use it).
+**Trade-off:** Mistakes already in the account get their lines only when their game is sent again. Until then the app searches them as before. If an old browser tab sends a game, its lines are cleared, because they could belong to an older best move.
+
+The other parts of the review's training phase were there already: whether practice shows in later games is D-253, and other good answers are D-190 and D-244. New tests cover answers that save a draw, and lines that end early.
+
+## D-279: Five groups in the menu, addresses unchanged
+
+**Chose:** Home, Games, Training, Insights, Settings (`GROUPS` in `apps/web/src/nav.ts`). The pages of the group you are in follow in the same row. On a phone the menu shows all pages under their group. No address changed, so old links and bookmarks work.
+**Why:** Nine equal links told a new player nothing about where to start. The clock report was not in the menu at all.
+**Considered:** A second row under the header (it takes about 45 pixels from the board on a laptop, see D-140). Menus that open on hover (hard on touch screens and with a keyboard). New addresses such as `#/training/puzzles` (they would need redirects forever and gain nothing).
+**Trade-off:** A page of another group is now two clicks away. The number of waiting puzzles shows on "Training" while you are elsewhere. With the Tab key, a group's pages come right after the group, although they are drawn at the end of the row.
+
+The review also asked for sample sizes next to advice. The advice on the home page has them already ("Measured in 40 games", D-251).
+
+## D-280: The app opens without internet, with a small service worker of our own
+
+**Chose:** `apps/web/src/sw.ts`, about 100 lines. The build writes it to `/sw.js` with the list of this version's files. After the first visit the browser saves all of them (about 3 MB, the engine is most of it). The page always comes from the site when there is a connection. The saved page is used only when the request fails. Files in `/assets` come from the saved copy first. `/api` is never touched. This replaces D-069.
+**Why:** The data was already in the browser. Only the page was missing. The fear in D-069 and D-195 was being stuck on an old version, and "network first" for the page rules that out. The worker also helps with updates: it keeps the version before, so a tab that is still open finds its old files.
+**Safe updates:** A version is saved completely or not at all. If the page and the files belong to different versions in the middle of a deploy (D-202), nothing is saved and the browser tries again later. The saved answers keep their COOP/COEP headers.
+**Considered:** vite-plugin-pwa (it does far more than we need, and the rules above would still have to be configured and tested). Saving only what the player has opened (then a page they never visited fails offline, with no warning).
+**Trade-off:** On a very slow connection that doesn't fail, the page waits for the site as before. Each update downloads the changed files once more in the background. To remove the worker one day, publish a `/sw.js` that unregisters itself; only deleting the file is not a clean way out.
+
+## D-281: Old backups are tested as they were written
+
+**Chose:** Tests that restore version 1, 2 and 3 backups with an analysis from before D-271 and D-274. They check that nothing is lost, that the missing clock is filled in, that the old judgement stays, and that the app offers a new analysis where the new rules matter.
+**Why:** A backup is opened when something has gone wrong. The analysis rules changed several times since the first version, and a browser that is up to date has already done its one-time repair, so the restore has to do it itself. It did; now a test keeps it that way.
+**Considered:** Analyzing every restored game again (hours of work for the player, and only about 1 game in 13 can change).

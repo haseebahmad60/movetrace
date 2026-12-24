@@ -13,6 +13,9 @@ export default defineConfig({
   // PW_CHANNEL=msedge runs on the installed Edge when Playwright's Chromium isn't downloaded.
   use: {
     baseURL: 'http://localhost:4173',
+    // The service worker answers requests before page.route sees them. Only e2e/offline.spec.ts
+    // turns it on (D-280).
+    serviceWorkers: 'block',
     trace: process.env.CI ? 'retain-on-failure' : 'off',
     ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}),
   },

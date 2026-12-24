@@ -33,8 +33,8 @@ export function DataLocation({ signedIn }: { signedIn: boolean }) {
       <h3>Where your data lives</h3>
       <p>
         Everything is saved in <strong>this browser</strong> first, so nothing is lost if your
-        connection drops or the server is down: changes wait and sync later. The page itself needs a
-        connection to open; there is no installable offline version yet.
+        connection drops or the server is down: changes wait and sync later. After your first visit,
+        Movetrace also opens without internet. Importing games and syncing need a connection.
       </p>
       <ul>
         <li>

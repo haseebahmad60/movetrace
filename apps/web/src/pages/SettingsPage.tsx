@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { DAILY_GOALS } from '@movetrace/core';
 import { api, currentUser, type User } from '../api';
 import { db } from '../db';
-import { defaultPoolSize } from '../engine/analyze';
+import { defaultPoolSize } from '../engine/settings';
 import { engineCores, setEngineCores } from '../engine/run';
 import { BUY_ME_A_COFFEE_URL } from '../links';
 import { go } from '../nav';

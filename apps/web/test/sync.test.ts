@@ -552,6 +552,23 @@ describe('a game analyzed on two devices (D-273)', () => {
     });
   });
 
+  it('sends the engine lines, and takes them over on a new device (D-278)', async () => {
+    await analyzed(100);
+    await local(4, { refutationLine: ['e8e7'], drawnBy: 'repetition' });
+    await queueSync('game', { gameId: 'chesscom:1' });
+    server.pages.push({
+      mistakes: [{ ...mistakeRow('9', 6), analyzedAt: 1, bestLine: ['a2a7', 'e8d8', 'b1b8'] }],
+    });
+    await syncNow();
+    const sent = server.sentGames[0] as unknown as { mistakes: object[] };
+    expect(sent.mistakes[0]).toMatchObject({
+      bestLine: ['a2a7'],
+      refutationLine: ['e8e7'],
+      drawnBy: 'repetition',
+    });
+    expect((await db.mistakes.get('chesscom:9:6'))!.bestLine).toHaveLength(3);
+  });
+
   it('keeps its own mistakes when the server has an older analysis', async () => {
     await analyzed(300);
     await local(4);

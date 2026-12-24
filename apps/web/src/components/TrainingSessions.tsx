@@ -11,7 +11,9 @@ import {
   type SessionSummary,
 } from '@movetrace/core';
 import { go } from '../nav';
-import { isWeakness, loadPlan, planHref, useReport } from '../priority';
+import { isWeakness, planHref } from '../plan';
+import { loadPlan } from '../priority';
+import { useReport } from '../report';
 import { sessionChoices } from '../puzzles';
 import { planText } from './plan-text';
 

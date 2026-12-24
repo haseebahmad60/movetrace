@@ -166,7 +166,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **OAuth state parameter**: A random value sent to the provider and kept in a cookie. If the value that comes back doesn't match, someone else started the sign-in, so it's refused (a CSRF defense).
 
-**Offline-first**: The app saves to the device first and syncs to the server later, so losing the connection loses no work. Movetrace has no service worker yet, so the page itself needs a connection to open (D-069).
+**Offline-first**: The app saves to the device first and syncs to the server later, so losing the connection loses no work. A service worker keeps the app's files, so the page opens without a connection too (D-280).
 
 **Opening family**: The main name of an opening without its variation, like "Sicilian Defense" instead of "Sicilian Defense Najdorf Variation".
 
@@ -493,3 +493,15 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Last write wins**: The rule that whatever arrives last is kept. Simple, but wrong when an old change arrives late (D-273).
 
 **Clamp**: To cut a value to the nearest allowed one. A time in the future becomes now.
+
+**Threefold repetition**: The same position for the third time, with the same player to move and the same rights to castle and take en passant. The game is a draw (D-274).
+
+**Fifty-move rule**: Fifty moves by each side without a capture or a pawn move make a draw.
+
+**Vendor chunk**: A build file with only the libraries. It changes rarely, so it stays in the browser's cache (D-276).
+
+**Network first**: Ask the site, and use the saved copy only if that fails. Movetrace does this for its page, so an update shows at once (D-280).
+
+**Cache first**: Use the saved copy and don't ask the site. Safe only for files whose name changes when their content does.
+
+**Vary header**: The server's note that an answer depends on certain request headers. A browser cache then treats the same address with other headers as a miss.

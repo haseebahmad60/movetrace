@@ -429,6 +429,34 @@ Haseeb pasted a second review and asked to do it phase by phase. All five claims
 - Migration 0008: one new column that can be empty. No new database version in the browser. Backups are version 4. Learn note 59.
 - After the update, each browser sends the games with mistakes once more, to add the new clock value.
 
+## Second outside review, phase 2: draws by repetition (Dec 23)
+
+- The engine gets the moves before each position, and a game that ended by repetition or the fifty-move rule is scored as a draw (D-274).
+- The Games page offers a new analysis for games that repeat a position. The others don't need one.
+- New check with 300 known sacrifices: none is called a mistake (D-275). Missed mistakes were measured in D-240 already (about 1 in 5), so that part was not done twice.
+- No database change. Learn note 60.
+
+## Second outside review, phase 3: performance (Dec 23)
+
+- After an update, browsers download 76 kB of app code and not 180 kB (compressed). React and Dexie are in a file of their own (D-276).
+- Measured and not changed: puzzle order, the reports, and saving in the middle of a game (D-277).
+
+## Second outside review, phase 4: training (Dec 23)
+
+- Mistakes are synced with their engine lines, so puzzles have full length on a new device (D-278). Migration 0009: three columns that can be empty.
+- New tests: answers that save a draw, and lines that end early. The rest of this phase existed already (D-190, D-244, D-253).
+
+## Second outside review, phase 5: navigation (Dec 23)
+
+- The menu has five groups: Home, Games, Training, Insights, Settings (D-279). All old addresses work. The clock report is in the menu now.
+
+## Second outside review, phase 6: offline and restore (Dec 23)
+
+- After the first visit, Movetrace opens without internet: analysis, puzzles and all pages work (D-280). Importing and syncing need a connection. Learn note 61.
+- An open tab still finds its files after an update, because the version before is kept.
+- Old backups (versions 1 to 3) are restored in tests, with an analysis from before the new rules (D-281). No bug found.
+- To check after this goes live: open the site once, turn off the internet, reload.
+
 ## Open asks for Haseeb
 
 1. **Buy me a coffee URL**, whenever you make the page.

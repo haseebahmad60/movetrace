@@ -336,6 +336,8 @@ export function openingMove(pgn: string, p: Puzzle): { fenBefore: string; uci: s
  */
 export interface LineStep {
   mistakeUci?: string;
+  /** The rule that made the game a draw after `mistakeUci` (D-274). */
+  drawnBy?: Puzzle['drawnBy'];
   /** The engine's stored line from here on, while the player is still following it. */
   line?: string[];
   fen: string;
@@ -352,6 +354,7 @@ export function firstStep(p: Puzzle): LineStep {
     bestUci: p.solutionUci,
     expectedWin: p.bestWin,
     mistakeUci: p.playedUci,
+    ...(p.drawnBy && { drawnBy: p.drawnBy }),
     line: p.line,
   };
 }
@@ -386,6 +389,7 @@ export async function judgeMove(step: LineStep, uci: string): Promise<Verdict> {
     winBefore: step.expectedWin,
     winAfter: winFor(moveEval, mover),
     inGame,
+    ...(step.drawnBy && { drawnBy: step.drawnBy }),
   });
   const close = !inGame && closeAnswer(mover, step.expectedWin, moveEval);
   return { correct: false, close, inGame, why };

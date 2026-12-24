@@ -7,7 +7,7 @@ import {
   type Puzzle,
 } from '@movetrace/core';
 import { db, type StoredMistake } from './db';
-import { DEFAULT_DEPTH } from './engine/analyze';
+import { DEFAULT_DEPTH } from './engine/settings';
 import { Engine } from './engine/engine';
 import { play, startFromGames } from './puzzles';
 import { queueSync } from './sync';
@@ -27,7 +27,7 @@ export function setExplainEngine(e: Engine | null) {
 
 /** A mistake has what the explanation needs: the best line and the refutation. */
 export function hasLines(m: StoredMistake): boolean {
-  return !!m.bestLine?.length && !!m.refutationLine?.length;
+  return !!m.bestLine?.length && (!!m.refutationLine?.length || !!m.drawnBy);
 }
 
 /**
@@ -55,7 +55,7 @@ export async function ensureLines(m: StoredMistake): Promise<StoredMistake> {
     }
   }
   let refutationLine = m.refutationLine;
-  if (!refutationLine?.length && !afterPlayed.isGameOver()) {
+  if (!refutationLine?.length && !m.drawnBy && !afterPlayed.isGameOver()) {
     refutationLine = (await e.analyze(afterPlayed.fen(), DEFAULT_DEPTH)).pv;
   }
 

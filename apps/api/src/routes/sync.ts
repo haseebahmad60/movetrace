@@ -11,7 +11,14 @@ import {
 } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { DAILY_GOALS, mergeReviews, MOTIFS, sideToMove, type ReviewState } from '@movetrace/core';
+import {
+  DAILY_GOALS,
+  LINE_LENGTH,
+  mergeReviews,
+  MOTIFS,
+  sideToMove,
+  type ReviewState,
+} from '@movetrace/core';
 import { requireUser } from '../auth';
 import type { Db } from '../db/client';
 import {
@@ -36,6 +43,8 @@ const settingsSchema = z.object({
     }),
 });
 
+const engineLine = z.array(z.string().regex(/^[a-h][1-8][a-h][1-8][qrbn]?$/)).max(LINE_LENGTH);
+
 const mistakeSchema = z.object({
   ply: z.number().int().min(0),
   fenBefore: z.string().min(10).max(100),
@@ -52,6 +61,10 @@ const mistakeSchema = z.object({
   positionKey: z.string().min(10).max(100),
   structureKey: z.string().min(7).max(80),
   motifs: z.array(z.enum(MOTIFS as [string, ...string[]])).max(MOTIFS.length),
+  // Older clients leave these out (D-278).
+  bestLine: engineLine.optional(),
+  refutationLine: engineLine.optional(),
+  drawnBy: z.enum(['repetition', 'fifty_moves']).optional(),
 });
 
 const gamesBody = z.object({
@@ -276,6 +289,9 @@ function selectMistakes(db: Pick<Db, 'select'>, where: SQL | undefined) {
       archivedAt: mistakes.archivedAt,
       positionKey: mistakes.positionKey,
       structureKey: mistakes.structureKey,
+      bestLine: mistakes.bestLine,
+      refutationLine: mistakes.refutationLine,
+      drawnBy: mistakes.drawnBy,
       // A subquery, not a join: it runs only for the rows of the page.
       motifs: sql<string[]>`array(
         SELECT ${tags.name} FROM ${mistakeTags}
@@ -358,9 +374,18 @@ function toClientMistake({
   revision: _revision,
   analyzedAt: _analyzedAt,
   archivedAt: _archivedAt,
+  bestLine,
+  refutationLine,
+  drawnBy,
   ...m
 }: Awaited<ReturnType<typeof selectMistakes>>[number]) {
-  return { ...m, gameId: `chesscom:${m.platformGameId}` };
+  return {
+    ...m,
+    gameId: `chesscom:${m.platformGameId}`,
+    ...(bestLine && { bestLine: bestLine.split(' ') }),
+    ...(refutationLine && { refutationLine: refutationLine.split(' ') }),
+    ...(drawnBy && { drawnBy }),
+  };
 }
 
 function toClientAttempt(a: Awaited<ReturnType<typeof selectAttempts>>[number]) {
@@ -517,6 +542,10 @@ export function syncRoutes(app: FastifyInstance, db: Db) {
             ...(m.clockBefore !== undefined && { clockBefore: m.clockBefore }),
             positionKey: m.positionKey,
             structureKey: m.structureKey,
+            // Null when they are missing: a line of an older analysis would explain another move.
+            bestLine: m.bestLine?.join(' ') || null,
+            refutationLine: m.refutationLine?.join(' ') || null,
+            drawnBy: m.drawnBy ?? null,
             archivedAt: null,
             revision,
           };

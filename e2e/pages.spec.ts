@@ -1,29 +1,30 @@
 import { expect, test } from '@playwright/test';
+import { openPage } from './nav';
 import { BUY_ME_A_COFFEE_URL } from '../apps/web/src/links';
 
 // Quick checks that need no games: every page opens, and the support link is there.
 test('every page opens with an empty database', async ({ page }) => {
   await page.goto('/');
-  const nav = page.getByRole('navigation');
   const main = page.getByRole('main');
   for (const name of [
-    'Overview',
+    'Home',
     'Import',
-    'Games',
+    'All games',
     'Mistakes',
     'Puzzles',
     'Deja vu',
     'Openings',
     'Progress',
+    'Clock',
     'Settings',
   ]) {
-    await nav.getByRole('button', { name }).click();
+    await openPage(page, name);
     await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
   }
-  await nav.getByRole('button', { name: 'Puzzles' }).click();
+  await openPage(page, 'Puzzles');
   await expect(main.getByText('No puzzles due right now.')).toBeVisible();
-  // The clock report is reached from Progress, not the menu.
-  await nav.getByRole('button', { name: 'Progress' }).click();
+  // Progress links to the clock report too.
+  await openPage(page, 'Progress');
   await main.getByRole('link', { name: 'Clock report' }).click();
   await expect(main.getByRole('heading', { level: 1, name: 'Clock report' })).toBeVisible();
   await expect(main.getByText('No analyzed games with clock times yet.')).toBeVisible();
@@ -41,7 +42,7 @@ test('the Buy me a coffee link is in the footer and on Settings, once it has a p
     return;
   }
   await expect(footer).toHaveAttribute('href', BUY_ME_A_COFFEE_URL);
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();
+  await openPage(page, 'Settings');
   await expect(settings).toHaveAttribute('href', BUY_ME_A_COFFEE_URL);
 });
 
@@ -58,13 +59,13 @@ test('a tab from before an update reloads itself once', async ({ page }) => {
   page.on('request', (r) => {
     if (r.isNavigationRequest()) gone = false;
   });
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();
+  await openPage(page, 'Settings');
   await expect(main.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
 
   // Still broken after our own reload: a message, not a loop.
   gone = true;
   await page.route('**/assets/OpeningsPage-*.js', (route) => route.fulfill({ status: 404 }));
-  await page.getByRole('navigation').getByRole('button', { name: 'Openings' }).click();
+  await openPage(page, 'Openings');
   await expect(main.getByTestId('page-error')).toContainText('This page could not be loaded');
 });
 
@@ -88,7 +89,7 @@ test('the app starts by itself when its main file was missing for a moment', asy
 
 test('a wrong password is refused', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('navigation').getByRole('button', { name: 'Settings' }).click();
+  await openPage(page, 'Settings');
   const main = page.getByRole('main');
   await main.getByLabel('Email').fill('nobody@example.com');
   await main.getByLabel(/^Password/).fill('not the right one');
@@ -173,7 +174,7 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
     await new Promise((r) => (tx.oncomplete = r));
   }, fen);
   await page.reload();
-  await page.getByRole('navigation').getByRole('button', { name: 'Puzzles' }).click();
+  await openPage(page, 'Puzzles');
   const main = page.getByRole('main');
   const puzzle = main.getByTestId('puzzle');
   await expect(puzzle).toHaveAttribute('data-best', 'e7e8n');
