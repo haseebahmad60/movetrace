@@ -272,3 +272,37 @@
     display: none;
   }
 }
+
+/* The deep scan of one game (D-370). */
+.deep-scan {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--border);
+}
+
+.deep-scan > *,
+.deep-ready {
+  margin: 0;
+}
+
+.deep-scan h2 {
+  font-size: 1rem;
+}
+
+.deep-scan progress,
+.deep-changes {
+  width: 100%;
+}
+
+.deep-changes {
+  padding: 0;
+  list-style: none;
+}
+
+/* The two labels go under a long move instead of off the side. */
+.deep-changes .key-moment {
+  flex-wrap: wrap;
+}

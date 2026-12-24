@@ -3,9 +3,10 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { ProgressChip } from './components/ProgressChip';
 import { SyncChip } from './components/SyncStatus';
 import { useRestoring } from './sync';
+import { useDeepScan } from './engine/deep';
 import { minutesLeft, useAnalysisRun } from './engine/run';
 import { BUY_ME_A_COFFEE_URL } from './links';
-import { go, GROUPS, menuPage, useRoute, type PageId } from './nav';
+import { go, GROUPS, menuPage, useRoute, type PageId, hrefFor } from './nav';
 import {
   countWaiting,
   filterFromParams,
@@ -165,6 +166,7 @@ function Menu(p: { page: PageId; due: number | undefined; open: boolean; onGo: (
 export function App() {
   const { page, params } = useRoute();
   const run = useAnalysisRun();
+  const deep = useDeepScan();
   const dbProblem = useDbProblem();
   const account = useScopeAccount();
   const paused = useRestoring();
@@ -305,6 +307,20 @@ export function App() {
               Analyzing {run.progress.done}/{run.progress.total}
               {left !== null && ` · ${left} min left`}
             </button>
+          )}
+          {/* On its own review page the card says the same. */}
+          {deep && !(page === 'review' && params.get('game') === deep.game.id) && (
+            <a
+              className="chip chip-busy"
+              href={hrefFor('review', { game: deep.game.id })}
+              data-testid="deep-chip"
+            >
+              {deep.status === 'running'
+                ? `Deep scan ${Math.floor((100 * deep.done) / (deep.total || 1))}%`
+                : deep.status === 'done'
+                  ? 'Deep scan ready'
+                  : 'Deep scan stopped'}
+            </a>
           )}
         </div>
       </header>

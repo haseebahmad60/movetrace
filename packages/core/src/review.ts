@@ -331,6 +331,25 @@ export function reviewGame(
   };
 }
 
+export interface VerdictChange {
+  ply: number;
+  /** The normal scan's label. The deep scan's is on the move itself. */
+  was: MoveLabel;
+}
+
+/**
+ * Where a deeper scan of the same game changed the verdict (D-372): a move that became an
+ * error, stopped being one, or is another kind of error now. Changes between two good
+ * labels ("best" and "excellent") are left out, because they change nothing for the player.
+ */
+export function changedVerdicts(normal: GameReview, deep: GameReview): VerdictChange[] {
+  return deep.moves.flatMap((m, ply) => {
+    const was = normal.moves[ply]?.label;
+    if (!was || was === m.label) return [];
+    return SEVERITY[was] || SEVERITY[m.label] ? [{ ply, was }] : [];
+  });
+}
+
 /**
  * The mistake explanations speak to the player ("you", "your"). In a review the opponent's
  * errors are explained too, so this rewrites a sentence about `name` instead.

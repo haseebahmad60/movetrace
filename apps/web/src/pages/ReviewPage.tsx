@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
+  changedVerdicts,
   clockText,
   commentOnMove,
   ERROR_LABELS,
@@ -20,6 +21,7 @@ import {
 import { Board } from '../components/Board';
 import { BoardStage } from '../components/BoardStage';
 import { EvalBar } from '../components/EvalBar';
+import { DeepScanCard } from '../components/review/DeepScanCard';
 import { EvalGraph, MARKED } from '../components/review/EvalGraph';
 import { BADGE_FILL, ICON } from '../components/review/labels';
 import { PlayPanel } from '../components/PlayPanel';
@@ -30,7 +32,7 @@ import { errorArrows, errorLines, MoveNote, type ShownLine } from '../components
 import { KeyMoments, Summary } from '../components/review/Summary';
 import { useLearn } from '../components/review/useLearn';
 import '../components/review/review.css';
-import { db, type GameReviewAnalysis } from '../db';
+import { db, type DeepScan, type GameReviewAnalysis } from '../db';
 import { ENGINE_NAME } from '../engine/engine';
 import { useGameReview } from '../engine/review';
 import { hrefFor } from '../nav';
@@ -137,36 +139,82 @@ function useOpeningNames(): OpeningNames | null {
 
 type View = 'summary' | 'moves' | 'learn';
 
-function Review(props: { game: Game; analysis: GameReviewAnalysis; initialPly: number | null }) {
+function Review({
+  game,
+  analysis,
+  initialPly,
+}: {
+  game: Game;
+  analysis: GameReviewAnalysis;
+  initialPly: number | null;
+}) {
   const openings = useOpeningNames();
+  // A scan that finishes while the page is open shows up here, but the review only changes
+  // when you ask for it: you may be in the middle of a question (D-371).
+  const saved = useLiveQuery(() => db.gameReviews.get(game.id), [game.id]);
+  const deep = saved?.deep ?? analysis.deep;
+  const [showDeep, setShowDeep] = useState(!!analysis.deep);
+  const [ply, setPly] = useState(initialPly);
   if (!openings) return <p className="muted">Loading...</p>;
-  return <ReviewReport {...props} openings={openings} />;
+  return (
+    <ReviewReport
+      key={showDeep ? 'deep' : 'normal'}
+      game={game}
+      analysis={analysis}
+      deep={deep}
+      deepIsNew={!analysis.deep}
+      showDeep={showDeep && !!deep}
+      onShowDeep={(on) => {
+        setPly(null);
+        setShowDeep(on);
+      }}
+      initialPly={ply}
+      openings={openings}
+    />
+  );
 }
 
 function ReviewReport({
   game,
   analysis,
+  deep,
+  deepIsNew,
+  showDeep,
+  onShowDeep,
   initialPly,
   openings,
 }: {
   game: Game;
   analysis: GameReviewAnalysis;
+  deep: DeepScan | undefined;
+  /** It finished while this page was open. */
+  deepIsNew: boolean;
+  /** The review is built from the deep scan instead of the normal one. */
+  showDeep: boolean;
+  onShowDeep: (on: boolean) => void;
   initialPly: number | null;
   openings: OpeningNames;
 }) {
   const you = game.color;
   const them: Color = you === 'white' ? 'black' : 'white';
-  const { review, times } = useMemo(() => {
+  const scan = showDeep && deep ? deep : analysis;
+  const { review, normal, times } = useMemo(() => {
     const plies = pliesFromPgn(game.pgn);
     const nameOf = (key: string) => {
       const name = openings[key];
       return name && withoutEco(name);
     };
+    const normal = reviewGame(plies, analysis.positions, nameOf);
     return {
-      review: reviewGame(plies, analysis.positions, nameOf),
+      review: scan === analysis ? normal : reviewGame(plies, scan.positions, nameOf),
+      normal,
       times: moveTimes(plies, game.timeControl),
     };
-  }, [game, analysis, openings]);
+  }, [game, analysis, scan, openings]);
+  const changes = useMemo(
+    () => (review === normal ? [] : changedVerdicts(normal, review)),
+    [normal, review],
+  );
   const mistakes = useLiveQuery(
     () => db.mistakes.where('gameId').equals(game.id).toArray(),
     [game.id],
@@ -324,7 +372,7 @@ function ReviewReport({
         ? move.ply + 1
         : move.ply
       : move.ply + 1;
-  const evalNow: Eval | null = playOut.score ?? analysis.positions[evalAt]?.eval ?? null;
+  const evalNow: Eval | null = playOut.score ?? scan.positions[evalAt]?.eval ?? null;
 
   function onKey(ev: KeyboardEvent) {
     if (view === 'summary') return;
@@ -436,6 +484,20 @@ function ReviewReport({
               </button>
             </div>
 
+            {/* On the summary the card says it. Here you may be in the middle of something. */}
+            {deep && !showDeep && deepIsNew && view !== 'summary' && (
+              <p className="small deep-ready" role="status">
+                The deep scan is ready.{' '}
+                <button
+                  type="button"
+                  className="secondary small-button"
+                  onClick={() => onShowDeep(true)}
+                >
+                  Show it
+                </button>
+              </p>
+            )}
+
             {view === 'summary' && (
               <>
                 <p className="small review-header">
@@ -475,13 +537,24 @@ function ReviewReport({
                 >
                   Walk through the game
                 </button>
+                <DeepScanCard
+                  game={game}
+                  ready={!!deep}
+                  showing={showDeep}
+                  onShow={onShowDeep}
+                  normal={normal}
+                  review={review}
+                  changes={changes}
+                  you={you}
+                  onPick={open}
+                />
                 <Summary review={review} times={times} names={names} you={you} onPick={open} />
                 <p className="row small">
                   <a href={hrefFor('analysis', { game: game.id })}>Free analysis board</a>
                 </p>
                 <p className="muted small">
-                  Reviewed by {ENGINE_NAME} at depth {analysis.depth} in your browser. Percentages
-                  are chances to win. Chess.com uses another engine and formula, so its labels and
+                  Reviewed by {ENGINE_NAME} at depth {scan.depth} in your browser. Percentages are
+                  chances to win. Chess.com uses another engine and formula, so its labels and
                   accuracy will differ.
                 </p>
               </>
@@ -519,6 +592,7 @@ function ReviewReport({
                     shown={shown}
                     onShow={setShown}
                     onTry={() => tryMove(move)}
+                    was={changes.find((c) => c.ply === move.ply)?.was}
                   />
                 ) : (
                   <div className="move-note" data-testid="move-note">

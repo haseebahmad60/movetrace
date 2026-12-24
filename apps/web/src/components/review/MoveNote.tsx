@@ -5,6 +5,7 @@ import {
   MOVE_LABEL_TEXT,
   spentText,
   type Motif,
+  type MoveLabel,
   type MoveComment,
   type MoveStep,
   type MoveTime,
@@ -37,6 +38,7 @@ export function MoveNote({
   shown,
   onShow,
   onTry,
+  was,
 }: {
   move: ReviewedMove;
   comment: MoveComment;
@@ -48,6 +50,8 @@ export function MoveNote({
   onShow: (line: ShownLine | null) => void;
   /** Puts the position before this error on the board, to play it yourself (D-181). */
   onTry: () => void;
+  /** The normal scan's label, where the deep scan says something else (D-372). */
+  was?: MoveLabel;
 }) {
   const error = ERROR_LABELS.includes(move.label);
   return (
@@ -70,6 +74,11 @@ export function MoveNote({
           </span>
         ))}
       </p>
+      {was && (
+        <p className="muted small" data-testid="deep-was">
+          Changed by the deep scan. The normal scan said: {MOVE_LABEL_TEXT[was].toLowerCase()}.
+        </p>
+      )}
       {error && move.bestUci && (
         <button type="button" className="try-button" onClick={onTry} data-testid="try-move">
           Try a better move

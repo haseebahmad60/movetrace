@@ -635,3 +635,14 @@ I first checked where they mix. The stored games were fine, each one had its acc
 
 **Q: You add a field that only the server knows. How do browsers with older data get it?**
 They read everything once more, after the normal sync. A flag is saved only when the server really sent the field, so it also works while the old server is still running (`pullChanges`, D-361).
+
+## The deep scan
+
+**Q: How did you choose the depth of the deep scan?**
+I measured it. 216 moves had a verdict from a stronger engine. I ran the app's engine to depth 20 and noted its answer at 14, 16, 18 and 20 on the way. Depth 18 found 92% of the real mistakes, against 81% for the normal scan. Depth 20 cost twice as much and found no more (`depthReport` in `check-accuracy.ts`, D-370).
+
+**Q: The deep scan is more accurate. Why don't your stats use it?**
+Stats compare games. If some games were scanned deeper, they would show more mistakes just because we looked harder. So it changes only the review of that game (D-372).
+
+**Q: How do you keep a long job running when the user leaves the page?**
+Its state is in a module, not in a component (`engine/deep.ts`). Components read it with `useSyncExternalStore`. Leaving a page removes the component, and the job goes on.

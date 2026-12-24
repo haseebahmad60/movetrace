@@ -8,8 +8,8 @@ import {
   type Game,
   type ReviewPosition,
 } from '@movetrace/core';
-import { db, type GameReviewAnalysis } from '../db';
-import { DEFAULT_DEPTH } from './settings';
+import { db, type DeepScan, type GameReviewAnalysis } from '../db';
+import { DEEP_SCAN, DEFAULT_DEPTH, type ScanSettings } from './settings';
 import { Engine, EngineError, type WorkerFactory } from './engine';
 import { engineCores } from './run';
 import { reportError } from '../errors';
@@ -39,7 +39,14 @@ export const REVIEW_TRIES = 2;
  * Positions already analyzed for a game whose review did not finish, kept for this page
  * session. "Try again" then only analyzes what is missing (D-064).
  */
-const unfinished = new Map<string, { depth: number; positions: (ReviewPosition | undefined)[] }>();
+const unfinished = new Map<string, (ReviewPosition | undefined)[]>();
+
+interface ReviewOptions {
+  engines?: number;
+  createWorker?: WorkerFactory;
+  signal?: AbortSignal;
+  moveTimeoutMs?: number;
+}
 
 /**
  * Analyzes every position of a game for the review, several engines sharing the work.
@@ -52,26 +59,21 @@ const unfinished = new Map<string, { depth: number; positions: (ReviewPosition |
  *   the next try starts from where it stopped.
  * - Cancelling (leaving the page) terminates every worker at once, mid-search too.
  */
-export async function analyzeForReview(
+async function searchGame(
   game: Game,
+  scan: ScanSettings,
   onProgress: (p: ReviewProgress) => void,
-  opts: {
-    engines?: number;
-    createWorker?: WorkerFactory;
-    signal?: AbortSignal;
-    moveTimeoutMs?: number;
-  } = {},
-): Promise<GameReviewAnalysis> {
+  opts: ReviewOptions,
+): Promise<ReviewPosition[]> {
   const plies = pliesFromPgn(game.pgn);
   const fens = plies.length ? [...plies.map((p) => p.fenBefore), plies.at(-1)!.fenAfter] : [];
   const histories = positionHistories(plies);
   const draw = drawAtEnd(plies);
-  const kept = unfinished.get(game.id);
+  const key = `${game.id}@${scan.depth}`;
+  const kept = unfinished.get(key);
   const positions: (ReviewPosition | undefined)[] =
-    kept && kept.depth === REVIEW_DEPTH && kept.positions.length === fens.length
-      ? kept.positions
-      : new Array(fens.length);
-  unfinished.set(game.id, { depth: REVIEW_DEPTH, positions });
+    kept?.length === fens.length ? kept : new Array(fens.length);
+  unfinished.set(key, positions);
   // A draw by the rules needs no engine, and the engine would not see it (D-274).
   if (draw)
     positions[plies.length] = { eval: { cp: 0 }, bestUci: null, pv: [], second: null, draw };
@@ -81,7 +83,7 @@ export async function analyzeForReview(
     new Engine({
       multiPv: 2,
       createWorker: opts.createWorker,
-      ...(opts.moveTimeoutMs ? { moveTimeoutMs: opts.moveTimeoutMs } : {}),
+      moveTimeoutMs: opts.moveTimeoutMs ?? scan.moveTimeoutMs,
     });
   const engines = Array.from({ length: count }, make);
   const aborted = () => new DOMException('Stopped', 'AbortError');
@@ -105,9 +107,10 @@ export async function analyzeForReview(
             try {
               const r = await engines[slot]!.analyze(
                 fens[i]!,
-                REVIEW_DEPTH,
+                scan.depth,
                 undefined,
                 histories[i],
+                scan.nodes,
               );
               positions[i] = {
                 eval: r.eval,
@@ -136,16 +139,42 @@ export async function analyzeForReview(
     for (const e of engines) e.terminate();
   }
 
+  unfinished.delete(key);
+  return positions as ReviewPosition[];
+}
+
+/** The review's own scan of a game, saved. A deep scan made before stays. */
+export async function analyzeForReview(
+  game: Game,
+  onProgress: (p: ReviewProgress) => void,
+  opts: ReviewOptions = {},
+): Promise<GameReviewAnalysis> {
+  const positions = await searchGame(game, { depth: REVIEW_DEPTH }, onProgress, opts);
+  const deep = (await db.gameReviews.get(game.id))?.deep;
   const result: GameReviewAnalysis = {
     gameId: game.id,
     depth: REVIEW_DEPTH,
-    positions: positions as ReviewPosition[],
+    positions,
     createdAt: Date.now(),
     history: true,
+    ...(deep && { deep }),
   };
   await db.gameReviews.put(result);
-  unfinished.delete(game.id);
   return result;
+}
+
+/**
+ * The deep scan of a game (D-370), saved next to the review's normal scan. If the game was
+ * removed in the meantime there is no row to update, and nothing is saved.
+ */
+export async function analyzeDeep(
+  game: Game,
+  onProgress: (p: ReviewProgress) => void,
+  opts: ReviewOptions = {},
+): Promise<void> {
+  const positions = await searchGame(game, DEEP_SCAN, onProgress, opts);
+  const deep: DeepScan = { depth: DEEP_SCAN.depth, positions, createdAt: Date.now() };
+  await db.gameReviews.update(game.id, { deep });
 }
 
 /** For tests: forget unfinished reviews. */

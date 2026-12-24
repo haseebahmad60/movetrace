@@ -107,6 +107,14 @@ export interface GameReviewAnalysis {
   createdAt: number;
   /** As in GameAnalysis (D-274). */
   history?: true;
+  /** The deep scan, if you asked for one (D-370). It never feeds the stats or the puzzles. */
+  deep?: DeepScan;
+}
+
+export interface DeepScan {
+  depth: number;
+  positions: ReviewPosition[];
+  createdAt: number;
 }
 
 export interface GameKeys {

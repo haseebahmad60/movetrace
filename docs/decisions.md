@@ -1151,3 +1151,25 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** On a new device the puzzles come back without their games, and only the game said whose they were. With one account shown at a time (D-360), those puzzles would show under neither.
 **Considered:** Showing puzzles without an owner under every account (that is the mix again). An upgrade of the browser's database (the browser doesn't know the answer, only the server does).
 **Trade-off:** One full read for browsers with two accounts and puzzles without games. The normal read runs first, because only that one names the puzzles that were taken away.
+
+## D-370: A deep scan for one game, at depth 18
+
+**Chose:** A button in the game review. It searches every position of that game to depth 18 with two lines, and stops a position at 3 million nodes. Same engine file as the normal scan.
+**Why:** Measured on 216 moves that a stronger engine had judged (`check-accuracy.ts depths`). The normal scan finds 81% of the real mistakes. Depth 16 finds 88%, depth 18 92%, depth 20 92%. Depth 20 takes twice as long as 18 and finds no more.
+**Looked at:** Lichess gives each position a number of nodes that depends on the job: 5 million for official broadcasts, 1 million when you ask for an analysis, 100,000 for its Tutor. So there too, the many games get the quick scan and the one game the deep one. Its new local analysis has a quality slider, a time estimate and a warning to keep the tab open. En Croissant lets you choose depth, time or nodes per report. Chesskit and WintrChess have one depth setting for everything (WintrChess with an optional time limit). Only ideas were used, no code.
+**Considered:** A quick scan below depth 14 (it would miss more). A depth slider (one more thing to understand, and the measurement gives the answer). The full 99 MB engine (too large for Cloudflare Pages, which allows 25 MB a file, and a long download). Searching from the last move back, as Lichess does, or giving the engine more memory: on two games neither made it clearly faster.
+**Trade-off:** About six times the work of the normal scan. A minute or two on a laptop.
+
+## D-371: The deep scan runs outside the page and never swaps the review by itself
+
+**Chose:** The scan lives in `engine/deep.ts`, like the analysis run. You can leave the review, the header shows the progress, and one scan runs at a time. When it is done, a button shows it. From the next visit on, the deep scan opens first.
+**Why:** It takes minutes, so nobody should have to wait on one page. If the review changed by itself, a question in "Learn from your mistakes" could turn into another one while you think.
+**Considered:** Blocking the page with a progress bar like the first review (too long). Several scans at once (each already uses all engines you allow).
+**Trade-off:** Closing the tab ends the scan. Finished positions are kept only while the tab is open.
+
+## D-372: The deep scan doesn't change stats, mistakes or puzzles
+
+**Chose:** It is saved in the review's own row (`gameReviews`, field `deep`), and only the review reads it. The review lists the moves where the two scans disagree.
+**Why:** Stats compare games, so all games need the same scan. A game with a deep scan would show more mistakes than the others only because we looked harder. A puzzle that disappears would also take its schedule with it.
+**Considered:** Replacing the normal analysis (unfair stats). A switch for it (hard to explain).
+**Trade-off:** The Mistakes page can call a move a mistake while the deep scan says it was fine. The move's note in the review says so. The deep scan isn't synced or in a backup, because it can be made again.
