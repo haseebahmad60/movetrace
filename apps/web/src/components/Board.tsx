@@ -181,6 +181,16 @@ export function Board({
     });
   }, [fen, orientation, onMove, arrow, arrows, lastMove, hint, badge, showDests]);
 
+  // On a phone the moves of a line, the graph and the lists are far below the board. When one of
+  // them changes the position, the board comes back into view: nobody sees the change otherwise.
+  const seenFen = useRef(fen);
+  useEffect(() => {
+    if (seenFen.current === fen) return;
+    seenFen.current = fen;
+    const stage = size === 'large' ? el.current?.closest('.board-stage') : null;
+    if (stage) showBoard(el.current!, stage);
+  }, [fen, size]);
+
   // A large board fits the window's height too, so the last rank and whatever sits under
   // the board (player name, engine line, buttons) stay on screen on a laptop.
   useEffect(() => {
@@ -289,11 +299,29 @@ export function Board({
   );
 }
 
+/** Scrolls to the top of the page's board part, unless most of the board is on the screen. */
+function showBoard(board: Element, stage: Element) {
+  const { top, bottom, height } = board.getBoundingClientRect();
+  const visible = Math.min(bottom, window.innerHeight) - Math.max(top, 0);
+  if (visible > height * 0.7) return;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  stage.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+}
+
 /**
  * A text box to type a move ("e4", "Nf3"), so the board works without a mouse and with a
  * screen reader. Every board you can move on has one.
  */
-export function MoveInput({ fen, onMove }: { fen: string; onMove: (uci: string) => void }) {
+export function MoveInput({
+  fen,
+  onMove,
+  autoFocus = false,
+}: {
+  fen: string;
+  onMove: (uci: string) => void;
+  /** Takes the cursor when it appears: for a player who typed the move before. */
+  autoFocus?: boolean;
+}) {
   const [text, setText] = useState('');
   /** The error belongs to the position it was made in; a new position clears it. */
   const [error, setError] = useState<{ fen: string; text: string } | null>(null);
@@ -319,6 +347,7 @@ export function MoveInput({ fen, onMove }: { fen: string; onMove: (uci: string) 
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="e4 or Nf3"
+          autoFocus={autoFocus}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}

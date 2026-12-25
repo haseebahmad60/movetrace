@@ -9,6 +9,7 @@ import {
 import { reportError } from '../errors';
 import { judgePractice, nextPractice, savePractice } from '../practice';
 import type { Verdict } from '../puzzles';
+import { useRefusedMove } from './puzzle-parts';
 
 /** Puzzles in one set, the same as in the training priority (D-251). */
 export const PRACTICE_SET = 10;
@@ -54,6 +55,7 @@ export function usePractice(theme: PracticeTheme) {
   const [refused, setRefused] = useState<
     ({ uci: string } & Extract<Verdict, { correct: false }>) | null
   >(null);
+  const { board: refusedBoard, show: showRefused, clear: clearRefused } = useRefusedMove();
   const [results, setResults] = useState<PracticeResult[]>([]);
   /** Puzzles shown in this set, skipped ones too, for the "every third" rule. */
   const asked = useRef(0);
@@ -77,6 +79,7 @@ export function usePractice(theme: PracticeTheme) {
       setHinted(false);
       setHelped(false);
       setRefused(null);
+      clearRefused();
       if (!p) return setPhase('empty');
       setPhase('intro');
       await wait(INTRO_MS);
@@ -87,7 +90,7 @@ export function usePractice(theme: PracticeTheme) {
       if (navigator.onLine) reportError(err, 'Loading Lichess puzzles');
       setPhase('offline');
     }
-  }, [theme]);
+  }, [theme, clearRefused]);
 
   useEffect(() => {
     void Promise.resolve().then(load);
@@ -124,6 +127,7 @@ export function usePractice(theme: PracticeTheme) {
       if (!puzzle || !fen || !best || phase !== 'solving') return;
       const mine = ++run.current;
       const stale = () => run.current !== mine;
+      clearRefused();
       setPhase('checking');
       setMoves((m) => [...m, uci]);
       const verdict = await judgePractice(fen, best, uci);
@@ -131,6 +135,7 @@ export function usePractice(theme: PracticeTheme) {
       const usedHelp = helped || wrong > 0;
       if (!verdict.correct) {
         setRefused({ uci, ...verdict });
+        showRefused(fen, uci, verdict.close);
         setMoves((m) => m.slice(0, -1));
         if (!verdict.close && wrong > 0) return finish(puzzle, false, true);
         if (!verdict.close) setWrong(1);
@@ -150,12 +155,14 @@ export function usePractice(theme: PracticeTheme) {
       setHinted(false);
       setPhase('solving');
     },
-    [puzzle, fen, best, phase, helped, wrong, found, total, finish],
+    [puzzle, fen, best, phase, helped, wrong, found, total, finish, showRefused, clearRefused],
   );
 
   const giveUp = useCallback(() => {
     if (!puzzle) return;
     run.current++;
+    // What was wrong with the last try has been read by now.
+    setRefused(null);
     void finish(puzzle, false, true);
   }, [puzzle, finish]);
 
@@ -174,6 +181,7 @@ export function usePractice(theme: PracticeTheme) {
     moves,
     solution,
     refused,
+    refusedBoard,
     hinted,
     usedHelp: helped || wrong > 0,
     results,

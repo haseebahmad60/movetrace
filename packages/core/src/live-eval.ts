@@ -29,11 +29,11 @@ export function evalBarWhite(e: Eval, fen: string): number {
 
 /**
  * The eval as players write it, from White's point of view: "+1.3", "-0.4", "0.0",
- * "#3" (White mates in 3), "-#2" (Black mates in 2).
+ * "#3" (White mates in 3), "-#2" (Black mates in 2), "1-0" once Black is checkmated.
  */
 export function formatEval(e: Eval, fen: string): string {
   if (e.mate !== undefined) {
-    if (e.mate === 0) return sideToMove(fen) === 'white' ? '-#0' : '#0';
+    if (e.mate === 0) return sideToMove(fen) === 'white' ? '0-1' : '1-0';
     return e.mate > 0 ? `#${e.mate}` : `-#${-e.mate}`;
   }
   const pawns = e.cp / 100;

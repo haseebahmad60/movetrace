@@ -4,16 +4,14 @@ import { db, type StoredMistake } from '../db';
 import { ensureLines, hasLines } from '../explain';
 import { hrefFor } from '../nav';
 import { reportError } from '../errors';
-import { PlayLineButton } from './LinePanel';
+import { MistakeLines } from './MoveLine';
+import { VERDICT } from './review/labels';
 
 /** A position to put on the puzzle's board: after this move of a line. */
 export interface ShownMove {
-  id: string;
-  fen: string;
-  uci: string;
-  /** The line it belongs to and its place in it, to play on from here (D-380). */
-  steps: MoveStep[];
+  line: 'best' | 'game';
   index: number;
+  steps: MoveStep[];
 }
 
 /**
@@ -26,12 +24,15 @@ export function PuzzleExplanation({
   shown,
   onShow,
   onPlay,
+  gameUrl,
 }: {
   puzzleId: string;
   shown: ShownMove | null;
   onShow: (move: ShownMove | null) => void;
   /** Play these moves on the board yourself. */
   onPlay: (steps: MoveStep[]) => void;
+  /** The game on Chess.com. */
+  gameUrl: string | null;
 }) {
   const [mistake, setMistake] = useState<StoredMistake | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,7 +64,10 @@ export function PuzzleExplanation({
 
   return (
     <div className="explanation puzzle-explanation" data-testid="puzzle-explanation">
-      <h2>Why</h2>
+      {/* Said only here, after the puzzle: "misses a win" would tell what to look for (D-243). */}
+      <h2>
+        Why {mistake.playedSan} {VERDICT[mistake.kind]}
+      </h2>
       <ul className="why">
         {/* Without the engine lines yet, the first sentence is all we can say for sure. */}
         {(hasLines(mistake) || !loading ? e.sentences : e.sentences.slice(0, 1)).map((s) => (
@@ -73,9 +77,13 @@ export function PuzzleExplanation({
           <li key={s}>{s}</li>
         ))}
       </ul>
-      <Line title="The better line" name="best" steps={better} shown={shown} onShow={onShow} />
-      {better.length > 0 && <PlayLineButton onClick={() => onPlay(better)} />}
-      <Line title="In the game" name="game" steps={game} shown={shown} onShow={onShow} />
+      <MistakeLines
+        better={better}
+        game={game}
+        shown={shown}
+        onShow={(line, index) => onShow({ line, index, steps: line === 'best' ? better : game })}
+        onPlay={() => onPlay(better)}
+      />
       {loading && !hasLines(mistake) && (
         <p className="muted small">Asking Stockfish for the lines...</p>
       )}
@@ -88,48 +96,12 @@ export function PuzzleExplanation({
         <a href={hrefFor('review', { game: mistake.gameId, ply: String(mistake.ply) })}>
           Review the whole game
         </a>
+        {gameUrl && (
+          <a href={gameUrl} target="_blank" rel="noreferrer">
+            Open it on Chess.com
+          </a>
+        )}
       </p>
     </div>
-  );
-}
-
-/** One line of moves. Every move is a button that puts its position on the board. */
-export function Line({
-  title,
-  name,
-  steps,
-  shown,
-  onShow,
-}: {
-  title: string;
-  name: 'best' | 'game';
-  steps: MoveStep[];
-  shown: ShownMove | null;
-  onShow: (move: ShownMove) => void;
-}) {
-  if (!steps.length) return null;
-  return (
-    <>
-      <p className="small line-title">{title}</p>
-      <ol className="move-list" aria-label={`${title}. Choose a move to see it on the board.`}>
-        {steps.map((s, i) => {
-          const id = `${name}-${i}`;
-          const current = shown?.id === id;
-          return (
-            <li key={id}>
-              <button
-                type="button"
-                className={`move ${current ? 'current' : ''} ${i === 0 ? (name === 'best' ? 'move-good' : 'move-bad') : ''}`}
-                aria-current={current ? 'step' : undefined}
-                onClick={() => onShow({ id, fen: s.fen, uci: s.uci, steps, index: i })}
-              >
-                {(i === 0 || s.color === 'white') && <span className="muted">{s.label} </span>}
-                {s.san}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </>
   );
 }

@@ -52,7 +52,9 @@ describe('explainMistake', () => {
       motifs: [],
       refutationLine: ['d8d7', 'g1g2'],
     });
-    expect(e.sentences.join(' ')).toMatch(/don't show one clear reason/);
+    expect(e.sentences).toHaveLength(4);
+    expect(e.sentences[1]).toBe("Black's best answer is Qd7.");
+    expect(e.sentences[2]).toMatch(/^Instead, /);
     expect(e.sentences.join(' ')).not.toMatch(/Hanging/);
     // A small drop without a loss is called what it is.
     const small = explainMistake({
@@ -168,8 +170,7 @@ describe('only true reasons (D-180)', () => {
       refutationLine: ['b4c3'],
       bestLine: ['e1e2', 'b4c3'],
     });
-    expect(out).not.toMatch(/you lose/);
-    expect(out).toMatch(/don't show one clear reason/);
+    expect(out).not.toMatch(/you lose|material/);
   });
 
   it('says the piece was attacked already, or that the move stopped guarding it', () => {

@@ -11,7 +11,7 @@ Decisions D-220 and D-221.
 
 ## How it works, step by step
 
-**The queue (`loadPuzzleQueue` in apps/web/src/puzzles.ts)**
+**The queue (`loadPuzzleQueue` in apps/web/src/puzzle-queue.ts)**
 
 1. `choose` takes the mistakes that fit the filter.
 2. `onePerPosition` (core) groups them by `positionKey` and keeps one of each group. If you practiced one of them, it keeps that one, so its schedule counts for the whole group.
@@ -23,7 +23,7 @@ Decisions D-220 and D-221.
 
 `dueAt` is now plus one day. Before, it was now plus 10 minutes, so the next visit started with it.
 
-**Auto-next (`useAutoNext` in apps/web/src/components/AutoNext.tsx)**
+**Auto-next (`useAutoNext` in apps/web/src/components/useAutoNext.ts)**
 
 1. The page passes the id of the solved puzzle, or null.
 2. While there is an id, a timer of 3 seconds runs.
@@ -35,9 +35,9 @@ Decisions D-220 and D-221.
 1. `packages/core/src/scheduler.ts`: `review`, `puzzleStage`, `onePerPosition`.
 2. `mixReviewsAndNew` in `packages/core/src/puzzles.ts`.
 3. `apps/web/src/skips.ts`.
-4. `restingPuzzles`, `choose` and `loadPuzzleQueue` in `apps/web/src/puzzles.ts`.
-5. `apps/web/src/components/AutoNext.tsx`.
-6. The last tests in `apps/web/test/puzzles.test.ts`, then `e2e/feedback.spec.ts`.
+4. `restingPuzzles`, `choose` and `loadPuzzleQueue` in `apps/web/src/puzzle-queue.ts`.
+5. `apps/web/src/components/useAutoNext.ts`.
+6. `apps/web/test/puzzle-queue.test.ts`, then `e2e/feedback.spec.ts`.
 
 ## Behind the scenes
 

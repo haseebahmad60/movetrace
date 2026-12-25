@@ -1,18 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { timeAgo } from '../dates';
 import { db } from '../db';
-import { go } from '../nav';
+import { hrefFor } from '../nav';
 import { dataOfOtherLogin, percent, useSyncStatus } from '../sync';
-
-/** "3 minutes ago", for the last sync time. */
-export function timeAgo(t: number, now = Date.now()): string {
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 60) return 'just now';
-  const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `${h} h ago`;
-  return new Date(t).toLocaleDateString();
-}
 
 /** Changes waiting in the sync queue. */
 export function usePendingCount(): number {
@@ -37,15 +27,14 @@ export function SyncChip() {
   } else if (pending > s.waiting) label = `${pending} to sync`;
   else label = 'Synced';
   return (
-    <button
-      type="button"
+    <a
       className={cls}
-      onClick={() => go('settings')}
+      href={hrefFor('settings')}
       title={s.error ?? (s.lastSyncedAt ? `Last synced ${timeAgo(s.lastSyncedAt)}` : 'Sync')}
       data-testid="sync-chip"
     >
       {label}
-    </button>
+    </a>
   );
 }
 
@@ -54,7 +43,7 @@ export function SyncDetails() {
   const s = useSyncStatus();
   const pending = usePendingCount();
   const other = useLiveQuery(dataOfOtherLogin, []);
-  let state = 'Everything is synced.';
+  let state = s.error ? '' : 'Everything is synced.';
   if (s.syncing) state = 'Syncing...';
   else if (pending)
     state = `${pending.toLocaleString()} ${pending === 1 ? 'change' : 'changes'} waiting to sync.`;

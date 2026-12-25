@@ -1,9 +1,7 @@
 import { FOCUS_LENGTH, MIN_TREND_GAMES } from '@movetrace/core';
+import { day } from '../dates';
 import { isWeakness, planHref, type Plan, type WeaknessPlan } from '../plan';
 import { plural, points, statusSentence } from './dejavu/text';
-
-const day = (at: number) =>
-  new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 /** Whether the weakness is getting better, with both numbers. Practice is a fact, not a cause. */
 function trendText({ trend, since, tries, priority }: WeaknessPlan): string {

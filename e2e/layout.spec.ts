@@ -27,7 +27,7 @@ test('sample games, boards that fit and can be drawn on, no sideways scroll, typ
   await page.goto('/');
   const main = page.getByRole('main');
   await main.getByTestId('try-sample').click();
-  await expect(main.getByText(/All \d+ games are analyzed\./)).toBeVisible({ timeout: 240_000 });
+  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
 
   // A mistake opens on a big board, with the other mistakes beside it. Back closes it.
   await openPage(page, 'Mistakes');
@@ -36,8 +36,9 @@ test('sample games, boards that fit and can be drawn on, no sideways scroll, typ
   await expect(detail.locator('piece').first()).toBeVisible();
   await expectBigCenteredBoard(page);
   await expectDrawing(page);
+  // The arrow keys work at once: the first move of the line is on the board.
   await page.keyboard.press('ArrowRight');
-  await expect(detail.getByRole('button', { name: 'Start' })).not.toHaveAttribute('aria-current');
+  await expect(detail.getByRole('button', { name: 'Previous move' })).toBeEnabled();
   await detail.getByRole('list', { name: 'Your mistakes' }).getByRole('button').nth(1).click();
   await expect(detail.getByText(/^2 of/)).toBeVisible();
   await page.goBack();
@@ -81,9 +82,11 @@ test('sample games, boards that fit and can be drawn on, no sideways scroll, typ
   // The puzzle says what to find above the board, and a move can be typed.
   const puzzle = main.getByTestId('puzzle');
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
-  const prompt = (await main.locator('.puzzle-prompt').boundingBox())!;
+  const prompt = (await main.locator('.board-status').boundingBox())!;
   const board = (await puzzle.locator('.board-wrap').boundingBox())!;
   expect(prompt.y).toBeLessThan(board.y);
+  // The buttons are right under the board, on the screen without scrolling.
+  await expect(main.getByTestId('hint')).toBeInViewport({ ratio: 1 });
   const input = puzzle.getByPlaceholder('e4 or Nf3');
   await input.fill('Ka1a1');
   await input.press('Enter');

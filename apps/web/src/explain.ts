@@ -9,7 +9,8 @@ import {
 import { db, type StoredMistake } from './db';
 import { DEFAULT_DEPTH } from './engine/settings';
 import { Engine } from './engine/engine';
-import { play, startFromGames } from './puzzles';
+import { startFromGames } from './puzzle-queue';
+import { play } from './puzzles';
 import { queueSync } from './sync';
 import { reportError } from './errors';
 

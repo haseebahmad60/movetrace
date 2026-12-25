@@ -1,0 +1,42 @@
+import { db } from './db';
+import { loadDejaVu, mistakeKey } from './dejavu';
+import { scopeAccount, scopedMistakes } from './scope';
+
+/*
+ * The puzzles whose mistake happened in a position or pawn structure the player keeps
+ * reaching. They get the "Deja vu" badge and come up more often (D-028). Finding them reads
+ * every game, which takes seconds on a slow computer, so it runs in the worker and the last
+ * answer is kept: a queue of puzzles uses that one and doesn't wait (D-470).
+ */
+
+const KEY = 'repeatedMistakes';
+
+interface Saved {
+  account: string;
+  ids: string[];
+}
+
+/** Finds them and keeps the answer for the next queue. */
+export async function findRepeated(): Promise<string[]> {
+  const account = scopeAccount();
+  const [{ positions, structures, colorOf }, mistakes] = await Promise.all([
+    loadDejaVu(),
+    scopedMistakes(),
+  ]);
+  const repeated = new Set([...positions, ...structures].map((p) => p.key));
+  const ids = mistakes
+    .filter((m) =>
+      (['positions', 'structures'] as const).some((kind) =>
+        repeated.has(mistakeKey(m, kind, colorOf) ?? ''),
+      ),
+    )
+    .map((m) => m.id);
+  await db.settings.put({ key: KEY, value: { account, ids } satisfies Saved });
+  return ids;
+}
+
+/** The last answer for this account. Empty until there is one. */
+export async function lastRepeated(): Promise<string[]> {
+  const saved = (await db.settings.get(KEY))?.value as Saved | undefined;
+  return saved?.account === scopeAccount() ? saved.ids : [];
+}

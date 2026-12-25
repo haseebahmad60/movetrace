@@ -21,13 +21,16 @@ test('every page opens with an empty database', async ({ page }) => {
     await openPage(page, name);
     await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
   }
-  await openPage(page, 'Puzzles');
-  await expect(main.getByText('No puzzles due right now.')).toBeVisible();
-  await openPage(page, 'Progress');
-  await expect(main.getByRole('link', { name: 'Import your games' })).toBeVisible();
+  // Each says what will be there, and has the step that brings it (D-478).
+  for (const name of ['All games', 'Mistakes', 'Puzzles', 'Deja vu', 'Openings', 'Progress']) {
+    await openPage(page, name);
+    await expect(main.getByTestId('nothing-yet')).toContainText('Start with your games');
+  }
   await openPage(page, 'Clock');
   await expect(main.getByRole('heading', { level: 1, name: 'Clock report' })).toBeVisible();
-  await expect(main.getByText('No analyzed games with clock times yet.')).toBeVisible();
+  await expect(main.getByTestId('nothing-yet')).toContainText('needs analyzed games');
+  await main.getByRole('button', { name: 'Import games' }).click();
+  await expect(main.getByLabel('Chess.com username')).toBeVisible();
 });
 
 // The link shows only once there is a real page to send people to (D-077).
@@ -46,25 +49,49 @@ test('the Buy me a coffee link is in the footer and on Settings, once it has a p
   await expect(settings).toHaveAttribute('href', BUY_ME_A_COFFEE_URL);
 });
 
-// After a deploy an open tab asks for page files that are gone (D-195).
-test('a tab from before an update reloads itself once', async ({ page }) => {
+// The pages load while the player looks at the first one (D-481).
+test('after a moment every page opens without asking for its file', async ({ page }) => {
+  const last = page.waitForResponse(/SettingsPage-.*\.js$/);
   await page.goto('/');
+  await last;
+  // As after an update of the site: the files of this version are gone.
+  await page.route('**/assets/*Page-*.js', (route) => route.fulfill({ status: 404, body: '' }));
   const main = page.getByRole('main');
-  await expect(main.getByTestId('next-step')).toBeVisible();
+  for (const name of ['Puzzles', 'Deja vu', 'All games', 'Import', 'Progress', 'Clock']) {
+    await openPage(page, name);
+    await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+  }
+  await expect(main.getByTestId('page-error')).toHaveCount(0);
+});
+
+// After a deploy an open tab asks for page files that are gone (D-195).
+test('a tab from before an update reloads itself once, for a page the player opens', async ({
+  page,
+}) => {
   let gone = true;
+  let reloads = 0;
   await page.route('**/assets/SettingsPage-*.js', (route) =>
     gone ? route.fulfill({ status: 404, body: '' }) : route.continue(),
   );
+  await page.route('**/assets/OpeningsPage-*.js', (route) => route.fulfill({ status: 404 }));
+  const ahead = page.waitForResponse(/SettingsPage-.*\.js$/);
+  await page.goto('/');
   // The new version is there after the reload: the first request of the new page unlocks it.
   page.on('request', (r) => {
-    if (r.isNavigationRequest()) gone = false;
+    if (!r.isNavigationRequest()) return;
+    gone = false;
+    reloads++;
   });
+  // Loading ahead found the files missing. Nobody waits for them, so nothing happens.
+  await ahead;
+  await page.waitForTimeout(500);
+  expect(reloads).toBe(0);
   await openPage(page, 'Settings');
+  const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  expect(reloads).toBe(1);
 
   // Still broken after our own reload: a message, not a loop.
-  gone = true;
-  await page.route('**/assets/OpeningsPage-*.js', (route) => route.fulfill({ status: 404 }));
   await openPage(page, 'Openings');
   await expect(main.getByTestId('page-error')).toContainText('This page could not be loaded');
 });
@@ -209,7 +236,7 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
 
   // The hint rings the piece to move.
   await main.getByTestId('hint').click();
-  await expect(main.getByTestId('hint')).toHaveText('Move the ringed piece');
+  await expect(main.getByText('Move the ringed piece.')).toBeVisible();
 
   // Picking the knight plays e7e8n, which is the answer.
   await click('e7');
@@ -217,7 +244,7 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
   await picker.getByRole('button', { name: 'Knight' }).click();
   // The fork is only half of it (D-170): the opponent answers, then the queen is taken.
   await expect(puzzle).toHaveAttribute('data-best', /d6$/, { timeout: 30_000 });
-  await expect(main.getByText('Move 2 of 2.')).toBeVisible();
+  await expect(main.getByText('Move 2 of 2')).toBeVisible();
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
   await click('e8');
   await click('d6');
@@ -230,10 +257,10 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
 
 // A request that never ends gives no error, so nothing else would tell the player (D-324).
 test('a page that does not arrive offers a reload after 10 seconds', async ({ page }) => {
-  await page.goto('/');
   const main = page.getByRole('main');
   let silent = true;
   await page.route('**/assets/ImportPage-*.js', (route) => (silent ? undefined : route.continue()));
+  await page.goto('/');
   await openPage(page, 'Import');
   await expect(main.getByText('Loading...')).toBeVisible();
   await expect(main.getByTestId('slow-load')).toBeVisible({ timeout: 15_000 });

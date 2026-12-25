@@ -11,6 +11,9 @@ import {
   type Spot,
   type StructureSpot,
 } from '@movetrace/core';
+import { BoardPlaceholder, BoardStage, useRoomBesideBoard } from '../components/BoardStage';
+import { BoardStatus } from '../components/puzzle-parts';
+import { Switcher } from '../components/Switcher';
 import { Drill } from '../components/dejavu/Drill';
 import { ImportNews } from '../components/dejavu/ImportNews';
 import { SpotGroups, SpotList } from '../components/dejavu/SpotList';
@@ -18,19 +21,21 @@ import { SpotView } from '../components/dejavu/SpotView';
 import { StructureView } from '../components/dejavu/StructureView';
 import { drillPositions } from '../components/dejavu/useDrill';
 import { commonOpening, plural } from '../components/dejavu/text';
+import { NothingYet } from '../components/NothingYet';
 import '../components/dejavu/dejavu.css';
-import { go, hrefFor, revealDetail } from '../nav';
+import { go, hrefFor } from '../nav';
 import {
   dejaVuLines,
-  loadDejaVu,
   loadImportNews,
   type DejaVuData,
   type ImportNews as News,
   type PatternKind,
 } from '../dejavu';
+import { dejaVuForPage } from '../dejavu-load';
 import { useDataGeneration } from '../generation';
 import { loadMoveTests, openTests, runMoveTests } from '../move-tests';
 import { reportError } from '../errors';
+import { useKept } from '../visits';
 
 type Sort = 'cost' | 'games' | 'score';
 type Show = 'all' | 'work' | 'fixed';
@@ -42,6 +47,8 @@ const PHASE_LABEL: Record<PhaseFilter, string> = {
   middlegame: 'Middlegame',
   endgame: 'Endgame',
 };
+
+const ALL_PHASES: PhaseFilter[] = ['all', ...PHASES];
 
 /** Entries shown at most. Nobody works through more than this. */
 const MAX_LINES = 50;
@@ -129,22 +136,25 @@ export interface DejaVuPageProps {
 }
 
 export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
-  const [tab, setTab] = useState<PatternKind>('positions');
-  const [phase, setPhase] = useState<PhaseFilter>('all');
-  const [data, setData] = useState<DejaVuData | null>(null);
-  const [news, setNews] = useState<News | null>(null);
-  /** Where the usual mistake was wrong too, as far as the engine has checked (D-241). */
-  const [tests, setTests] = useState<MoveTests>(() => new Map());
-  const [filters, setFilters] = useState<Filters>(() => ({
+  // Kept, so Back from a game or a puzzle comes back to the same position (D-473).
+  const [tab, setTab] = useKept<PatternKind>('tab', 'positions');
+  const [phase, setPhase] = useKept<PhaseFilter>('phase', 'all');
+  const [pickedKey, setPickedKey] = useKept<string | null>('picked', null);
+  const [filters, setFilters] = useKept<Filters>('filters', {
     ...DEFAULT_FILTERS,
     opening: opening ?? '',
     // The home page also picks a mistake from two games.
     minGames: drill ? 2 : DEFAULT_FILTERS.minGames,
-  }));
+  });
+  const roomBeside = useRoomBesideBoard();
+  const [data, setData] = useState<DejaVuData | null>(null);
+  const [news, setNews] = useState<News | null>(null);
+  /** Where the usual mistake was wrong too, as far as the engine has checked (D-241). */
+  const [tests, setTests] = useState<MoveTests>(() => new Map());
   const [now] = useState(() => Date.now());
   /** First visit with many games: how far the one-time replay has got. */
   const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
-  /** What the player picked. Until then the first entry is open. */
+  /** What the player picked, for an entry the lists leave out. Until then the first one is open. */
   const [picked, setPicked] = useState<Spot | StructureSpot | null>(null);
   const [drilling, setDrilling] = useState(drill !== undefined);
   const [error, setError] = useState<string | null>(null);
@@ -158,7 +168,10 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
     const timer = setTimeout(
       () => {
         setError(null);
-        loadDejaVu((done, total) => !cancelled && setReading({ done, total })).then(
+        dejaVuForPage(
+          (done, total) => !cancelled && setReading({ done, total }),
+          () => !cancelled,
+        ).then(
           async (d) => {
             const known = await loadMoveTests();
             const latest = await loadImportNews(d, known);
@@ -241,17 +254,20 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   }, [data, opening]);
 
   // The picked entry again from the current lists, so its numbers follow new data.
+  const again = <T extends Ranked>(list: Line<T>[] | undefined) =>
+    pickedKey === null
+      ? undefined
+      : (findKey(list ?? [], pickedKey) ??
+        (picked?.key === pickedKey ? (picked as unknown as T) : undefined));
   const spot =
     tab === 'positions'
-      ? picked && 'visits' in picked
-        ? (findKey(lines?.[phase].positions ?? [], picked.key) ?? picked)
-        : (drill && findKey(lines?.all.positions ?? [], drill)) || (positions[0]?.lead ?? null)
+      ? (again<Spot>(lines?.[phase].positions) ??
+          (drill && findKey(lines?.all.positions ?? [], drill))) ||
+        (positions[0]?.lead ?? null)
       : null;
   const structure =
     tab === 'structures'
-      ? picked && 'worst' in picked
-        ? (findKey(lines?.[phase].structures ?? [], picked.key) ?? picked)
-        : (structures[0]?.lead ?? null)
+      ? (again<StructureSpot>(lines?.[phase].structures) ?? structures[0]?.lead ?? null)
       : null;
   const shown = spot ?? structure;
   const puzzles = shown
@@ -265,13 +281,19 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
 
   const pick = (x: Spot | StructureSpot | null) => {
     setPicked(x);
+    setPickedKey(x?.key ?? null);
     setDrilling(false);
   };
+  // Everything new starts at the board, which is above the list on a small window.
+  const toBoard = () => window.scrollTo({ top: 0 });
   const open = (x: Spot | StructureSpot) => {
     setTab('visits' in x ? 'positions' : 'structures');
     pick(x);
-    // On a small window the board is above the list, out of sight.
-    if (window.innerWidth < 960) revealDetail('dejavu-detail');
+    toBoard();
+  };
+  const setDrill = (on: boolean) => {
+    setDrilling(on);
+    toBoard();
   };
   const set = (change: Partial<Filters>) => {
     setFilters({ ...filters, ...change });
@@ -279,15 +301,32 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   };
   const filtered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
 
+  /** Of the positions, only the mistakes count: the rest needs no work. */
+  const counted = (p: PhaseFilter): Line<Spot | StructureSpot>[] =>
+    tab === 'positions' ? lists[p].positions.filter((l) => l.lead.cost > 0) : lists[p].structures;
+  const count = (p: PhaseFilter) => {
+    const n = counted(p).length;
+    return n === MAX_LINES ? `${n}+` : n;
+  };
+  const choosePhase = (p: PhaseFilter) => {
+    setPhase(p);
+    pick(null);
+  };
+  /** One after the other: with the arrows on a phone, and after a drill. */
+  const steps = counted(phase);
+  const at = steps.findIndex((l) => [l.lead, ...l.also].some((x) => x.key === shown?.key));
+  const next = steps[at + 1]?.lead;
+
   const top = (
     <div className="stage-title">
-      <h1>Deja vu</h1>
-      <p className="muted small">
-        {tab === 'positions'
-          ? 'Mistakes you repeat in the same or nearly the same position, the most expensive first.'
-          : 'Pawn structures you reach again and again, the most expensive first.'}{' '}
-        A point is a game: a win is 1, a draw is half.
-      </p>
+      <h1 className={roomBeside ? undefined : 'sr-only'}>Deja vu</h1>
+      {roomBeside && (
+        <p className="muted small">
+          {tab === 'positions'
+            ? 'Mistakes you repeat in the same position, the most expensive first.'
+            : 'Pawn structures you reach again and again, the most expensive first.'}
+        </p>
+      )}
       <div className="views">
         {(['positions', 'structures'] as PatternKind[]).map((t) => (
           <button
@@ -304,55 +343,72 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
           </button>
         ))}
       </div>
-      {data && (
+      {roomBeside ? (
         <div className="phase-filter" role="group" aria-label="Game phase">
-          {(['all', ...PHASES] as PhaseFilter[]).map((p) => {
-            // Of the positions, only the mistakes: the rest needs no work.
-            const n =
-              tab === 'positions'
-                ? lists[p].positions.filter((l) => l.lead.cost > 0).length
-                : lists[p].structures.length;
-            return (
-              <button
-                key={p}
-                type="button"
-                className={p === phase ? 'tab active' : 'tab'}
-                aria-pressed={p === phase}
-                onClick={() => {
-                  setPhase(p);
-                  pick(null);
-                }}
-              >
-                {PHASE_LABEL[p]} <span className="small">{n === MAX_LINES ? `${n}+` : n}</span>
-              </button>
-            );
-          })}
+          {ALL_PHASES.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className={p === phase ? 'tab active' : 'tab'}
+              aria-pressed={p === phase}
+              onClick={() => choosePhase(p)}
+            >
+              {PHASE_LABEL[p]} <span className="small">{data ? count(p) : ''}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        // One row on a phone, so the whole board is on the first screen.
+        <div className="detail-nav">
+          <select
+            aria-label="Game phase"
+            value={phase}
+            onChange={(e) => choosePhase(e.target.value as PhaseFilter)}
+          >
+            {ALL_PHASES.map((p) => (
+              <option key={p} value={p}>
+                {p === 'all' ? 'All phases' : PHASE_LABEL[p]}
+                {data && ` (${count(p)})`}
+              </option>
+            ))}
+          </select>
+          {at >= 0 && steps.length > 1 && (
+            <Switcher
+              what={tab === 'positions' ? 'repeated position' : 'pawn structure'}
+              at={at}
+              of={steps.length}
+              onPick={(i) => open(steps[i]!.lead)}
+            >
+              {at + 1} of {steps.length}
+            </Switcher>
+          )}
         </div>
       )}
     </div>
   );
+  const latest = news && news.news.length > 0 && <ImportNews data={news} onOpen={open} />;
   const notes = (
-    <>
-      {news && <ImportNews data={news} onOpen={open} />}
+    <div className="dejavu-notes muted small">
+      <p>A point is a game: a win is 1, a draw is half.</p>
       {checking > 0 && (
-        <p className="muted small" role="status" data-testid="dejavu-checking">
+        <p role="status" data-testid="dejavu-checking">
           Checking {plural(checking, 'nearby position')}: would your usual move be wrong there too?
         </p>
       )}
       {data && data.skippedGames > 0 && (
-        <p className="muted small" data-testid="dejavu-skipped">
+        <p data-testid="dejavu-skipped">
           {plural(data.skippedGames, 'game')} could not be read this time and are left out. They
           will be tried again next time.
         </p>
       )}
       {lines && lines.analyzed < lines.games && (
-        <p className="muted small" data-testid="dejavu-unanalyzed">
+        <p data-testid="dejavu-unanalyzed">
           {plural(lines.games - lines.analyzed, 'game')} here{' '}
           {lines.games - lines.analyzed === 1 ? 'is' : 'are'} not analyzed, so what your moves cost
           there is unknown. <a href={hrefFor('games')}>Analyze games</a>
         </p>
       )}
-    </>
+    </div>
   );
   const filterBox = data && (
     <details className="dejavu-filters" data-testid="dejavu-filters" open={opening !== undefined}>
@@ -366,7 +422,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
         <label>
           Playing as
           <select value={filters.color} onChange={(e) => set({ color: e.target.value })}>
-            <option value="">White and Black</option>
+            <option value="">Both</option>
             <option value="white">White</option>
             <option value="black">Black</option>
           </select>
@@ -454,59 +510,87 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
     </details>
   );
 
-  if (!data || !shown)
+  if (!data && !error) {
+    const looking = (
+      <BoardStatus side="white" title="Looking through your games">
+        {reading && `${reading.done} of ${reading.total}. Only the first time.`}
+      </BoardStatus>
+    );
     return (
       <section>
-        {top}
-        {filterBox}
-        {notes}
-        {error && !data ? (
-          <div className="card" role="alert" data-testid="dejavu-error">
+        <BoardStage
+          top={
+            <>
+              {top}
+              {!roomBeside && looking}
+            </>
+          }
+          board={<BoardPlaceholder />}
+          panelLabel="This position"
+          panel={
+            <>
+              {roomBeside && looking}
+              {reading && <progress value={reading.done} max={reading.total} />}
+            </>
+          }
+        />
+      </section>
+    );
+  }
+
+  const nothingYet = data && !filtered && !lines?.analyzed;
+  if (!data || !shown)
+    return (
+      <section className="page-column">
+        {nothingYet ? <h1>Deja vu</h1> : top}
+        {!data ? (
+          <div className="panel" role="alert" data-testid="dejavu-error">
             <p className="error">{error}</p>
             <p className="muted">Your games are safe. This only affects this page.</p>
             <button type="button" onClick={() => setAttempt(attempt + 1)}>
               Try again
             </button>
           </div>
-        ) : !data ? (
-          <div className="muted" role="status">
-            <p>
-              Looking through your games
-              {reading ? `: ${reading.done} of ${reading.total}` : '...'}
-            </p>
-            {reading && <progress value={reading.done} max={reading.total} />}
-            <p className="small">This happens once. Next time the page opens straight away.</p>
-          </div>
+        ) : nothingYet ? (
+          <NothingYet>
+            Positions you reach again and again will be listed here, with the mistakes you repeat in
+            them. A few dozen games are enough.
+          </NothingYet>
         ) : (
-          <div className="card" data-testid="dejavu-empty">
-            <p>
-              {phase !== 'all' && lists.all[tab].length > 0
-                ? `No ${tab === 'positions' ? 'position' : 'pawn structure'} repeats in ${filters.minGames} or more of your ${phase}s${filtered ? ' with these filters' : ''}.`
-                : filtered
-                  ? 'Nothing repeats in the games these filters match.'
-                  : 'Nothing repeats in 3 or more of your games yet.'}
-            </p>
-            <p className="muted">
-              Deja vu needs a few dozen games. Import a few more months, then analyze them.
-            </p>
-            <div className="row">
-              {filters.minGames > 2 && (
-                <button type="button" onClick={() => set({ minGames: 2 })}>
-                  Show what came up in 2 games
+          <>
+            {filterBox}
+            <div className="panel" data-testid="dejavu-empty">
+              <p>
+                {phase !== 'all' && lists.all[tab].length > 0
+                  ? `No ${tab === 'positions' ? 'position' : 'pawn structure'} repeats in ${filters.minGames} or more of your ${phase}s${filtered ? ' with these filters' : ''}.`
+                  : filtered
+                    ? 'Nothing repeats in the games these filters match.'
+                    : 'Nothing repeats in 3 or more of your games yet.'}
+              </p>
+              <p className="muted">
+                Deja vu needs a few dozen games. Import a few more months, then analyze them.
+              </p>
+              <div className="row">
+                {filters.minGames > 2 && (
+                  <button type="button" onClick={() => set({ minGames: 2 })}>
+                    Show what came up in 2 games
+                  </button>
+                )}
+                <button type="button" className="secondary" onClick={() => go('import')}>
+                  Import more games
                 </button>
-              )}
-              <button type="button" onClick={() => go('import')}>
-                Import more games
-              </button>
+              </div>
             </div>
-          </div>
+            {latest}
+            {notes}
+          </>
         )}
       </section>
     );
 
   const side = (
     <>
-      {notes}
+      {latest}
       {filterBox}
       {tab === 'positions' ? (
         <SpotGroups
@@ -524,17 +608,19 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
           onSelect={(x) => open(x as StructureSpot)}
         />
       )}
+      {notes}
     </>
   );
   return (
-    <section data-testid="dejavu-detail">
+    <section>
       {spot && drilling && drillPositions(spot).length > 0 ? (
         <Drill
           key={spot.key}
           spot={spot}
           top={top}
           side={side}
-          onClose={() => setDrilling(false)}
+          onClose={() => setDrill(false)}
+          onNext={next && (() => open(next))}
         />
       ) : spot ? (
         <SpotView
@@ -545,7 +631,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
           opening={commonOpening(spot.gameIds, openingOf)}
           also={positions.find((l) => l.lead.key === spot.key)?.also ?? []}
           puzzles={puzzles}
-          onDrill={() => setDrilling(true)}
+          onDrill={() => setDrill(true)}
           onPractice={() => onPractice({ kind: 'positions', key: spot.key })}
           onOpen={open}
         />

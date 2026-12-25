@@ -24,11 +24,10 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   // and moves to the Games page, where the progress shows.
   await main.getByTestId('import-next').getByRole('button', { name: 'Analyze now' }).click();
   const progress = main.getByTestId('analysis-progress');
-  await expect(progress).toContainText('4 / 4 games', { timeout: 240_000 });
-  await expect(main.getByText('All 4 games are analyzed.')).toBeVisible();
+  await expect(progress).toContainText('Done: 4 games analyzed', { timeout: 240_000 });
 
   // Stats at the top, and an accuracy for every game instead of "analyzed".
-  await expect(main.getByTestId('stat-tiles')).toContainText('4 / 4');
+  await expect(main.getByTestId('games-line')).toHaveText('4 games, all analyzed.');
   const accuracyCells = main.locator('tbody td.acc-good, tbody td.acc-ok, tbody td.acc-poor');
   await expect(accuracyCells).toHaveCount(4);
   await expect(accuracyCells.first()).toHaveText(/^\d+(\.\d)?%$/);
@@ -52,12 +51,8 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(detail.getByText(/was better/)).toBeVisible();
   await detail.getByRole('button', { name: 'Next move' }).click();
   await expect(detail.locator('.move.current')).toHaveCount(1);
-  await detail.getByRole('button', { name: 'The better line' }).click();
   await detail.getByRole('button', { name: 'Back to the original position' }).click();
-  await expect(detail.getByRole('button', { name: 'Start' })).toHaveAttribute(
-    'aria-current',
-    'step',
-  );
+  await expect(detail.locator('.move.current')).toHaveCount(0);
   // The live engine: an eval bar beside the board and the best line in chess notation.
   await expect(detail.getByTestId('engine-score')).toHaveText(/^(\+|-)?(\d+\.\d|#\d+|-#\d+)$/, {
     timeout: 30_000,
@@ -68,19 +63,19 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   // Game review: the whole game is analyzed first, then opens at the mistake.
   await detail.getByRole('link', { name: 'Review the whole game' }).click();
   const review = main.getByTestId('review');
-  const note = review.getByTestId('move-note');
-  await expect(note).toContainText(/\d+\.(\.\.)? \S+ by /, { timeout: 120_000 });
+  const status = review.getByTestId('move-status');
+  await expect(status).toContainText(/\d+\.(\.\.)? \S+ (is|misses)/, { timeout: 120_000 });
   await review.getByRole('button', { name: 'Next move' }).click();
   await expect(review.locator('.review-moves .move.current')).toHaveCount(1);
   await page.keyboard.press('ArrowLeft');
   await expect(review.getByTestId('eval-bar')).toBeVisible();
 
   // The summary: accuracy and counts for both players, the graph and key moments.
-  await review.getByRole('button', { name: '← Summary' }).click();
+  await review.getByRole('link', { name: 'Summary' }).click();
   await expect(review.getByTestId('review-summary')).toContainText('Accuracy');
   await expect(review.getByTestId('review-summary')).toContainText('Brilliant');
   await review.getByTestId('eval-graph').click();
-  await expect(note).toContainText(/\d+\.(\.\.)? \S+ by /);
+  await expect(status).toContainText(/\d+\.(\.\.)? \S+ (is|misses)/);
 
   // The analysis board is separate: a free board with the live engine.
   await review.getByRole('link', { name: 'Analyze this position' }).click();
@@ -89,7 +84,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await analysis.getByRole('button', { name: 'Flip board' }).click();
   await openPage(page, 'Mistakes');
 
-  await main.getByLabel('Kind').selectOption('blunder');
+  await main.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Blunders' }).click();
   await expect(page).toHaveURL(/type=blunder/);
   await main.getByRole('button', { name: /^Practice these \d+$/ }).click();
   await expect(main.getByText(/^Practicing blunders: \d+ puzzles?\./)).toBeVisible();
@@ -145,8 +140,8 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   // Any key means "I'm reading this", so auto-next waits (D-221).
   await page.keyboard.press('Shift');
   const solved = main.getByTestId('puzzle-solved');
-  await expect(solved.getByRole('heading')).toHaveText(/You found|Checkmate!/);
-  await expect(solved).toContainText(/In the game you played .+ This time you got it right\./);
+  await expect(solved.locator('.status-title')).toHaveText(/You found|Checkmate!/);
+  await expect(puzzle).toContainText(/In the game you played .+ This time you got it right\./);
   await expect(main.getByTestId('rating-change')).toContainText('+');
   await expect(main.getByTestId('theme-picker')).toBeVisible();
 
@@ -185,7 +180,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   // A training session: start one, end it, and get a summary with a suggestion.
   await openPage(page, 'Puzzles');
   await main.getByRole('button', { name: /^Blunder recovery/ }).click();
-  await expect(main.getByTestId('session-banner')).toContainText('Blunder recovery.');
+  await expect(main.getByTestId('session-banner')).toContainText('Blunder recovery');
   await main.getByRole('button', { name: 'End session' }).click();
   await expect(main.getByTestId('session-summary')).toContainText('Blunder recovery: done');
 

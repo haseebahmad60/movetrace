@@ -71,7 +71,7 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
     // Replaced, not added: Back should leave Settings, not walk through its sections.
-    history.replaceState(null, '', hrefFor('settings', { section: id }));
+    history.replaceState(history.state, '', hrefFor('settings', { section: id }));
     goTo(id);
   }
 

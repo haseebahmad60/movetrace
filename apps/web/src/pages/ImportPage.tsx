@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { TimeClass } from '@movetrace/core';
 import { estimateMinutes, nextBatch, SampleButton } from '../components/NextStep';
+import { timeAgo } from '../dates';
 import { db } from '../db';
 import { startAnalysis } from '../engine/run';
 import {
@@ -26,11 +27,10 @@ export function ImportPage() {
   const [typed, setTyped] = useState<string | null>(null);
   const remembered = useLiveQuery(() => ownAccounts().then((a) => a[0]?.username ?? ''), []);
   const username = typed ?? remembered ?? '';
-  const [everything, setEverything] = useState(false);
   const [classes, setClasses] = useState<TimeClass[]>([...TIME_CLASSES]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const { running: busy, message, failed, added } = useImportRun();
+  const { running: busy, message, failed, added, months } = useImportRun();
   useEffect(() => clearImportResult, []);
   /** The games of the account that is shown: after an import, the imported one (D-360). */
   const scope = useScopeAccount();
@@ -43,13 +43,13 @@ export function ImportPage() {
   const pending = waiting?.games;
   const batch = waiting ? Math.min(nextBatch(waiting.analyzed), waiting.games.length) : 0;
 
-  const problem = everything
-    ? null
-    : !classes.length
-      ? 'Pick at least one time control.'
-      : from && to && from > to
-        ? 'The "From" date is after the "To" date.'
-        : null;
+  /** All games, unless the player leaves some out. */
+  const everything = classes.length === TIME_CLASSES.length && !from && !to;
+  const problem = !classes.length
+    ? 'Pick at least one time control.'
+    : from && to && from > to
+      ? 'The "From" date is after the "To" date.'
+      : null;
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -72,24 +72,19 @@ export function ImportPage() {
   return (
     <section>
       <h1>Import games</h1>
-      <p className="muted">
-        Games come straight from Chess.com into this browser. Requests are sent one at a time to
-        respect Chess.com's rate limits.
-      </p>
 
       {accounts && accounts.length > 0 && (
-        <div className="card" data-testid="accounts">
+        <div className="accounts" data-testid="accounts">
           <h2>Your accounts</h2>
           <ul className="list">
             {accounts.map((a) => (
               <li key={a.id} className="account-row">
                 <span>
-                  {a.username}
+                  <strong>{a.username}</strong>{' '}
                   <span className="muted">
-                    {' '}
-                    · {gameCounts?.get(a.username) ?? 0} games ·{' '}
+                    {(gameCounts?.get(a.username) ?? 0).toLocaleString()} games,{' '}
                     {a.lastImportedAt
-                      ? `last import ${new Date(a.lastImportedAt).toLocaleString()}`
+                      ? `last import ${timeAgo(a.lastImportedAt)}`
                       : busy
                         ? 'importing now'
                         : gameCounts?.get(a.username)
@@ -101,6 +96,7 @@ export function ImportPage() {
                   <button
                     type="button"
                     disabled={busy}
+                    aria-label={`Import newest games of ${a.username}`}
                     onClick={() => void startImportNewestOf(a.username)}
                   >
                     Import newest games
@@ -109,6 +105,7 @@ export function ImportPage() {
                     type="button"
                     className="secondary"
                     disabled={busy}
+                    aria-label={`Import all games of ${a.username}`}
                     onClick={() => void startImportAll(a.username)}
                   >
                     Import all games
@@ -118,9 +115,8 @@ export function ImportPage() {
             ))}
           </ul>
           <p className="muted small">
-            Both add bullet, blitz, rapid and daily games. Newest adds what you played since the
-            last import. All goes back to your first game on Chess.com, so use it once if older
-            blitz or bullet games are missing.
+            Newest adds what you played since the last import. All goes back to your first game on
+            Chess.com, so use it once if older games are missing.
           </p>
           {accounts.length > 1 && (
             <p className="muted small" data-testid="shown-account">
@@ -131,8 +127,7 @@ export function ImportPage() {
               ) : (
                 'You are looking at all accounts together.'
               )}{' '}
-              Each account keeps its own games, stats and puzzles. You can switch in the bar at the
-              top.
+              Each account keeps its own games, stats and puzzles. Switch in the bar at the top.
             </p>
           )}
         </div>
@@ -140,9 +135,12 @@ export function ImportPage() {
 
       {/* Above the form, so it is in view for the account buttons and on a phone too. */}
       {message && (
-        <p role="status" className={failed ? 'result-loss' : undefined}>
-          {message}
-        </p>
+        <div className="import-message">
+          <p role="status" className={failed ? 'result-loss' : undefined}>
+            {message}
+          </p>
+          {months && <progress value={months.done} max={months.total} aria-label="Months read" />}
+        </div>
       )}
 
       {added !== null && pending && (
@@ -154,14 +152,10 @@ export function ImportPage() {
                 {batch === 1 ? 'game' : 'games'}.
               </strong>
               <p className="muted">
-                {added
-                  ? `Your games are saved in this browser and listed on the Games page.`
-                  : 'No new games this time, but some earlier ones are not analyzed yet.'}{' '}
-                Analysis finds your blunders and mistakes and turns them into puzzles. About{' '}
-                {estimateMinutes(batch)} min
-                {pending.length > batch
-                  ? ', so your first puzzles are ready soon. The rest can follow from the Games page.'
-                  : '.'}
+                {!added && 'No new games this time, but some earlier ones are not analyzed yet. '}
+                It finds your mistakes and turns them into puzzles, in about{' '}
+                {estimateMinutes(batch)} min.
+                {pending.length > batch && ' The rest can follow from the Games page.'}
               </p>
               <div className="row">
                 <button
@@ -185,68 +179,60 @@ export function ImportPage() {
         </div>
       )}
 
-      <form className="card form" onSubmit={onSubmit}>
-        <label>
-          Chess.com username
-          <input
-            value={username}
-            onChange={(e) => setTyped(e.target.value)}
-            placeholder="username"
-            autoComplete="off"
-          />
-        </label>
-        <label className="inline">
-          <input
-            type="checkbox"
-            checked={everything}
-            onChange={(e) => setEverything(e.target.checked)}
-          />{' '}
-          Import all my games (every time control, any date)
-        </label>
-        <fieldset disabled={everything}>
-          <legend>Time controls</legend>
-          {TIME_CLASSES.map((c) => (
-            <label key={c} className="inline">
-              <input type="checkbox" checked={classes.includes(c)} onChange={() => toggle(c)} /> {c}
-            </label>
-          ))}
-        </fieldset>
+      <form className="panel form" onSubmit={onSubmit}>
+        {!!accounts?.length && <h2>Another account, or only some games</h2>}
         <div className="row">
           <label>
-            From
+            Chess.com username
             <input
-              type="date"
-              disabled={everything}
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              value={username}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder="username"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
             />
           </label>
-          <label>
-            To
-            <input
-              type="date"
-              disabled={everything}
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </label>
+          <button type="submit" disabled={busy || !username.trim() || problem !== null}>
+            {busy ? 'Importing...' : everything ? 'Import all games' : 'Import these games'}
+          </button>
         </div>
+        <details>
+          <summary>Only some time controls or dates</summary>
+          <fieldset>
+            <legend className="sr-only">Time controls</legend>
+            {TIME_CLASSES.map((c) => (
+              <label key={c} className="inline">
+                <input type="checkbox" checked={classes.includes(c)} onChange={() => toggle(c)} />{' '}
+                {c}
+              </label>
+            ))}
+          </fieldset>
+          <div className="row">
+            <label>
+              From
+              <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            </label>
+            <label>
+              To
+              <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            </label>
+          </div>
+        </details>
         {problem && <p className="result-loss">{problem}</p>}
-        <button type="submit" disabled={busy || !username.trim() || problem !== null}>
-          {busy ? 'Importing...' : everything ? 'Import all games' : 'Import'}
-        </button>
+        <p className="muted small">
+          Your games come straight from Chess.com into this browser. They are public there, so
+          Movetrace needs no password.
+        </p>
       </form>
 
       {accounts && !accounts.length && (
-        <>
-          <p className="muted">
-            You can add more than one account. No Chess.com account? Try it with a month of the
-            developer&apos;s games.
-          </p>
-          <div className="row">
-            <SampleButton />
-          </div>
-        </>
+        <div className="row sample-row">
+          <span className="muted">
+            No Chess.com account? Try it with the developer&apos;s games.
+          </span>
+          <SampleButton />
+        </div>
       )}
     </section>
   );

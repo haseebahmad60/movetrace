@@ -4,15 +4,19 @@ import type { StoredMistake } from '../db';
 import { ensureLines, hasLines } from '../explain';
 import { hrefFor } from '../nav';
 import { Board } from './Board';
-import { BoardStage } from './BoardStage';
-import { LinePanel, PlayLineButton } from './LinePanel';
+import { BoardStage, useRoomBesideBoard } from './BoardStage';
+import { LineButtons, LineMoves, LineStatus } from './LinePanel';
+import { MistakeLines } from './MoveLine';
+import { PlayButtons, PlayDetails, PlayStatus } from './PlayPanel';
+import { BoardStatus } from './puzzle-parts';
+import { VERDICT } from './review/labels';
+import { StepButtons } from './StepButtons';
 import { useLineWalk } from './useLineWalk';
-import { PlayPanel } from './PlayPanel';
 import { usePlayOut } from './usePlayOut';
 import { EngineBoard, EngineLine, useLiveEngine } from './EngineView';
 import { reportError } from '../errors';
 
-type LineId = 'played' | 'best';
+type LineId = 'game' | 'best';
 
 export const KIND_LABEL = {
   blunder: 'Blunder',
@@ -41,7 +45,7 @@ export function MistakeDetail({
   /** The mistake with engine lines filled in, once Stockfish has found them. */
   const [fetched, setFetched] = useState<StoredMistake | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [line, setLine] = useState<LineId>('played');
+  const [line, setLine] = useState<LineId>('game');
   /** -1 is the position before the mistake; 0 is after the first move of the line. */
   const [at, setAt] = useState(-1);
   const m = hasLines(mistake) ? mistake : (fetched ?? mistake);
@@ -65,12 +69,17 @@ export function MistakeDetail({
   }, [mistake]);
 
   const e = useMemo(() => explainMistake(m), [m]);
-  const steps: MoveStep[] = useMemo(() => {
-    if (line === 'best') return e.bestLine?.steps ?? (e.best ? [e.best] : []);
-    return e.played ? [e.played, ...(e.refutation?.steps ?? [])] : [];
-  }, [e, line]);
+  const lines: Record<LineId, MoveStep[]> = useMemo(
+    () => ({
+      best: e.bestLine?.steps ?? (e.best ? [e.best] : []),
+      game: e.played ? [e.played, ...(e.refutation?.steps ?? [])] : [],
+    }),
+    [e],
+  );
+  const steps = lines[line];
 
   const last = steps.length - 1;
+  const roomBeside = useRoomBesideBoard();
   const playOut = usePlayOut();
   const playing = playOut.active;
   /** Playing the line on the board instead of stepping through it (D-380). */
@@ -87,9 +96,9 @@ export function MistakeDetail({
     root.current?.querySelector<HTMLElement>('.board-stage')?.focus({ preventScroll: true });
   }, []);
 
-  function pick(l: LineId) {
+  function pick(l: LineId, index: number) {
     setLine(l);
-    setAt(0);
+    setAt(index);
   }
 
   /** Your own try from the position before the mistake, also by just moving a piece (D-181). */
@@ -107,7 +116,7 @@ export function MistakeDetail({
     );
   }
 
-  function playLine(done: number, uci?: string) {
+  function playLine(steps: MoveStep[], done = 0, uci?: string) {
     walk.begin({ start: m.fenBefore, steps }, done, uci);
   }
 
@@ -147,23 +156,39 @@ export function MistakeDetail({
           ? [{ uci: next.uci, brush: 'yellow' as const }]
           : [];
 
+  const played = e.played ? `${e.played.label} ${e.played.san}` : m.playedSan;
+  const status = playing ? (
+    <PlayStatus playOut={playOut} playedSan={played} mine />
+  ) : walk.active ? (
+    <LineStatus walk={walk} />
+  ) : (
+    <BoardStatus side={orientation} label={m.kind} title={`${played} ${VERDICT[m.kind]}`}>
+      {e.sentences[0]}
+    </BoardStatus>
+  );
+
   return (
     <div data-testid="mistake-detail" data-best={m.bestUci} data-side={orientation} ref={root}>
       <BoardStage
-        top={top}
+        top={
+          <>
+            {top}
+            {!roomBeside && status}
+          </>
+        }
         side={side}
         onKeyDown={onKey}
         label="Move replay. Use the arrow keys to step through the moves."
         panelLabel="This mistake"
         board={
           <EngineBoard engine={engine} orientation={orientation}>
-            {' '}
             <Board
               size="large"
               moveInput={false}
               fen={fen}
               orientation={orientation}
               arrows={arrows}
+              badge={walk.badge}
               lastMove={
                 playing
                   ? playOut.lastMove
@@ -181,7 +206,7 @@ export function MistakeDetail({
                     : at < 0
                       ? tryMove
                       : next
-                        ? (uci) => playLine(at + 1, uci)
+                        ? (uci) => playLine(steps, at + 1, uci)
                         : undefined
               }
               label={
@@ -196,153 +221,63 @@ export function MistakeDetail({
             />
           </EngineBoard>
         }
-        panel={
+        actions={
           playing ? (
-            <PlayPanel
-              playOut={playOut}
-              playedSan={e.played ? `${e.played.label} ${e.played.san}` : ''}
-              gameWin={m.winAfter}
-              mine
-              onStop={playOut.stop}
-            />
+            <PlayButtons playOut={playOut} />
           ) : walk.active ? (
-            <LinePanel walk={walk} back="Back to the explanation" />
+            <LineButtons walk={walk} />
           ) : (
-            <>
-              <button
-                type="button"
-                className="try-button"
-                onClick={() => tryMove()}
-                data-testid="try-move"
-              >
+            <div className="action-row">
+              <StepButtons at={at} last={last} go={setAt} first="Back to the original position" />
+              <button type="button" onClick={() => tryMove()} data-testid="try-move">
                 Try a better move
               </button>
-              <div className="row replay-controls">
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setAt(-1)}
-                  disabled={at === -1}
-                  aria-label="Back to the original position"
-                >
-                  ⏮
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setAt((i) => Math.max(-1, i - 1))}
-                  disabled={at === -1}
-                  aria-label="Previous move"
-                >
-                  ◀
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setAt((i) => Math.min(last, i + 1))}
-                  disabled={at >= last}
-                  aria-label="Next move"
-                >
-                  ▶
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => setAt(last)}
-                  disabled={at >= last}
-                  aria-label="Last move"
-                >
-                  ⏭
-                </button>
-              </div>
-              <div className="replay-tabs" role="group" aria-label="Which line to show">
-                <button
-                  type="button"
-                  className={line === 'played' ? 'tab active' : 'tab'}
-                  aria-pressed={line === 'played'}
-                  onClick={() => pick('played')}
-                >
-                  Your move and the punishment
-                </button>
-                <button
-                  type="button"
-                  className={line === 'best' ? 'tab active' : 'tab'}
-                  aria-pressed={line === 'best'}
-                  onClick={() => pick('best')}
-                >
-                  The better line
-                </button>
-              </div>
-              <ol
-                className="move-list"
-                aria-label={
-                  line === 'played' ? 'Your move, then the engine line' : 'The engine line'
-                }
-              >
-                <li>
-                  <button
-                    type="button"
-                    className={at === -1 ? 'move current' : 'move'}
-                    aria-current={at === -1 ? 'step' : undefined}
-                    onClick={() => setAt(-1)}
-                  >
-                    Start
-                  </button>
-                </li>
-                {steps.map((s, i) => (
-                  <li key={`${line}-${i}`}>
-                    <button
-                      type="button"
-                      className={`move ${i === at ? 'current' : ''} ${line === 'played' && i === 0 ? 'move-bad' : ''} ${line === 'best' && i === 0 ? 'move-good' : ''}`}
-                      aria-current={i === at ? 'step' : undefined}
-                      onClick={() => setAt(i)}
-                    >
-                      {(i === 0 || s.color === 'white') && (
-                        <span className="muted">{s.label} </span>
-                      )}
-                      {s.san}
-                    </button>
-                  </li>
-                ))}
-              </ol>
-              {line === 'best' && steps.length > 0 && (
-                <PlayLineButton onClick={() => playLine(0)} />
-              )}
-              <div className="explanation">
-                <p>
-                  <strong className={`kind-${m.kind}`}>{KIND_LABEL[m.kind]}</strong>
-                  {m.motifs.map((x) => (
-                    <span key={x} className="badge">
-                      {MOTIF_LABEL[x]}
-                    </span>
-                  ))}
-                </p>
+            </div>
+          )
+        }
+        panel={
+          <>
+            {roomBeside && status}
+            {playing ? (
+              <PlayDetails playOut={playOut} gameWin={m.winAfter} mine />
+            ) : walk.active ? (
+              <LineMoves walk={walk} />
+            ) : (
+              <>
                 <ul className="why" data-testid="explanation-facts">
-                  {e.sentences.map((s) => (
+                  {e.sentences.slice(1).map((s) => (
                     <li key={s}>{s}</li>
                   ))}
                 </ul>
                 {e.patterns.length > 0 && (
-                  <>
-                    <p className="small">
-                      <strong>Pattern</strong>{' '}
-                      <span className="muted">(our reading of the engine line)</span>
-                    </p>
-                    <ul className="why" data-testid="explanation-patterns">
+                  <div data-testid="explanation-patterns">
+                    <p className="line-title">Pattern (our reading of the engine&apos;s line)</p>
+                    <ul className="why">
                       {e.patterns.map((s) => (
                         <li key={s}>{s}</li>
                       ))}
                     </ul>
-                  </>
+                  </div>
                 )}
-                {loading && <span className="muted small">Asking Stockfish for the lines...</span>}
+                {loading && <p className="muted small">Asking Stockfish for the lines...</p>}
                 {error && <p className="error small">{error}</p>}
-                <p className="muted small">
-                  The facts above come straight from Stockfish&apos;s line, at the depth the game
-                  was analyzed. Pattern names are Movetrace&apos;s reading of that line: given only
-                  when the line shows the pattern winning, but still an interpretation.
-                </p>
-                <p className="row">
+                <MistakeLines
+                  better={lines.best}
+                  game={lines.game}
+                  shown={at < 0 ? null : { line, index: at }}
+                  onShow={pick}
+                  onPlay={() => playLine(lines.best)}
+                />
+                {m.motifs.length > 0 && (
+                  <p className="theme-tags">
+                    {m.motifs.map((x) => (
+                      <span key={x} className="badge">
+                        {MOTIF_LABEL[x]}
+                      </span>
+                    ))}
+                  </p>
+                )}
+                <p className="row small">
                   <a href={hrefFor('puzzles', { game: m.gameId })}>
                     Practice this game&apos;s mistakes
                   </a>
@@ -355,10 +290,10 @@ export function MistakeDetail({
                     </a>
                   )}
                 </p>
-              </div>
-              <EngineLine engine={engine} />
-            </>
-          )
+                <EngineLine engine={engine} />
+              </>
+            )}
+          </>
         }
       />
     </div>

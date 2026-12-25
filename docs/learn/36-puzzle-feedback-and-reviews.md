@@ -15,7 +15,7 @@ Decisions D-081 to D-085. The full analysis is in docs/improvement-report.md.
 
 ## How it works, step by step
 
-**1. The queue (`loadPuzzleQueue` in apps/web/src/puzzles.ts)**
+**1. The queue (`loadPuzzleQueue` in apps/web/src/puzzle-queue.ts)**
 
 1. `puzzleStage` gives each puzzle a stage: new, due, early or retired.
 2. Due and new puzzles go into two lists. Each list is shuffled by `shuffledOrder`, as before.

@@ -20,6 +20,7 @@ import {
   type TimeClass,
 } from '@movetrace/core';
 import { go, hrefFor } from '../nav';
+import { keepScroll } from '../visits';
 
 interface Question {
   text: string;
@@ -85,6 +86,8 @@ const QUESTIONS: { title: string; list: Question[] }[] = [
     ],
   },
 ];
+
+const ALL_QUESTIONS = QUESTIONS.flatMap((group) => group.list);
 
 const toMetric = (x: string | null) => METRICS.find((m) => m.id === x)?.id ?? 'accuracy';
 const toDimension = (x: string | null) => DIMENSIONS.find((d) => d.id === x)?.id ?? 'phase';
@@ -215,7 +218,6 @@ export function InsightExplorer({
   // A filter on the split itself would leave one bar.
   const filters = usableFilters(metric, all).filter((f) => f.dimension !== by);
   const show = (m: MetricId, d: DimensionId, f: readonly InsightFilter[]) => {
-    const at = window.scrollY;
     const next: Record<string, string> = { view: 'insights', show: m, by: d };
     // The page's own choices stay (ProgressPage).
     for (const key of ['tc', 'last']) {
@@ -223,9 +225,9 @@ export function InsightExplorer({
       if (chosen) next[key] = chosen;
     }
     if (f.length) next.only = fromFilters(f);
+    // The answer is right beside the button.
+    keepScroll();
     go('progress', next);
-    // go() jumps to the top, but here the answer is right beside the button.
-    window.scrollTo(0, at);
   };
   const setFilter = (dimension: DimensionId, key: string) => {
     const rest = filters.filter((f) => f.dimension !== dimension);
@@ -240,6 +242,9 @@ export function InsightExplorer({
   );
   const same = (a: readonly InsightFilter[], b: readonly InsightFilter[]) =>
     fromFilters(a) === fromFilters(b);
+  const asked = ALL_QUESTIONS.find(
+    (q) => q.metric === metric && q.by === by && same(q.only ?? [], filters),
+  );
   const filterable = DIMENSIONS.filter(
     (d) => d.id !== by && (metric !== 'score' || d.splits === 'games'),
   );
@@ -271,27 +276,44 @@ export function InsightExplorer({
             Filters{filters.length > 0 && ` (${filters.length})`}
           </button>
         </div>
+        {panel === 'ask' && (
+          // On a phone, where the questions side by side would hide each other.
+          <select
+            className="question-pick"
+            aria-label="Question"
+            value={asked?.text ?? ''}
+            onChange={(e) => {
+              const q = ALL_QUESTIONS.find((x) => x.text === e.target.value);
+              if (q) show(q.metric, q.by, q.only ?? []);
+            }}
+          >
+            {!asked && <option value="">Pick a question</option>}
+            {QUESTIONS.map((group) => (
+              <optgroup key={group.title} label={group.title}>
+                {group.list.map((q) => (
+                  <option key={q.text}>{q.text}</option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        )}
         {panel === 'ask' ? (
           <div className="question-groups">
             {QUESTIONS.map((group) => (
               <div key={group.title}>
-                <h3>{group.title}</h3>
+                <h2>{group.title}</h2>
                 <div className="questions">
-                  {group.list.map((q) => {
-                    const active =
-                      q.metric === metric && q.by === by && same(q.only ?? [], filters);
-                    return (
-                      <button
-                        key={q.text}
-                        type="button"
-                        className={active ? 'question active' : 'question'}
-                        aria-pressed={active}
-                        onClick={() => show(q.metric, q.by, q.only ?? [])}
-                      >
-                        {q.text}
-                      </button>
-                    );
-                  })}
+                  {group.list.map((q) => (
+                    <button
+                      key={q.text}
+                      type="button"
+                      className={q === asked ? 'question active' : 'question'}
+                      aria-pressed={q === asked}
+                      onClick={() => show(q.metric, q.by, q.only ?? [])}
+                    >
+                      {q.text}
+                    </button>
+                  ))}
                 </div>
               </div>
             ))}
@@ -319,7 +341,7 @@ export function InsightExplorer({
       </aside>
 
       <div className="insight-answer">
-        <div className="row">
+        <div className="row insight-choices">
           <label>
             Show
             <select value={metric} onChange={(e) => show(e.target.value as MetricId, by, filters)}>
@@ -393,26 +415,28 @@ export function InsightExplorer({
                         <strong className={tone(g, r)}>
                           {g.clear === 'higher' ? '▲ higher' : '▼ lower'} than the rest
                         </strong>
-                      )}{' '}
+                      )}
                       <span className="muted">
                         {g.results
                           ? `${g.results.win} won, ${g.results.draw} drawn, ${g.results.loss} lost`
                           : `${g.n} ${r.metric.per}, ${g.games} ${g.games === 1 ? 'game' : 'games'}`}
                         {g.small && ', too few to judge'}
-                      </span>{' '}
-                      {next && !g.small && (
-                        <button
-                          type="button"
-                          className="link-button"
-                          aria-label={`Look closer at ${g.label}`}
-                          onClick={() =>
-                            show(metric, next, [...filters, { dimension: by, key: g.key }])
-                          }
-                        >
-                          Look closer
-                        </button>
-                      )}{' '}
-                      {link && <a href={link}>See the mistakes</a>}
+                      </span>
+                      <span className="insight-links">
+                        {next && !g.small && (
+                          <button
+                            type="button"
+                            className="link-button"
+                            aria-label={`Look closer at ${g.label}`}
+                            onClick={() =>
+                              show(metric, next, [...filters, { dimension: by, key: g.key }])
+                            }
+                          >
+                            Look closer
+                          </button>
+                        )}
+                        {link && <a href={link}>See the mistakes</a>}
+                      </span>
                     </span>
                   </li>
                 );

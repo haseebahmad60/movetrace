@@ -28,7 +28,7 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   await page.goto('/');
   const main = page.getByRole('main');
   await main.getByTestId('try-sample').click();
-  await expect(main.getByText(/All \d+ games are analyzed\./)).toBeVisible({ timeout: 240_000 });
+  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
   await openPage(page, 'Puzzles');
   // One of them is a win thrown away by repeating moves (D-274).
   await expect(main.getByTestId('sessions')).toContainText('8 new puzzles');
@@ -42,11 +42,12 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   // The game move: refused, named, and answered. The solution stays hidden.
   await input.fill(m.playedUci);
   await input.press('Enter');
-  const tryAgain = main.getByTestId('try-again');
-  await expect(tryAgain).toContainText(`${m.playedSan} is the move you played in the game.`, {
+  await expect(main.getByTestId('try-again')).toContainText(`${m.playedSan} isn't it`, {
     timeout: 30_000,
   });
-  await expect(tryAgain).toContainText(/best answer is|for the third time/);
+  const reasons = main.getByTestId('reasons');
+  await expect(reasons).toContainText(`${m.playedSan} is the move you played in the game.`);
+  await expect(reasons).toContainText(/best answer is|for the third time/);
   await expect(main.getByTestId('puzzle-explanation')).toHaveCount(0);
 
   // The same move again fails the puzzle; now everything is explained.
@@ -78,14 +79,14 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   await expect(line).toHaveAttribute('data-status', 'wrong');
   // Typing in the box, also with Enter, stays on this puzzle.
   for (let i = 0; i < 8 && (await line.getAttribute('data-status')) !== 'done'; i++) {
-    await expect(input.or(line.getByTestId('line-again'))).toBeVisible();
-    if (await line.getByTestId('line-again').count()) break;
+    await expect(input.or(main.getByTestId('line-again'))).toBeVisible();
+    if (await main.getByTestId('line-again').count()) break;
     await input.fill((await line.getAttribute('data-next'))!);
     await input.press('Enter');
   }
   await expect(line).toHaveAttribute('data-status', 'done');
   await expect(puzzle).toHaveAttribute('data-fen', fen);
-  await line.getByTestId('line-stop').click();
+  await main.getByTestId('line-stop').click();
   await expect(why).toBeVisible();
 
   // N goes on, and the explanation goes away.
@@ -123,15 +124,16 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
     }
   };
   await solve();
-  await expect(main.getByTestId('auto-next')).toContainText('Next puzzle in a moment');
+  await expect(main.getByTestId('auto-next')).toContainText('Next one in a moment');
   await expect(main.getByText('Puzzle 2 of 7')).toBeVisible();
 
   // A key press keeps the page where it is.
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
   await solve();
   await page.keyboard.press('Shift');
-  await expect(main.getByTestId('auto-next')).not.toContainText('Next puzzle in a moment');
+  const stayed = (await puzzle.getAttribute('data-fen'))!;
+  await expect(main.getByTestId('auto-next')).not.toContainText('Next one in a moment');
   await page.waitForTimeout(3500);
   await expect(puzzle).toHaveAttribute('data-status', 'solved');
-  await expect(main.getByText('Puzzle 2 of 7')).toBeVisible();
+  await expect(puzzle).toHaveAttribute('data-fen', stayed);
 });

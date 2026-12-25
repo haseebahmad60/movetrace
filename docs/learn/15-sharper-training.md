@@ -39,7 +39,7 @@ Three upgrades to the core feature (plan-v2, phase E):
 1. `packages/core/src/puzzles.ts`: `puzzleLength`, `markDejaVu`, `keepsResult`
 2. `packages/core/src/insights.ts` and its test
 3. `apps/web/src/dejavu.ts`
-4. `apps/web/src/puzzles.ts`: `loadPuzzleQueue`, `isCorrect`, `nextStep`
+4. `apps/web/src/puzzle-queue.ts`: `loadPuzzleQueue`, then `apps/web/src/puzzles.ts`: `isCorrect`, `nextStep`
 5. `apps/web/src/pages/PuzzlesPage.tsx`: the `Status` type is a small state machine
 6. `e2e/train.spec.ts`: the loop that plays a line to the end
 

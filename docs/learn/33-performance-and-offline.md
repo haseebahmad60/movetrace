@@ -4,7 +4,7 @@ Decisions D-068, D-069 and D-070.
 
 ## What it does
 
-- Pages other than the Overview download only when you open them.
+- Pages other than the Overview are files of their own, so the first screen doesn't wait for them.
 - Games and Mistakes show 300 rows with a "show more" button.
 - The puzzle queue loads in under a second with 2,000 games.
 - A script measures how fast 1, 2 and 3 Stockfish workers are on your machine.
@@ -12,7 +12,7 @@ Decisions D-068, D-069 and D-070.
 
 ## How it works, step by step
 
-1. **Lazy pages.** In `apps/web/src/App.tsx`, each page is `lazy(() => import('./pages/X'))` inside a `Suspense`. Vite turns each `import()` into its own file. The main file went from 578 kB to 440 kB.
+1. **Lazy pages.** In `apps/web/src/page-files.tsx`, each page is loaded with an `import('./pages/X')` of its own. Vite turns each `import()` into its own file. (Until December 24, 2026 this was React's `lazy`. Note 94 says why it no longer is.) The main file went from 578 kB to 440 kB.
 2. **Puzzle queue.** `loadPuzzleQueue` used to turn every due mistake into a full puzzle (themes, length and difficulty all read the position with chess.js) and then pick 300. Now it picks first using only the weight (the drop in win chance, doubled for deja vu), and builds the 300 it picked. `mateLength` also keeps a bounded cache, since one puzzle asked it up to four times.
 3. **Scale test.** `apps/web/test/scale.test.ts` puts 2,000 games and 10,000 mistakes into a fake IndexedDB and times each loader. Times printed in Node on Haseeb's ThinkPad T470 (i5-7200U): overview 0.5 s, clock report 0.2 s, recurring 0.15 s, puzzle queue about 0.8 s. The first deja vu fill takes about 12 s in Node, once; in the browser it runs in a worker and is cached.
 4. **Engine benchmark.** `apps/web/scripts/engine-bench.mjs` starts real Stockfish workers in a headless browser and splits 240 positions between them at depth 14. Results on Haseeb's ThinkPad T470 (i5-7200U, 2 cores, 4 threads), the only machine these numbers come from: 1 worker about 10 positions/s, 2 about 15.5, 3 about 18.3.
@@ -33,8 +33,8 @@ Stockfish needs the page to be "cross-origin isolated", which depends on the COO
 
 ## Files to read, in order
 
-1. `apps/web/src/App.tsx` (lazy pages)
-2. `apps/web/src/puzzles.ts` (`loadPuzzleQueue`)
+1. `apps/web/src/page-files.tsx` (lazy pages)
+2. `apps/web/src/puzzle-queue.ts` (`loadPuzzleQueue`)
 3. `packages/core/src/puzzle-themes.ts` (`mateLength` cache)
 4. `apps/web/test/scale.test.ts`
 5. `apps/web/scripts/engine-bench.mjs`

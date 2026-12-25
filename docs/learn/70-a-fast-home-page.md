@@ -27,7 +27,7 @@ There were three causes:
 
 1. `loadHomeStart` reads games, mistakes and the list of analyzed games. It does not open the analyses. The page shows.
 2. The page asks a worker for `numbers`, `plan` and `week` (`heavy.ts`). The worker does them one after the other.
-3. Meanwhile the page shows the plan of the last visit, if nothing it depends on has changed (`saved-plan.ts`).
+3. Meanwhile the page shows the plan of the last visit (`saved-plan.ts`). Since D-471 it also shows it after practice and imports, see note 94.
 4. Each answer replaces its part of the page.
 5. If the worker crashes or doesn't start in 10 seconds, the same code runs on the page.
 

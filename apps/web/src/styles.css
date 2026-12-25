@@ -85,6 +85,9 @@
 
 body {
   margin: 0;
+  /* The page may reach under the edges of a phone (viewport-fit in index.html), which the bar at
+     the bottom needs. Its sides stay clear of the camera when the phone is turned. */
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
 h1,
@@ -133,38 +136,27 @@ a:hover {
   outline-offset: 2px;
 }
 
+/* The line that opens a <details>: high enough to hit with a finger. */
+summary {
+  padding-block: 0.2rem;
+  cursor: pointer;
+}
+
 .page {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
 }
 
-.header,
 .footer {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  padding: 0.6rem 1.5rem;
-}
-
-.header {
-  background: var(--felt);
-  color: var(--on-felt);
-}
-
-.header :focus-visible {
-  outline-color: var(--trace);
-}
-
-.footer {
-  padding-block: 1.25rem;
+  gap: 0.25rem 1.5rem;
+  padding: 1.25rem 1.5rem;
   color: var(--muted);
   font-size: 0.9rem;
-}
-
-.logo {
-  font-weight: 700;
-  font-stretch: 116%;
 }
 
 .main {
@@ -201,11 +193,6 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
-.nav {
-  display: flex;
-  gap: 0.25rem;
-}
-
 button {
   font: inherit;
   font-weight: 600;
@@ -232,36 +219,13 @@ button:disabled {
   border-color: transparent;
   color: var(--accent);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .nav-link:hover:not(:disabled) {
   background: transparent;
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-
-.header .nav-link {
-  color: var(--on-felt);
-  font-stretch: 92%;
-}
-
-/* The page you are on is marked with the trace from the logo. Hover only underlines, so a
-   hovered (or, on a phone, last-tapped) item never looks like a second selected page. */
-.header .nav-link.active {
-  position: relative;
-  font-weight: 700;
-}
-
-.header .nav-link.active::after {
-  content: '';
-  position: absolute;
-  inset: auto 0.5rem 0;
-  height: 6px;
-  background: radial-gradient(circle, var(--trace) 2px, transparent 2.5px) 0 0 / 9px 6px repeat-x;
-}
-
-.nav-link.active:hover:not(:disabled) {
-  text-decoration: none;
 }
 
 /* A section of a page: a heading, its content, and a line above it. No box. */
@@ -407,137 +371,6 @@ select {
   color: var(--text);
 }
 
-/* Puzzles (D-141): the page's title and filters, above the board or left of it. */
-.puzzle-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1.25rem;
-}
-
-.puzzle-top > * {
-  margin: 0;
-}
-
-.puzzle-top > .card {
-  flex-basis: 100%;
-}
-
-.puzzle-prompt p {
-  margin: 0 0 0.35rem;
-}
-
-.puzzle .stage-panel .row {
-  gap: 0.5rem;
-}
-
-.puzzle .stage-panel .puzzle-prompt {
-  font-size: 1.1rem;
-}
-
-.puzzle .stage-top .puzzle-prompt {
-  margin-top: 0.75rem;
-}
-
-@media (min-width: 80rem) {
-  .puzzle .puzzle-filters {
-    flex: 1 0 100%;
-    flex-wrap: nowrap;
-  }
-
-  .puzzle .puzzle-filters label {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .puzzle .puzzle-filters select {
-    width: 100%;
-  }
-}
-
-/* The success moment beside the board (D-171). */
-.solved-card {
-  margin: 0;
-}
-
-.solved-card h2 {
-  margin: 0 0 0.35rem;
-  color: var(--accent);
-  font-size: 1.6rem;
-}
-
-.solved-card.helped h2 {
-  color: var(--warning);
-}
-
-.solved-card p {
-  margin: 0 0 0.35rem;
-}
-
-.solved-gains {
-  display: flex;
-  align-items: center;
-}
-
-.line-steps {
-  display: flex;
-  gap: 0.35rem;
-}
-
-/* The switch and the countdown to the next puzzle (D-221). */
-.auto-next {
-  display: grid;
-  gap: 0.35rem;
-  margin: 0 0 0.75rem;
-}
-
-.auto-next label {
-  display: flex;
-  flex-direction: row;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.auto-next-bar {
-  display: block;
-  height: 4px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--border);
-}
-
-.auto-next-bar span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  transform-origin: left;
-  animation: auto-next-fill linear both;
-}
-
-@keyframes auto-next-fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auto-next-bar {
-    display: none;
-  }
-}
-
-.line-steps span {
-  width: 1.75rem;
-  height: 0.4rem;
-  border-radius: 999px;
-  background: var(--border);
-  transition: background 0.2s;
-}
-
-.line-steps span.done {
-  background: var(--accent);
-}
-
 /* A wide page with no board on it right now: text stays at a width that reads well. */
 .page-column {
   max-width: 64rem;
@@ -554,35 +387,6 @@ select {
   aspect-ratio: 1;
 }
 
-.filters-toggle {
-  display: none;
-}
-
-.puzzle-filters {
-  margin: 0;
-}
-
-/* Until the filters have a column of their own, they fold away, so the board keeps its height. */
-@media (max-width: 79.99rem) {
-  .filters-toggle {
-    display: inline-block;
-  }
-
-  .puzzle-filters:not(.open) {
-    display: none;
-  }
-
-  .puzzle-filters.open {
-    flex-basis: 100%;
-    order: 1;
-  }
-}
-
-.clickable-row {
-  cursor: pointer;
-}
-
-.clickable-row:hover,
 .selected-row {
   background: var(--accent-soft);
 }
@@ -599,8 +403,6 @@ select {
 }
 
 .chip {
-  margin-right: auto;
-  margin-left: 1rem;
   padding: 0.25rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -608,30 +410,7 @@ select {
   color: var(--text);
   font-size: 0.875rem;
   font-weight: 500;
-}
-
-.header .chip {
-  border-color: transparent;
-  background: var(--felt-raised);
-  color: var(--on-felt);
-  font-stretch: 92%;
-}
-
-.header .menu-toggle,
-.header .menu-toggle:hover:not(:disabled) {
-  border-color: var(--on-felt-muted);
-  background: transparent;
-  color: var(--on-felt);
-}
-
-.header .chip:hover {
-  background: var(--felt-raised);
-  border-color: var(--on-felt-muted);
-}
-
-.chip-facts {
-  display: inline-flex;
-  gap: 0.9rem;
+  white-space: nowrap;
 }
 
 .xp-gain {
@@ -757,32 +536,6 @@ button.secondary:hover:not(:disabled) {
   background: var(--accent-soft);
 }
 
-.header .logo.nav-link {
-  padding-left: 0;
-  font-size: 1.1rem;
-  font-stretch: 116%;
-}
-
-.header .chip-busy {
-  margin-left: 0.5rem;
-  margin-right: 0;
-  color: var(--trace);
-}
-
-.count {
-  display: inline-block;
-  margin-left: 0.35rem;
-  min-width: 1.2rem;
-  padding: 0 0.35rem;
-  border-radius: 999px;
-  background: var(--trace);
-  color: #2a1f08;
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.5;
-  text-align: center;
-}
-
 .next-step strong {
   display: block;
   margin-bottom: 0.25rem;
@@ -837,72 +590,6 @@ button.secondary:hover:not(:disabled) {
   margin-top: 0;
 }
 
-/* Narrow windows: let the header wrap instead of squeezing the chips into tall columns. */
-.header {
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.chip,
-.nav-link {
-  white-space: nowrap;
-}
-
-/* The groups, then a line and the pages of the group you are in. All in one row, so the board
-   keeps its height (D-279). */
-.nav-group {
-  display: contents;
-}
-
-.nav-pages {
-  display: none;
-  order: 1;
-  gap: 0.25rem;
-  margin-left: 0.5rem;
-  padding-left: 0.5rem;
-  border-left: 1px solid var(--on-felt-muted);
-}
-
-.nav-group.here .nav-pages {
-  display: flex;
-}
-
-.header .nav-pages .nav-link {
-  color: var(--on-felt-muted);
-}
-
-.header .nav-pages .nav-link.current {
-  color: var(--on-felt);
-  font-weight: 700;
-}
-
-.header-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-left: auto;
-}
-
-/* On a laptop the menu must stay on one row: a second row takes 45 px from the board
-   (D-140). */
-@media (min-width: 76.01rem) and (max-width: 96rem) {
-  .header {
-    padding-inline: 1rem;
-  }
-
-  .nav {
-    gap: 0;
-  }
-
-  .nav .nav-link {
-    padding-inline: 0.5rem;
-  }
-
-  .chip {
-    margin-left: 0.5rem;
-  }
-}
-
 /* A link that looks like a button (Continue with Google goes to another page). */
 a.button {
   display: inline-block;
@@ -949,15 +636,90 @@ p.error {
   margin: 0;
 }
 
-/* Sync status chip in the header (D-038). */
-.chip-sync {
-  margin-left: 0.5rem;
-  margin-right: 0.5rem;
+/* Filters whose choices say what they are ("Any result"), so they need no labels above. */
+.filters.bare {
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
 }
 
-.header .chip-warn {
-  background: var(--danger-soft);
-  color: var(--danger);
+.filters.bare select,
+.filters.bare input[type='search'] {
+  width: auto;
+  margin: 0;
+}
+
+/* A filter that is on stands out, so a short list is no riddle. */
+.filters.bare select:has(option:checked:not([value=''])),
+.filters.bare input[type='search']:not(:placeholder-shown) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+@media (max-width: 44rem) {
+  .filters.bare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .filters.bare select,
+  .filters.bare input[type='search'] {
+    width: 100%;
+  }
+}
+
+/* What the list below adds up to. */
+.games-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 0.25rem;
+}
+
+/* The analysis, in one line above the list. */
+.analyze-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+}
+
+.analyze-bar p,
+.analyze-bar input {
+  margin: 0;
+}
+
+.analyze-bar > [role='status'] {
+  display: grid;
+  flex: 1 1 20rem;
+  gap: 0.4rem;
+}
+
+.analyze-choice {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+
+.analyze-choice p {
+  flex: 1 1 14rem;
+}
+
+.analyze-choice .row {
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.analyze-choice input {
+  width: 4.5rem;
 }
 
 .failures {
@@ -1026,10 +788,20 @@ label.check {
   color: var(--accent-strong);
 }
 
-.replay-tabs {
-  display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
+/* A click anywhere on the row opens it (rowClick in nav.ts). */
+.row-open {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .row-open:hover {
+    background: var(--accent-soft);
+  }
+}
+
+.game-opponent {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 /* A choice inside a page, such as a phase or a number of games. */
@@ -1088,37 +860,43 @@ label.check {
   color: var(--accent);
 }
 
-.replay-controls button {
-  min-width: 2.75rem;
-}
-
-.stage-panel .explanation > p:first-child {
-  margin-top: 0;
-}
-
-.explanation .why {
-  padding-left: 1.1rem;
-  margin: 0.5rem 0;
-}
-
-.explanation .why li {
-  margin-bottom: 0.35rem;
-}
-
 .puzzle-explanation {
-  margin-top: 1rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.puzzle-explanation > * {
+  margin: 0;
 }
 
 .puzzle-explanation h2 {
-  margin: 0;
   font-size: 1.05rem;
 }
 
+.own-line {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
 .line-title {
-  margin: 0.6rem 0 0.25rem;
+  margin: 0 0 0.25rem;
   color: var(--muted);
+}
+
+/* One line; it opens to the reasons and the table. */
+.weak-box {
+  margin: 0.75rem 0 1rem;
+}
+
+.weak-box[open] {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.weak-box .table {
+  margin-top: 0.75rem;
 }
 
 .weak-spots {
@@ -1151,6 +929,56 @@ label.check {
   gap: 0.35rem;
 }
 
+/* A page with nothing to show yet: what will be here, and the step that brings it (D-478). */
+.nothing-yet {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  margin-top: 1rem;
+}
+
+.nothing-yet p {
+  margin: 0;
+}
+
+/* The clock report: one bar per time range, to compare at a glance. */
+.clock-rate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+}
+
+.clock-bar {
+  flex: 0 1 12rem;
+  height: 0.6rem;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.clock-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.fold {
+  margin: 1.25rem 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+/* The table above it already ends in a line. */
+.table-scroll + .fold {
+  margin-top: 0;
+  border-top: 0;
+}
+
+.fold > summary {
+  font-weight: 600;
+}
+
 /* Phase 3: trends, openings, training sessions. */
 .charts {
   display: grid;
@@ -1178,7 +1006,6 @@ label.check {
   stroke: var(--border);
 }
 
-.chart-value,
 .chart-label {
   font-size: 12px;
   fill: var(--muted);
@@ -1188,26 +1015,33 @@ label.check {
   list-style: none;
   padding: 0;
   margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: 0 1.5rem;
 }
 
+/* One row: the name with its count on the right, and a line about it. */
 .session {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0 0.75rem;
   width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.1rem;
-  padding: 0.65rem 0;
+  padding: 0.45rem 0;
   border: 0;
   border-bottom: 1px solid var(--border);
   border-radius: 0;
   background: transparent;
   color: var(--text);
   font-weight: 400;
+  line-height: 1.35;
   text-align: left;
+  text-decoration: none;
+}
+
+.session > .muted {
+  grid-column: 1 / -1;
+}
+
+.session-count {
+  font-variant-numeric: tabular-nums;
 }
 
 .session:hover:not(:disabled) {
@@ -1278,10 +1112,6 @@ label.check {
   outline: none;
 }
 
-.menu-toggle {
-  display: none;
-}
-
 .table-caption {
   caption-side: bottom;
   text-align: left;
@@ -1299,95 +1129,12 @@ label.check {
 }
 
 @media (max-width: 76rem) {
-  .header {
-    padding: 0.75rem 1rem;
-  }
-
-  .menu-toggle {
-    display: inline-block;
-    margin-left: auto;
-  }
-
-  /* Logo, chips, menu button; the open menu goes under them. */
-  .header-chips {
-    margin-left: 0;
-  }
-
-  .menu-toggle {
-    order: 1;
-  }
-
-  .chip {
-    margin-right: 0;
-    margin-left: 0.5rem;
-  }
-
-  .nav {
-    display: none;
-    order: 2;
-    flex-basis: 100%;
-    flex-direction: column;
-    gap: 0.15rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--felt-raised);
-  }
-
-  .nav.open {
-    display: flex;
-  }
-
-  .nav-group {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .nav-pages,
-  .nav-group.here .nav-pages {
-    display: flex;
-    flex-wrap: wrap;
-    margin-left: 0.5rem;
-  }
-
-  .nav .nav-link {
-    align-self: flex-start;
-    padding: 0.6rem 0.5rem;
-    text-align: left;
-  }
-
   .main {
     padding: 1.5rem 1rem;
   }
 }
 
 @media (max-width: 30rem) {
-  /* Logo, today and Menu share one row. The level is on the Progress page. */
-  .header .chip-facts > :first-child {
-    display: none;
-  }
-
-  .header {
-    gap: 0.35rem;
-  }
-
-  .header .logo.nav-link {
-    gap: 0.4rem;
-    padding-right: 0;
-    font-size: 1rem;
-  }
-
-  .header .menu-toggle {
-    padding-inline: 0.7rem;
-  }
-
-  .header .chip-facts {
-    gap: 0.6rem;
-  }
-
-  .chip {
-    font-size: 0.75rem;
-    padding: 0.2rem 0.55rem;
-  }
-
   h1 {
     font-size: 1.6rem;
   }
@@ -1398,7 +1145,8 @@ label.check {
 @media (pointer: coarse) {
   button,
   select,
-  .file-button {
+  .file-button,
+  input:not([type='checkbox'], [type='radio'], [type='file']) {
     min-height: 44px;
   }
 
@@ -1495,42 +1243,20 @@ label.check {
   margin-bottom: 1.25rem;
 }
 
-.active-moment {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-
-.review-main {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-  margin-top: 1rem;
-}
-
-.review-main:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
-
-.move-note {
-  padding: 0.25rem 0;
-}
-
+/* A score sheet: a row per move number, White and Black side by side. */
 .review-moves {
   list-style: none;
-  margin: 0 0 1rem;
+  position: relative;
+  margin: 0;
   padding: 0;
   max-height: 22rem;
   overflow-y: auto;
-  columns: 2;
-  column-gap: 1rem;
 }
 
 .review-moves li {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  break-inside: avoid;
 }
 
 .review-moves .muted {
@@ -1540,32 +1266,15 @@ label.check {
 
 .review-moves .move {
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
   text-align: left;
+  white-space: nowrap;
 }
 
-.review-summary-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
-  gap: 2rem;
-  align-items: start;
-}
-
-.review-summary .accuracy-row td {
-  font-size: 1.6rem;
-  font-weight: 700;
-}
-
-.label-meaning {
-  display: block;
-  font-weight: 400;
-}
-
-.move-note-title {
-  font-size: 1.05rem;
-}
-
-.move-note-label {
-  font-weight: 700;
+.review-moves .move:not(.current) {
+  border-color: transparent;
 }
 
 .eval-graph.small svg {
@@ -1597,21 +1306,34 @@ label.check {
   margin-left: 0.75rem;
 }
 
-/* On a phone each game is two lines and its links, so "Review" is on the screen (D-443). */
+/*
+  On a phone a game is two lines and its links (D-443): the opponent and the result, then the
+  day, the time control, the opening and your accuracy.
+*/
 @media (max-width: 44rem) {
-  .games-table,
+  .games-table {
+    display: flex;
+    flex-direction: column;
+  }
+
   .games-table tbody {
     display: block;
   }
 
-  .games-table thead {
+  .games-table thead,
+  .games-table .game-moves {
     display: none;
   }
 
   .games-table tr {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.15rem 0.75rem;
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    grid-template-areas:
+      'opponent opponent opponent result'
+      'date type opening accuracy'
+      'links links links links';
+    align-items: baseline;
+    gap: 0.1rem 0.5rem;
     padding: 0.6rem 0;
     border-bottom: 1px solid var(--border);
   }
@@ -1619,36 +1341,61 @@ label.check {
   .games-table td {
     padding: 0;
     border: 0;
+    font-size: 0.875rem;
   }
 
-  /* The number of moves means nothing without its heading. */
-  .games-table .game-moves {
-    display: none;
+  .games-table .game-opponent {
+    grid-area: opponent;
+    font-size: 1rem;
   }
 
-  .games-table .game-accuracy::before {
-    content: 'Accuracy ';
+  .games-table .game-result {
+    grid-area: result;
+    font-size: 1rem;
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .games-table .game-date {
+    grid-area: date;
+  }
+
+  .games-table .game-type {
+    grid-area: type;
+  }
+
+  .games-table .game-opening {
+    grid-area: opening;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .games-table .game-date,
+  .games-table .game-type,
+  .games-table .game-opening {
     color: var(--muted);
   }
 
-  .games-table .game-links {
-    flex-basis: 100%;
-    padding: 0.35rem 0;
+  .games-table .game-accuracy {
+    grid-area: accuracy;
+    text-align: right;
   }
 
+  .games-table .game-links {
+    grid-area: links;
+    padding: 0.35rem 0 0;
+  }
+
+  /* The note comes after the games here too. */
   .games-table .table-caption {
     display: block;
+    order: 1;
   }
 }
 
 .move-gap {
   flex: 1;
-}
-
-@media (max-width: 60rem) {
-  .review-summary-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Pages about one board use the whole window (D-140, components/BoardStage.tsx). */
@@ -1687,18 +1434,6 @@ label.check {
   background: var(--surface);
   border: 1px solid var(--border);
   font-weight: 700;
-}
-
-.stage-panel-head {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.stage-panel-head h1 {
-  margin: 0;
-  font-size: 1.4rem;
-  white-space: nowrap;
 }
 
 .small-button {
@@ -1752,18 +1487,6 @@ label.check {
   padding: 0.8rem 1rem;
   font-size: 1.05rem;
   font-weight: 700;
-}
-
-.big-controls {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.5rem;
-  margin: 0.75rem 0;
-}
-
-.big-controls button {
-  padding: 0.6rem 0;
-  font-size: 1.2rem;
 }
 
 .label-icon {
@@ -1826,25 +1549,6 @@ label.check {
   background: #a8322a;
 }
 
-.review-moves .move {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  white-space: nowrap;
-}
-
-/* Logo in the header (D-054). */
-.logo.nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.logo-mark {
-  display: block;
-  border-radius: 7px;
-}
-
 /* A problem with the whole app, above the page (D-054). */
 .notice {
   margin: 1rem 0;
@@ -1854,26 +1558,10 @@ label.check {
 }
 
 /* Puzzles: try again, rating, themes (D-055). */
-.result-draw {
-  color: var(--gold-text);
-  font-weight: 600;
-}
-
-.puzzle .chip,
-.row > .chip {
-  margin-right: 0;
-}
-
 .theme-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
-}
-
-.badge.theme-tag {
-  margin-left: 0;
-  border: 0;
-  cursor: pointer;
 }
 
 /* Openings: highlights, explorer and score bars (D-056). */
@@ -1936,7 +1624,12 @@ label.check {
   padding: 0;
   margin: 0.25rem 0 1rem;
   display: grid;
-  gap: 0.35rem;
+  gap: 0.6rem;
+}
+
+.games-here li {
+  display: grid;
+  justify-items: start;
 }
 
 /* Title, views and filters share a row where they fit, which leaves more height for the board. */
@@ -1944,12 +1637,35 @@ label.check {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.5rem;
-  margin-bottom: 1rem;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
 }
 
-.openings-top h1,
+/* On its own line, as on Progress. */
+.openings-top h1 {
+  flex-basis: 100%;
+  margin-bottom: 0.6rem;
+}
+
 .openings-top .filters {
+  margin: 0;
+}
+
+/* Beside the board every line counts. */
+.stage-top .openings-top {
+  gap: 0.5rem 1.5rem;
+}
+
+.stage-top .openings-top h1 {
+  margin: 0;
+}
+
+.stage-top .filters {
+  gap: 0.5rem 0.75rem;
+}
+
+.inline-label select {
+  width: auto;
   margin: 0;
 }
 
@@ -2002,6 +1718,11 @@ a.tab {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.leak-list,
+.line-list {
+  max-width: 46rem;
 }
 
 .leak-list li,
@@ -2098,61 +1819,6 @@ a.tab {
   background: #882020;
 }
 
-/* The account filter in the header (D-078). */
-.account-picker select {
-  padding: 0.25rem 0.5rem;
-  font-size: 0.875rem;
-  max-width: 11rem;
-}
-
-.account-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-left: 0.5rem;
-  font-size: 0.8125rem;
-}
-
-.picker-label {
-  color: var(--on-felt-muted);
-}
-
-.whose {
-  margin: 0 0 0.5rem;
-}
-
-/* On a laptop the header has one row (D-140): the name of the account says enough. */
-@media (min-width: 76.01rem) and (max-width: 96rem) {
-  .picker-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .account-picker select {
-    max-width: 8.5rem;
-  }
-}
-
-/* On a phone: a row of its own, under the logo and the Menu button. */
-@media (max-width: 30rem) {
-  .header-chips {
-    display: contents;
-  }
-
-  .account-picker {
-    order: 2;
-    flex-basis: 100%;
-    margin-left: 0;
-  }
-
-  .header .nav {
-    order: 3;
-  }
-}
-
 /* A page title with one action beside it (D-087). */
 .title-row {
   display: flex;
@@ -2162,11 +1828,20 @@ a.tab {
   gap: 0.5rem 1rem;
 }
 
-.title-action {
+.title-action,
+.title-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
+}
+
+.title-row h1 {
+  margin: 0;
+}
+
+.games-line {
+  margin: 0.25rem 0 0;
 }
 
 .title-action p {
@@ -2176,6 +1851,36 @@ a.tab {
 .account-row {
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
+}
+
+.accounts {
+  margin-bottom: 1.5rem;
+}
+
+.accounts h2,
+.import-message p,
+.form h2 {
+  margin: 0;
+}
+
+.import-message {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.form details[open] {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.form p {
+  margin: 0;
+}
+
+.sample-row,
+.next-step .row {
+  align-items: center;
 }
 
 /* Progress page: views, trend tiles, charts, opponents and explorer (D-110 to D-112). */
@@ -2223,22 +1928,33 @@ a.tab {
   font-size: 0.9rem;
 }
 
-.card-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.card-head h2 {
-  margin: 0;
-}
-
 .segmented {
   display: flex;
   gap: 0.25rem;
   align-items: center;
+}
+
+.segmented .tab {
+  white-space: nowrap;
+}
+
+.stage-panel .segmented .tab {
+  flex: auto;
+}
+
+.kinds {
+  margin-top: 1rem;
+}
+
+@media (max-width: 44rem) {
+  .kinds .tab {
+    flex: auto;
+    padding-inline: 0.4rem;
+  }
+
+  .kinds .tab:not(.active) .small {
+    display: none;
+  }
 }
 
 .segmented-label {
@@ -2527,9 +2243,15 @@ a.tab {
   margin-top: 1rem;
 }
 
-.insight-side h3 {
+/* The questions as one list to pick from: only on a phone, below. */
+.question-pick {
+  display: none;
+}
+
+.insight-side h2 {
   margin: 1rem 0 0.25rem;
   font-size: 0.85rem;
+  font-stretch: 100%;
   color: var(--muted);
 }
 
@@ -2597,6 +2319,18 @@ button.question:hover:not(:disabled) {
   align-items: center;
   padding: 0.55rem 0;
   border-top: 1px solid var(--border);
+}
+
+/* The verdict, the numbers and the links, each on its own line. */
+.insight-note {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.insight-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
 }
 
 .insight-track {
@@ -2675,28 +2409,27 @@ button.question:hover:not(:disabled) {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* All questions in one line that scrolls sideways, so the answer is on the first screen. */
+  /* One list to pick from, and the two choices side by side: the answer is on the first screen. */
   .question-groups {
-    display: flex;
-    margin-top: 0.75rem;
-    overflow-x: auto;
-    padding-bottom: 0.4rem;
-  }
-
-  .question-groups > div {
-    flex: none;
-  }
-
-  .question-groups h3 {
     display: none;
   }
 
-  .questions {
-    flex-direction: row;
+  .question-pick {
+    display: block;
+    width: 100%;
+    margin-top: 0.75rem;
   }
 
-  .question {
-    flex: none;
+  .insight-choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+
+  .insight-choices select {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0.5rem 0.25rem;
   }
 }
 
@@ -2754,8 +2487,15 @@ button.link-button:hover:not(:disabled) {
   justify-items: start;
 }
 
-.felt-text > * {
+.felt-text > *,
+.felt-text p {
   margin: 0;
+}
+
+.felt-why,
+.felt-more {
+  display: grid;
+  gap: 0.75rem;
 }
 
 .felt h1 {
@@ -2800,6 +2540,12 @@ button.link-button:hover:not(:disabled) {
   background: var(--felt-raised);
 }
 
+.felt button.link-button,
+.felt button.link-button:hover:not(:disabled) {
+  background: none;
+  color: inherit;
+}
+
 .felt .row {
   align-items: center;
 }
@@ -2816,6 +2562,11 @@ button.link-button:hover:not(:disabled) {
 .felt-board .board-frame,
 .felt-board .board-wrap {
   width: 100%;
+}
+
+/* The squares alone, while the pieces load. */
+.empty-board {
+  aspect-ratio: 1;
 }
 
 .felt-board a .board-wrap {
@@ -2877,7 +2628,35 @@ button.link-button:hover:not(:disabled) {
     padding: 1.5rem 1rem 2rem;
   }
 
+  /* What to do, the position, the button: one screen, with the reasons under it. */
   .felt-inner {
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+
+  .felt-text {
+    display: contents;
+  }
+
+  .felt-board {
+    order: 1;
+  }
+
+  .felt-actions {
+    order: 2;
+  }
+
+  .felt-why {
+    order: 3;
+  }
+
+  .no-board .felt-why {
+    order: 1;
+  }
+
+  .felt-more {
+    order: 4;
   }
 }

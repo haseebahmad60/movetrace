@@ -36,7 +36,7 @@ export function AccountSection({ params }: { params: URLSearchParams }) {
   useEffect(() => {
     if (fromGoogle) {
       // The address is cleaned, so a reload doesn't say it again.
-      history.replaceState(null, '', hrefFor('settings'));
+      history.replaceState(history.state, '', hrefFor('settings'));
       void cameFromGoogle(passwordRemoved);
     } else void checkLogin();
     window.addEventListener('online', checkLogin);

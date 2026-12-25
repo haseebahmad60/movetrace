@@ -6,6 +6,7 @@ import {
   type SpotStatus,
   type SpotVisit,
 } from '@movetrace/core';
+import { day } from '../../dates';
 
 export const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
@@ -60,7 +61,12 @@ export function statusSentence(s: Spot): string {
     case 'solid':
       return `You played it right in all ${plural(s.analyzed, 'analyzed game')}.`;
     case 'open': {
-      const last = s.visits.findLast((v) => v.drop !== null)!;
+      // The game this status comes from. In a later one the usual move may have been harmless,
+      // and then "the last time" would blame the wrong game.
+      const at = s.visits.findLastIndex((v) => v.drop !== null && !v.neutral);
+      const last = s.visits[at]!;
+      if (s.visits.slice(at + 1).some((v) => v.drop !== null))
+        return `You last went wrong here on ${day(last.playedAt)}, with ${last.san}.`;
       const before = s.visits.some(
         (v) => v !== last && moveName(v) === moveName(last) && isSlip(v.drop),
       );

@@ -1,20 +1,26 @@
 import {
   FOCUS_LENGTH,
   filterToParams,
+  matchesFilter,
+  onePerPosition,
+  type MistakeFilter,
   type Priority,
   type WeaknessTrend,
   type WeekSummary,
 } from '@movetrace/core';
-import type { StoredMistake } from './db';
+import { db, type StoredMistake } from './db';
 import { hrefFor } from './nav';
+import { scopedMistakes } from './scope';
+import { skippedPuzzles } from './skips';
+import { nextPuzzle } from './stats';
 
 /*
  * What the home page shows of the training priority. The sums behind it are in priority.ts,
  * which loads later, so they don't hold up the first screen (D-276).
  */
 
-export interface WeaknessPlan {
-  priority: Extract<Priority, { kind: 'weakness' }>;
+/** How far the player got with one kind of mistake. */
+export interface Practice {
   /** The position to start with. */
   first: StoredMistake;
   /** Puzzles of this kind tried today; at FOCUS_LENGTH the day's work on it is done. */
@@ -23,6 +29,10 @@ export interface WeaknessPlan {
   tries: number;
   /** When the first one was, or null when it was never practiced enough. */
   since: number | null;
+}
+
+export interface WeaknessPlan extends Practice {
+  priority: Extract<Priority, { kind: 'weakness' }>;
   trend: WeaknessTrend;
 }
 
@@ -38,6 +48,36 @@ export function planHref(p: Plan): string {
   if (!isWeakness(p)) return hrefFor('dejavu', { drill: p.priority.spot.key });
   const params = filterToParams(p.priority.insight.filter);
   return hrefFor('puzzles', { session: 'focus', ...params, first: p.first.id });
+}
+
+/** Tries at one kind of mistake before a "since you practiced" comparison makes sense. */
+const MIN_TRIES = 5;
+
+/** The practice of the mistakes a filter picks. Null when there is none of them. */
+export async function loadPractice(filter: MistakeFilter, now: number): Promise<Practice | null> {
+  const [all, attempts, reviews, skipped] = await Promise.all([
+    scopedMistakes(),
+    db.attempts.toArray(),
+    db.reviews.toArray(),
+    skippedPuzzles(now),
+  ]);
+  const mistakes = all.filter((m) => matchesFilter(m, filter));
+  if (!mistakes.length) return null;
+  const reviewed = new Map(reviews.map((r) => [r.puzzleId, r]));
+  const ids = new Set(mistakes.map((m) => m.id));
+  const tries = attempts
+    .filter((a) => ids.has(a.puzzleId))
+    .map((a) => a.attemptedAt)
+    .sort((a, b) => a - b);
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  return {
+    first:
+      nextPuzzle(onePerPosition(mistakes, reviewed), reviewed, skipped, now) ??
+      mistakes.reduce((a, b) => (b.drop > a.drop ? b : a)),
+    today: tries.filter((t) => t >= midnight).length,
+    tries: tries.length,
+    since: tries.length >= MIN_TRIES ? tries[0]! : null,
+  };
 }
 
 export const doneToday = (p: Plan) => isWeakness(p) && p.today >= FOCUS_LENGTH;

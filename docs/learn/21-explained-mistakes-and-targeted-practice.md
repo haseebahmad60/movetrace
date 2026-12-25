@@ -30,7 +30,7 @@ Phase 2 of the Dec 2026 brief. Decisions D-040 and D-041.
 2. `packages/core/src/explain.ts` and its test
 3. `packages/core/src/filters.ts`, `packages/core/src/insights.ts`
 4. `apps/web/src/explain.ts`, `apps/web/src/components/MistakeDetail.tsx`
-5. `apps/web/src/pages/MistakesPage.tsx`, `apps/web/src/components/WeakSpots.tsx`, `apps/web/src/puzzles.ts` (`loadPuzzleQueue`)
+5. `apps/web/src/pages/MistakesPage.tsx`, `apps/web/src/components/WeakSpots.tsx`, `apps/web/src/puzzle-queue.ts` (`loadPuzzleQueue`)
 
 ## Behind the scenes
 

@@ -222,7 +222,9 @@ const outdated = (saved: GameReviewAnalysis, game: Game) =>
 export type ReviewState =
   | { status: 'loading' }
   | { status: 'missing' }
-  | { status: 'analyzing'; progress: ReviewProgress }
+  /** A game that ended before the first move. */
+  | { status: 'empty' }
+  | { status: 'analyzing'; game: Game; progress: ReviewProgress }
   | { status: 'failed'; message: string }
   | { status: 'ready'; game: Game; analysis: GameReviewAnalysis };
 
@@ -234,13 +236,13 @@ export function useGameReview(gameId: string): ReviewState {
     (async () => {
       const game = await db.games.get(gameId);
       if (!game) return setState({ status: 'missing' });
-      if (!pliesFromPgn(game.pgn).length)
-        return setState({ status: 'failed', message: 'This game has no moves to review.' });
+      if (!pliesFromPgn(game.pgn).length) return setState({ status: 'empty' });
       const saved = await savedReview(game);
       if (saved) return setState({ status: 'ready', game, analysis: saved });
       const analysis = await analyzeForReview(
         game,
-        (progress) => !controller.signal.aborted && setState({ status: 'analyzing', progress }),
+        (progress) =>
+          !controller.signal.aborted && setState({ status: 'analyzing', game, progress }),
         { signal: controller.signal },
       );
       if (!controller.signal.aborted) setState({ status: 'ready', game, analysis });

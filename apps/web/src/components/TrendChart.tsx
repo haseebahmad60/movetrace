@@ -7,6 +7,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import { day } from '../dates';
 import { go, hrefFor } from '../nav';
 
 /** One game on a chart. */
@@ -50,9 +51,6 @@ const TOP = 20;
 const BOTTOM = 24;
 /** Room for one date under the chart. */
 const DATE_WIDTH = 100;
-
-const day = (t: number) =>
-  new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** About four round values that cover lo..hi. */
 function ticks(lo: number, hi: number): number[] {

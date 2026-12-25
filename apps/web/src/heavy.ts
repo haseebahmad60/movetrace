@@ -129,4 +129,8 @@ export const heavy = {
   carryOver: () => jobs.run('carryOver'),
   stats: () => jobs.run('stats'),
   playChanges: () => jobs.run('playChanges'),
+  repeated: () => jobs.run('repeated'),
+  sessions: () => jobs.run('sessions'),
+  themes: () => jobs.run('themes'),
+  dejaVu: () => jobs.run('dejaVu'),
 };

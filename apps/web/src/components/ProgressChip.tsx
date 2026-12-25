@@ -1,22 +1,32 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db';
+import { hrefFor } from '../nav';
 import { loadProgress } from '../progress';
 import { useRestoring } from '../sync';
 
 /** Level, streak and today's goal in the header. Updates by itself after every attempt. */
-export function ProgressChip({ onOpen }: { onOpen: () => void }) {
+export function ProgressChip() {
   const paused = useRestoring();
-  const progress = useLiveQuery(() => (paused ? undefined : loadProgress()), [paused]);
+  const progress = useLiveQuery(async () => {
+    if (paused) return undefined;
+    // Before the first puzzle there is no goal to reach.
+    if (!(await db.mistakes.limit(1).count()) && !(await db.attempts.limit(1).count()))
+      return undefined;
+    return loadProgress();
+  }, [paused]);
   if (!progress) return null;
   const { level, streak, today } = progress;
   return (
-    <button type="button" className="chip" onClick={onOpen} data-testid="progress-chip">
-      <span className="chip-facts">
-        <span>Level {level.level}</span>
-        <span>{streak.current}-day streak</span>
-        <span>
-          {today.solved}/{today.goal} today
-        </span>
+    <a
+      className="chip"
+      href={hrefFor('progress', { view: 'practice' })}
+      data-testid="progress-chip"
+    >
+      <span className="chip-more">Level {level.level}</span>
+      {streak.current > 0 && <span className="chip-more">{streak.current}-day streak</span>}
+      <span>
+        {today.solved}/{today.goal} today
       </span>
-    </button>
+    </a>
   );
 }

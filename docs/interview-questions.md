@@ -306,7 +306,7 @@ A session is a `MistakeFilter` plus a length, kept in the URL (`#/puzzles?sessio
 From the ECOUrl header Chess.com writes in each PGN (`openingFamily` in core). It matches what the player sees on Chess.com and nothing is guessed. Games without a name are left out, and the Openings page says how many.
 
 **Q: How did you make the app work on phones?**
-A Menu button below 76rem (aria-expanded, aria-controls), tables inside horizontal scroll boxes, a board that takes min(480px, 100%), 44px touch targets on coarse pointers, and less padding. Checked with Playwright screenshots at 390x844.
+The main menu is a bar at the bottom of the screen, where the thumb is. The board takes the full width, and its buttons come right under it. Tables turn into lists or cards. Buttons are 44px high for a finger (`pointer: coarse`). I checked every page with Playwright screenshots at 390x760, light and dark, and a test looks for sideways scrolling. Before, the menu was hidden behind a button, and the buttons of a puzzle were below the screen (D-472, D-474).
 
 **Q: How is the dark theme built?**
 Every color is a CSS variable; `:root[data-theme='dark']` overrides them. theme.ts sets data-theme before React renders, from localStorage, so there is no flash. 'Same as my device' follows prefers-color-scheme live.
@@ -712,3 +712,32 @@ For the day something slips through, like a bad link or a hacked library. The br
 
 **Q: Is your app secure?**
 I can say what I tested: `attacks.test.ts` has the attacks and they fail. I can't say it is impossible to hack. Open points are that sign-up shows if an email has an account, and that my own logins at the hosts must be protected with two steps.
+
+## Polish and speed, December 24
+
+**Q: A page had to build 300 items before it showed the first one. How did you fix it?**
+The queue now holds only what sorting needs, and each row has a function that builds its puzzle. It runs when the puzzle comes on the board, and the next one is prepared meanwhile. From the home page it took 2.8 seconds until you could move, now 0.6 (`loadPuzzleQueue` in `puzzle-queue.ts`, D-470).
+
+**Q: Why don't you use `React.lazy`?**
+I did. Then I timed every item of the menu twice, and every first visit took a bit over 300 ms, whatever the page. A number that is the same everywhere is not work, it is a timer. React keeps a "Loading..." of `Suspense` on the screen for at least 300 ms, against flicker. My files are there after 10 ms, so I load them with 20 lines of my own, and all of them ahead, when the browser has nothing to do. A first visit now takes 5 to 30 ms (`components/loadable.tsx`, D-481).
+
+**Q: The most important thing on your home page takes seconds to work out. What do you show meanwhile?**
+The answer of the last visit, if it can still be right. After a solved puzzle it can, after a finished drill it can't, and then I show the next puzzle. The worker finds the new answer. If it is a different one and comes after 4 seconds, it waits behind a link, because a button must not change while someone moves the mouse to it (`savedPlan`, `useSteadyPlan`, D-471).
+
+**Q: How do you make sure that "twice as fast" is true?**
+I measure the old and the new build on the same data, with the same steps, several times. My first numbers came from two different test browsers. One had saved less of its work, so the old version looked worse than it was. I measured again and corrected the notes.
+
+**Q: How does Back find the old place in a single-page app?**
+Every step in the history gets an id in `history.state`. The scroll position and the number of open rows are kept under that id. When you come back, the page scrolls there, and again each time it grows, because its data comes later. If you scroll yourself, it stops (`visits.ts`, D-473).
+
+**Q: Why links in the menu and not buttons?**
+A link has an address. Middle click, "open in a new tab", the long press on a phone and the screen reader's list of links all work without any code.
+
+**Q: How do you stop a page from jumping?**
+Things that change get a fixed place with a fixed size. On every board page the verdict is at the top of the panel and the buttons at its foot, and only the text between them scrolls (`BoardStage`, `BoardStatus`, D-474).
+
+**Q: How did you find problems that no test had found?**
+I used the app as four different players, one of them brand new. The empty pages said the same thing in eight ways, and some had no way on. Developers always have data, so nobody had looked. Then I compared pictures of every page before and after.
+
+**Q: A sync fails. What happens?**
+The rows stay in the queue, the page says what is wrong, and the next try is planned: 30 seconds, then twice as long each time, up to 10 minutes. The plan is made where the failure is handled, so it doesn't matter who started the sync (`retryLater` in `sync.ts`, D-480). Before, only the automatic sync tried again, but the page promised it for "Sync now" too.

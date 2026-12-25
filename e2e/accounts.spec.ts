@@ -43,7 +43,6 @@ test('each account keeps its own games and stats', async ({ page }) => {
   const picker = page.getByTestId('account-picker');
   const importAll = async (name: string) => {
     await main.getByPlaceholder('username').fill(name);
-    await main.getByLabel(/Import all my games/).check();
     await main.getByRole('button', { name: 'Import all games' }).last().click();
     await expect(main.getByRole('status')).toContainText(`from ${name}.`);
   };
@@ -58,25 +57,28 @@ test('each account keeps its own games and stats', async ({ page }) => {
   await expect(main.getByTestId('import-next')).toContainText('analyze your game.');
   await openPage(page, 'All games');
   await expect(main.getByText('1 game is waiting for analysis.')).toBeVisible();
-  await expect(main.getByTestId('whose-numbers')).toHaveText('Only haseebis');
+  const line = main.getByTestId('games-line');
+  await expect(line).toHaveText('1 game as haseebis, not analyzed yet.');
 
   await main.getByRole('button', { name: 'Analyze 1 game' }).click();
-  await expect(main.getByText('All 1 games are analyzed.')).toBeVisible({ timeout: 120_000 });
+  await expect(main.getByTestId('analysis-progress')).toContainText('Done: 1 game', {
+    timeout: 120_000,
+  });
 
   await picker.selectOption('haseebatchess');
   await expect(
     main.getByText(`${month.games.length} games are waiting for analysis.`),
   ).toBeVisible();
-  await expect(main.getByTestId('stat-tiles')).toContainText(`0 / ${month.games.length}`);
+  await expect(line).toHaveText(`${month.games.length} games as haseebatchess, none analyzed yet.`);
   await page.reload();
   await expect(picker).toHaveValue('haseebatchess');
 
   // Together only when the player asks for it, and that choice stays too.
   await picker.selectOption('');
-  await expect(main.getByTestId('whose-numbers')).toHaveText('All accounts together');
-  await expect(main.getByTestId('stat-tiles')).toContainText(`1 / ${month.games.length + 1}`);
+  const together = `${month.games.length + 1} games in all accounts together, 1 of them analyzed.`;
+  await expect(line).toHaveText(together);
   await page.reload();
-  await expect(main.getByTestId('whose-numbers')).toHaveText('All accounts together');
+  await expect(line).toHaveText(together);
 
   // A browser from before this rule never chose: it gets the account with the most games.
   await page.evaluate(() => localStorage.removeItem('movetrace:account'));
@@ -97,14 +99,14 @@ test('each account keeps its own games and stats', async ({ page }) => {
     const shot = (name: string) => page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
     await page.setViewportSize({ width: 1280, height: 760 });
     await picker.selectOption('haseebis');
-    await expect(main.getByTestId('whose-numbers')).toHaveText('Only haseebis');
+    await expect(line).toContainText('as haseebis');
     await shot('games-laptop');
     await openPage(page, 'Import');
     await expect(main.getByTestId('shown-account')).toBeVisible();
     await shot('import-laptop');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/#/games');
-    await expect(main.getByTestId('whose-numbers')).toBeVisible();
+    await expect(line).toBeVisible();
     await shot('games-phone');
     await page.setViewportSize({ width: 1000, height: 760 });
     await shot('games-tablet');

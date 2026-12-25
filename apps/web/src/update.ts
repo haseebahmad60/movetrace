@@ -1,3 +1,4 @@
+import { loadingAhead } from './components/loadable';
 import { deepScanRunning } from './engine/deep';
 import { analysisRunning } from './engine/run';
 import { reportAfterReload } from './errors';
@@ -29,6 +30,8 @@ export function shouldReload({ now, last, online, busy }: ReloadCheck): boolean 
 /** Vite sends "vite:preloadError" when a part of the app can't be loaded. */
 export function watchForUpdates() {
   window.addEventListener('vite:preloadError', (event) => {
+    // Nobody asked for that page yet.
+    if (loadingAhead()) return;
     try {
       const saved = sessionStorage.getItem(KEY);
       const check = {

@@ -111,7 +111,7 @@ export function EvalGraph({
             )}
           </svg>
           <figcaption className="muted small">
-            Time per move: you above the line, your opponent below. Red bars are errors.
+            Time per move, yours above the line. Red is an error.
           </figcaption>
         </>
       )}

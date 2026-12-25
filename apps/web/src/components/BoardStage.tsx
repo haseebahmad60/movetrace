@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { usePref } from '../prefs';
 import './board-stage.css';
 
 /** The same width as in board-stage.css, where the panel moves beside the board. */
@@ -24,11 +25,12 @@ export function useRoomBesideBoard(): boolean {
  * the position belongs to on its left. Nothing sits under the board, so it gets the height.
  *
  * On a narrower window the left side moves below. On a phone everything is one column, in
- * the order: top, board, bottom, panel, side.
+ * the order: top, board, bottom, actions, panel, side.
  */
 export function BoardStage({
   top,
   board,
+  actions,
   bottom,
   panel,
   panelLabel,
@@ -40,6 +42,11 @@ export function BoardStage({
   top?: ReactNode;
   /** A <Board size="large">, or an <EngineBoard> with one in it. */
   board: ReactNode;
+  /**
+   * The buttons for what you do next. They never move, whatever the panel says (D-474): at the
+   * foot of the panel, or right under the board where the panel is further down.
+   */
+  actions?: ReactNode;
   /** Below the board on small screens, in the bottom left corner on wide ones. */
   bottom?: ReactNode;
   /** The tools: step buttons, notes, moves. Scrolls by itself on wide screens. */
@@ -51,6 +58,8 @@ export function BoardStage({
   onKeyDown?: (ev: KeyboardEvent) => void;
   label?: string;
 }) {
+  const beside = useRoomBesideBoard();
+  const foot = actions && <div className="stage-actions">{actions}</div>;
   return (
     <div
       className="board-stage"
@@ -64,14 +73,29 @@ export function BoardStage({
         {board}
       </div>
       {bottom && <div className="stage-bottom">{bottom}</div>}
+      {!beside && foot}
       <aside className="stage-panel" aria-label={panelLabel}>
-        {panel}
+        <div className="stage-scroll">{panel}</div>
+        {beside && foot}
       </aside>
       {side && (
         <div className="stage-side">
           <div className="stage-side-card">{side}</div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** An empty board where the real one will be, so nothing moves when it comes. */
+export function BoardPlaceholder({ children }: { children?: ReactNode }) {
+  return (
+    <div
+      className="board-frame large fit board-placeholder board-swatch"
+      data-board={usePref('boardColors')}
+      role="status"
+    >
+      {children}
     </div>
   );
 }

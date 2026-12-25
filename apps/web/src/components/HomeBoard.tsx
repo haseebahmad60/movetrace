@@ -1,14 +1,13 @@
 import { Board } from './Board';
 
-/** The board on the home page: a picture of one position. Loaded after the text around it. */
-export default function HomeBoard({
-  fen,
-  color,
-  label,
-}: {
+export interface HomePosition {
   fen: string;
   color: 'white' | 'black';
   label: string;
-}) {
-  return <Board fen={fen} orientation={color} label={label} draw={false} />;
+  lastMove?: string;
+}
+
+/** The board on the home page: a picture of one position. Loaded after the text around it. */
+export default function HomeBoard({ fen, color, label, lastMove }: HomePosition) {
+  return <Board fen={fen} orientation={color} label={label} lastMove={lastMove} draw={false} />;
 }

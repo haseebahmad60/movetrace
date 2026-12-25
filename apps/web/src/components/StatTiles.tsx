@@ -1,20 +1,25 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { useScopeAccount } from '../scope';
-import type { HomeNumbers, HomeStart } from '../stats';
+import type { HomeNumbers } from '../stats';
 
 /** A row of headline numbers. A dash means "not enough data yet", never a fake zero. */
-export function StatTiles({ o, numbers }: { o: HomeStart; numbers: HomeNumbers | undefined }) {
+export function StatTiles({
+  scorePct,
+  numbers,
+}: {
+  scorePct: number | null;
+  numbers: HomeNumbers | undefined;
+}) {
   // The engine's numbers come a moment later. Until then the tiles keep their place.
   const n = (show: (x: HomeNumbers) => string) => (numbers ? show(numbers) : '…');
   const tiles: [label: string, value: string, hint: string][] = [
-    ['Games', `${o.analyzed} / ${o.games}`, 'analyzed / imported'],
     [
       'Accuracy',
       n((x) => (x.accuracy === null ? '–' : `${x.accuracy}%`)),
       'average, same method as Lichess',
     ],
-    ['Score', o.scorePct === null ? '–' : `${o.scorePct}%`, 'win = 1, draw = ½'],
+    ['Score', scorePct === null ? '–' : `${scorePct}%`, 'win = 1, draw = ½'],
     [
       'Blunders',
       n((x) => (x.blundersPerGame === null ? '–' : `${x.blundersPerGame}`)),
@@ -27,38 +32,46 @@ export function StatTiles({ o, numbers }: { o: HomeStart; numbers: HomeNumbers |
         ? `won ${numbers.conversion.won} of ${numbers.conversion.winning} winning positions`
         : 'winning positions you went on to win',
     ],
-    ['Reviews due', `${o.waiting.due}`, `and ${o.waiting.fresh} new puzzles`],
   ];
   return (
-    <>
-      <WhoseNumbers />
-      <div className="tiles" data-testid="stat-tiles">
-        {tiles.map(([label, value, hint]) => (
-          <div key={label} className="tile">
-            <span className="stat-label">{label}</span>
-            <span className="tile-value">{value}</span>
-            <span className="muted small">{hint}</span>
-          </div>
-        ))}
-      </div>
-    </>
+    <div className="tiles" data-testid="stat-tiles">
+      {tiles.map(([label, value, hint]) => (
+        <div key={label} className="tile">
+          <span className="stat-label">{label}</span>
+          <span className="tile-value">{value}</span>
+          <span className="muted small">{hint}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 
-/** Whose numbers these are, when there is more than one account (D-360). */
-function WhoseNumbers() {
+/** How many games the numbers are about, and whose when there are two accounts (D-360). */
+export function GamesLine({ games, analyzed }: { games: number; analyzed: number }) {
   const scope = useScopeAccount();
   const accounts = useLiveQuery(() => db.accounts.count(), []) ?? 0;
-  if (accounts < 2) return null;
+  const one = games === 1;
+  const done =
+    analyzed === games
+      ? one
+        ? 'analyzed'
+        : 'all analyzed'
+      : analyzed
+        ? `${analyzed.toLocaleString()} of them analyzed`
+        : `${one ? 'not' : 'none'} analyzed yet`;
   return (
-    <p className="muted small whose" data-testid="whose-numbers">
-      {scope ? (
-        <>
-          Only <strong>{scope}</strong>
-        </>
-      ) : (
-        'All accounts together'
-      )}
+    <p className="muted games-line" data-testid="games-line">
+      {games.toLocaleString()} {one ? 'game' : 'games'}
+      {accounts > 1 &&
+        (scope ? (
+          <>
+            {' '}
+            as <strong>{scope}</strong>
+          </>
+        ) : (
+          ' in all accounts together'
+        ))}
+      , {done}.
     </p>
   );
 }

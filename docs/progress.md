@@ -365,7 +365,7 @@ Haseeb installed the frontend-design plugin and asked to use it to improve the a
 - Built: one set of colors and one font for all pages (D-210), and a home page that shows the first puzzle (D-211). Learn note 53.
 - Same features as before. No database or API change.
 - Checked on every page: laptop and phone width, and text contrast in both themes.
-- Not done: `docs/demo.gif` in the README still shows the old look.
+- The recording in the README (`docs/demo.gif`) kept the old look until Dec 24.
 
 ## No repeated puzzles, and auto-next (Dec 23)
 
@@ -615,3 +615,24 @@ Haseeb asked to make the app safe against hacking. Branch `claude/project-thread
 - The whole git history was searched for keys and passwords. None found.
 - Learn note 93. No database migration.
 - Open, for Haseeb: two-step login at all hosts, Dependabot alerts and a rule for `main` on GitHub.
+
+## Endgame tables: measured, not built (Dec 24)
+
+- The question was if Lichess's endgame tables would make endgame verdicts better. They would, in 1 of 200 games (D-460, accuracy-check.md).
+- No code changed.
+
+## Better to look at and to use (Dec 24)
+
+Haseeb asked for better UI, UX and "other functioning related things", and no pile of new features. Branch `claude/project-thread-j4xk2b`.
+
+- What was wrong, how we know and what changed: [ux-review.md](ux-review.md). Decisions D-470 to D-481.
+- Faster: puzzles, home page and Deja vu (D-470, D-471, D-477). Every page opens at once on its first visit too (D-481).
+- One menu that stays put, a bar at the bottom on a phone, and a Back button that keeps your place (D-472, D-473).
+- One fixed place for the answer and one for the buttons on every board page (D-474).
+- Games, Mistakes and Import start with what you came for (D-475, D-476, D-479).
+- Empty pages have the one button that helps, and a player who solved everything reads when the next puzzle comes back (D-478).
+- A failed sync always tries again (D-480).
+- A new recording and new demo steps in the README, and a new picture for links to the site (`og.png`). All three still showed the old pages.
+- Learn notes 94 to 96. No API change, no new version of the browser's database. Saved games, puzzles, progress and logins stay as they are.
+- Checked: 576 tests in core, 370 in the web app, 120 in the API, 53 browser tests, an accessibility check of 15 pages, and pictures of every page before and after.
+- Open: a look at it on Haseeb's own laptop and phone.

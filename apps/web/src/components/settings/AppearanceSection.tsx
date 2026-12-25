@@ -1,11 +1,15 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { setPref, usePref, type PrefValue } from '../../prefs';
 import { setTheme, themeChoice, type ThemeChoice } from '../../theme';
 import '../board-colors.css';
+import { loadable } from '../loadable';
 import { Choice, Row, Section, Switch } from './parts';
 
 /** The board code is bigger than the rest of this page, so the page doesn't wait for it. */
-const BoardPreview = lazy(() => import('./BoardPreview'));
+const BoardPreview = loadable(
+  () => import('./BoardPreview').then((m) => m.default),
+  <div className="board-preview" />,
+);
 
 const THEMES: readonly (readonly [ThemeChoice, string])[] = [
   ['system', 'Same as my device'],
@@ -95,9 +99,7 @@ export function AppearanceSection() {
             help="Hold the right mouse button on a board and drag. A right-click alone circles a square. Shift makes it green, Ctrl red and Alt purple. A left-click clears everything. Without a right button, hold Shift and drag."
           />
         </div>
-        <Suspense fallback={<div className="board-preview" />}>
-          <BoardPreview />
-        </Suspense>
+        <BoardPreview />
       </div>
     </Section>
   );

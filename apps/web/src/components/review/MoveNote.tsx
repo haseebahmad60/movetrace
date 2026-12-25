@@ -11,9 +11,9 @@ import {
   type MoveTime,
   type ReviewedMove,
 } from '@movetrace/core';
-import { PlayLineButton } from '../LinePanel';
-import { LabelIcon } from './labels';
-import '../play-panel.css';
+import { MistakeLines } from '../MoveLine';
+import { BoardStatus } from '../puzzle-parts';
+import { VERDICT } from './labels';
 
 /** A move of one of the two lines, shown on the review's board. */
 export interface ShownLine {
@@ -29,7 +29,21 @@ export function errorLines(move: ReviewedMove): Record<ShownLine['line'], MoveSt
   };
 }
 
-/** The coach panel: what the current move was, and why. */
+/** What the move on the board was, and the first thing to know about it. */
+export function MoveStatus({ move, comment }: { move: ReviewedMove; comment: MoveComment }) {
+  return (
+    <BoardStatus
+      side={move.color}
+      label={move.label}
+      title={`${move.moveLabel} ${move.san} ${VERDICT[move.label]}`}
+      testId="move-status"
+    >
+      {comment.sentences[0]}
+    </BoardStatus>
+  );
+}
+
+/** The rest: who played it, the other reasons, and for an error both lines. */
 export function MoveNote({
   move,
   comment,
@@ -59,19 +73,18 @@ export function MoveNote({
 }) {
   const error = ERROR_LABELS.includes(move.label);
   return (
-    <div className={`move-note note-${move.label}`} data-testid="move-note" aria-live="polite">
-      <p className="move-note-title">
-        <LabelIcon label={move.label} />{' '}
-        <span className={`lbl-${move.label} move-note-label`}>{MOVE_LABEL_TEXT[move.label]}</span>{' '}
-        <strong>
-          {move.moveLabel} {move.san}
-        </strong>{' '}
-        <span className="muted">by {name}</span>
-        {time?.spent != null && (
-          <span className="muted small move-note-time" title="Time spent on this move">
-            {spentText(time.spent)}
-          </span>
-        )}
+    <div className="move-note" data-testid="move-note">
+      {error && move.bestUci && (
+        <button type="button" className="secondary" onClick={onTry} data-testid="try-move">
+          Try a better move
+        </button>
+      )}
+      <Sentences comment={{ ...comment, sentences: comment.sentences.slice(1) }} list={error} />
+      {error && <ErrorLines move={move} shown={shown} onShow={onShow} onPlay={onPlay} />}
+      {error && !shown && <ArrowKey move={move} />}
+      <p className="muted small">
+        Played by {name}
+        {time?.spent != null && ` in ${spentText(time.spent)}`}.
         {motifs?.map((x) => (
           <span key={x} className="badge">
             {MOTIF_LABEL[x]}
@@ -83,14 +96,6 @@ export function MoveNote({
           Changed by the deep scan. The normal scan said: {MOVE_LABEL_TEXT[was].toLowerCase()}.
         </p>
       )}
-      {error && move.bestUci && (
-        <button type="button" className="try-button" onClick={onTry} data-testid="try-move">
-          Try a better move
-        </button>
-      )}
-      <Sentences comment={comment} list={error} />
-      {error && <ErrorLines move={move} shown={shown} onShow={onShow} onPlay={onPlay} />}
-      {error && !shown && <ArrowKey move={move} />}
     </div>
   );
 }
@@ -98,6 +103,7 @@ export function MoveNote({
 export function Sentences({ comment, list }: { comment: MoveComment; list: boolean }) {
   // Facts first, then pattern names (our interpretation of the line, D-065).
   const all = [...comment.sentences, ...comment.patterns];
+  if (!all.length) return null;
   if (!list) return <p>{all.join(' ')}</p>;
   return (
     <ul className="why">
@@ -122,57 +128,19 @@ export function ErrorLines({
 }) {
   const lines = errorLines(move);
   return (
-    <div className="review-lines" data-testid="review-lines">
-      <Line title="Better was" name="best" steps={lines.best} shown={shown} onShow={onShow} />
-      {lines.best.length > 0 && <PlayLineButton onClick={onPlay} />}
-      <Line title="What happens now" name="game" steps={lines.game} shown={shown} onShow={onShow} />
-      {shown ? (
+    <>
+      <MistakeLines
+        better={lines.best}
+        game={lines.game}
+        shown={shown}
+        onShow={(line, index) => onShow({ line, index })}
+        onPlay={onPlay}
+      />
+      {shown && (
         <button type="button" className="secondary small-button" onClick={() => onShow(null)}>
           Back to the game
         </button>
-      ) : (
-        <p className="muted small">Choose a move to see it on the board.</p>
       )}
-    </div>
-  );
-}
-
-function Line({
-  title,
-  name,
-  steps,
-  shown,
-  onShow,
-}: {
-  title: string;
-  name: ShownLine['line'];
-  steps: MoveStep[];
-  shown: ShownLine | null;
-  onShow: (line: ShownLine) => void;
-}) {
-  if (!steps.length) return null;
-  return (
-    <>
-      <p className="small line-title">{title}</p>
-      <ol className="move-list" aria-label={title}>
-        {steps.map((s, index) => {
-          const current = shown?.line === name && shown.index === index;
-          const first = index === 0 ? (name === 'best' ? 'move-good' : 'move-bad') : '';
-          return (
-            <li key={index}>
-              <button
-                type="button"
-                className={`move ${current ? 'current' : ''} ${first}`}
-                aria-current={current ? 'step' : undefined}
-                onClick={() => onShow({ line: name, index })}
-              >
-                {(index === 0 || s.color === 'white') && <span className="muted">{s.label} </span>}
-                {s.san}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
     </>
   );
 }

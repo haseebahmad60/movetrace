@@ -8,8 +8,6 @@ const solved = (over: Partial<SolvedPuzzle> = {}): SolvedPuzzle => ({
   moves: forkLine.slice(0, 3),
   line: forkLine,
   playedUci: 'e1e2',
-  winBefore: 75.4,
-  winAfter: 40.2,
   usedHelp: false,
   ...over,
 });
@@ -19,8 +17,7 @@ describe('praiseFor (D-171)', () => {
     expect(praiseFor(solved())).toEqual({
       title: 'You found the whole line!',
       did: 'You won a rook with a fork.',
-      versusGame:
-        'In the game you played Ke2, and your winning chance fell from 75% to 40%. This time you got it right.',
+      versusGame: 'In the game you played Ke2. This time you got it right.',
     });
   });
 

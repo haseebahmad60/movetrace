@@ -32,7 +32,13 @@ function News({ n }: { n: SpotNews }) {
  */
 export function WeekCard() {
   const week = useReport(heavy.week, 'Your week');
-  if (!week) return <div className="card week" />;
+  if (!week)
+    return (
+      <div className="card week">
+        <h2>Your last 7 days</h2>
+        <p className="muted">Adding up your week...</p>
+      </div>
+    );
   const { summary: s, improved } = week;
   const news = [...s.wrong, ...s.right];
   const { win, draw, loss } = s.record;
@@ -63,8 +69,14 @@ export function WeekCard() {
           </li>
           {news.length > 0 && (
             <li>
-              <strong>{plural(news.length, 'old mistake')} came up again</strong>: {s.right.length}{' '}
-              played right, {s.wrong.length} wrong.
+              <strong>{plural(news.length, 'old mistake')} came up again</strong>:{' '}
+              {[
+                s.right.length && `${s.right.length} played right`,
+                s.wrong.length && `${s.wrong.length} wrong`,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+              .
               <ul className="news-list">
                 {[...s.wrong.slice(0, 2), ...s.right.slice(0, 2)].map((n) => (
                   <News key={n.spot.key} n={n} />

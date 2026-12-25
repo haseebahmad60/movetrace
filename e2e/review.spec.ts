@@ -30,7 +30,7 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await page.goto('/');
   const main = page.getByRole('main');
   await main.getByTestId('try-sample').click();
-  await expect(main.getByText(/All \d+ games are analyzed\./)).toBeVisible({ timeout: 240_000 });
+  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
 
   // A loss with several errors by the player, who had Black.
   await page.goto('/#/review?game=chesscom:186351176784');
@@ -45,12 +45,13 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   // From key move to key move, until an error with two lines to look at.
   await review.getByTestId('start-review').click();
   const note = review.getByTestId('move-note');
+  const title = review.getByTestId('move-status').locator('.status-title');
   const lines = review.getByTestId('review-lines');
   for (let i = 0; i < 10 && !(await lines.count()); i++) {
     await review.getByTestId('next-key').click();
   }
   await expect(lines).toBeVisible();
-  const title = await note.locator('.move-note-title').textContent();
+  const error = (await title.textContent())!;
   // The move list follows: the current move is inside the visible part of the list.
   const inList = await review.locator('.review-moves').evaluate((list) => {
     const box = list.getBoundingClientRect();
@@ -60,7 +61,7 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   expect(inList).toBe(true);
 
   // A line's second move shows on the board, the arrow keys go on, Escape goes back.
-  const better = lines.getByRole('list', { name: 'Better was' }).getByRole('button');
+  const better = lines.getByRole('list', { name: 'The better line' }).getByRole('button');
   await better.nth(1).click();
   await expect(better.nth(1)).toHaveAttribute('aria-current', 'step');
   await expect(review.locator('.board-wrap')).toHaveAttribute('aria-label', /engine's line/);
@@ -68,7 +69,7 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await expect(better.nth(2)).toHaveAttribute('aria-current', 'step');
   await page.keyboard.press('Escape');
   await expect(better.nth(2)).not.toHaveAttribute('aria-current', 'step');
-  await expect(note.locator('.move-note-title')).toHaveText(title!);
+  await expect(title).toHaveText(error);
 
   // The better line is playable on the board (D-380).
   const wrap = review.locator('.board-wrap');
@@ -76,19 +77,19 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await lines.getByTestId('play-line').click();
   await expect(walk).toHaveAttribute('data-status', 'find');
   await expect(lines).toHaveCount(0);
-  await walk.getByTestId('line-show').click();
-  await expect(walk.getByTestId('line-show')).toBeDisabled();
+  await review.getByTestId('line-show').click();
+  await expect(review.getByTestId('line-show')).toBeDisabled();
   await drag(wrap, (await walk.getAttribute('data-next'))!, 'black');
-  await expect(walk.getByTestId('line-played')).toBeVisible();
+  await expect(review.getByTestId('line-played')).toBeVisible();
   // The other side answers by itself.
-  await expect(walk).toContainText('Right. Your turn again.');
-  await walk.getByTestId('line-stop').click();
-  await expect(note.locator('.move-note-title')).toHaveText(title!);
+  await expect(walk).toContainText('Your turn');
+  await review.getByTestId('line-stop').click();
+  await expect(title).toHaveText(error);
 
   // The game's next move, played on the board, goes on in the game (D-381).
   await review.getByRole('button', { name: 'First position' }).click();
   await drag(wrap, 'c2c4', 'black');
-  await expect(note.locator('.move-note-title')).toContainText('1. c4');
+  await expect(title).toContainText('1. c4');
   // Any other move is answered by the engine.
   await drag(wrap, 'a7a5', 'black');
   await expect(review.getByTestId('play-panel').getByTestId('play-reply')).toBeVisible({
@@ -99,7 +100,7 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   for (let i = 0; i < 10 && !(await lines.count()); i++) {
     await review.getByTestId('next-key').click();
   }
-  await expect(note.locator('.move-note-title')).toHaveText(title!);
+  await expect(title).toHaveText(error);
 
   // The mistake is playable (D-181): the game's move is refused and punished on the board,
   // it can be taken back, and the better move gets an answer and another turn.
@@ -110,39 +111,45 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await expect(lines).toHaveCount(0);
   await drag(board, (await panel.getAttribute('data-played'))!, 'black');
   await expect(panel).toHaveAttribute('data-status', 'wrong', { timeout: 30_000 });
-  await expect(panel.getByTestId('play-why')).toContainText(/the move (you )?played in the game/);
+  await expect(review.getByTestId('reasons')).toContainText(/the move (you )?played in the game/);
   await expect(panel.getByTestId('play-reply')).toContainText('The engine played');
-  await panel.getByTestId('play-back').click();
+  await review.getByTestId('play-back').click();
   await expect(panel).toHaveAttribute('data-status', 'find');
   await drag(board, (await panel.getAttribute('data-best'))!, 'black');
   await expect(panel).toHaveAttribute('data-status', 'good', { timeout: 30_000 });
   await expect(panel.getByTestId('play-reply')).toContainText('Your turn again');
-  await panel.getByTestId('play-stop').click();
-  await expect(note.locator('.move-note-title')).toHaveText(title!);
+  await review.getByTestId('play-stop').click();
+  await expect(title).toHaveText(error);
+
+  // Back goes to the summary, and forward to the same move (D-473).
+  await page.goBack();
+  await expect(review.getByTestId('review-summary')).toBeVisible();
+  await page.goForward();
+  await expect(title).toHaveText(error);
 
   // Learn: the game's own move is refused with a reason, the best move is accepted.
-  await review.getByRole('button', { name: '← Summary' }).click();
+  await review.getByRole('link', { name: 'Summary' }).click();
   await review.getByTestId('start-learn').click();
   const learn = review.getByTestId('learn');
   await expect(learn).toHaveAttribute('data-status', 'find');
   await expect(lines).toHaveCount(0);
-  const played = (await learn.locator('.move-note-title strong').textContent())!.split(' ')[1]!;
-  const input = learn.getByPlaceholder('e4 or Nf3');
+  const played = (await learn.getAttribute('data-played'))!;
+  const input = review.getByPlaceholder('e4 or Nf3');
   await input.fill(played);
   await input.press('Enter');
-  await expect(learn.getByTestId('learn-wrong')).toContainText('the move you played in the game', {
+  await expect(review.getByTestId('reasons')).toContainText('the move you played in the game', {
     timeout: 30_000,
   });
   await input.fill((await learn.getAttribute('data-best'))!);
   await input.press('Enter');
   await expect(learn).toHaveAttribute('data-status', 'solved');
   await expect(lines).toBeVisible();
-  await learn.getByTestId('learn-next').click();
+  await review.getByTestId('learn-next').click();
 
   // Skip the rest and read the result.
   const finished = review.getByTestId('learn-finished');
   for (let i = 0; i < 20 && !(await finished.count()); i++) {
-    await learn.getByRole('button', { name: 'Skip', exact: true }).click();
+    await review.getByRole('button', { name: 'Skip', exact: true }).click();
   }
   await expect(finished).toContainText('found with help');
 
@@ -150,6 +157,13 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await page.setViewportSize({ width: 390, height: 844 });
   await finished.getByRole('button', { name: /found with help/ }).click();
   await expect(note).toBeVisible();
+  // What the move was, the board and the step buttons are on the first screen, in that order.
+  const order = [];
+  for (const part of ['.board-status', '.board-wrap', '.review-buttons']) {
+    await expect(review.locator(part).first()).toBeInViewport({ ratio: 1 });
+    order.push((await review.locator(part).first().boundingBox())!.y);
+  }
+  expect(order).toEqual([...order].sort((a, b) => a - b));
   for (const part of ['.stage-panel', '.player-strip', '.review-buttons']) {
     const box = (await review.locator(part).first().boundingBox())!;
     expect(box.x + box.width, part).toBeLessThanOrEqual(390);
@@ -162,14 +176,12 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   const detail = main.getByTestId('mistake-detail');
   await expect(detail.getByTestId('try-move')).toBeVisible();
   const side = (await detail.getAttribute('data-side')) as 'white' | 'black';
-  // From a move of the line on, the pieces play that line (D-380).
-  await detail.getByRole('button', { name: 'The better line' }).click();
+  // The better line can be played (D-380).
   await detail.getByTestId('play-line').click();
   const walkHere = detail.getByTestId('line-panel');
   await drag(detail.locator('.board-wrap'), (await walkHere.getAttribute('data-next'))!, side);
-  await expect(walkHere.getByTestId('line-played')).toBeVisible();
-  await walkHere.getByTestId('line-stop').click();
-  await detail.getByRole('button', { name: 'Back to the original position' }).click();
+  await expect(detail.getByTestId('line-played')).toBeVisible();
+  await detail.getByTestId('line-stop').click();
   await drag(detail.locator('.board-wrap'), (await detail.getAttribute('data-best'))!, side);
   await expect(detail.getByTestId('play-panel')).toHaveAttribute('data-status', 'good', {
     timeout: 30_000,
@@ -185,7 +197,6 @@ test('a game you review gets its accuracy on the Games page', async ({ page }) =
   await page.goto('/#/import');
   const main = page.getByRole('main');
   await main.getByPlaceholder('username').fill('haseebatchess');
-  await main.getByLabel(/Import all my games/).check();
   await main.getByRole('button', { name: 'Import all games' }).click();
   await expect(main.getByRole('status')).toContainText('4 new games');
   await page.goto('/#/games');

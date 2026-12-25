@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Chess } from 'chess.js';
 import {
   describeFilter,
@@ -12,13 +12,26 @@ import {
   openingFamily,
   type MistakeFilter,
 } from '@movetrace/core';
+import { useRoomBesideBoard } from '../components/BoardStage';
 import { KIND_LABEL, MistakeDetail } from '../components/MistakeDetail';
 import { MistakeList, moveLabel } from '../components/MistakeList';
+import { Switcher } from '../components/Switcher';
 import { WeakSpots } from '../components/WeakSpots';
-import { go, hrefFor } from '../nav';
+import { NothingYet } from '../components/NothingYet';
+import { Loading } from '../components/Slow';
+import { day } from '../dates';
+import { go, hrefFor, rowClick } from '../nav';
 import { scopedGames, scopedMistakes } from '../scope';
+import { useKept } from '../visits';
 
 const SHOWN = 300;
+
+const KINDS: [kind: MistakeFilter['kind'], label: string][] = [
+  [undefined, 'All'],
+  ['blunder', 'Blunders'],
+  ['mistake', 'Mistakes'],
+  ['missed_win', 'Missed wins'],
+];
 
 /** "e2e4" to "e4" in the mistake's position, so moves read like they do on Chess.com. */
 function toSan(fen: string, uci: string): string {
@@ -36,8 +49,6 @@ export function clock(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
 /** Mistakes plus each game's opening family (from its PGN), for the opening filter. */
 async function loadMistakes() {
   const [mistakes, games] = await Promise.all([scopedMistakes(), scopedGames()]);
@@ -52,7 +63,8 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
   const data = useLiveQuery(() => loadMistakes(), []);
   // The open mistake is in the address, so Back closes it and a refresh keeps it.
   const selectedId = params.get('id');
-  const [shown, setShown] = useState(SHOWN);
+  const [shown, setShown] = useKept('rows', SHOWN);
+  const roomBeside = useRoomBesideBoard();
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -64,19 +76,26 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
     const sorted = filter.gameId
       ? shown.sort((a, b) => a.ply - b.ply)
       : shown.sort((a, b) => b.drop - a.drop);
+    // What each kind would show, for the buttons.
+    const rest = { ...filter, kind: undefined };
+    const counts = { all: 0, blunder: 0, mistake: 0, missed_win: 0 };
+    for (const m of data.mistakes)
+      if (matchesFilter(m, rest, ctx)) {
+        counts.all++;
+        counts[m.kind]++;
+      }
     const openings = [
       ...new Set(data.mistakes.map((m) => data.opening.get(m.gameId)).filter((o) => !!o)),
     ].sort() as string[];
-    return { sorted, openings };
+    return { sorted, openings, counts };
   }, [data, filter]);
 
-  if (!data || !view) return <p className="muted">Loading...</p>;
-  const { sorted, openings } = view;
+  if (!data || !view)
+    return <Loading what="The Mistakes page" title={selectedId ? undefined : 'Mistakes'} />;
+  const { sorted, openings, counts } = view;
   const game = filter.gameId ? data.gameOf.get(filter.gameId) : undefined;
-  const selected = sorted.find((m) => m.id === selectedId) ?? null;
-
-  const counts = { blunder: 0, mistake: 0, missed_win: 0 };
-  for (const m of sorted) counts[m.kind]++;
+  const at = sorted.findIndex((m) => m.id === selectedId);
+  const selected = sorted[at] ?? null;
 
   function setFilter(next: MistakeFilter) {
     setShown(SHOWN);
@@ -102,63 +121,83 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
         showGameLink={!filter.gameId}
         top={
           <div className="stage-title">
-            <h1>Mistakes</h1>
-            <p className="small">
-              <span className="muted">
-                {sorted.indexOf(selected) + 1} of {summary}
-              </span>{' '}
-              · <a href={hrefFor('mistakes', filterToParams(filter))}>Back to the table</a>
-            </p>
+            <h1 className={roomBeside ? undefined : 'sr-only'}>Mistakes</h1>
+            <div className="detail-nav">
+              <a className="back-link" href={hrefFor('mistakes', filterToParams(filter))}>
+                All
+              </a>
+              <Switcher
+                what="mistake"
+                at={at}
+                of={sorted.length}
+                onPick={(i) => open(sorted[i]!.id)}
+              >
+                {at + 1} of {summary}
+              </Switcher>
+            </div>
           </div>
         }
         side={
-          <MistakeList mistakes={sorted.slice(0, shown)} selected={selected.id} onSelect={open} />
+          <MistakeList
+            mistakes={sorted.slice(0, Math.max(shown, at + 5))}
+            selected={selected.id}
+            onSelect={open}
+          />
         }
       />
     );
 
+  const set = (change: Partial<MistakeFilter>) => setFilter({ ...filter, ...change });
+
   return (
     <section>
-      <h1>Mistakes</h1>
+      <div className="title-row">
+        <h1>Mistakes</h1>
+        {sorted.length > 0 && (
+          <button type="button" onClick={() => go('puzzles', filterToParams(filter))}>
+            Practice these {sorted.length}
+          </button>
+        )}
+      </div>
       {game && (
-        <p className="card">
-          Showing one game: {game.result} vs {game.opponent},{' '}
-          {new Date(game.playedAt).toLocaleDateString()}.{' '}
-          <a href={game.url} target="_blank" rel="noreferrer">
-            Open on Chess.com
-          </a>{' '}
-          · <a href={hrefFor('mistakes')}>Show all games</a>
+        <p className="muted games-line">
+          Only your {game.result} against {game.opponent}, {day(game.playedAt)}.{' '}
+          <a href={hrefFor('review', { game: game.id })}>Game review</a>{' '}
+          <a href={hrefFor('mistakes')}>All games</a>
         </p>
       )}
 
       {!data.mistakes.length ? (
-        <div className="card">
-          <p>No mistakes yet. They appear here once your games are analyzed.</p>
-          <button type="button" onClick={() => go('games')}>
-            Go to Games
-          </button>
-        </div>
+        <NothingYet>Your blunders, mistakes and missed wins will be listed here.</NothingYet>
       ) : (
         <>
-          {isEmptyFilter(filter) && <WeakSpots />}
-
+          <div className="segmented kinds" role="group" aria-label="Kind">
+            {KINDS.map(([kind, label]) => (
+              <button
+                key={label}
+                type="button"
+                className={kind === filter.kind ? 'tab active' : 'tab'}
+                aria-pressed={kind === filter.kind}
+                onClick={() => set({ kind })}
+              >
+                {label} <span className="small">{counts[kind ?? 'all'].toLocaleString()}</span>
+              </button>
+            ))}
+          </div>
           <form
-            className="filters"
+            className="filters bare"
             aria-label="Filter mistakes"
             onSubmit={(e) => e.preventDefault()}
           >
             <label>
-              Tactic
+              <span className="sr-only">Tactic</span>
               <select
                 value={filter.motif ?? ''}
                 onChange={(e) =>
-                  setFilter({
-                    ...filter,
-                    motif: (e.target.value || undefined) as MistakeFilter['motif'],
-                  })
+                  set({ motif: (e.target.value || undefined) as MistakeFilter['motif'] })
                 }
               >
-                <option value="">Any</option>
+                <option value="">Any tactic</option>
                 {MOTIFS.map((x) => (
                   <option key={x} value={x}>
                     {MOTIF_LABEL[x]}
@@ -167,47 +206,27 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
               </select>
             </label>
             <label>
-              Phase
+              <span className="sr-only">Phase</span>
               <select
                 value={filter.phase ?? ''}
                 onChange={(e) =>
-                  setFilter({
-                    ...filter,
-                    phase: (e.target.value || undefined) as MistakeFilter['phase'],
-                  })
+                  set({ phase: (e.target.value || undefined) as MistakeFilter['phase'] })
                 }
               >
-                <option value="">Any</option>
+                <option value="">Any phase</option>
                 <option value="opening">Opening</option>
                 <option value="middlegame">Middlegame</option>
                 <option value="endgame">Endgame</option>
               </select>
             </label>
-            <label>
-              Kind
-              <select
-                value={filter.kind ?? ''}
-                onChange={(e) =>
-                  setFilter({
-                    ...filter,
-                    kind: (e.target.value || undefined) as MistakeFilter['kind'],
-                  })
-                }
-              >
-                <option value="">Any</option>
-                <option value="blunder">Blunders</option>
-                <option value="mistake">Mistakes</option>
-                <option value="missed_win">Missed wins</option>
-              </select>
-            </label>
             {openings.length > 0 && (
               <label>
-                Opening
+                <span className="sr-only">Opening</span>
                 <select
                   value={filter.opening ?? ''}
-                  onChange={(e) => setFilter({ ...filter, opening: e.target.value || undefined })}
+                  onChange={(e) => set({ opening: e.target.value || undefined })}
                 >
-                  <option value="">Any</option>
+                  <option value="">Any opening</option>
                   {openings.map((o) => (
                     <option key={o} value={o}>
                       {o}
@@ -220,100 +239,96 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
               <input
                 type="checkbox"
                 checked={!!filter.timePressure}
-                onChange={(e) =>
-                  setFilter({ ...filter, timePressure: e.target.checked || undefined })
-                }
+                onChange={(e) => set({ timePressure: e.target.checked || undefined })}
               />
-              Under a minute on the clock
+              Under a minute left
             </label>
-            <a href={hrefFor('clock')} className="small">
-              Clock report
-            </a>
-            {!isEmptyFilter(filter) && (
-              <button type="button" className="nav-link" onClick={() => setFilter({})}>
+            {!isEmptyFilter({ ...filter, kind: undefined, gameId: undefined }) && (
+              <button
+                type="button"
+                className="nav-link"
+                onClick={() => setFilter({ kind: filter.kind, gameId: filter.gameId })}
+              >
                 Clear filters
               </button>
             )}
           </form>
-
-          <div className="row">
-            <p aria-live="polite">
-              {summary}: {plural(counts.blunder, 'blunder')} · {plural(counts.mistake, 'mistake')} ·{' '}
-              {plural(counts.missed_win, 'missed win')}
-            </p>
-            {sorted.length > 0 && (
-              <button type="button" onClick={() => go('puzzles', filterToParams(filter))}>
-                Practice these {sorted.length}
-              </button>
-            )}
-          </div>
+          {isEmptyFilter(filter) && <WeakSpots />}
 
           {!sorted.length ? (
-            <p className="card">
+            <p>
               {filter.gameId && isEmptyFilter({ ...filter, gameId: undefined })
                 ? 'No mistakes in this game. Well played.'
                 : 'No mistakes match these filters.'}
             </p>
           ) : (
             <>
-              <p className="muted">Choose a mistake to see why it was wrong.</p>
-              <div className="table-scroll">
-                <table className="table">
-                  <caption className="sr-only">
-                    Your mistakes. Choose one to see why it was wrong and step through the moves.
-                  </caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Kind</th>
-                      <th scope="col">You played</th>
-                      <th scope="col">Better was</th>
-                      <th scope="col" title="Your chance of winning before and after the move">
-                        Win chance
-                      </th>
-                      <th scope="col">Phase</th>
-                      <th scope="col" title="Time on your clock when your turn began">
-                        Clock
-                      </th>
-                      <th scope="col">Tactics</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sorted.slice(0, shown).map((m) => (
-                      <tr key={m.id}>
-                        <td className={`kind-${m.kind}`}>
-                          <button type="button" className="row-button" onClick={() => open(m.id)}>
-                            {KIND_LABEL[m.kind]}
-                          </button>
-                        </td>
-                        <td>
-                          {moveLabel(m)} {m.playedSan}
-                        </td>
-                        <td>{toSan(m.fenBefore, m.bestUci)}</td>
-                        <td>
-                          {Math.round(m.winBefore)}% → {Math.round(m.winAfter)}%
-                        </td>
-                        <td className="cap">{m.phase}</td>
-                        <td>{m.clockBefore == null ? '' : clock(m.clockBefore)}</td>
-                        <td>{m.motifs.map((x) => MOTIF_LABEL[x]).join(', ')}</td>
+              {roomBeside ? (
+                <div className="table-scroll">
+                  <table className="table">
+                    <caption className="sr-only">
+                      Your mistakes. Choose one to see why it was wrong and step through the moves.
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Kind</th>
+                        <th scope="col">You played</th>
+                        <th scope="col">Better was</th>
+                        <th scope="col" title="Your chance of winning before and after the move">
+                          Win chance
+                        </th>
+                        <th scope="col">Phase</th>
+                        <th scope="col" title="Time on your clock when your turn began">
+                          Clock
+                        </th>
+                        <th scope="col">Tactics</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {sorted.length > shown && (
-                  <p className="muted small">
-                    Showing the {shown} {filter.gameId ? 'first' : 'most costly'} of {sorted.length}
-                    . Use the filters to narrow it down, or{' '}
-                    <button
-                      type="button"
-                      className="nav-link"
-                      onClick={() => setShown(shown + SHOWN)}
-                    >
-                      show {Math.min(SHOWN, sorted.length - shown)} more
-                    </button>
-                    .
-                  </p>
-                )}
-              </div>
+                    </thead>
+                    <tbody>
+                      {sorted.slice(0, shown).map((m) => (
+                        <tr key={m.id} className="row-open" onClick={rowClick(() => open(m.id))}>
+                          <td className={`kind-${m.kind}`}>
+                            <button
+                              type="button"
+                              className="row-button"
+                              aria-label={`${KIND_LABEL[m.kind]}: ${moveLabel(m)} ${m.playedSan}`}
+                              onClick={() => open(m.id)}
+                            >
+                              {KIND_LABEL[m.kind]}
+                            </button>
+                          </td>
+                          <td>
+                            {moveLabel(m)} {m.playedSan}
+                          </td>
+                          <td>{toSan(m.fenBefore, m.bestUci)}</td>
+                          <td>
+                            {Math.round(m.winBefore)}% → {Math.round(m.winAfter)}%
+                          </td>
+                          <td className="cap">{m.phase}</td>
+                          <td>{m.clockBefore == null ? '' : clock(m.clockBefore)}</td>
+                          <td>{m.motifs.map((x) => MOTIF_LABEL[x]).join(', ')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <MistakeList mistakes={sorted.slice(0, shown)} selected={null} onSelect={open} />
+              )}
+              {sorted.length > shown && (
+                <p className="muted small">
+                  Showing the {shown} {filter.gameId ? 'first' : 'most costly'} of {sorted.length}.
+                  Use the filters to narrow it down, or{' '}
+                  <button
+                    type="button"
+                    className="nav-link"
+                    onClick={() => setShown(shown + SHOWN)}
+                  >
+                    show {Math.min(SHOWN, sorted.length - shown)} more
+                  </button>
+                  .
+                </p>
+              )}
             </>
           )}
         </>

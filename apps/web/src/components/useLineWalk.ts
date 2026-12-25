@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fenAt, yourSide, type WalkLine } from '../line-walk';
 import { play } from '../puzzles';
-import { sanOf } from './puzzle-parts';
+import { sanOf, wrongBadge } from './puzzle-parts';
 
 /** Your move stays on the board this long before the other side answers. */
 const REPLY_MS = 600;
@@ -63,6 +63,7 @@ export function useLineWalk<L extends WalkLine = WalkLine>() {
     /** What the board shows. */
     fen: walk?.tried ? play(at!, walk.tried).fen() : at,
     lastMove: walk?.tried ?? walk?.line.steps[walk.done - 1]?.uci ?? null,
+    badge: walk?.tried ? wrongBadge(walk.tried) : null,
     /** The move to play, once you asked for it. */
     arrow: walk?.showMove && yourTurn && !walk.tried ? next!.uci : null,
     begin,

@@ -49,31 +49,4 @@ export function useAutoNext(solvedId: string | null, next: () => void) {
   };
 }
 
-/** The switch, and while it counts down, a bar and a way to stop it. */
-export function AutoNextNote({
-  auto,
-  solved,
-}: {
-  auto: ReturnType<typeof useAutoNext>;
-  solved: boolean;
-}) {
-  return (
-    <div className="auto-next" data-testid="auto-next">
-      <label>
-        <input type="checkbox" checked={auto.on} onChange={(e) => auto.setOn(e.target.checked)} />
-        Auto-next after a solve
-      </label>
-      {auto.waiting ? (
-        <>
-          <span className="auto-next-bar" aria-hidden="true">
-            <span style={{ animationDuration: `${AUTO_NEXT_MS}ms` }} />
-          </span>
-          <span className="muted small">Next puzzle in a moment. Click anywhere to stay here.</span>
-        </>
-      ) : (
-        auto.on &&
-        !solved && <span className="muted small">Waits here, so you can read what went wrong.</span>
-      )}
-    </div>
-  );
-}
+export type AutoNext = ReturnType<typeof useAutoNext>;

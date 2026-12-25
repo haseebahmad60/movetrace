@@ -7,15 +7,23 @@ import {
   praiseFor,
   type PracticeTheme,
 } from '@movetrace/core';
-import { AutoNextNote, useAutoNext } from '../components/AutoNext';
 import { Board, MoveInput } from '../components/Board';
-import { BoardStage, useRoomBesideBoard } from '../components/BoardStage';
-import { LinePanel, PlayLineButton } from '../components/LinePanel';
-import { Line, type ShownMove } from '../components/PuzzleExplanation';
-import { LineSteps, Reasons, RIGHT_FILL, sanOf } from '../components/puzzle-parts';
-import { useLineWalk } from '../components/useLineWalk';
+import { BoardPlaceholder, BoardStage, useRoomBesideBoard } from '../components/BoardStage';
+import { LineButtons, LineMoves, LineStatus, PlayLineButton } from '../components/LinePanel';
+import { MoveLine } from '../components/MoveLine';
+import {
+  NextButton,
+  PuzzleCount,
+  PuzzleStatus,
+  Reasons,
+  RIGHT_FILL,
+  sanOf,
+  SolveButtons,
+} from '../components/puzzle-parts';
+import { useAutoNext } from '../components/useAutoNext';
+import { useLineWalk, type LineWalk } from '../components/useLineWalk';
 import { lineHere } from '../line-walk';
-import { PRACTICE_SET, usePractice } from '../components/usePractice';
+import { PRACTICE_SET, usePractice, type PracticePhase } from '../components/usePractice';
 import { go, hrefFor } from '../nav';
 import { bestTopic, loadTopics, type PracticeTopics } from '../practice';
 import { play } from '../puzzles';
@@ -93,11 +101,13 @@ function ThemePicker({ theme, topics }: { theme: PracticeTheme; topics?: Practic
 function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: PracticeTopics }) {
   const p = usePractice(theme);
   const { puzzle, phase, fen, best } = p;
-  /** After the puzzle: a move of the solution, shown on the board. */
-  const [shown, setShown] = useState<ShownMove | null>(null);
+  /** After the puzzle: the move of the solution shown on the board, by its place in it. */
+  const [shown, setShown] = useState<number | null>(null);
   /** After the puzzle: playing the solution on the board (D-380). */
   const walk = useLineWalk();
   const roomBeside = useRoomBesideBoard();
+  /** The last move was typed: then the box has the cursor on the next puzzle too. */
+  const [typing, setTyping] = useState(false);
   const over = phase === 'solved' || phase === 'failed';
 
   const next = () => {
@@ -122,17 +132,10 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
 
   const level = p.results.at(-1)?.after;
   const why = whyText(theme, topics);
-  const top = (
-    <div className="puzzle-top">
-      <h1>Lichess puzzles</h1>
-      <div className="row puzzle-bar">
-        <ThemePicker theme={theme} topics={topics} />
-        {phase !== 'set-done' && (
-          <span className="muted">
-            Puzzle {Math.min(p.results.length + (over ? 0 : 1), PRACTICE_SET)} of {PRACTICE_SET}
-          </span>
-        )}
-      </div>
+  const title = <h1>Lichess puzzles</h1>;
+  const picker = (
+    <div className="puzzle-filters">
+      <ThemePicker theme={theme} topics={topics} />
     </div>
   );
   const about = (
@@ -154,8 +157,8 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
     const to = Math.round(level!.rating);
     return (
       <section className="page-column">
-        {top}
-        <div className="card" data-testid="practice-summary">
+        {title}
+        <div className="panel" data-testid="practice-summary">
           <h2>{PRACTICE_LABEL[theme]}: set done</h2>
           <p>
             You solved <strong>{solved}</strong> of {p.results.length} without help. The next ones
@@ -172,6 +175,7 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
             </button>
           </div>
         </div>
+        {picker}
       </section>
     );
   }
@@ -179,8 +183,9 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
   if (phase === 'empty' || phase === 'offline')
     return (
       <section className="page-column">
-        {top}
-        <div className="card" data-testid="practice-empty">
+        {title}
+        {picker}
+        <div className="panel" data-testid="practice-empty">
           {phase === 'empty' ? (
             <p>
               You did every puzzle of this theme near your level. The ones you missed come back
@@ -200,12 +205,13 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
     );
 
   const side = fen?.split(' ')[1] === 'b' ? 'black' : 'white';
-  const canMove = phase === 'solving';
+  const canMove = phase === 'solving' && !p.refusedBoard;
   const last = p.moves.at(-1) ?? puzzle?.opening ?? null;
+  const shownStep = shown === null ? undefined : p.solution[shown];
   /** The position after the last move on the board. */
   const boardFen = () => {
     if (walk.fen) return walk.fen;
-    if (shown) return shown.fen;
+    if (shownStep) return shownStep.fen;
     if (phase === 'intro') return puzzle!.before;
     const mine = p.moves.length % 2 === 1;
     if (!mine || phase === 'failed') return p.moves.length ? currentFen() : puzzle!.fen;
@@ -225,21 +231,6 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
   };
   const canFollow = over && !walk.active && lineHere(solution, boardFen()) !== null;
 
-  const prompt = (
-    <div className="puzzle-prompt">
-      <p>
-        Find the best move for {side === 'black' ? 'Black' : 'White'}.
-        {p.total > 1 && (
-          <span className="muted">
-            {' '}
-            Move {Math.min(p.found + 1, p.total)} of {p.total}.
-          </span>
-        )}
-      </p>
-      {p.total > 1 && <LineSteps done={p.found} total={p.total} />}
-    </div>
-  );
-
   return (
     <section
       className="puzzle"
@@ -251,10 +242,20 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
     >
       <BoardStage
         top={
-          <>
-            {top}
-            {!roomBeside && puzzle && prompt}
-          </>
+          roomBeside ? (
+            <div className="stage-title">{title}</div>
+          ) : (
+            <>
+              <h1 className="sr-only">Lichess puzzles</h1>
+              <div className="puzzle-set">
+                <p>
+                  <strong>Lichess puzzles.</strong> {PRACTICE_LABEL[theme]}
+                </p>
+                <a href={hrefFor('puzzles')}>Your own</a>
+              </div>
+              <PracticeStatus p={p} walk={walk} side={side} />
+            </>
+          )
         }
         board={
           puzzle && phase !== 'loading' ? (
@@ -262,85 +263,91 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
               key={puzzle.id}
               size="large"
               moveInput={false}
-              fen={boardFen()}
+              fen={p.refusedBoard?.fen ?? boardFen()}
               orientation={side}
               onMove={canMove ? (uci) => void p.answer(uci) : canFollow ? follow : walk.onMove}
               celebrate={phase === 'solved'}
               badge={
-                (phase === 'replying' || phase === 'solved') && !shown && !walk.active && last
+                p.refusedBoard?.badge ??
+                walk.badge ??
+                ((phase === 'replying' || phase === 'solved') && !shownStep && !walk.active && last
                   ? { square: last.slice(2, 4), text: '✓', fill: RIGHT_FILL }
-                  : null
+                  : null)
               }
-              arrow={walk.active ? walk.arrow : phase === 'failed' && !shown ? best : null}
+              arrow={
+                walk.active
+                  ? walk.arrow
+                  : phase === 'failed' && !shownStep && !p.refusedBoard
+                    ? best
+                    : null
+              }
               lastMove={
-                walk.active ? walk.lastMove : shown ? shown.uci : phase === 'intro' ? null : last
+                p.refusedBoard
+                  ? p.refusedBoard.lastMove
+                  : walk.active
+                    ? walk.lastMove
+                    : shownStep
+                      ? shownStep.uci
+                      : phase === 'intro'
+                        ? null
+                        : last
               }
-              hint={canMove && p.hinted && best ? best.slice(0, 2) : null}
+              hint={phase === 'solving' && p.hinted && best ? best.slice(0, 2) : null}
               label={`Puzzle position. Your opponent just played ${sanOf(puzzle.before, puzzle.opening)}.`}
             />
           ) : (
-            <div className="board-frame large fit board-placeholder" role="status">
-              <p className="muted">Getting the puzzle ready...</p>
-            </div>
+            <BoardPlaceholder />
+          )
+        }
+        actions={
+          walk.active ? (
+            <LineButtons walk={walk} />
+          ) : over ? (
+            <NextButton auto={auto} onNext={next}>
+              {p.results.length >= PRACTICE_SET ? 'Finish the set' : 'Next puzzle'}
+            </NextButton>
+          ) : (
+            <SolveButtons
+              hinted={p.hinted}
+              busy={phase !== 'solving'}
+              onHint={p.hint}
+              onAnswer={p.giveUp}
+              onSkip={p.skip}
+            />
           )
         }
         panelLabel="Puzzle"
         panel={
           <>
-            {roomBeside && puzzle && prompt}
-            <div aria-live="polite">
-              {phase === 'solving' && p.refused && fen && (
-                <div data-testid="try-again">
-                  {p.refused.close ? (
-                    <p className="result-draw">
-                      {sanOf(fen, p.refused.uci)} is playable, but there is a better move. It
-                      doesn&apos;t count as a miss, so keep looking.
-                    </p>
-                  ) : (
-                    <>
-                      <p className="result-draw">
-                        Not {sanOf(fen, p.refused.uci)}. Try again: one more chance.
-                      </p>
-                      <Reasons why={p.refused.why} />
-                    </>
-                  )}
-                </div>
-              )}
-              {phase === 'checking' && <p className="muted">Checking your move...</p>}
-              {phase === 'replying' && (
-                <p className="result-win">Right! Your opponent answers...</p>
-              )}
-              {phase === 'solved' && puzzle && <Solved p={p} />}
-              {phase === 'failed' && fen && best && (
-                <>
-                  <p className="result-loss" data-testid="puzzle-failed">
-                    Not solved. The move was {sanOf(fen, best)}: the arrow shows it.
-                  </p>
-                  {p.refused && !p.refused.close && (
-                    <Reasons why={[`You tried ${sanOf(fen, p.refused.uci)}.`, ...p.refused.why]} />
-                  )}
-                </>
-              )}
-            </div>
+            {roomBeside && <PracticeStatus p={p} walk={walk} side={side} />}
+            {!over && fen && phase !== 'loading' && (
+              <>
+                {p.refused && <Reasons why={p.refused.why} />}
+                <MoveInput
+                  fen={fen}
+                  autoFocus={typing}
+                  onMove={(uci) => {
+                    setTyping(true);
+                    void p.answer(uci);
+                  }}
+                />
+              </>
+            )}
             {over && puzzle && (
               <>
-                <p>
-                  <button type="button" onClick={next}>
-                    {p.results.length >= PRACTICE_SET ? 'Finish the set' : 'Next puzzle'}
-                  </button>{' '}
-                  <span className="muted small">or press N</span>
-                </p>
-                <AutoNextNote auto={auto} solved={phase === 'solved'} />
+                {phase === 'failed' && p.refused && !p.refused.close && fen && (
+                  <Reasons why={[`You tried ${sanOf(fen, p.refused.uci)}.`, ...p.refused.why]} />
+                )}
                 {walk.active ? (
-                  <LinePanel walk={walk} back="Back to the solution" />
+                  <LineMoves walk={walk} />
                 ) : (
-                  <>
-                    <Line
+                  <div>
+                    <MoveLine
                       title="The solution"
-                      name="best"
                       steps={p.solution}
-                      shown={shown}
-                      onShow={setShown}
+                      first="move-good"
+                      current={shown}
+                      onPick={setShown}
                     />
                     <PlayLineButton
                       onClick={() => {
@@ -348,9 +355,9 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
                         walk.begin(solution[0]!);
                       }}
                     />
-                  </>
+                  </div>
                 )}
-                <p className="small">
+                <p className="muted small">
                   Difficulty {puzzle.rating}, measured on Lichess.{' '}
                   <a
                     href={`https://lichess.org/training/${puzzle.id}`}
@@ -362,66 +369,73 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
                 </p>
               </>
             )}
-            {canMove && fen && (
-              <>
-                <div className="row">
-                  <button
-                    type="button"
-                    className="secondary"
-                    data-testid="hint"
-                    disabled={p.hinted}
-                    onClick={p.hint}
-                    title="Rings the piece to move. A solve with a hint counts as half."
-                  >
-                    {p.hinted ? 'Move the ringed piece' : 'Hint'}
-                  </button>
-                  <button type="button" className="secondary" onClick={p.giveUp}>
-                    Show the answer
-                  </button>
-                  <button type="button" className="secondary" onClick={p.skip}>
-                    Skip
-                  </button>
-                </div>
-                <MoveInput fen={fen} onMove={(uci) => void p.answer(uci)} />
-              </>
-            )}
           </>
         }
-        side={about}
+        side={
+          <>
+            {picker}
+            {about}
+          </>
+        }
       />
     </section>
   );
 }
 
-function Solved({ p }: { p: ReturnType<typeof usePractice> }) {
-  const puzzle = p.puzzle!;
-  const praise = praiseFor({
-    fen: puzzle.fen,
-    moves: p.moves,
-    line: puzzle.solution,
-    // There is no move from a game of the player's to compare with.
-    playedUci: '',
-    winBefore: 0,
-    winAfter: 0,
-    usedHelp: p.usedHelp,
-    previous: { uci: puzzle.opening, captured: capturedBy(puzzle.before, puzzle.opening) },
-  });
+/** The phases with a puzzle on the board. */
+const isAsking = (p: PracticePhase): p is Exclude<PracticePhase, (typeof NO_PUZZLE)[number]> =>
+  !(NO_PUZZLE as readonly PracticePhase[]).includes(p);
+const NO_PUZZLE = ['loading', 'empty', 'offline', 'set-done'] as const;
+
+/** What to do, and how it went. */
+function PracticeStatus({
+  p,
+  walk,
+  side,
+}: {
+  p: ReturnType<typeof usePractice>;
+  walk: LineWalk;
+  side: 'white' | 'black';
+}) {
+  const { puzzle, phase, fen, best, refused } = p;
+  if (walk.active) return <LineStatus walk={walk} />;
+  // Keeps its place while the next one loads.
+  if (!puzzle || !fen || !best || !isAsking(phase)) return <div className="board-status" />;
+  const praise =
+    phase === 'solved'
+      ? praiseFor({
+          fen: puzzle.fen,
+          moves: p.moves,
+          line: puzzle.solution,
+          // There is no move from a game of the player's to compare with.
+          playedUci: '',
+          usedHelp: p.usedHelp,
+          previous: { uci: puzzle.opening, captured: capturedBy(puzzle.before, puzzle.opening) },
+        })
+      : null;
   return (
-    <div
-      className={p.usedHelp ? 'solved-card helped' : 'solved-card'}
-      data-testid="puzzle-solved"
-      role="status"
+    <PuzzleStatus
+      side={side}
+      phase={phase}
+      answer={sanOf(fen, best)}
+      praise={
+        praise && {
+          title: praise.title,
+          // In a longer line only what it won in the end ("You won a rook") is worth saying.
+          // What the first move did can be far from the point.
+          did: p.total === 1 || praise.did.startsWith('You ') ? praise.did : '',
+        }
+      }
+      helped={p.usedHelp}
+      refused={refused && { san: sanOf(fen, refused.uci), close: refused.close }}
+      hinted={p.hinted}
     >
-      <h2>
-        <span aria-hidden="true">✓</span> {praise.title}
-      </h2>
-      {/* In a longer line only what it won in the end ("You won a rook") is worth saying. What
-          the first move did can be far from the point. */}
-      {(p.total === 1 || praise.did.startsWith('You ')) && (
-        <p>
-          <strong>{praise.did}</strong>
-        </p>
-      )}
-    </div>
+      <PuzzleCount
+        no={Math.min(p.results.length + 1, PRACTICE_SET)}
+        of={PRACTICE_SET}
+        move={Math.min(p.found + 1, p.total)}
+        moves={p.total}
+      />
+    </PuzzleStatus>
   );
 }

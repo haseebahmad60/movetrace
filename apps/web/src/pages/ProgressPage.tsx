@@ -15,13 +15,15 @@ import { Practice } from '../components/Practice';
 import { RatingTrend } from '../components/RatingTrend';
 import { Loading } from '../components/Slow';
 import { TutorReport } from '../components/TutorReport';
+import { NothingYet } from '../components/NothingYet';
 import { loadDejaVu } from '../dejavu';
 import { reportError } from '../errors';
 import { loadGameFacts } from '../facts';
 import { heavy } from '../heavy';
-import { go, hrefFor, useRoute } from '../nav';
+import { hrefFor, replaceParams, useRoute } from '../nav';
 import { accountsOf, loadPlayed, type PlayedClass } from '../rating';
 import { useReport } from '../report';
+import { keepScroll } from '../visits';
 
 const VIEWS = [
   { id: 'trends', label: 'Trends' },
@@ -58,16 +60,12 @@ export function ProgressPage() {
   const range = toRange(params.get('last'), current?.games ?? 0);
 
   /** The address of this page with some choices changed. An empty one is left out. */
-  const choose = (change: Record<string, string>) => {
-    const next = { ...Object.fromEntries(params), ...change };
+  const choose = (choices: Record<string, string>) => {
+    const next = { ...Object.fromEntries(params), ...choices };
     return Object.fromEntries(Object.entries(next).filter(([, v]) => v));
   };
-  /** Changing a choice should not jump to the top of the page. */
-  const stay = (change: Record<string, string>) => {
-    const at = window.scrollY;
-    go('progress', choose(change));
-    window.scrollTo(0, at);
-  };
+  // As on the other pages, Back leaves the page instead of undoing each choice.
+  const change = (choices: Record<string, string>) => replaceParams('progress', choose(choices));
   const kept = (['tc', 'last'] as const).flatMap((k) => {
     const v = params.get(k);
     return v ? [[k, v] as const] : [];
@@ -87,6 +85,7 @@ export function ProgressPage() {
               })}
               className={v.id === view ? 'view active' : 'view'}
               aria-current={v.id === view ? 'page' : undefined}
+              onClick={keepScroll}
             >
               {v.label}
             </a>
@@ -96,7 +95,7 @@ export function ProgressPage() {
           <div className="progress-choices">
             <label className="inline-label">
               Time control
-              <select value={current.timeClass} onChange={(e) => stay({ tc: e.target.value })}>
+              <select value={current.timeClass} onChange={(e) => change({ tc: e.target.value })}>
                 {classes.map((c) => (
                   <option key={c.timeClass} value={c.timeClass}>
                     {c.timeClass} ({c.analyzed} of {c.games} analyzed)
@@ -114,7 +113,7 @@ export function ProgressPage() {
                     className={r === range ? 'tab active' : 'tab'}
                     aria-label={`Last ${r} games`}
                     aria-pressed={r === range}
-                    onClick={() => stay({ last: String(r) })}
+                    onClick={() => change({ last: String(r) })}
                   >
                     {r}
                   </button>
@@ -124,7 +123,7 @@ export function ProgressPage() {
                   className={range === null ? 'tab active' : 'tab'}
                   aria-label="All games"
                   aria-pressed={range === null}
-                  onClick={() => stay({ last: ALL })}
+                  onClick={() => change({ last: ALL })}
                 >
                   All
                 </button>
@@ -139,17 +138,14 @@ export function ProgressPage() {
       ) : !played ? (
         <Loading what="The Progress page" />
       ) : !current ? (
-        <div className="card" data-testid="improvement">
-          <h2>Nothing to measure yet</h2>
-          <p>
-            <a href={hrefFor('import')}>Import your games</a> first. Your rating shows here right
-            away, and your moves after an analysis.
-          </p>
-        </div>
+        <NothingYet>
+          Your rating will show here as soon as you have games, and how you play once they are
+          analyzed.
+        </NothingYet>
       ) : view === 'trends' ? (
         <Trends rated={played.rated} current={current} range={range} />
       ) : current.analyzed === 0 ? (
-        <NotAnalyzed timeClass={current.timeClass} />
+        <MovesLater timeClass={current.timeClass} />
       ) : (
         <FactsView view={view} timeClass={current.timeClass} params={params} />
       )}
@@ -157,15 +153,13 @@ export function ProgressPage() {
   );
 }
 
-function NotAnalyzed({ timeClass }: { timeClass: TimeClass }) {
+/** Where the moves are compared, until a game of this time control is analyzed. */
+function MovesLater({ timeClass }: { timeClass: TimeClass }) {
   return (
-    <div className="card" data-testid="improvement">
-      <h2>Your moves</h2>
-      <p>
-        <a href={hrefFor('games')}>Analyze some {timeClass} games</a> to see your accuracy, your
-        blunders and what changed. A comparison starts at {MIN_WINDOW * 2} games.
-      </p>
-    </div>
+    <NothingYet timeClass={timeClass}>
+      Your accuracy, your blunders and what changed in your {timeClass} games will show here. A
+      comparison starts at {MIN_WINDOW * 2} games.
+    </NothingYet>
   );
 }
 
@@ -199,7 +193,7 @@ function Trends({
         </div>
       )}
       {analyzed === 0 ? (
-        <NotAnalyzed timeClass={timeClass} />
+        <MovesLater timeClass={timeClass} />
       ) : !stats ? (
         <Loading what="Your accuracy" className="card muted" />
       ) : (

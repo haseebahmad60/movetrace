@@ -2,9 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { reportError } from '../errors';
 import { ImportNewest } from '../components/ImportNewest';
-import { NextStep } from '../components/NextStep';
+import { AnalyzeMore, NextStep } from '../components/NextStep';
 import { RatingTeaser } from '../components/RatingTrend';
-import { StatTiles } from '../components/StatTiles';
+import { GamesLine, StatTiles } from '../components/StatTiles';
 import { WeekCard } from '../components/WeekCard';
 import { Loading } from '../components/Slow';
 import { heavy } from '../heavy';
@@ -45,22 +45,28 @@ function Home({ o, saved }: { o: HomeStart; saved: Plan | null | undefined }) {
         ) : (
           <>
             <div className="title-row">
-              <h2>Your games so far</h2>
-              <ImportNewest />
+              <div>
+                <h2>Your games so far</h2>
+                <GamesLine games={o.games} analyzed={o.analyzed} />
+              </div>
+              <div className="title-actions">
+                <AnalyzeMore o={o} />
+                <ImportNewest />
+              </div>
             </div>
-            <StatTiles o={o} numbers={numbers} />
+            <StatTiles scorePct={o.scorePct} numbers={numbers} />
           </>
         )}
         <div className="home-columns">
-          {/* The week needs every position of every game, so it waits for the quick numbers. */}
-          {o.games > 0 && (numbers ? <WeekCard /> : <div className="card week" />)}
           {numbers && (
             <div>
-              {numbers.latest.length > 0 && <LatestGames rows={numbers.latest} />}
               {/* Needs no analysis, so it is there right after an import. */}
               {numbers.rating && <RatingTeaser report={numbers.rating} />}
+              {/* The week needs every position of every game. It comes last, and moves nothing. */}
+              <WeekCard />
             </div>
           )}
+          {numbers && numbers.latest.length > 0 && <LatestGames rows={numbers.latest} />}
         </div>
       </div>
     </>

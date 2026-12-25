@@ -3,6 +3,8 @@
   wide (80rem and up): side | board | panel, with equal sides, so the board is centered.
   medium: board | panel, and the side below. Small: one column.
   Board.tsx sets --fit-h, the height the window has left for the board.
+  The buttons (.stage-actions) keep one place in each: the foot of the panel, or right under
+  the board (D-474).
 */
 .board-stage {
   /* The eval bar and the space between it and the board. */
@@ -23,6 +25,9 @@
 
 .stage-top {
   grid-area: top;
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
 }
 
 .stage-board {
@@ -48,7 +53,7 @@
   min-width: 0;
 }
 
-.stage-panel,
+.stage-scroll,
 .stage-side-card {
   display: flex;
   flex-direction: column;
@@ -57,13 +62,16 @@
 
 /* The one box on a board page: what you do with the position. */
 .stage-panel {
-  padding: 1rem;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
-.stage-panel > *,
+.stage-scroll {
+  padding: 1rem;
+}
+
+.stage-scroll > *,
 .stage-side-card > * {
   flex: none;
   margin-top: 0;
@@ -79,7 +87,7 @@
   flex: 0 0 var(--bar);
 }
 
-.stage-title h1 {
+.stage-top h1 {
   margin: 0 0 0.25rem;
   font-size: 1.5rem;
 }
@@ -89,14 +97,9 @@
   margin: 0;
 }
 
-.stage-panel .review-moves {
-  position: relative;
-  columns: 1;
-}
-
 /* The panel is narrow: tabs and tables are a size smaller, so they fit without scrolling. */
 .stage-panel .tab {
-  padding: 0.35rem 0.6rem;
+  padding: 0.35rem 0.5rem;
   font-size: 0.875rem;
 }
 
@@ -130,6 +133,36 @@
 .stage-side-card h2 {
   margin: 0 0 0.5rem;
   font-size: 1rem;
+}
+
+.back-link::before {
+  content: '‹';
+  display: inline-block;
+  margin-right: 0.4rem;
+}
+
+/* The one before or after, without going back to the list. */
+.detail-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.views + .detail-nav {
+  margin-top: 0.35rem;
+}
+
+.switcher {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.switcher button {
+  flex: none;
+  min-width: 2.25rem;
+  padding: 0.2rem 0;
 }
 
 /* A list to pick the next position from, in the left column: Deja vu and Mistakes. */
@@ -197,7 +230,20 @@
     /* As tall as the board whatever is in it: its content never makes the row taller. */
     contain: size;
     min-height: 24rem;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .stage-scroll {
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
+  }
+
+  .stage-actions {
+    flex: none;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--border);
   }
 
   /* The engine's line changes length while it thinks. Room for it keeps what is below still. */
@@ -297,9 +343,21 @@
 
 @media (max-width: 59.99rem) {
   .board-stage {
-    grid-template-columns: minmax(0, 46rem);
-    grid-template-areas: 'top' 'board' 'bottom' 'panel' 'side';
+    scroll-margin-top: 0.5rem;
+    display: flex;
+    flex-direction: column;
     gap: 0.5rem;
+    max-width: 46rem;
+    margin: 0 auto;
+  }
+
+  /* Under the board, and at the top of the screen while you read on below. */
+  .stage-actions {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    padding: 0.25rem 0;
+    background: var(--bg);
   }
 
   .stage-board {

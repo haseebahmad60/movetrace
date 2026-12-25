@@ -2,9 +2,7 @@ import {
   carryOver,
   compareWeaknesses,
   findSpots,
-  matchesFilter,
   mistakeInsights,
-  onePerPosition,
   pickPriority,
   SPOT_DEFAULTS,
   weaknessTrend,
@@ -12,28 +10,20 @@ import {
   weekSummary,
   type CarryOver,
   type GameFacts,
-  type MistakeFilter,
   type Spot,
 } from '@movetrace/core';
-import { db, type PuzzleAttempt, type StoredMistake } from './db';
+import { db } from './db';
 import { loadDejaVu, type DejaVuData } from './dejavu';
-import { drillOf, loadDrills, type Drills } from './drills';
+import { drillOf, loadDrills, resting } from './drills';
 import { loadGameFacts, tagTactics } from './facts';
 import { loadMoveTests } from './move-tests';
-import type { Plan, Week } from './plan';
+import { loadPractice, type Plan, type Week } from './plan';
 import { scopedAttempts, scopedMistakes } from './scope';
-import { skippedPuzzles } from './skips';
-import { nextPuzzle } from './stats';
 
 /*
  * The training priority (D-251), "Your week" (D-252) and whether practice carries over
  * (D-253): the browser side of priority.ts and week.ts in core.
  */
-
-/** Tries at one kind of mistake before a "since you practiced" comparison makes sense. */
-const MIN_TRIES = 5;
-
-const startOfToday = (now: number) => new Date(now).setHours(0, 0, 0, 0);
 
 /**
  * Spots from two games on: a mistake made twice is already a repeated one. The home page asks
@@ -52,12 +42,6 @@ async function spotsOf({ games }: Pick<DejaVuData, 'games'>): Promise<Spot[]> {
   return spots;
 }
 
-/** A finished drill rests its mistake until it comes back in a newer game. */
-const restingSpot = (drills: Drills) => (spot: Spot) => {
-  const doneAt = drillOf(drills, spot)?.doneAt;
-  return !!doneAt && spot.visits.at(-1)!.playedAt < doneAt;
-};
-
 /** The games' facts, kept as long as deja vu keeps the same games: advice and week both ask. */
 const factsCache = new WeakMap<DejaVuData['games'], Promise<GameFacts[]>>();
 function factsOf({ games }: Pick<DejaVuData, 'games'>): Promise<GameFacts[]> {
@@ -75,31 +59,16 @@ async function taggedFacts(): Promise<GameFacts[]> {
   return (await loadGameFacts()).games;
 }
 
-function practiceOf(
-  mistakes: readonly StoredMistake[],
-  attempts: readonly PuzzleAttempt[],
-  filter: MistakeFilter,
-) {
-  const ids = new Set(mistakes.filter((m) => matchesFilter(m, filter)).map((m) => m.id));
-  return attempts
-    .filter((a) => ids.has(a.puzzleId))
-    .map((a) => a.attemptedAt)
-    .sort((a, b) => a - b);
-}
-
 /**
  * The one thing to work on now, with everything the home page says about it. Null when
  * nothing stands out. Reads deja vu, so the position keys are filled first.
  */
 export async function loadPlan(now = Date.now()): Promise<Plan | null> {
   const dejaVu = await loadDejaVu();
-  const [facts, mistakes, attempts, reviews, drills, skipped] = await Promise.all([
+  const [facts, mistakes, drills] = await Promise.all([
     factsOf(dejaVu),
     scopedMistakes(),
-    db.attempts.toArray(),
-    db.reviews.toArray(),
     loadDrills(),
-    skippedPuzzles(now),
   ]);
   const newest = [...dejaVu.games]
     .filter((g) => g.win)
@@ -109,26 +78,17 @@ export async function loadPlan(now = Date.now()): Promise<Plan | null> {
     mistakeInsights(mistakes, facts),
     await spotsOf(dejaVu),
     newest,
-    restingSpot(drills),
+    (spot) => resting(drills, spot),
   );
   if (!priority) return null;
   if (priority.kind === 'repeat') return { priority };
-
   const { id, filter } = priority.insight;
-  const matching = mistakes.filter((m) => matchesFilter(m, filter));
-  const reviewed = new Map(reviews.map((r) => [r.puzzleId, r]));
-  const first =
-    nextPuzzle(onePerPosition(matching, reviewed), reviewed, skipped, now) ??
-    matching.reduce((a, b) => (b.drop > a.drop ? b : a));
-  const tries = practiceOf(mistakes, attempts, filter);
-  const since = tries.length >= MIN_TRIES ? tries[0]! : null;
+  const practice = await loadPractice(filter, now);
+  if (!practice) return null;
   return {
     priority,
-    first,
-    today: tries.filter((t) => t >= startOfToday(now)).length,
-    tries: tries.length,
-    since,
-    trend: weaknessTrend(facts, id, since ?? middleOf(facts)),
+    ...practice,
+    trend: weaknessTrend(facts, id, practice.since ?? middleOf(facts)),
   };
 }
 

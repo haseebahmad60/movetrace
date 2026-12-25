@@ -1,24 +1,29 @@
 import { db } from './db';
-import { loadDrills } from './drills';
+import { loadDrills, resting } from './drills';
 import { release } from './errors';
-import type { Plan } from './plan';
+import { isWeakness, loadPractice, type Plan } from './plan';
 import { scopeAccount } from './scope';
 import { skippedPuzzles } from './skips';
 
 /*
  * The last training priority (D-323). Working it out reads every game, so the home page shows
- * the saved one at once, if nothing it depends on changed. It is still worked out again on
- * every visit, so a change this file doesn't see is corrected some seconds later.
+ * the saved one at once. It is still worked out again on every visit, so what new games or
+ * this file don't see is corrected some seconds later.
  */
 
 const KEY = 'savedPlan';
 
 interface SavedPlan {
+  /** Another version of the app may save plans in another form. */
+  release: string;
+  /** What the plan was made from (homeStamp). */
   stamp: string;
   plan: Plan | null;
 }
+/** One for each account, so switching between two accounts doesn't lose both (D-471). */
+type Saved = Record<string, SavedPlan>;
 
-/** Says cheaply what the plan was made from: how much there is of everything, and the day. */
+/** Says cheaply what a plan is made from: how much there is of everything, and the day. */
 export async function homeStamp(now = Date.now()): Promise<string> {
   const [games, analyses, mistakes, lastAttempt, drills, skipped] = await Promise.all([
     db.games.count(),
@@ -31,9 +36,6 @@ export async function homeStamp(now = Date.now()): Promise<string> {
   const lastDrill = Math.max(0, ...Object.values(drills).map((d) => d.lastAt));
   const day = new Date(now).toDateString();
   return JSON.stringify([
-    // Another version of the app may save plans in another form.
-    release(),
-    scopeAccount(),
     day,
     games,
     analyses,
@@ -45,11 +47,29 @@ export async function homeStamp(now = Date.now()): Promise<string> {
 }
 
 export async function savePlan(stamp: string, plan: Plan | null): Promise<void> {
-  await db.settings.put({ key: KEY, value: { stamp, plan } satisfies SavedPlan });
+  const account = scopeAccount();
+  await db.transaction('rw', db.settings, async () => {
+    const saved = ((await db.settings.get(KEY))?.value ?? {}) as Saved;
+    const usable = Object.entries(saved).filter(([, x]) => x?.release === release());
+    const mine: SavedPlan = { release: release(), stamp, plan };
+    await db.settings.put({ key: KEY, value: { ...Object.fromEntries(usable), [account]: mine } });
+  });
 }
 
-/** The saved plan, or undefined when there is none or something changed since. */
+/**
+ * The saved plan of the chosen account: null when nothing stood out, undefined when there is
+ * none to show. Solving a puzzle or importing a game doesn't make it wrong, so it stays, with
+ * the practice since then counted in (D-471). A finished drill does.
+ */
 export async function savedPlan(now = Date.now()): Promise<Plan | null | undefined> {
-  const saved = (await db.settings.get(KEY))?.value as SavedPlan | undefined;
-  return saved && saved.stamp === (await homeStamp(now)) ? saved.plan : undefined;
+  const all = (await db.settings.get(KEY))?.value as Saved | undefined;
+  const saved = all?.[scopeAccount()];
+  if (!saved || saved.release !== release()) return undefined;
+  const { stamp, plan } = saved;
+  if (stamp === (await homeStamp(now))) return plan;
+  // Then something was missing, and it may be there now.
+  if (!plan) return undefined;
+  if (!isWeakness(plan)) return resting(await loadDrills(), plan.priority.spot) ? undefined : plan;
+  const practice = await loadPractice(plan.priority.insight.filter, now);
+  return practice ? { ...plan, ...practice } : undefined;
 }
