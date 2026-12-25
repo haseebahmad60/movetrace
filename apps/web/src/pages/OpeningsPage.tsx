@@ -176,7 +176,7 @@ function Openings({
           top={top}
         />
       ) : view === 'insights' ? (
-        <OpeningInsights games={games} colors={color ? ONE[color] : BOTH} />
+        <OpeningInsights games={games} colors={color ? ONE[color] : BOTH} timeClass={timeClass} />
       ) : (
         <>
           <p className="muted small">

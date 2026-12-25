@@ -102,6 +102,8 @@ export interface SpotVisit {
   move?: string;
   /** Win chance lost by the move; null when the engine hasn't scored it. */
   drop: number | null;
+  /** It went wrong here: isSlip(drop), or a small loss that repeats (habitSpot, D-523). */
+  slip: boolean;
   /** The player's win chance before the move. */
   win: number | null;
   best: string | null;
@@ -231,6 +233,7 @@ export function visitAt(g: DejaVuGame, ply: number): SpotVisit | null {
   const fen = g.fens[ply];
   const san = g.sans?.[ply];
   if (!fen || !san || !isPlayersTurn(fen, g.color) || g.lostPlies?.has(ply)) return null;
+  const drop = g.drops?.[ply] ?? null;
   return {
     gameId: g.id,
     key: dejaVuKey(g.color, fen.split(' ', 4).join(' ')),
@@ -239,11 +242,33 @@ export function visitAt(g: DejaVuGame, ply: number): SpotVisit | null {
     playedAt: g.playedAt ?? 0,
     result: g.result,
     san,
-    drop: g.drops?.[ply] ?? null,
+    drop,
+    slip: isSlip(drop),
     win: g.win?.[ply] ?? null,
     best: g.best?.[ply] ?? null,
     reply: g.best?.[ply + 1] ?? null,
   };
+}
+
+/** Every position where it was the player's move, with each game's first visit to it. */
+export function visitsByKey(
+  games: readonly DejaVuGame[],
+  plies = Infinity,
+): Map<string, { color: Color; visits: SpotVisit[] }> {
+  const byKey = new Map<string, { color: Color; visits: SpotVisit[] }>();
+  for (const g of games) {
+    const seen = new Set<string>();
+    const n = Math.min(g.fens.length, plies);
+    for (let ply = 0; ply < n; ply++) {
+      const visit = visitAt(g, ply);
+      if (!visit || seen.has(visit.key)) continue;
+      seen.add(visit.key);
+      const entry = byKey.get(visit.key);
+      if (entry) entry.visits.push(visit);
+      else byKey.set(visit.key, { color: g.color, visits: [visit] });
+    }
+  }
+  return byKey;
 }
 
 /**
@@ -255,27 +280,14 @@ export function findSpots(
   opts: SpotOptions,
   tests?: MoveTests,
 ): Spot[] {
-  const byKey = new Map<string, { color: Color; visits: SpotVisit[] }>();
-  for (const g of games) {
-    const seen = new Set<string>();
-    g.fens.forEach((_, ply) => {
-      const visit = visitAt(g, ply);
-      if (!visit || seen.has(visit.key)) return;
-      seen.add(visit.key);
-      const entry = byKey.get(visit.key);
-      if (entry) entry.visits.push(visit);
-      else byKey.set(visit.key, { color: g.color, visits: [visit] });
-    });
-  }
-
   const listed = (visits: readonly SpotVisit[]) =>
     visits.length >= opts.minGames ||
-    (opts.wrongTwice === true && visits.filter((v) => isSlip(v.drop)).length > 1);
+    (opts.wrongTwice === true && visits.filter((v) => v.slip).length > 1);
   const exact: Spot[] = [];
-  for (const { color, visits } of byKey.values()) {
+  for (const { color, visits } of visitsByKey(games).values()) {
     if (!listed(visits)) continue;
     const ply = Math.min(...visits.map((v) => v.ply));
-    if (ply < opts.minPly && !visits.some((v) => isSlip(v.drop))) continue;
+    if (ply < opts.minPly && !visits.some((v) => v.slip)) continue;
     exact.push(makeSpot(color, visits));
   }
 
@@ -290,7 +302,7 @@ export function findSpots(
 }
 
 const costOf = (list: readonly SpotVisit[]) =>
-  list.reduce((s, v) => s + (isSlip(v.drop) ? v.drop! : 0), 0) / 100;
+  list.reduce((s, v) => s + (v.slip ? v.drop! : 0), 0) / 100;
 
 const averageWin = (list: readonly SpotVisit[]) => {
   const wins = list.flatMap((v) => (v.win === null || v.drop === null ? [] : [v.win]));
@@ -303,7 +315,7 @@ function makePosition(key: string, visits: SpotVisit[]): SpotPosition {
   const best = [
     ...groupBy(visits.filter((v) => v.drop !== null && v.best).reverse(), (v) => v.best!),
   ].sort((a, b) => b[1].length - a[1].length)[0];
-  const worst = visits.filter((v) => isSlip(v.drop)).sort((a, b) => b.drop! - a.drop!)[0];
+  const worst = visits.filter((v) => v.slip).sort((a, b) => b.drop! - a.drop!)[0];
   return {
     key,
     fen: visits[0]!.fen,
@@ -316,10 +328,14 @@ function makePosition(key: string, visits: SpotVisit[]): SpotPosition {
   };
 }
 
-function makeSpot(color: Color, unsorted: readonly SpotVisit[], untested: MoveTest[] = []): Spot {
+export function makeSpot(
+  color: Color,
+  unsorted: readonly SpotVisit[],
+  untested: MoveTest[] = [],
+): Spot {
   const visits = [...unsorted].sort((a, b) => a.playedAt - b.playedAt);
   const analyzed = visits.filter((v) => v.drop !== null);
-  const slips = analyzed.filter((v) => isSlip(v.drop));
+  const slips = analyzed.filter((v) => v.slip);
 
   const all = [...groupBy(visits, (v) => v.key)]
     .map(([key, list]) => makePosition(key, list))
@@ -337,7 +353,7 @@ function makeSpot(color: Color, unsorted: readonly SpotVisit[], untested: MoveTe
         games: list.length,
         ...recordOf(list),
         avgDrop: drops.length ? Math.round(mean(drops) * 10) / 10 : null,
-        slips: drops.filter(isSlip).length,
+        slips: list.filter((v) => v.slip).length,
       };
     })
     .sort((a, b) => b.games - a.games || a.san.localeCompare(b.san));
@@ -346,7 +362,7 @@ function makeSpot(color: Color, unsorted: readonly SpotVisit[], untested: MoveTe
     .sort((a, b) => costOf(bySan.get(b.san)!) - costOf(bySan.get(a.san)!))[0];
 
   let streak = 0;
-  for (let i = analyzed.length - 1; i >= 0 && !isSlip(analyzed[i]!.drop); i--) streak++;
+  for (let i = analyzed.length - 1; i >= 0 && !analyzed[i]!.slip; i--) streak++;
   const status: SpotStatus = !analyzed.length
     ? 'unknown'
     : !slips.length
@@ -558,12 +574,12 @@ export function spotNews(spots: readonly Spot[], newGames: ReadonlySet<string>):
     const visit = spot.visits.findLast((v) => newGames.has(v.gameId) && v.drop !== null);
     if (!visit) continue;
     const before = spot.visits.filter(
-      (v) => !newGames.has(v.gameId) && v.playedAt <= visit.playedAt && isSlip(v.drop),
+      (v) => !newGames.has(v.gameId) && v.playedAt <= visit.playedAt && v.slip,
     );
     const id = `${visit.gameId}:${visit.ply}`;
     if (!before.length || told.has(id)) continue;
     told.add(id);
-    const verdict = !isSlip(visit.drop)
+    const verdict = !visit.slip
       ? 'right'
       : before.some((v) => moveName(v) === moveName(visit))
         ? 'again'
@@ -579,7 +595,7 @@ export function spotNews(spots: readonly Spot[], newGames: ReadonlySet<string>):
 /** Analyzed games that reached the spot after a moment (a finished drill), and how many went right. */
 export function visitsSince(spot: Spot, at: number): { games: number; right: number } {
   const later = spot.visits.filter((v) => v.playedAt > at && v.drop !== null);
-  return { games: later.length, right: later.filter((v) => !isSlip(v.drop)).length };
+  return { games: later.length, right: later.filter((v) => !v.slip).length };
 }
 
 // ---------------------------------------------------------------------------

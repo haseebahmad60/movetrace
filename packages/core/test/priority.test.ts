@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Insight } from '../src/insights';
 import { carryOver, MIN_CARRY_OVER, pickPriority } from '../src/priority';
-import type { Spot, SpotVisit } from '../src/spots';
+import { isSlip, type Spot, type SpotVisit } from '../src/spots';
 import { WEEK_MS, weekSummary } from '../src/week';
 
 /** A spot from its win-chance drops, oldest first: game `<name><i>` played at `i`. */
@@ -15,6 +15,7 @@ function spot(name: string, drops: (number | null)[], over: Partial<Spot> = {}):
     result: 'loss',
     san: 'g6',
     drop,
+    slip: isSlip(drop),
     win: 50,
     best: null,
     reply: null,
@@ -23,7 +24,7 @@ function spot(name: string, drops: (number | null)[], over: Partial<Spot> = {}):
     key: `white|${name}`,
     color: 'white',
     status: 'open',
-    slips: drops.filter((d) => d !== null && d >= 10).length,
+    slips: drops.filter(isSlip).length,
     cost: 0,
     games: visits.length,
     ply: 12,

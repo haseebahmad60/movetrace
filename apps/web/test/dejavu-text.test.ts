@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Spot, SpotVisit } from '@movetrace/core';
+import { isSlip, type Spot, type SpotVisit } from '@movetrace/core';
 import { statusSentence } from '../src/components/dejavu/text';
 
 const visit = (san: string, drop: number | null) =>
-  ({ san, drop, playedAt: new Date(2026, 11, 12).getTime() }) as SpotVisit;
+  ({ san, drop, slip: isSlip(drop), playedAt: new Date(2026, 11, 12).getTime() }) as SpotVisit;
 const open = (...visits: SpotVisit[]) => ({ status: 'open', visits, streak: 0 }) as unknown as Spot;
 
 describe('what the last games in a position say', () => {

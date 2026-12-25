@@ -1,5 +1,4 @@
 import {
-  isSlip,
   moveName,
   type Spot,
   type SpotGroup,
@@ -32,7 +31,7 @@ export const GROUP_TEXT: Record<SpotGroup, string> = {
 /** What one game here says, for the dot that stands for it. */
 export function visitText(v: SpotVisit): { mark: string; text: string } {
   if (v.drop === null) return { mark: '', text: 'not checked' };
-  return isSlip(v.drop)
+  return v.slip
     ? { mark: 'visit-slip', text: 'went wrong' }
     : { mark: 'visit-right', text: 'right' };
 }
@@ -50,6 +49,10 @@ export function points(cost: number): string {
 export const checkedGames = ({ games, analyzed }: Pick<Spot, 'games' | 'analyzed'>) =>
   `${plural(analyzed, 'game')}${analyzed < games ? ' Stockfish has checked' : ''}`;
 
+/** "Went wrong in 3 of 5 games", with a word when it goes better lately. */
+export const wentWrong = (s: Pick<Spot, 'slips' | 'games' | 'status'>) =>
+  `Went wrong in ${s.slips} of ${plural(s.games, 'game')}${s.status === 'improving' ? ` · ${STATUS_TEXT.improving}` : ''}`;
+
 /** What the last games here say, in one sentence. */
 export function statusSentence(s: Spot): string {
   switch (s.status) {
@@ -59,9 +62,7 @@ export function statusSentence(s: Spot): string {
       return `You played it right in all ${checkedGames(s)}.`;
     case 'open': {
       const last = s.visits.findLast((v) => v.drop !== null)!;
-      const before = s.visits.some(
-        (v) => v !== last && moveName(v) === moveName(last) && isSlip(v.drop),
-      );
+      const before = s.visits.some((v) => v !== last && moveName(v) === moveName(last) && v.slip);
       return before
         ? `You made the same mistake again on ${day(last.playedAt)}, with ${last.san}.`
         : `You last went wrong here on ${day(last.playedAt)}, with ${last.san}.`;

@@ -1,42 +1,58 @@
 import { useMemo } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   buildExplorer,
-  dejaVuKey,
-  filterToParams,
-  MISTAKE_DROP,
-  openingLeaks,
+  lineSteps,
   openingLines,
   repertoire,
   sansToText,
   type Color,
   type ExplorerIndex,
   type OpeningGame,
-  type OpeningLeak,
   type OpeningLine,
+  type Spot,
+  type TimeClass,
 } from '@movetrace/core';
+import { day } from '../dates';
+import { drillOf, loadDrills } from '../drills';
 import { useRepeats } from '../engine/repeat-run';
+import { heavy } from '../heavy';
 import { hrefFor } from '../nav';
+import { useReport } from '../report';
+import { moveNo, plural, points, wentWrong } from './dejavu/text';
 import { checkIsNews, RepeatCheckNote } from './RepeatCheckNote';
 import { ScoreBar } from './ScoreBar';
 
 /** Rows of a repertoire table: a first move seen once or twice says little. */
 const REPERTOIRE_ROWS = 4;
+/** Repeated mistakes shown here. Deja vu has the rest. */
+const MISTAKES = 6;
 
 const lineHref = (color: Color, line: string[]) =>
   hrefFor('openings', { view: 'explorer', color, line: line.join(',') });
 
-const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
-
-/** The move number in front of a move at this point of a line: "3." or "3...". */
-const moveNo = (ply: number) => `${Math.floor(ply / 2) + 1}${ply % 2 === 0 ? '.' : '...'}`;
-
 /**
- * What the player's own games say about their openings (decision D-100): moves they repeat
- * that cost win chance, the opponent's lines that give them trouble, and their repertoire.
+ * What the player's own games say about their openings (decision D-100): mistakes they
+ * repeat, the opponent's lines that give them trouble, and their repertoire.
  */
-export function OpeningInsights({ games, colors }: { games: OpeningGame[]; colors: Color[] }) {
+export function OpeningInsights({
+  games,
+  colors,
+  timeClass,
+}: {
+  /** The games of `timeClass`, or all of them when it is empty. */
+  games: OpeningGame[];
+  colors: Color[];
+  timeClass: TimeClass | '';
+}) {
   /** The moves you repeat, checked in every game (D-520), not only in the analyzed ones. */
   const check = useRepeats();
+  const found = useReport(heavy.openingMistakes, 'Opening mistakes');
+  const mistakes = (found?.[timeClass || 'all'] ?? [])
+    .filter((s) => colors.includes(s.color))
+    .slice(0, MISTAKES);
+  const drills = useLiveQuery(loadDrills);
+  const gameOf = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
   const sides = useMemo(
     () =>
       colors.map((color) => {
@@ -44,17 +60,12 @@ export function OpeningInsights({ games, colors }: { games: OpeningGame[]; color
         return {
           color,
           index,
-          leaks: openingLeaks(index, color),
           weak: openingLines(index, color, 'weak', 3),
           strong: openingLines(index, color, 'strong', 3),
         };
       }),
     [games, colors],
   );
-  const leaks = sides
-    .flatMap((s) => s.leaks)
-    .sort((a, b) => b.avgDrop * b.times - a.avgDrop * a.times)
-    .slice(0, 6);
   const byGap = (a: OpeningLine, b: OpeningLine) =>
     Math.abs(b.usualPct - b.scorePct) * b.games - Math.abs(a.usualPct - a.scorePct) * a.games;
   const weak = sides.flatMap((s) => s.weak).sort(byGap);
@@ -62,23 +73,35 @@ export function OpeningInsights({ games, colors }: { games: OpeningGame[]; color
 
   return (
     <div className="opening-insights" data-testid="opening-insights">
-      <section className="card" data-testid="opening-leaks">
+      <section className="card" data-testid="opening-mistakes">
         <h2>Mistakes you repeat in the opening</h2>
         <p className="muted small">
-          Moves you played in two or more games, within the first 12 moves, that lowered your chance
-          of winning each time. Fixing one of these helps in every game that reaches it.
+          Moves within the first 12 that cost you points in two or more games, the most expensive
+          first. A small loss counts too when you take it every time.
         </p>
-        {leaks.length ? (
+        {mistakes.length ? (
           <ol className="leak-list">
-            {leaks.map((l) => (
-              <Leak key={`${l.color}|${l.key}|${l.san}`} leak={l} />
+            {mistakes.map((s) => (
+              <RepeatedMistake
+                key={s.key}
+                spot={s}
+                gameOf={gameOf}
+                drilledAt={drillOf(drills ?? {}, s)?.doneAt ?? null}
+              />
             ))}
           </ol>
         ) : (
           <p>
-            {check.status === 'idle'
-              ? 'None found. You do not repeat a costly move in these openings.'
-              : 'None found yet.'}
+            {!found
+              ? 'Looking for the moves you repeat...'
+              : check.status === 'idle'
+                ? 'None found. You do not repeat a costly move in these openings.'
+                : 'None found yet.'}
+          </p>
+        )}
+        {mistakes.length === MISTAKES && (
+          <p className="small">
+            <a href={hrefFor('dejavu')}>All your repeated mistakes</a>
           </p>
         )}
         {checkIsNews(check) && (
@@ -112,43 +135,49 @@ export function OpeningInsights({ games, colors }: { games: OpeningGame[]; color
   );
 }
 
-function Leak({ leak: l }: { leak: OpeningLeak }) {
-  const ply = l.line.length;
+/** One repeated mistake, with the same numbers and the same drill as in Deja vu (D-523). */
+function RepeatedMistake({
+  spot,
+  gameOf,
+  drilledAt,
+}: {
+  spot: Spot;
+  gameOf: ReadonlyMap<string, OpeningGame>;
+  drilledAt: number | null;
+}) {
+  // The latest game that went wrong in the position the entry is named after.
+  const last = spot.visits.findLast((v) => v.slip && v.key === spot.key)!;
+  const line = gameOf.get(last.gameId)?.sans.slice(0, last.ply) ?? [];
+  const best = spot.bestUci ? lineSteps(last.fen, [spot.bestUci])[0]?.san : undefined;
   return (
     <li>
       <p className="leak-title">
         <strong>
-          {moveNo(ply)} {l.san}
+          {moveNo(last.ply)} {last.san}
         </strong>{' '}
-        <span className="muted small">as {l.color}</span>
-        <span className="leak-cost">−{Math.round(l.avgDrop)}% win chance</span>
+        <span className="muted small">as {spot.color}</span>
+        <span className="leak-cost">−{points(spot.cost)}</span>
       </p>
       <p className="small">
-        {l.line.length > 0 && <>After {sansToText(l.line)}. </>}
-        Played in {plural(l.times, 'game')}.{' '}
-        {l.bestSan && (
+        {line.length > 0 && <>After {sansToText(line)}. </>}
+        {best && (
           <>
-            Better: <strong>{l.bestSan}</strong>.{' '}
+            Better: <strong>{best}</strong>.
           </>
         )}
-        {l.lastSan &&
-          (l.lastSan === l.bestSan
-            ? `You played ${l.lastSan} the last time you were here, so this may be fixed.`
-            : `The last time you were here you tried ${l.lastSan} instead.`)}
+      </p>
+      <p className="muted small">
+        {wentWrong(spot)}
+        {' · '}
+        {Math.round((spot.cost * 100) / spot.slips)}% win chance lost each time
+        {drilledAt !== null && ` · Drilled on ${day(drilledAt)}`}
       </p>
       <p className="small leak-links">
-        <a href={lineHref(l.color, l.line)}>Open in the explorer</a>
-        <a href={hrefFor('review', { game: l.gameId, ply: String(l.ply) })}>See it in a game</a>
-        {l.avgDrop >= MISTAKE_DROP && (
-          <a
-            href={hrefFor(
-              'puzzles',
-              filterToParams({ pattern: { kind: 'positions', key: dejaVuKey(l.color, l.key) } }),
-            )}
-          >
-            Practice it
-          </a>
-        )}
+        <a href={hrefFor('dejavu', { drill: spot.key })}>Drill it</a>
+        <a href={lineHref(spot.color, line)}>Open in the explorer</a>
+        <a href={hrefFor('review', { game: last.gameId, ply: String(last.ply) })}>
+          See it in a game
+        </a>
       </p>
     </li>
   );

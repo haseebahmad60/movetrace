@@ -157,7 +157,7 @@ export function sameMistakes(
         const found = nearest(g, spots);
         if (!found || found.visit.drop === null) return [];
         const { visit, usual, uci } = found;
-        if (isSlip(visit.drop)) return usual ? { ...visit, move } : visit;
+        if (visit.slip) return usual ? { ...visit, move } : visit;
         // The usual move, where it happens to be fine, doesn't show that anything was learned.
         if (usual) return [];
         if (slipKeys.has(visit.key)) return visit;

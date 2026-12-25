@@ -774,3 +774,6 @@ With the Web Locks API. The job runs inside `navigator.locks.request('movetrace-
 
 **Q: "Went wrong in 4 of 203 games" was correct. Why did you change it?**
 It was correct and misleading. In 195 of those games the mistake wasn't possible, or nobody had checked. A rate needs the right group to divide by: only the games where it could have gone wrong. Now it says 4 of 6 (D-521).
+
+**Q: Two pages showed the same thing with different numbers. How did you fix it?**
+I let both ask one function. The Openings page had its own rule for a repeated mistake, and Deja vu another one. Now `openingMistakes` starts from Deja vu's `findSpots` and adds only what Deja vu leaves out on purpose (D-523). A test checks that the shared entries are equal, not just similar.

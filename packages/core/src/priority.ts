@@ -1,6 +1,6 @@
 import { COST_GAMES, MIN_COST, type Insight } from './insights';
 import { compareRatios, isClear, type Part } from './chess-insights';
-import { isSlip, type Spot } from './spots';
+import type { Spot } from './spots';
 
 /*
  * One answer to "what should I work on?" (D-251), and whether practice shows in later games
@@ -39,7 +39,7 @@ export function pickPriority(
   if (top) options.push({ kind: 'weakness', cost: top.extraCost, insight: top });
   for (const spot of spots) {
     if (spot.status !== 'open' && spot.status !== 'improving') continue;
-    const slips = spot.visits.filter((v) => recent.has(v.gameId) && isSlip(v.drop));
+    const slips = spot.visits.filter((v) => recent.has(v.gameId) && v.slip);
     if (slips.length < 2 || resting(spot)) continue;
     const lost = slips.reduce((s, v) => s + v.drop!, 0) / 100;
     const cost = Math.round((lost / recent.size) * COST_GAMES * 100) / 100;
@@ -77,7 +77,7 @@ export function carryOver(
   /** One move counts once, also when an exact and a nearby spot share it. */
   const told = new Set<string>();
   for (const spot of spots) {
-    const first = spot.visits.find((v) => isSlip(v.drop));
+    const first = spot.visits.find((v) => v.slip);
     if (!first) continue;
     const practiced = practicedAt(spot);
     for (const v of spot.visits) {
@@ -88,7 +88,7 @@ export function carryOver(
       games.set(v.gameId, pair);
       const side = practiced !== null && v.playedAt > practiced ? pair.a : pair.b;
       side.n++;
-      if (!isSlip(v.drop)) side.sum++;
+      if (!v.slip) side.sum++;
     }
   }
   const pairs = [...games.values()];

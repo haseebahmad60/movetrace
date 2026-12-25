@@ -48,6 +48,7 @@ export * from './rating-sites';
 export * from './spots';
 export * from './same-mistake';
 export * from './repeat-check';
+export * from './opening-mistakes';
 export * from './redact';
 export * from './priority';
 export * from './week';

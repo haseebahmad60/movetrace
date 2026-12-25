@@ -3,6 +3,7 @@ import {
   byCost,
   byWork,
   PHASES,
+  spotAt,
   type DejaVuFilter,
   type Line,
   type MoveTests,
@@ -264,6 +265,11 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
     };
   }, [lines, filters]);
   const { positions, structures } = lists[phase];
+  /** What a link to a drill names. A habit from the Openings page is in no list here (D-523). */
+  const linked = useMemo(
+    () => (drill && data && lines ? spotAt(data.games, lines.spots, drill) : null),
+    [drill, data, lines],
+  );
 
   // Openings with at least 3 games, most played first.
   const openings = useMemo(() => {
@@ -281,9 +287,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
         (picked?.key === pickedKey ? (picked as unknown as T) : undefined));
   const spot =
     tab === 'positions'
-      ? (again<Spot>(lines?.[phase].positions) ??
-          (drill && findKey(lines?.all.positions ?? [], drill))) ||
-        (positions[0]?.lead ?? null)
+      ? (again<Spot>(lines?.[phase].positions) ?? linked ?? positions[0]?.lead ?? null)
       : null;
   const structure =
     tab === 'structures'

@@ -1481,3 +1481,10 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** The list shows positions from three games, and also from two when the player went wrong both times.
 **Why:** Two out of two is the clearest case of a repeated mistake. For one public player the page hid the second most expensive one (0.9 points), while the home page could recommend it.
 **Considered:** Two games for everything. That adds many positions that went wrong once in two games, which is not a habit.
+
+## D-523: The opening mistakes are Deja vu's, and each has a drill
+
+**Chose:** "Mistakes you repeat in the opening" lists the same entries as Deja vu, with the same points and the same drill. It adds one kind that Deja vu leaves out: a move that loses at least 5 points of win chance on average, every time you play it. What is fixed is no longer listed.
+**Why:** The page had its own rules (`openingLeaks`, D-100). It showed one mistake twice when the position differed by one pawn, and it listed mistakes that were already fixed. Only the ones from 20 points on had a "Practice it" button. Now one rule serves both pages.
+**Considered:** Listing the small losses in Deja vu too. For one public player that adds 30 entries, most of them worth 0.1 points. In the opening they are worth a look, because you decide about the same position in every game: 6 points in 11 games cost as much as two blunders.
+**Details:** `habitSpot` marks every game with the usual move as wrong, so all texts and the drill work without a special case. The drill refuses the usual move, also when it loses less than the 10 points that a drill normally allows. The sums run in the worker, once for all games and once for each time control.

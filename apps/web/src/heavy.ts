@@ -135,4 +135,5 @@ export const heavy = {
   dejaVu: () => jobs.run('dejaVu'),
   openRepeats: () => jobs.run('openRepeats'),
   openings: () => jobs.run('openings'),
+  openingMistakes: () => jobs.run('openingMistakes'),
 };
