@@ -71,7 +71,7 @@ The quick way is the one in the picture above: press **Try it with sample games*
 With games of your own:
 
 1. On **Import**, type a Chess.com username (try `haseebatchess`) and press **Import all games**. "Only some time controls or dates" gets fewer.
-2. On **Games**, set the number to 10 and press **Analyze 10 games**. Each game takes 10 to 30 seconds, depending on your CPU. You can use the other pages meanwhile.
+2. On **Games**, set the number to 10 and press **Analyze 10 games**. Each game takes 5 to 20 seconds, depending on your CPU. You can use the other pages meanwhile.
 3. **Puzzles** asks for the moves you missed: drag a piece, or type the move. **Mistakes** lists everything the engine found, with filters.
 4. **Deja vu** needs more games. Import 100 or more: the moves you repeat are checked in all of them, also in the ones you have not analyzed.
 5. On **Settings**, create an account to sync your progress. Open the app in another browser, log in, and your puzzles come back.

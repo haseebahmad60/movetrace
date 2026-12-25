@@ -1,8 +1,8 @@
 // Checks the app's verdicts against a stronger engine, per playing level and time control
 // (decision D-240). Run it again when the engine file, the depth or the rules change.
 //
-// The app uses the small Stockfish network at depth 14, and depth 16 to check a puzzle
-// answer. The judge is the full Stockfish 19 network, from the same npm package, with about
+// The app uses the small Stockfish network, to depth 14 around the moves that matter
+// (`scanGame`), and depth 16 to check a puzzle answer. The judge is the full Stockfish 19 network, from the same npm package, with about
 // four times as many positions per move. Where the two disagree, `again` gives the judge
 // three times more still, so a disagreement is not the judge's own haste.
 //
@@ -36,6 +36,7 @@ import {
   parseBestMove,
   parseInfoAnyLine,
   pgnSans,
+  scanGame,
   seededRng,
   toWhiteView,
   winFor,
@@ -43,7 +44,7 @@ import {
   type MistakeKind,
 } from '@movetrace/core';
 
-const APP = { file: 'stockfish-19-lite-single.js', go: 'depth 14', answer: 'depth 16' };
+const APP = { file: 'stockfish-19-lite-single.js', depth: 14, answer: 'depth 16' };
 const JUDGE = {
   file: 'stockfish-19-single.js',
   go: 'depth 18 nodes 300000',
@@ -229,12 +230,17 @@ async function analyze(from: string, out: string) {
   await resume(picked, out, async ({ pgn, ...g }) => {
     const chess = new Chess();
     for (const san of pgnSans(pgn)) chess.move(san.replace(/[?!]+$/, ''));
-    const history = chess.history({ verbose: true });
-    const fens = [...history.map((m) => m.before), chess.fen()];
+    const plies = chess
+      .history({ verbose: true })
+      .map((m) => ({ uci: m.lan, fenBefore: m.before, fenAfter: m.after }));
+    const fens = [...plies.map((p) => p.fenBefore), chess.fen()];
     engine.newGame();
-    const positions = [];
-    for (const fen of fens) positions.push((await engine.search(fen, APP.go))[0]!);
-    return [{ ...g, moves: history.map((m) => m.lan), fens, positions } satisfies Analyzed];
+    const positions = await scanGame(
+      plies,
+      APP.depth,
+      async (i, depth) => (await engine.search(fens[i]!, `depth ${depth}`))[0]!,
+    );
+    return [{ ...g, moves: plies.map((p) => p.uci), fens, positions } satisfies Analyzed];
   });
   engine.stop();
 }

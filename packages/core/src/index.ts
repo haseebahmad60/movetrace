@@ -18,6 +18,7 @@ export * from './uci';
 export * from './random';
 export * from './puzzles';
 export * from './praise';
+export * from './scan-game';
 export * from './scheduler';
 export * from './deja-vu';
 export * from './filters';

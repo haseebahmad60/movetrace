@@ -30,8 +30,8 @@ import { Trace } from './Trace';
 const HomeBoard = loadable(() => import('./HomeBoard').then((m) => m.default), <EmptyBoard />);
 HomeBoard.load().catch(() => undefined);
 
-/** About how long one game takes on one engine worker, from the Phase B benchmark. */
-const SECONDS_PER_GAME = 23;
+/** About how long one game takes on one engine: the Phase B benchmark, less 30% since D-524. */
+const SECONDS_PER_GAME = 16;
 /** Analyze at most this many games per click, newest first, so the first results come fast. */
 export const BATCH = 50;
 /**

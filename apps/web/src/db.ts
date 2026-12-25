@@ -35,6 +35,7 @@ export interface Account {
 /** Engine output for every position of one game. Heavy, so it lives only in the browser. */
 export interface GameAnalysis {
   gameId: string;
+  /** The depth around every move that changed the win chance. The rest got a quick look (D-524). */
   depth: number;
   positions: PositionAnalysis[];
   analyzedAt: number;

@@ -88,10 +88,10 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
         <table className="table games-table">
           <caption className="muted small table-caption">
             <span>
-              Accuracy comes from {ENGINE_NAME} at depth {DEFAULT_DEPTH}, in your browser. Chess.com
-              uses another engine and formula, so its numbers differ. A deep scan looks further
-              ahead and finds more mistakes, in a minute or two. It doesn&apos;t change the numbers
-              here.
+              Accuracy comes from {ENGINE_NAME} in your browser, at depth {DEFAULT_DEPTH} around the
+              moves that change something. Chess.com uses another engine and formula, so its numbers
+              differ. A deep scan looks further ahead and finds more mistakes, in a minute or two.
+              It doesn&apos;t change the numbers here.
             </span>
           </caption>
           <thead>

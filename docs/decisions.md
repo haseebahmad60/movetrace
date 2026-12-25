@@ -89,6 +89,8 @@ One entry per technical decision: what we chose, why, and what else we looked at
 **Why:** In Node, the lite engine needs about 200 ms per position at depth 14 and 50 ms at depth 12. Depth 14 is still fast enough for the 15-minute gate with several workers, and finds more tactics than depth 12. The browser benchmark result is recorded in docs/progress.md.
 **Considered:** A fixed node count (more even timing, but node counts were much slower here), time per move (results depend on how busy the laptop is).
 
+> Changed by D-524: depth 14 is now for the positions around moves that change the win chance.
+
 ## D-015: Playwright browsers live in D:\MoveTrace\.cache
 
 **Chose:** `PLAYWRIGHT_BROWSERS_PATH=D:/MoveTrace/.cache/ms-playwright`. The folder is git-ignored.
@@ -1488,3 +1490,12 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** The page had its own rules (`openingLeaks`, D-100). It showed one mistake twice when the position differed by one pawn, and it listed mistakes that were already fixed. Only the ones from 20 points on had a "Practice it" button. Now one rule serves both pages.
 **Considered:** Listing the small losses in Deja vu too. For one public player that adds 30 entries, most of them worth 0.1 points. In the opening they are worth a look, because you decide about the same position in every game: 6 points in 11 games cost as much as two blunders.
 **Details:** `habitSpot` marks every game with the usual move as wrong, so all texts and the drill work without a special case. The drill refuses the usual move, also when it loses less than the 10 points that a drill normally allows. The sums run in the worker, once for all games and once for each time control.
+
+## D-524: The analysis looks quickly first, and closely where it matters
+
+**Chose:** Each position of a game gets a quick search to depth 11. Where a move changes the win chance by 5 points or more, the positions before and after it are searched again to depth 14. Positions with at most two pieces next to the kings and pawns get depth 14 at once. The rule is one function in core, `scanGame`. The app uses it, and so do the two scripts that check the app.
+**Why:** The analysis is the longest wait in the app. Most moves change nothing. Every mistake, puzzle and label comes from the two positions around a move, and those still get depth 14. In a browser, 20 games of two public players took 43 seconds instead of 60. The new scan found the same 36 mistakes, and 4 more that were close to the limit of 20 points. With 93 other games, outside the browser, it took 40% less time.
+**Checked:** On those 93 games, 104 mistakes are the same in both scans. The old scan has 11 that the new one doesn't, the new one has 12 of its own. We searched them to depth 24: 7 of the 11 are real, and 11 of the 12. The old scan doesn't agree with itself either: run twice, 5 of 30 mistakes changed. The average accuracy of a game stays the same (0.1 points more, give or take 0.4).
+**Considered:** Only the quick search (it misses real mistakes, and D-370 already says no to that). Depth 10 for the first look (5% faster, but it loses more of the small slips). Searching backward or keeping the answers for known openings (measured on Dec 25, little gain).
+**Details:** After each round the function asks again, because a new score can move the change to the next move. Games that are already analyzed stay as they are. The game review still searches every position to depth 14 with two lines.
+**Trade-off:** In quiet positions the saved score is rougher. Of the small slips (10 to 20 points) the new scan finds about 5% fewer. The Lichess averages in the Tutor were made with the old scan. The new one gives a move about 0.2 points more accuracy, and two rating levels are 0.85 points apart.

@@ -221,7 +221,7 @@ With curated positive and negative positions (`packages/core/test/tactics-precis
 Stockfish runs in Web Workers, separate threads from the page. The page only sends short text commands and receives short replies, so the main thread is almost idle. Saving uses IndexedDB, which is asynchronous too.
 
 **Q: How did you make 100 games fit in 15 minutes?**
-Measured first: depth 14 costs about 200 ms per position on one core. 100 rapid games are about 8,000 positions, so one engine would need about 27 minutes. Games are independent, so a pool of engines (one per core minus one) divides that. The browser benchmark `apps/web/scripts/benchmark.mjs` checks the real number; the result is in docs/progress.md.
+Measured first: depth 14 costs about 200 ms per position on one core. 100 rapid games are about 8,000 positions, so one engine would need about 27 minutes. Games are independent, so a pool of engines (one per core minus one) divides that. The browser benchmark `apps/web/scripts/benchmark.mjs` checks the real number; the result is in docs/progress.md. Later a second idea took 30% off: a quick search for every position, and the full depth only around moves that change the win chance (`scanGame`, D-524).
 
 **Q: How does the import respect Chess.com's rate limits?**
 All requests go through one `PoliteFetcher`: a promise-chain queue so only one request is in flight, a minimum gap of 250 ms, and exponential backoff on 429 and 5xx. `packages/core/src/rate-limit.ts`.
@@ -777,3 +777,9 @@ It was correct and misleading. In 195 of those games the mistake wasn't possible
 
 **Q: Two pages showed the same thing with different numbers. How did you fix it?**
 I let both ask one function. The Openings page had its own rule for a repeated mistake, and Deja vu another one. Now `openingMistakes` starts from Deja vu's `findSpots` and adds only what Deja vu leaves out on purpose (D-523). A test checks that the shared entries are equal, not just similar.
+
+**Q: You made the analysis 30% faster. How do you know that it didn't get worse?**
+I ran both versions on the same 93 games and looked only at the mistakes where they disagree, 23 of them. A much deeper search judged those: 7 of the 11 that the new version dropped were real, and 11 of the 12 that it added. I also ran the old version against itself, and 5 of 30 mistakes changed. Without that number, 23 would have looked like a lot (`scanGame` in `packages/core/src/scan-game.ts`, D-524).
+
+**Q: How do you test code that needs a chess engine?**
+The part that decides doesn't talk to the engine. `scanGame` gets a function that answers "position 12 at depth 14", and the tests pass one with made-up scores. One more test runs the real `Engine` class with a fake worker that speaks the same text commands. Only the browser tests start Stockfish.
