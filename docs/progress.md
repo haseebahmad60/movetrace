@@ -4,7 +4,7 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Plan v2 is done. The Dec 17 audit is live (see below). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
+**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Everything up to PR 44 is live since Dec 25. Plan v2 is done. The Dec 17 audit is live (see below). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
 
 ## Phase gates
 
@@ -13,7 +13,7 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 | A     | Monorepo, CI green, empty web app deployable | Passed Dec 15. CI green; build output has COOP/COEP `_headers`. Live deploy waits for Phase D.      |
 | B     | 100 rapid games analyzed in under 15 minutes | Passed Dec 16: 12.6 minutes, 4-core laptop, 3 workers, depth 14 (`apps/web/scripts/benchmark.mjs`). |
 | C     | MVP feature complete                         | Passed Dec 16. Checklist below.                                                                     |
-| D     | Public demo                                  | Code, tests, deploy config and docs done. Waiting on the Render and Cloudflare Pages services.      |
+| D     | Public demo                                  | Passed Dec 16: the site and the API are live, on Cloudflare Pages and Vercel.                       |
 | E     | Sharper training works, with tests           | Passed Dec 16: multi-move puzzles, deja vu puzzles and practice, weak-spot insights.                |
 | F     | Gamification correct and visible             | Passed Dec 16: XP, levels, goal, streak, 13 achievements, Progress page.                            |
 | G     | Synced, tested, documented                   | Passed Dec 16: attempts and goal sync; learn notes 15 and 16; D-026 to D-030.                       |
@@ -635,4 +635,6 @@ Haseeb asked for better UI, UX and "other functioning related things", and no pi
 - A new recording and new demo steps in the README, and a new picture for links to the site (`og.png`). All three still showed the old pages.
 - Learn notes 94 to 96. No API change, no new version of the browser's database. Saved games, puzzles, progress and logins stay as they are.
 - Checked: 576 tests in core, 370 in the web app, 120 in the API, 53 browser tests, an accessibility check of 15 pages, and pictures of every page before and after.
+- Live since Dec 25 (PR 44). A browser with games from the old version kept its games, analyses and mistakes.
+- An unused Cloudflare Worker with the same name as the site put a red cross on every commit on GitHub. It is disconnected since Dec 25. The site comes from the Pages project.
 - Open: a look at it on Haseeb's own laptop and phone.
