@@ -1418,6 +1418,13 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** The old title didn't have the words that people search for. `/privacy.html` in the sitemap was a redirect to `/privacy`, because Cloudflare Pages removes `.html`. With the JSON-LD, Google can show "Movetrace" as the site's name in place of the address.
 **Considered:** Star ratings in the JSON-LD (we have no ratings, and invented ones break Google's rules). A keywords tag (Google ignores it). An `llms.txt` file (no search engine has said that it uses it).
 
+## D-493: Google Search Console, with a tag in the page
+
+**Chose:** The site is registered in Haseeb's Google Search Console. A meta tag in `index.html` proves that it is ours.
+**Why:** Search Console tells Google about the sitemap, and shows which pages Google knows and what people searched for.
+**Considered:** Google's HTML file (Cloudflare Pages redirects addresses that end in `.html`). A DNS record (we can't add one to `pages.dev`).
+**Trade-off:** Without the tag Google stops showing us the data, so it has to stay.
+
 ## D-500: A trade is not a hanging piece
 
 **Chose:** A move gets the label "Hanging piece" only when the opponent wins 2 pawns or more after what the move itself took is subtracted (`isHangingPiece` in `motifs.ts`).
