@@ -1452,3 +1452,11 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 - **Analyzing a game from the last move to the first**, so that the engine remembers what comes later. On 16 games it found the same mistakes and was not clearly faster.
 - **Keeping the engine's answer for openings you play often.** It would save about one position in ten.
 - **Dropping puzzles where most moves are right.** In 7 of 110 puzzles at least half of all legal moves pass. Too few to add a rule for.
+
+## D-510: The Games page adds up the games it shows
+
+**Chose:** Four numbers above the list that follow the filters: score, your accuracy next to your opponents', blunders per game, and wins that slipped. Each game shows your color, the opponent's rating, both accuracies and your mistakes. "Was winning" opens the move where the win got away (`slipPly`). New filters: your color, and "Winning, not won".
+**Why:** The page had a small bar and one average that nothing stood next to. The mistakes of each game were worked out but not shown. Wins that slipped are the games most worth another look, and there was no list of them.
+**Considered:** Charts and trends (the Progress page has them). Sorting by column (more to learn, and the filters find the same games). The rating change of each game (Chess.com gives only the rating after it, and with missing games the difference is wrong).
+**Details:** A number that the filter itself decides is left out: lost games always score 0%. `listStats` serves the home page too, so the two can't disagree. The column "Moves" made room for the new ones.
+**Trade-off:** "Winning" means a win chance of 80% at some point, also when the player never noticed it. That is the rule of "Converted" on the home page.

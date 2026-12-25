@@ -756,3 +756,9 @@ We checked them on real games. In 439 mistakes of two public players, 23 of the 
 
 **Q: You change a rule. What happens to the data that users have already saved?**
 A one-time upgrade of the browser's database runs the same function on each saved mistake (`db.version(10)` in `db.ts`). It needs no engine, because the engine's lines are saved too. Changed games go into the sync queue. Values that are only a cache carry the number of their rules, and an old number means "work it out again".
+
+**Q: The home page and the Games page both show accuracy and blunders. How do you keep them the same?**
+Both call `listStats` in `apps/web/src/stats.ts` (D-510). The home page gives it all rows, the Games page only the rows that fit the filters. There is one place that decides what counts as analyzed and how a number is rounded.
+
+**Q: How do you find the move where a won game got away?**
+The engine's score for every position is saved. `slipPly` in `conversion.ts` goes from the end of the game to the start and stops at your last move that led from a win chance of 80% or more to less than that. From the end, because in some games the advantage goes back and forth, and the last chance is the one that decided the game.
