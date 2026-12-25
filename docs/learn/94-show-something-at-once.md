@@ -43,7 +43,7 @@ Before, step 1 built all 300, and it read every game to find the repeated positi
 
 1. `savedPlan` reads the advice of the last visit. It is still good after you solved a puzzle or imported games. The numbers in it are counted again, which is quick.
 2. A finished drill makes it wrong, so then it is thrown away.
-3. The worker works out the new advice. `useSteadyPlan` shows it if it comes in the first 4 seconds. Later than that, a different headline becomes a link.
+3. The worker works out the new advice. `useSteadyAdvice` shows it if it comes in the first 4 seconds. Later than that, a different headline becomes a link.
 
 **Deja vu**
 
@@ -62,7 +62,7 @@ Before, step 1 built all 300, and it read every game to find the repeated positi
 2. `apps/web/src/pages/PuzzlesPage.tsx`: search for `build()` and `preparePuzzle`
 3. `apps/web/src/repeated.ts`
 4. `apps/web/src/saved-plan.ts`: `savedPlan`
-5. `apps/web/src/components/NextStep.tsx`: `useSteadyPlan`
+5. `apps/web/src/components/useSteadyAdvice.ts`
 6. `apps/web/src/dejavu-load.ts`, then `onmessage` in `heavy.worker.ts`
 7. `apps/web/src/page-files.tsx`, then `components/loadable.tsx`
 

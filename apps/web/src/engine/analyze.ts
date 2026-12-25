@@ -6,6 +6,7 @@ import {
   pliesFromPgn,
   positionHistories,
   positionKey,
+  scanGame,
   type ErrorTactics,
   type Game,
   type GamePly,
@@ -21,7 +22,7 @@ import { reportError } from '../errors';
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 /** Runs the engine on every position of one game and saves the evals and mistakes. */
-export async function analyzeGame(engine: Engine, game: Game, depth: number): Promise<number> {
+export async function analyzeGame(engine: Engine, game: Game): Promise<number> {
   const start = performance.now();
   const plies = pliesFromPgn(game.pgn);
   // A game without moves (imported before D-196) still has one position: the start.
@@ -31,16 +32,14 @@ export async function analyzeGame(engine: Engine, game: Game, depth: number): Pr
   const draw = drawAtEnd(plies);
 
   await engine.newGame();
-  const positions: PositionAnalysis[] = [];
-  for (const [i, fen] of fens.entries())
-    positions.push(
-      draw && i === plies.length
-        ? { eval: { cp: 0 }, bestUci: null, pv: [], draw }
-        : await engine.analyze(fen, depth, undefined, histories[i]),
-    );
+  const positions = await scanGame<PositionAnalysis>(plies, DEFAULT_DEPTH, async (i, depth) =>
+    draw && i === plies.length
+      ? { eval: { cp: 0 }, bestUci: null, pv: [], draw }
+      : engine.analyze(fens[i]!, depth, undefined, histories[i]),
+  );
 
   const found = await saveAnalysis(game, plies, {
-    depth,
+    depth: DEFAULT_DEPTH,
     positions,
     ms: Math.round(performance.now() - start),
   });
@@ -164,7 +163,6 @@ const MAX_FAILURES_SHOWN = 20;
 export async function analyzeGames(
   games: Game[],
   opts: {
-    depth?: number;
     poolSize?: number;
     onProgress?: (p: AnalysisProgress) => void;
     signal?: AbortSignal;
@@ -172,7 +170,6 @@ export async function analyzeGames(
     createEngine?: () => Engine;
   } = {},
 ): Promise<AnalysisProgress> {
-  const depth = opts.depth ?? DEFAULT_DEPTH;
   const size = Math.max(1, Math.min(opts.poolSize ?? defaultPoolSize(), games.length));
   const createEngine = opts.createEngine ?? (() => new Engine());
   const start = performance.now();
@@ -249,7 +246,7 @@ export async function analyzeGames(
         try {
           // Await first, then add. "progress.mistakes += await x" would read the old
           // total before waiting, and parallel workers would overwrite each other's counts.
-          const found = await analyzeGame(engine, game, depth);
+          const found = await analyzeGame(engine, game);
           progress.mistakes += found;
           ok = true;
         } catch (err) {

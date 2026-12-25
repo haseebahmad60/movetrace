@@ -52,8 +52,8 @@ async function work() {
 }
 
 self.onmessage = (e: MessageEvent<ToWorker>) => {
-  // Somebody is looking at an empty Deja vu page. The other sums fill in numbers later on.
-  if (e.data.job === 'dejaVu') waiting.unshift(e.data);
+  // Somebody is looking at an empty page. The other sums fill in numbers later on.
+  if (e.data.job === 'dejaVu' || e.data.job === 'openings') waiting.unshift(e.data);
   else waiting.push(e.data);
   void work();
 };

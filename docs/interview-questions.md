@@ -221,7 +221,7 @@ With curated positive and negative positions (`packages/core/test/tactics-precis
 Stockfish runs in Web Workers, separate threads from the page. The page only sends short text commands and receives short replies, so the main thread is almost idle. Saving uses IndexedDB, which is asynchronous too.
 
 **Q: How did you make 100 games fit in 15 minutes?**
-Measured first: depth 14 costs about 200 ms per position on one core. 100 rapid games are about 8,000 positions, so one engine would need about 27 minutes. Games are independent, so a pool of engines (one per core minus one) divides that. The browser benchmark `apps/web/scripts/benchmark.mjs` checks the real number; the result is in docs/progress.md.
+Measured first: depth 14 costs about 200 ms per position on one core. 100 rapid games are about 8,000 positions, so one engine would need about 27 minutes. Games are independent, so a pool of engines (one per core minus one) divides that. The browser benchmark `apps/web/scripts/benchmark.mjs` checks the real number; the result is in docs/progress.md. Later a second idea took 30% off: a quick search for every position, and the full depth only around moves that change the win chance (`scanGame`, D-524).
 
 **Q: How does the import respect Chess.com's rate limits?**
 All requests go through one `PoliteFetcher`: a promise-chain queue so only one request is in flight, a minimum gap of 250 ms, and exponential backoff on 429 and 5xx. `packages/core/src/rate-limit.ts`.
@@ -722,7 +722,7 @@ The queue now holds only what sorting needs, and each row has a function that bu
 I did. Then I timed every item of the menu twice, and every first visit took a bit over 300 ms, whatever the page. A number that is the same everywhere is not work, it is a timer. React keeps a "Loading..." of `Suspense` on the screen for at least 300 ms, against flicker. My files are there after 10 ms, so I load them with 20 lines of my own, and all of them ahead, when the browser has nothing to do. A first visit now takes 5 to 30 ms (`components/loadable.tsx`, D-481).
 
 **Q: The most important thing on your home page takes seconds to work out. What do you show meanwhile?**
-The answer of the last visit, if it can still be right. After a solved puzzle it can, after a finished drill it can't, and then I show the next puzzle. The worker finds the new answer. If it is a different one and comes after 4 seconds, it waits behind a link, because a button must not change while someone moves the mouse to it (`savedPlan`, `useSteadyPlan`, D-471).
+The answer of the last visit, if it can still be right. After a solved puzzle it can, after a finished drill it can't, and then I show the next puzzle. The worker finds the new answer. If it is a different one and comes after 4 seconds, it waits behind a link, because a button must not change while someone moves the mouse to it (`savedPlan`, `useSteadyAdvice`, D-471).
 
 **Q: How do you make sure that "twice as fast" is true?**
 I measure the old and the new build on the same data, with the same steps, several times. My first numbers came from two different test browsers. One had saved less of its work, so the old version looked worse than it was. I measured again and corrected the notes.
@@ -761,4 +761,52 @@ A one-time upgrade of the browser's database runs the same function on each save
 Both call `listStats` in `apps/web/src/stats.ts` (D-510). The home page gives it all rows, the Games page only the rows that fit the filters. There is one place that decides what counts as analyzed and how a number is rounded.
 
 **Q: How do you find the move where a won game got away?**
-The engine's score for every position is saved. `slipPly` in `conversion.ts` goes from the end of the game to the start and stops at your last move that led from a win chance of 80% or more to less than that. From the end, because in some games the advantage goes back and forth, and the last chance is the one that decided the game.
+The engine's score for every position is saved. `slippedWin` in `conversion.ts` looks for the last time you stepped below a win chance of 80%. The last time, because in some games the advantage goes back and forth, and the last chance decided the game. From there it takes your first move that left less than 70%. My first version stopped at the 80% line. On real games that was the wrong move in 18 of 99 cases: a step from 81% to 78%, right before the real mistake.
+
+**Q: A feature needs hours of computing before it is useful. What did you do?**
+I asked which part of the work the feature really needs. Deja vu needs scores only for positions that come back. In one player's 874 games that is 1,346 positions out of 64,286, so the answer is there in minutes and not in hours (`openRepeats` in `repeat-check.ts`, D-520). The full analysis still exists for everything else.
+
+**Q: How do you know that the short way gives the same answers?**
+I compared it with the full analysis on 2,169 moves of two public players. The verdict was the same for 99.9% of them. The depth is the same. Small differences come from the engine's memory: in a full analysis it still knows the positions it searched just before.
+
+**Q: Your app works in two tabs. How do you stop both from doing the same long job?**
+With the Web Locks API. The check of repeated positions runs inside `navigator.locks.request('movetrace-repeat-check', ...)`, so the second tab waits. When it gets the lock, it asks again what is left, and usually that is nothing (`repeat-run.ts`). Getting new games at the start asks with `ifAvailable` instead: if another tab has the lock, this one does nothing (`import-on-open.ts`, D-527). The browser gives a lock back when a tab closes or crashes. A flag in localStorage would stay there after a crash.
+
+**Q: "Went wrong in 4 of 203 games" was correct. Why did you change it?**
+It was correct and misleading. In 195 of those games the mistake wasn't possible, or nobody had checked. A rate needs the right group to divide by: only the games where it could have gone wrong. Now it says 4 of 6 (D-521).
+
+**Q: Two pages showed the same thing with different numbers. How did you fix it?**
+I let both ask one function. The Openings page had its own rule for a repeated mistake, and Deja vu another one. Now `openingMistakes` starts from Deja vu's `findSpots` and adds only what Deja vu leaves out on purpose (D-523). A test checks that the shared entries are equal, not just similar.
+
+**Q: You made the analysis 30% faster. How do you know that it didn't get worse?**
+I ran both versions on the same 93 games and looked only at the mistakes where they disagree, 23 of them. A much deeper search judged those: 7 of the 11 that the new version dropped were real, and 11 of the 12 that it added. I also ran the old version against itself, and 5 of 30 mistakes changed. Without that number, 23 would have looked like a lot (`scanGame` in `packages/core/src/scan-game.ts`, D-524).
+
+**Q: How do you test code that needs a chess engine?**
+The part that decides doesn't talk to the engine. `scanGame` gets a function that answers "position 12 at depth 14", and the tests pass one with made-up scores. One more test runs the real `Engine` class with a fake worker that speaks the same text commands. Only the browser tests start Stockfish.
+
+**Q: How did you decide which feature to build next?**
+I measured what costs the players points. In the games of two public players, winning games that were not won cost 2.4 and 4.0 points for every 20 games. The advice that the home page gave was worth 0.06 and 0.13. So "Win it back" came first (D-525). Before that I would have guessed openings or tactics.
+
+**Q: In "Win it back", how does the app know that a move keeps the win?**
+Stockfish searches the position after the move once, to depth 16. That one search answers three questions: the player's win chance, Stockfish's own reply, and the move it expects from the player next, which is the hint. From 70% on the move holds (`holdWin` in `win-back.ts`). A draw by stalemate or repetition has an exact answer, so chess.js decides that and not the engine.
+
+**Q: Why does a mistake not end the round?**
+Because the data said that nearly everyone makes one. In real games the two players stayed above 70% for 10 moves in only 40% and 31% of the cases. If a slip ended the round, most rounds would end in failure, and people stop doing exercises like that. So the piece goes back, you look for a better move, and the game comes up again another day.
+
+**Q: Where do you save the results, and what are the limits of that?**
+In one row of the settings table, keyed by game (`winBacks` in `slipped-wins.ts`). It is a small list, it is always read as a whole, and backups already carry settings. The write runs in a transaction, because two tabs could overwrite each other. The limit: it is not in the account sync. That would need a new table and a migration, and I wanted to see first whether the exercise gets used.
+
+**Q: How do you decide which new puzzle comes next?**
+By chance, but not an even one. Each puzzle has a weight: the win chance the mistake cost, halved for every 100 games played since then (`freshness` in `packages/core/src/puzzles.ts`, D-526). A puzzle with twice the weight is twice as likely to come next. A fixed order would always show the same worst game first, and pure chance would ignore how serious a mistake was.
+
+**Q: How do you pick 300 out of 3,000 items by weight without a slow loop?**
+Each item gets the key `log(random) / weight`, and the 300 largest keys win. That is the method of Efraimidis and Spirakis. It needs one pass and one sort. The usual formula is `random ^ (1 / weight)`. For tiny weights that number is too small for a computer and becomes 0, so I take the logarithm, which keeps the same order (`sampleWeighted`).
+
+**Q: All your tests passed and the page was still annoying. How did you notice?**
+I wrote down what the headline said on every frame while new games came in. The right button was there after 0.2 seconds and a progress bar took its place after 0.6. In the end the page was right again, and a test only looks at the end. Now a browser test collects every headline it sees, and there may be only one (`e2e/win.spec.ts`, D-528).
+
+**Q: A tab stays open overnight. Why did it still show yesterday's numbers?**
+The numbers come from live queries, which run again when the data changes. Midnight changes no data. When the player comes back after an hour or more, I give the page a new `key`, and React builds it again (`useReturns` in `opening.ts`).
+
+**Q: The user closes the tab in the middle of a long job. How does it go on later?**
+I don't save where it was. The app knows what should be there (the games of the last import) and what is there (their analyses), and does the difference at the next opening. That also works after a crash, when there was no time to save anything.

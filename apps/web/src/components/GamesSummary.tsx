@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import type { GameFilter } from '../game-filter';
+import { hrefFor } from '../nav';
 import { listStats, type GameRow } from '../stats';
 import { ScoreBar } from './ScoreBar';
 
@@ -68,10 +69,13 @@ export function GamesSummary({
                   of {winning.toLocaleString()} winning {winning === 1 ? 'position' : 'positions'}
                   {slipped > 0 && (
                     <>
-                      {' '}
-                      <button type="button" className="link-button" onClick={onShowSlipped}>
-                        Show {slipped === 1 ? 'it' : 'them'}
-                      </button>
+                      .{' '}
+                      <span className="nowrap">
+                        <button type="button" className="link-button" onClick={onShowSlipped}>
+                          Show {slipped === 1 ? 'it' : 'them'}
+                        </button>{' '}
+                        or <a href={hrefFor('win')}>win {slipped === 1 ? 'it' : 'them'} back</a>
+                      </span>
                     </>
                   )}
                 </Tile>

@@ -3,6 +3,7 @@ import {
   compareWeaknesses,
   findSpots,
   mistakeInsights,
+  openRepeats,
   pickPriority,
   SPOT_DEFAULTS,
   weaknessTrend,
@@ -70,8 +71,10 @@ export async function loadPlan(now = Date.now()): Promise<Plan | null> {
     scopedMistakes(),
     loadDrills(),
   ]);
-  const newest = [...dejaVu.games]
-    .filter((g) => g.win)
+  // The engine knows all moves of an analyzed game, and of the others the repeated ones (D-520).
+  const { games: unchecked } = openRepeats(dejaVu.games);
+  const newest = dejaVu.games
+    .filter((g) => g.analyzed || !unchecked.has(g.id))
     .sort((a, b) => (b.playedAt ?? 0) - (a.playedAt ?? 0))
     .map((g) => g.id);
   const priority = pickPriority(
@@ -106,7 +109,7 @@ export async function loadWeek(now = Date.now()): Promise<Week> {
       id: g.id,
       playedAt: g.playedAt ?? 0,
       result: g.result,
-      analyzed: !!g.win,
+      analyzed: !!g.analyzed,
     })),
     attempts,
     spots: await spotsOf(dejaVu),

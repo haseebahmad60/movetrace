@@ -6,7 +6,6 @@ import {
   explorerMoves,
   INSIGHT_PLIES,
   openingExit,
-  openingLeaks,
   openingLines,
   openingNameAt,
   positionKey,
@@ -39,6 +38,7 @@ function game(moves: string, p: Partial<OpeningGame> = {}): OpeningGame {
     opening: null,
     sans,
     keys,
+    analyzed: !!p.win,
     win: null,
     best: null,
     ...p,
@@ -77,44 +77,6 @@ describe('winChanceAt', () => {
     // Ply 4: White is to move and mated.
     expect(winChanceAt({ mate: 0 }, 4, 'black')).toBe(100);
     expect(winChanceAt({ mate: 0 }, 4, 'white')).toBe(0);
-  });
-});
-
-describe('openingLeaks', () => {
-  const bad = (after = 38, best = 'g1f3') =>
-    game('e4 e5 f3 d5', {
-      win: [52, 52, 52, after, after],
-      best: ['e2e4', 'e7e5', best, 'd7d5', null],
-    });
-
-  it('finds a repeated costly move with the better one', () => {
-    const games = [bad(), bad(), bad(40), game('e4 e5 Nf3 Nc6')];
-    const [leak, ...rest] = openingLeaks(buildExplorer(games, 'white'), 'white');
-    expect(rest).toEqual([]);
-    expect(leak).toMatchObject({
-      san: 'f3',
-      bestSan: 'Nf3',
-      times: 3,
-      line: ['e4', 'e5'],
-      gameId: games[2]!.id,
-      ply: 2,
-      lastSan: 'Nf3',
-    });
-    expect(leak!.avgDrop).toBeCloseTo(13.3, 1);
-  });
-
-  it('ignores a single game, a small loss, unanalyzed games and the engine move itself', () => {
-    const leaks = (games: OpeningGame[]) => openingLeaks(buildExplorer(games, 'white'), 'white');
-    expect(leaks([bad()])).toEqual([]);
-    expect(leaks([bad(49), bad(49)])).toEqual([]);
-    expect(leaks([game('e4 e5 f3 d5'), game('e4 e5 f3 d5')])).toEqual([]);
-    expect(leaks([bad(38, 'f2f3'), bad(38, 'f2f3')])).toEqual([]);
-  });
-
-  it("does not blame the player for the opponent's moves", () => {
-    const g = () => game('e4 e5 Nf3 f6', { win: [52, 52, 52, 40, 80], best: [] });
-    const found = openingLeaks(buildExplorer([g(), g()], 'white'), 'white');
-    expect(found.map((l) => l.san)).toEqual(['Nf3']);
   });
 });
 

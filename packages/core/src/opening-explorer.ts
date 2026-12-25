@@ -1,5 +1,4 @@
 import { moverOf } from './classify';
-import { Chess } from 'chess.js';
 import { toCentipawns, winPercent, type Color, type Eval } from './eval';
 import type { GameResult, TimeClass } from './game';
 import { tally, type Tally } from './opening-insights';
@@ -35,9 +34,11 @@ export interface OpeningGame {
   sans: string[];
   /** The position key before each of those moves. */
   keys: string[];
-  /** The player's win chance (0 to 100) before each ply, plus one more. Null if not analyzed. */
+  /** The engine scored every position. Otherwise only the repeated ones (see DejaVuGame). */
+  analyzed: boolean;
+  /** The player's win chance (0 to 100) before each ply, plus one more. Null where it isn't known. */
   win: (number | null)[] | null;
-  /** The engine's best move before each ply, in UCI. Null if not analyzed. */
+  /** The engine's best move before each ply, in UCI. Null where it isn't known. */
   best: (string | null)[] | null;
 }
 
@@ -48,7 +49,7 @@ export function winChanceAt(e: Eval, ply: number, color: Color, first: Color = '
   return color === 'white' ? white : 100 - white;
 }
 
-/** Win chance the player lost with their move at `ply`; null when not analyzed. */
+/** Win chance the player lost with their move at `ply`; null when it isn't known. */
 function dropAt(g: OpeningGame, ply: number): number | null {
   const before = g.win?.[ply];
   const after = g.win?.[ply + 1];
@@ -126,89 +127,6 @@ export function explorerMoves(index: ExplorerIndex, key: string, color: Color): 
       };
     })
     .sort((a, b) => b.games - a.games || b.lastPlayed - a.lastPlayed || a.san.localeCompare(b.san));
-}
-
-// ---------------------------------------------------------------------------
-// Repeated opening mistakes.
-
-export interface OpeningLeak {
-  color: Color;
-  /** The position it happens in. */
-  key: string;
-  /** The moves that lead there, from the latest game with the mistake. */
-  line: string[];
-  /** The move the player keeps playing. */
-  san: string;
-  /** The engine's move instead. Null if it can't be read. */
-  bestSan: string | null;
-  /** Analyzed games with this move here. */
-  times: number;
-  /** Average win chance it costs, in points out of 100. */
-  avgDrop: number;
-  /** Results of the games with this move. */
-  result: Tally;
-  /** The latest game with it, and the ply, to open in the review. */
-  gameId: string;
-  ply: number;
-  /**
-   * What the player did the last time they were here, if it was another move. A leak with a
-   * newer, different move may already be fixed.
-   */
-  lastSan: string | null;
-}
-
-/** About half a pawn in an even position. One such move is nothing; every game it adds up. */
-export const LEAK_MIN_DROP = 5;
-export const LEAK_MIN_TIMES = 2;
-
-function uciToSan(key: string, uci: string): string | null {
-  try {
-    return new Chess(`${key} 0 1`).move({
-      from: uci.slice(0, 2),
-      to: uci.slice(2, 4),
-      promotion: uci[4],
-    }).san;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Moves the player repeats in the opening that lose win chance each time. Ranked by the
- * total cost: the average loss times how often it was played.
- */
-export function openingLeaks(index: ExplorerIndex, color: Color, limit = 8): OpeningLeak[] {
-  const found: OpeningLeak[] = [];
-  for (const [key, visits] of index) {
-    if (visits.length < LEAK_MIN_TIMES || !isPlayersTurn(key, color)) continue;
-    const newestHere = visits.reduce((a, b) => (b.game.playedAt > a.game.playedAt ? b : a));
-    for (const [san, list] of groupBySan(visits)) {
-      const analyzed = list.filter((v) => v.ply < INSIGHT_PLIES && dropAt(v.game, v.ply) !== null);
-      if (analyzed.length < LEAK_MIN_TIMES) continue;
-      const avgDrop = mean(analyzed.map((v) => dropAt(v.game, v.ply)!));
-      if (avgDrop < LEAK_MIN_DROP) continue;
-      const latest = analyzed.reduce((a, b) => (b.game.playedAt > a.game.playedAt ? b : a));
-      const best = latest.game.best?.[latest.ply] ?? null;
-      const bestSan = best ? uciToSan(key, best) : null;
-      // Two engine runs can disagree; a "mistake" that is also the best move is noise.
-      if (bestSan === san) continue;
-      const lastSan = newestHere.game.sans[newestHere.ply]!;
-      found.push({
-        color,
-        key,
-        line: latest.game.sans.slice(0, latest.ply),
-        san,
-        bestSan,
-        times: analyzed.length,
-        avgDrop: round1(avgDrop),
-        result: tally(list.map((v) => v.game)),
-        gameId: latest.game.id,
-        ply: latest.ply,
-        lastSan: lastSan === san ? null : lastSan,
-      });
-    }
-  }
-  return found.sort((a, b) => b.avgDrop * b.times - a.avgDrop * a.times).slice(0, limit);
 }
 
 // ---------------------------------------------------------------------------
@@ -325,7 +243,7 @@ export const EXIT_MIN_GAMES = 5;
  * "I play this opening badly" from "I play it fine and lose later", which need different work.
  */
 export function openingExit(games: readonly OpeningGame[]): OpeningExit | null {
-  const reached = games.filter((g) => g.win?.[INSIGHT_PLIES] != null);
+  const reached = games.filter((g) => g.analyzed && g.win?.[INSIGHT_PLIES] != null);
   if (reached.length < EXIT_MIN_GAMES) return null;
   const winPct = Math.round(mean(reached.map((g) => g.win![INSIGHT_PLIES]!)));
   const { scorePct } = tally(reached);

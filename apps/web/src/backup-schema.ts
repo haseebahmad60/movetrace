@@ -243,6 +243,17 @@ export const SETTING_VALUES: Record<string, Check> = {
     }
     return null;
   },
+  winBacks: (v) => {
+    if (!isObj(v)) return 'should be a list of games won back';
+    const all = Object.entries(v);
+    if (all.length > MAX_ROWS.games) return `has more than ${MAX_ROWS.games} games`;
+    for (const [id, w] of all) {
+      if (!GAME_ID.test(id) || !isObj(w)) return 'has a damaged game';
+      const why = MILLIS(w.at) ?? bool(w.clean);
+      if (why) return `has a game that ${why}`;
+    }
+    return null;
+  },
 };
 export const LOCAL_ONLY_SETTINGS = new Set([
   'syncSignedIn',

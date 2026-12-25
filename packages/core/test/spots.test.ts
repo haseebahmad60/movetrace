@@ -14,9 +14,11 @@ import {
   sameMove,
   spotNews,
   visitsSince,
+  SPOT_DEFAULTS,
   spotGroup,
   type DrillState,
   type Spot,
+  type SpotOptions,
 } from '../src/spots';
 import { boardSquares, moveTestKey, squaresApart } from '../src/same-mistake';
 
@@ -45,6 +47,7 @@ function game(
   if (slips) {
     const win = Array.from({ length: plies.length + 1 }, () => 50);
     for (const [ply, drop] of Object.entries(slips)) win[Number(ply) + 1] = 50 - drop;
+    g.analyzed = true;
     g.win = win;
     g.best ??= plies.map(() => 'd2d4');
   } else g.win = null;
@@ -132,6 +135,14 @@ describe('findSpots', () => {
     expect(findSpots(raw, opts)[0]).toMatchObject({ status: 'unknown', cost: 0, analyzed: 0 });
   });
 
+  it('lists a mistake made twice in two games, unless only common positions are asked for', () => {
+    const at = (games: DejaVuGame[], options: SpotOptions) =>
+      findSpots(games, options).find((s) => s.ply === 10);
+    expect(at([wrong(1), wrong(2)], SPOT_DEFAULTS)).toMatchObject({ games: 2, slips: 2 });
+    expect(at([wrong(1), right(2)], SPOT_DEFAULTS)).toBeUndefined();
+    expect(at([wrong(1), wrong(2)], { ...SPOT_DEFAULTS, wrongTwice: false })).toBeUndefined();
+  });
+
   it('follows the status from open to fixed, by date and not by input order', () => {
     const status = (...list: DejaVuGame[]) =>
       findSpots(list, { minGames: 1, minPly: 10 }).find((s) => s.ply === 10)!.status;
@@ -200,7 +211,7 @@ describe('game phases (D-160)', () => {
     drops[24] = 20;
     drops[30] = 40;
     const sans = fens.map((_, ply) => (ply < 10 ? '' : 'Kd2'));
-    return { id, color: 'white', result: 'win', fens, sans, drops, win: [50] };
+    return { id, color: 'white', result: 'win', fens, sans, drops, analyzed: true };
   };
   const games = ['a', 'b', 'c'].map(long);
 
@@ -281,14 +292,14 @@ describe('the same mistake in nearly the same position (D-230)', () => {
 
   it('counts another move as right only where the usual one would be wrong (D-241)', () => {
     const games = [...slips, near(4, ['Nf6', 'Rb8'], '6. O-O', false)];
-    const test = { fen: games[3]!.fens[10]!, uci: 'f3g5' };
+    const test = { fen: games[3]!.fens[10]!, uci: 'f3g5', color: 'white', win: 50 };
     const [open] = findSpots(games, opts);
-    expect(open).toMatchObject({ games: 4, slips: 3, streak: 0, status: 'open' });
-    expect(open!.visits[3]).toMatchObject({ neutral: true, test });
+    expect(open).toMatchObject({ games: 3, slips: 3, streak: 0, status: 'open' });
+    expect(open!.untested).toEqual([test]);
 
+    // The mistake was not possible in that game, so it doesn't count at all (D-521).
     const [fine] = findSpots(games, opts, new Map([[moveTestKey(test), false]]));
-    expect(fine).toMatchObject({ streak: 0, status: 'open' });
-    expect(fine!.visits[3]!.test).toBeUndefined();
+    expect(fine).toMatchObject({ games: 3, streak: 0, status: 'open', untested: [] });
 
     const [spot] = findSpots(games, opts, new Map([[moveTestKey(test), true]]));
     expect(spot).toMatchObject({ games: 4, slips: 3, streak: 1, status: 'improving' });
@@ -298,7 +309,7 @@ describe('the same mistake in nearly the same position (D-230)', () => {
 
   it('does not count the same move as right where it is fine', () => {
     const [spot] = findSpots([...slips, near(4, ['Nf6', 'Rb8'], '6. Ng5', false)], opts);
-    expect(spot).toMatchObject({ games: 4, slips: 3, streak: 0, status: 'open' });
+    expect(spot).toMatchObject({ games: 3, slips: 3, streak: 0, status: 'open' });
     expect(spotNews([spot!], new Set(['g4']))).toEqual([]);
     expect(visitsSince(spot!, 3500)).toEqual({ games: 0, right: 0 });
   });
@@ -375,12 +386,12 @@ describe('the same mistake in nearly the same position (D-230)', () => {
 });
 
 describe('spotGroup (D-231)', () => {
-  it('puts repeated mistakes first, then single ones, fixed ones and the rest', () => {
+  it('puts repeated mistakes first, and keeps what nobody has checked apart (D-520)', () => {
     const group = (status: Spot['status'], slips: number) => spotGroup({ status, slips });
     expect(group('open', 2)).toBe('repeated');
     expect(group('improving', 1)).toBe('once');
     expect(group('fixed', 3)).toBe('fixed');
     expect(group('solid', 0)).toBe('fine');
-    expect(group('unknown', 0)).toBe('fine');
+    expect(group('unknown', 0)).toBe('unknown');
   });
 });

@@ -611,3 +611,21 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Even trade**: Both sides lose pieces of the same value, like a rook for a rook.
 
 **Win that slipped**: A game in which you had a win chance of 80% or more at some point and didn't win (D-510).
+
+**Repeat check**: The engine searches only the positions that two or more of your games share, so Deja vu knows your repeated mistakes without a full analysis (D-520).
+
+**AbortController**: A browser object with a signal that says "stop". Code that runs for long gets the signal and ends when it fires. The repeat check and the analysis stop this way.
+
+**Costly habit**: A move that loses only 5 to 10 points of win chance, but that you play every time in the same opening position. The Openings page adds the losses up (D-523).
+
+**Two-step scan**: The analysis searches every position quickly, and searches again to the full depth only around moves that change the win chance (D-524).
+
+**Win it back**: The exercise in which you play on from a game that you were winning and didn't win. Stay winning for 10 moves against Stockfish (D-525).
+
+**Slip**: In "Win it back", a move after which your win chance is under 70%. The piece goes back and you try again.
+
+**Hysteresis**: Two limits instead of one, so a value close to the line doesn't switch back and forth. A win starts counting at 80% and is only lost below 70% (D-525).
+
+**Half-life**: The time after which something counts half. A new puzzle has a half-life of 100 games (D-526).
+
+**`visibilitychange`**: The event a browser sends when a tab is hidden or comes back. The app uses it to notice that you came back to a tab that stayed open (D-527).

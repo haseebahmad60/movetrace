@@ -2,9 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { TimeClass } from '@movetrace/core';
 import { estimateMinutes, nextBatch, SampleButton } from '../components/NextStep';
+import { OfferOnOpen } from '../components/OfferOnOpen';
+import { RepeatCheckNote } from '../components/RepeatCheckNote';
 import { timeAgo } from '../dates';
 import { db } from '../db';
-import { startAnalysis } from '../engine/run';
+import { useRepeatCheck } from '../engine/repeat-run';
+import { startAnalysis, useAnalysisRun } from '../engine/run';
 import {
   clearImportResult,
   startImport,
@@ -41,6 +44,9 @@ export function ImportPage() {
     return { games: open, analyzed: games.length - open.length };
   }, [scope]);
   const pending = waiting?.games;
+  /** Starts by itself after an import (D-520). */
+  const check = useRepeatCheck();
+  const analyzing = useAnalysisRun().running;
   const batch = waiting ? Math.min(nextBatch(waiting.analyzed), waiting.games.length) : 0;
 
   /** All games, unless the player leaves some out. */
@@ -145,7 +151,11 @@ export function ImportPage() {
 
       {added !== null && pending && (
         <div className="panel next-step" data-testid="import-next">
-          {pending.length ? (
+          {analyzing ? (
+            <p>
+              Your games are being analyzed. <a href={hrefFor('games')}>Follow it on Games</a>.
+            </p>
+          ) : pending.length ? (
             <>
               <strong>
                 Next: analyze {pending.length > batch ? `your newest ${batch}` : 'your'}{' '}
@@ -176,6 +186,17 @@ export function ImportPage() {
               <a href={hrefFor('puzzles')}>Train on your mistakes</a>.
             </p>
           )}
+          <p className="muted small">
+            {check.status === 'idle' ? (
+              <>
+                The moves you repeat are checked in all your games.{' '}
+                <a href={hrefFor('dejavu')}>See them in Deja vu</a>
+              </>
+            ) : (
+              <RepeatCheckNote check={check} />
+            )}
+          </p>
+          <OfferOnOpen />
         </div>
       )}
 

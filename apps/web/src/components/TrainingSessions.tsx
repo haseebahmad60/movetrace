@@ -68,6 +68,12 @@ export function SessionPicker() {
           );
         })}
         <li>
+          <a className="session" href={hrefFor('win')}>
+            <strong>Win it back</strong>
+            <span className="small muted">Play on where you were winning and didn&apos;t win.</span>
+          </a>
+        </li>
+        <li>
           <a className="session" href={hrefFor('puzzles', { lichess: 'auto' })}>
             <strong>Lichess puzzles</strong>
             <span className="small muted">New ones for your weak spots, when yours are done.</span>

@@ -1,5 +1,6 @@
 import {
   countWaiting,
+  freshness,
   groupedByGame,
   isEmptyFilter,
   markDejaVu,
@@ -27,7 +28,7 @@ import {
 import { db, type StoredMistake } from './db';
 import { mistakeKey } from './dejavu';
 import { findRepeated } from './repeated';
-import { newestGames, scopedGames, scopedMistakes } from './scope';
+import { newestGames, scopedGameIdsNewestFirst, scopedGames, scopedMistakes } from './scope';
 import { REST_MS, skippedPuzzles } from './skips';
 
 /*
@@ -154,7 +155,8 @@ export interface QueueOptions {
 
 /**
  * Puzzles to do now: new ones, with a review that is due in every third place (D-220).
- * Mistakes from repeated positions or structures are marked and weighted up (D-028).
+ * Mistakes from repeated positions or structures are marked and weighted up (D-028), and new
+ * ones from long ago are weighted down (D-526).
  * With a filter (a weak spot, a tactic, a deja vu pattern, one game), only those puzzles,
  * due or not, so they can be practiced any time; those not due yet come last, the soonest
  * due first. Retired ones join only if nothing else matches (decision D-041).
@@ -167,13 +169,20 @@ export async function loadPuzzleQueue(
 ): Promise<QueuedPuzzle[]> {
   const now = opts.now ?? Date.now();
   const repeated = opts.repeated ?? new Set<string>();
-  const c = await puzzleContext([filter], repeated, now);
+  const [c, gameIds] = await Promise.all([
+    puzzleContext([filter], repeated, now),
+    scopedGameIdsNewestFirst(),
+  ]);
+  const fade = freshness(c.mistakes, gameIds);
+  // How old a mistake is matters only while its puzzle is new. After that the schedule decides.
+  const weight = (m: StoredMistake) =>
+    opts.worstFirst || c.reviews.has(m.id) ? m.drop : m.drop * fade(m.positionKey);
   const all = markDejaVu(
     choose(c, filter, now).map((m) => ({
       id: m.id,
       gameId: m.gameId,
       ply: m.ply,
-      weight: m.drop,
+      weight: weight(m),
       dejaVu: false,
       m,
     })),
@@ -194,8 +203,8 @@ export async function loadPuzzleQueue(
       const byWeight = (list: Waiting[]) => list.sort((a, b) => b.weight - a.weight);
       return [...byWeight([...reviews, ...fresh]), ...byWeight(extra), ...byWeight(skipped)];
     }
-    // A big backlog is cut to one session's worth: the most overdue reviews, and new
-    // puzzles picked by weight, so serious mistakes come first. The rest wait for next time.
+    // A big backlog is cut to one session's worth: the most overdue reviews, and new puzzles
+    // picked by weight: serious mistakes from recent games first. The rest wait for next time.
     const dueAt = (x: Waiting) => c.reviews.get(x.id)!.dueAt;
     const overdue = reviews.sort((a, b) => dueAt(a) - dueAt(b)).slice(0, limit);
     const arrange = (list: Waiting[]) =>

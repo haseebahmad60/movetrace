@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { moveTestKey, type Spot } from '@movetrace/core';
+import { moveTestKey, type MoveTest, type Spot } from '@movetrace/core';
 import { db } from '../src/db';
 import type { Engine } from '../src/engine/engine';
-import { loadMoveTests, openTests, runMoveTests, type MoveTest } from '../src/move-tests';
+import { loadMoveTests, openTests, runMoveTests } from '../src/move-tests';
 
 const FEN = 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R b KQkq - 0 4';
 const test = (uci: string, win = 50): MoveTest => ({ fen: FEN, uci, win, color: 'black' });
@@ -58,9 +58,11 @@ describe('would the usual move be wrong here too? (D-241)', () => {
   });
 
   it('collects each open question once', () => {
-    const t = { fen: FEN, uci: 'g8f6' };
-    const visits = [{ test: t, win: 50 }, { test: t, win: 50 }, { win: 50 }];
-    const spots = [{ color: 'black', visits }] as unknown as Spot[];
+    const spots = [
+      { untested: [test('g8f6'), test('g8f6')] },
+      { untested: [] },
+      { untested: [test('g8f6')] },
+    ] as unknown as Spot[];
     expect(openTests(spots)).toEqual([test('g8f6')]);
   });
 });

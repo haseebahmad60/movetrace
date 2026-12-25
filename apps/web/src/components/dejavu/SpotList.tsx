@@ -1,5 +1,5 @@
 import { SPOT_GROUPS, spotGroup, type Line, type Ranked, type Spot } from '@movetrace/core';
-import { commonOpening, GROUP_TEXT, moveNo, plural, points, STATUS_TEXT } from './text';
+import { commonOpening, GROUP_TEXT, moveNo, plural, points, wentWrong } from './text';
 
 interface ListProps {
   lines: Line<Ranked>[];
@@ -78,14 +78,8 @@ export function SpotList({
               {opening && <span className="small spot-opening">{opening}</span>}
               <span className="muted small">
                 {spot?.slips
-                  ? `Went wrong in ${spot.slips} of ${plural(spot.games, 'game')}`
+                  ? wentWrong(spot)
                   : `${plural(lead.games, 'game')}, ${lead.scorePct}% score`}
-                {spot?.status === 'improving' && (
-                  <>
-                    {' · '}
-                    {STATUS_TEXT[spot.status]}
-                  </>
-                )}
               </span>
             </button>
           </li>

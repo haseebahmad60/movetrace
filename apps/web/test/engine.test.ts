@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Game } from '@movetrace/core';
+import { pliesFromPgn, type Game } from '@movetrace/core';
 import { db } from '../src/db';
 import { analyzeGames } from '../src/engine/analyze';
 import { gamesToRecheck } from '../src/stats';
@@ -161,7 +161,7 @@ describe('analyzeGames', () => {
         createWorker: () =>
           made++ === 0 ? new FakeWorker('crash-on-go', 9) : new FakeWorker('ok'),
       });
-    const p = await analyzeGames(games, { poolSize: 1, depth: 10, createEngine });
+    const p = await analyzeGames(games, { poolSize: 1, createEngine });
     // The tactics are named here, so the home page has nothing left to do (D-322).
     const [analysis, keys] = await Promise.all([
       db.analyses.get(games[0]!.id),
@@ -183,7 +183,6 @@ describe('analyzeGames', () => {
     const createEngine = () => new Engine({ ...fast, createWorker: () => new FakeWorker('ok') });
     const p = await analyzeGames([{ ...game('1'), pgn: '[Result "1-0"]\n\n1-0' }], {
       poolSize: 1,
-      depth: 10,
       createEngine,
     });
     expect(p).toMatchObject({ done: 1, failed: 0, mistakes: 0 });
@@ -199,7 +198,7 @@ describe('analyzeGames', () => {
         ...fast,
         createWorker: () => (made++ < 2 ? new FakeWorker('hang-on-go') : new FakeWorker('ok')),
       });
-    const p = await analyzeGames(games, { poolSize: 1, depth: 10, createEngine });
+    const p = await analyzeGames(games, { poolSize: 1, createEngine });
     expect(p.done).toBe(2);
     expect(p.failed).toBe(1);
     expect(p.failures[0]).toMatchObject({ gameId: 'chesscom:1' });
@@ -211,7 +210,7 @@ describe('analyzeGames', () => {
     const games = ['1', '2', '3'].map(game);
     const createEngine = () =>
       new Engine({ ...fast, createWorker: () => new FakeWorker('silent') });
-    const p = await analyzeGames(games, { poolSize: 2, depth: 10, createEngine });
+    const p = await analyzeGames(games, { poolSize: 2, createEngine });
     expect(p).toMatchObject({ done: 3, failed: 3 });
     expect(p.failures[0]!.message).toMatch(/did not answer/);
   });
@@ -222,7 +221,6 @@ describe('analyzeGames', () => {
     const createEngine = () => new Engine({ ...fast, createWorker: () => new FakeWorker('ok') });
     const p = await analyzeGames(games, {
       poolSize: 1,
-      depth: 10,
       createEngine,
       signal: abort.signal,
       onProgress: (x) => {
@@ -242,10 +240,57 @@ describe('analyzeGames', () => {
     };
     await analyzeGames(['1', '2', '3', '4', '5'].map(game), {
       poolSize: 2,
-      depth: 10,
       createEngine,
     });
     expect(made).toBe(2);
+  });
+});
+
+describe('the two steps of an analysis (D-524)', () => {
+  it('saves the scores of the full depth where the quick look saw a change', async () => {
+    const plies = pliesFromPgn(game('1').pgn);
+    const fens = [...plies.map((p) => p.fenBefore), plies.at(-1)!.fenAfter];
+    const searched: string[] = [];
+    /** 3. Bb5, White's move from position 4 to 5, loses a piece. The full depth sees more. */
+    const createWorker = (): WorkerLike => {
+      let position = 0;
+      return {
+        onmessage: null,
+        onerror: null,
+        terminate() {},
+        postMessage(cmd: string) {
+          const reply = (data: string) =>
+            setTimeout(() => this.onmessage?.({ data } as MessageEvent));
+          if (cmd === 'uci') reply('uciok');
+          else if (cmd === 'isready') reply('readyok');
+          else if (cmd.startsWith('position fen ')) {
+            const [fen, moves] = cmd.slice('position fen '.length).split(' moves ');
+            position = fens.indexOf(fen!) + (moves?.split(' ').length ?? 0);
+          } else if (cmd.startsWith('go depth ')) {
+            const depth = Number(cmd.slice('go depth '.length));
+            searched.push(`${position}@${depth}`);
+            const cp = position < 5 ? 20 : depth === 14 ? -400 : -300;
+            // UCI scores are from the side to move.
+            const [score, best] = position % 2 ? [-cp, 'h7h6'] : [cp, 'a2a3'];
+            reply(`info depth ${depth} score cp ${score} pv ${best}`);
+            reply(`bestmove ${best}`);
+          }
+        },
+      };
+    };
+    await db.delete();
+    await db.open();
+    await analyzeGames([game('1')], {
+      poolSize: 1,
+      createEngine: () => new Engine({ createWorker }),
+    });
+    expect(searched.slice(0, 7)).toEqual([0, 1, 2, 3, 4, 5, 6].map((i) => `${i}@11`));
+    // The score fell further, so 3... a6 seems to change something too.
+    expect(searched.slice(7)).toEqual(['4@14', '5@14', '6@14']);
+    const { depth, positions } = (await db.analyses.get('chesscom:1'))!;
+    expect(depth).toBe(14);
+    expect(positions[5]!.eval).toEqual({ cp: -400 });
+    expect((await db.mistakes.toArray()).map((m) => m.playedSan)).toEqual(['Bb5']);
   });
 });
 

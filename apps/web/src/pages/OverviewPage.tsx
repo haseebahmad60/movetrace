@@ -4,6 +4,7 @@ import { reportError } from '../errors';
 import { ImportNewest } from '../components/ImportNewest';
 import { AnalyzeMore, NextStep } from '../components/NextStep';
 import { RatingTeaser } from '../components/RatingTrend';
+import { OfferOnOpen } from '../components/OfferOnOpen';
 import { GamesLine, StatTiles } from '../components/StatTiles';
 import { WeekCard } from '../components/WeekCard';
 import { Loading } from '../components/Slow';
@@ -38,7 +39,7 @@ function Home({ o, saved }: { o: HomeStart; saved: Plan | null | undefined }) {
 
   return (
     <>
-      <NextStep o={o} plan={plan} />
+      <NextStep o={o} plan={plan} conversion={numbers?.conversion} />
       <div className="home-body">
         {o.games === 0 ? (
           <HowItWorks />
@@ -50,10 +51,11 @@ function Home({ o, saved }: { o: HomeStart; saved: Plan | null | undefined }) {
                 <GamesLine games={o.games} analyzed={o.analyzed} />
               </div>
               <div className="title-actions">
-                <AnalyzeMore o={o} />
+                <AnalyzeMore o={o} plan={plan} />
                 <ImportNewest />
               </div>
             </div>
+            <OfferOnOpen />
             <StatTiles scorePct={o.scorePct} numbers={numbers} />
           </>
         )}

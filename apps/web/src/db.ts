@@ -35,6 +35,7 @@ export interface Account {
 /** Engine output for every position of one game. Heavy, so it lives only in the browser. */
 export interface GameAnalysis {
   gameId: string;
+  /** The depth around every move that changed the win chance. The rest got a quick look (D-524). */
   depth: number;
   positions: PositionAnalysis[];
   analyzedAt: number;
@@ -131,6 +132,16 @@ export interface GameKeys {
   tactics?: { analyzedAt: number; byPly: ErrorTactics; rules?: typeof TACTIC_RULES };
 }
 
+/**
+ * A position from two or more games, or the one after a move played there, searched on its own
+ * (D-520). Deja vu and Openings use it for games that aren't analyzed. A cache: it can always
+ * be made again, so it is not synced or backed up.
+ */
+export interface PositionEval extends PositionAnalysis {
+  /** The position key: the FEN without its move counters. */
+  key: string;
+}
+
 /** A small key-value store for user settings, such as the daily goal. */
 export interface Setting {
   key: string;
@@ -161,6 +172,7 @@ export const db = new Dexie('movetrace') as Dexie & {
   settings: EntityTable<Setting, 'key'>;
   gameKeys: EntityTable<GameKeys, 'gameId'>;
   gameReviews: EntityTable<GameReviewAnalysis, 'gameId'>;
+  positionEvals: EntityTable<PositionEval, 'key'>;
 };
 
 db.version(1).stores({
@@ -291,3 +303,6 @@ db.version(10)
       });
     await queueGames(tx, changed);
   });
+
+// Version 11 keeps the engine's scores of single positions, for the moves you repeat (D-520).
+db.version(11).stores({ positionEvals: 'key' });

@@ -9,7 +9,7 @@ Runs the Stockfish chess engine inside your browser to evaluate every position o
 1. `apps/web/scripts/copy-engine.mjs` copies two files from the `stockfish` npm package into `public/engine/`: a JavaScript loader and a `.wasm` file (Stockfish's C++ compiled to WebAssembly). Vite serves `public/` as plain files. This runs before `dev` and `build`.
 2. `new Worker('/engine/stockfish-19-lite-single.js')` starts a background thread running that file. The engine lives entirely inside it.
 3. The page and the worker only talk by sending messages (`postMessage`). The messages are text in the UCI protocol:
-   - page → engine: `uci`, `isready`, `ucinewgame`, `position fen <fen>`, `go depth 14`
+   - page → engine: `uci`, `isready`, `ucinewgame`, `position fen <fen>`, `go depth 11` or `go depth 14` (note 102 says when)
    - engine → page: `uciok`, `readyok`, `info depth 14 score cp 35 ... pv e2e4 ...`, `bestmove e2e4`
 4. `Engine.analyze(fen, depth)` sends `position` and `go`, keeps the score from the latest `info` line (parsed by `parseInfo` in core), and resolves its promise when `bestmove` arrives.
 5. UCI scores are from the side to move's point of view. `toWhiteView()` flips them when Black is to move, because the rest of core uses White's view.
@@ -45,6 +45,6 @@ See decision D-012. Games don't depend on each other, so four engines on four co
 
 ## Try this
 
-1. Change `DEFAULT_DEPTH` to 12, rebuild, and rerun the benchmark. How much faster? Do you find fewer mistakes?
+1. Change `QUICK_DEPTH` to 8, rebuild, and rerun the benchmark. How much faster? Do you find fewer mistakes?
 2. Force `defaultPoolSize()` to return 1. How does the time change?
 3. Open the browser dev tools, Sources tab, and find the Stockfish worker thread while analysis runs.

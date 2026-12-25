@@ -1,5 +1,15 @@
-import { firstRange, type RatingReport } from '@movetrace/core';
-import { loadDejaVu } from './dejavu';
+import {
+  firstRange,
+  openingMistakes,
+  openRepeats,
+  type RatingReport,
+  type Spot,
+  type TimeClass,
+} from '@movetrace/core';
+import { db } from './db';
+import { fillKeyCache, loadDejaVu } from './dejavu';
+import { loadMoveTests } from './move-tests';
+import { loadOpeningGames } from './openings';
 import { isWeakness, type Plan, type Week } from './plan';
 import { loadCarryOver, loadComparison, loadPlan, loadWeek } from './priority';
 import { sessionChoices, themeCounts } from './puzzle-queue';
@@ -7,6 +17,7 @@ import { oneRating, playedClasses, ratedGames } from './rating';
 import { findRepeated } from './repeated';
 import { loadPlayChanges } from './reports';
 import { homeStamp, savedPlan, savePlan } from './saved-plan';
+import { loadSlippedGames } from './slipped-wins';
 import { loadGameStats, loadOverview, type GameRow, type HomeNumbers } from './stats';
 
 /*
@@ -56,6 +67,37 @@ async function sessionsJob() {
   return { plan, focus, ...(await sessionChoices(focus)) };
 }
 
+/** What the check of repeated moves still has to search, and in how many games (D-520). */
+async function openRepeatsJob(): Promise<{ keys: string[]; games: number }> {
+  const { games } = await loadDejaVu();
+  // The games can be older than the last answers, which are saved without a word to anyone.
+  const have = new Set(await db.positionEvals.toCollection().primaryKeys());
+  return { keys: openRepeats(games).keys.filter((k) => !have.has(k)), games: games.length };
+}
+
+/** The Openings page: the numbers of each game, and its first moves with their scores. */
+async function openingsJob() {
+  // Games that were just imported have no positions yet.
+  await fillKeyCache();
+  const [stats, games] = await Promise.all([loadGameStats(), loadOpeningGames()]);
+  return { stats, games };
+}
+
+/**
+ * The opening mistakes (D-523) of all games, and of each time control alone for the page's
+ * filter: which games count decides what repeats.
+ */
+async function openingMistakesJob(): Promise<Partial<Record<TimeClass | 'all', Spot[]>>> {
+  const [{ games }, tests] = await Promise.all([loadDejaVu(), loadMoveTests()]);
+  const found: Partial<Record<TimeClass | 'all', Spot[]>> = { all: openingMistakes(games, tests) };
+  for (const tc of new Set(games.flatMap((g) => g.timeClass ?? [])))
+    found[tc] = openingMistakes(
+      games.filter((g) => g.timeClass === tc),
+      tests,
+    );
+  return found;
+}
+
 export const JOBS = {
   numbers: loadNumbers,
   plan: planJob,
@@ -68,6 +110,10 @@ export const JOBS = {
   sessions: sessionsJob,
   themes: themeCounts,
   dejaVu: () => loadDejaVu(),
+  openRepeats: openRepeatsJob,
+  openings: openingsJob,
+  openingMistakes: openingMistakesJob,
+  slippedGames: loadSlippedGames,
 };
 
 export type Job = keyof typeof JOBS;

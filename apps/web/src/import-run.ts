@@ -1,9 +1,16 @@
 import { useSyncExternalStore } from 'react';
 import { HttpError } from '@movetrace/core';
 import { db } from './db';
+import { startRepeatCheck } from './engine/repeat-run';
 import { keepStorage } from './storage';
 import { saveLatestImport } from './latest-import';
-import { importAccount, importNewest, TIME_CLASSES, type ImportRequest } from './importer';
+import {
+  importAccount,
+  importNewest,
+  ownAccounts,
+  TIME_CLASSES,
+  type ImportRequest,
+} from './importer';
 import { reportError } from './errors';
 import { parseHash, type PageId } from './nav';
 import { showImported } from './scope';
@@ -19,6 +26,8 @@ export interface ImportState {
   failed: boolean;
   /** Games added by the last import. Null while one runs, or when it failed. */
   added: number | null;
+  /** The accounts had been imported before, so this was about new games (D-527). */
+  again?: boolean;
   /** While one runs: how many of the months are read. */
   months?: { done: number; total: number };
 }
@@ -98,9 +107,11 @@ async function run(
   const say = (message: string, months?: ImportState['months']) =>
     set({ running: true, message, failed: false, added: null, months });
   let known: Set<string> | null = null;
-  let result: number | null = null;
+  let end: ImportState;
   try {
     known = new Set(await db.games.toCollection().primaryKeys());
+    const before = new Map((await ownAccounts()).map((a) => [a.username, a.lastImportedAt]));
+    const again = names.every((n) => !!before.get(n.trim().toLowerCase()));
     for (const name of names) {
       current = name;
       say(`Importing ${name}...`);
@@ -108,20 +119,22 @@ async function run(
         say(`Importing ${name}: month ${d} of ${t}, ${games(n)}`, { done: d, total: t }),
       );
     }
-    set({ running: false, message: done(added), failed: false, added });
-    result = added;
-    if (added) void keepStorage();
+    end = { running: false, message: done(added), failed: false, added, again };
   } catch (err) {
     reportError(err, 'Import');
-    set({ running: false, message: importError(err, current), failed: true, added: null });
-  } finally {
-    // Also after an import that stopped halfway: the next one skips the games it did add.
-    if (known)
-      await saveLatestImport(known).catch((err: unknown) =>
-        reportError(err, 'Saving the latest import'),
-      );
+    end = { running: false, message: importError(err, current), failed: true, added: null };
   }
-  return result;
+  // Also after an import that stopped halfway: the next one skips the games it did add. Saved
+  // before the page says "Done", because what the player can press then starts from it.
+  if (known)
+    await saveLatestImport(known).catch((err: unknown) =>
+      reportError(err, 'Saving the latest import'),
+    );
+  set(end);
+  if (end.added) void keepStorage();
+  // The mistakes you repeat in the new games, without waiting for the analysis (D-520).
+  void startRepeatCheck();
+  return end.added;
 }
 
 export async function startImport(req: ImportRequest) {

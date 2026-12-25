@@ -1,7 +1,7 @@
 import { FOCUS_LENGTH, MIN_TREND_GAMES } from '@movetrace/core';
 import { day } from '../dates';
 import { isWeakness, planHref, type Plan, type WeaknessPlan } from '../plan';
-import { plural, points, statusSentence } from './dejavu/text';
+import { checkedGames, plural, points, statusSentence } from './dejavu/text';
 
 /** Whether the weakness is getting better, with both numbers. Practice is a fact, not a cause. */
 function trendText({ trend, since, tries, priority }: WeaknessPlan): string {
@@ -29,6 +29,7 @@ export function planText(p: Plan) {
     const { insight } = p.priority;
     return {
       title: insight.title,
+      later: insight.title,
       evidence: insight.text,
       basis: `Measured in ${insight.games} games against players near your rating. The gap costs you about ${points(insight.extraCost)} every 20 games.`,
       trend: trendText(p),
@@ -39,8 +40,12 @@ export function planText(p: Plan) {
   const same = spot.positions.length > 1 ? 'nearly the same position' : 'this position';
   return {
     title: spot.habit ? `Stop playing ${spot.habit.san} here` : 'Fix this position',
+    /** For a link, where the position is not on the board beside it. */
+    later: spot.habit
+      ? `a position where you keep playing ${spot.habit.san}`
+      : 'a position you keep getting wrong',
     evidence: `You went wrong ${slips} times in ${same}. ${statusSentence(spot)}`,
-    basis: `You reached it in ${plural(spot.analyzed, 'analyzed game')}. Counting your last ${plural(games, 'analyzed game')}, it costs you about ${points(cost)} every 20 games.`,
+    basis: `You reached it in ${checkedGames(spot)}. Counting the newest ${plural(games, 'game')} Stockfish has checked, it costs you about ${points(cost)} every 20 games.`,
     trend: 'It counts as fixed after three right moves in a row in real games.',
     action: 'Drill it',
   };

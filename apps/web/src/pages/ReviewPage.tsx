@@ -52,6 +52,7 @@ import { go as goTo, hrefFor } from '../nav';
 import { play } from '../puzzles';
 import { loadOpeningNames, withoutEco, type OpeningNames } from '../opening-names';
 import { reportError } from '../errors';
+import { slippedGame } from '../slipped-wins';
 import { useKept } from '../visits';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -304,6 +305,10 @@ function ReviewReport({
     [review, game.color],
   );
   const learn = useLearn(yourErrors);
+  const slipped = useLiveQuery(
+    async () => !!slippedGame(game, (await db.analyses.get(game.id))?.positions),
+    [game],
+  );
   const [orientation, setOrientation] = useState<Color>(game.color);
   const tools = (
     <div className="review-tools" data-testid="deep-scan">
@@ -341,6 +346,7 @@ function ReviewReport({
       place={place}
       learn={learn}
       errors={yourErrors}
+      slipped={!!slipped}
       orientation={orientation}
       tools={tools}
     />
@@ -356,6 +362,7 @@ function ReviewView({
   place,
   learn,
   errors,
+  slipped,
   orientation,
   tools,
 }: {
@@ -369,6 +376,8 @@ function ReviewView({
   learn: Learn;
   /** Your own errors, in game order. */
   errors: ReviewedMove[];
+  /** You were winning and didn't win, so the game can be won back (D-525). */
+  slipped: boolean;
   orientation: Color;
   /** Back to the summary, the deep scan, and flipping the board. */
   tools: ReactNode;
@@ -801,6 +810,7 @@ function ReviewView({
                 )}
                 <Summary review={review} times={times} names={names} you={you} onPick={open} />
                 <p className="row small">
+                  {slipped && <a href={hrefFor('win', { game: game.id })}>Win this game back</a>}
                   <a href={game.url} target="_blank" rel="noreferrer">
                     Open on Chess.com
                   </a>

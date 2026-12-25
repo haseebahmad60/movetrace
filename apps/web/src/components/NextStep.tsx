@@ -3,24 +3,35 @@ import {
   FOCUS_LENGTH,
   MIN_PEER_GAMES,
   pliesFromPgn,
+  WIN_BACK_MOVES,
+  type Conversion,
   type Game,
 } from '@movetrace/core';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { day } from '../dates';
 import { defaultPoolSize } from '../engine/settings';
-import { measuredSecondsPerGame, minutesLeft, startAnalysis, useAnalysisRun } from '../engine/run';
+import {
+  BATCH,
+  measuredSecondsPerGame,
+  minutesLeft,
+  startAnalysis,
+  useAnalysisRun,
+} from '../engine/run';
 import { importSample } from '../importer';
 import { go, hrefFor } from '../nav';
+import type { StoredMistake } from '../db';
 import { doneToday, isWeakness, planHref, type Plan } from '../plan';
 import { usePref } from '../prefs';
 import { loadProgress } from '../progress';
+import type { SlippedGame } from '../slipped-wins';
 import type { HomeStart } from '../stats';
 import './board-colors.css';
 import type { HomePosition } from './HomeBoard';
 import { loadable } from './loadable';
 import { planPosition, planText } from './plan-text';
 import { Trace } from './Trace';
+import { adviceOf, useSteadyAdvice, type Advice } from './useSteadyAdvice';
 
 /**
  * The board is a big part of the code, so the text and the button don't wait for it (D-068).
@@ -30,10 +41,8 @@ import { Trace } from './Trace';
 const HomeBoard = loadable(() => import('./HomeBoard').then((m) => m.default), <EmptyBoard />);
 HomeBoard.load().catch(() => undefined);
 
-/** About how long one game takes on one engine worker, from the Phase B benchmark. */
-const SECONDS_PER_GAME = 23;
-/** Analyze at most this many games per click, newest first, so the first results come fast. */
-export const BATCH = 50;
+/** About how long one game takes on one engine: the Phase B benchmark, less 30% since D-524. */
+const SECONDS_PER_GAME = 16;
 /**
  * The first run is short: the newest 10 games, so the first puzzles show up within a
  * minute or two. Later runs take BATCH at a time.
@@ -134,11 +143,11 @@ function Today() {
 }
 
 /** Starts the analysis of the newest games that wait for it. */
-export function AnalyzeMore({ o }: { o: HomeStart }) {
+export function AnalyzeMore({ o, plan }: { o: HomeStart; plan: Plan | null | undefined }) {
   const run = useAnalysisRun();
   const batch = o.pending.slice(0, BATCH);
-  // Without puzzles this is the one thing to do, and the button stands on the felt.
-  if (!batch.length || !o.next || run.running) return null;
+  // With nothing to train this is the one thing to do, and the button stands on the felt.
+  if (!batch.length || !adviceOf(o, plan) || run.running) return null;
   return (
     <button
       type="button"
@@ -154,39 +163,26 @@ export function AnalyzeMore({ o }: { o: HomeStart }) {
   );
 }
 
-/** After this long the player reads or is about to click, so the felt stays as it is. */
-const SETTLE_MS = 4_000;
-
-/** What makes two pieces of advice the same one, whatever their numbers say. */
-const adviceId = (p: Plan | null | undefined) =>
-  p ? (isWeakness(p) ? p.priority.insight.id : p.priority.spot.key) : null;
-
-/**
- * The advice to show. Working it out can take seconds, and a headline that changes under
- * the mouse is worse than an older one. So after the first seconds only its numbers change,
- * and a different advice waits behind a link (D-471).
- */
-function useSteadyPlan(plan: Plan | null | undefined) {
-  const [kept, setKept] = useState<{ plan: Plan | null | undefined } | null>(null);
-  const newest = useRef(plan);
-  useEffect(() => {
-    newest.current = plan;
-  });
-  useEffect(() => {
-    const timer = setTimeout(() => setKept({ plan: newest.current }), SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  if (!kept || !plan || adviceId(kept.plan) === adviceId(plan)) return { plan, later: null };
-  const later = (
+/** Different advice that came while the page was open. It waits, so the headline stays (D-471). */
+function Later({ advice, onShow }: { advice: Advice; onShow: () => void }) {
+  return (
     <p className="small" data-testid="plan-later">
       New since you opened this page:{' '}
-      <button type="button" className="link-button" onClick={() => setKept({ plan })}>
-        {planText(plan).title}
+      <button type="button" className="link-button" onClick={onShow}>
+        {advice.kind === 'win'
+          ? `win your game against ${advice.slipped.game.opponent}`
+          : advice.kind === 'plan' && planText(advice.plan).title}
       </button>
     </p>
   );
-  return { plan: kept.plan, later };
 }
+
+/** Beside another first step: the puzzles that wait. */
+const DailyButton = () => (
+  <button type="button" className="secondary" onClick={() => go('puzzles', { session: 'daily' })}>
+    Daily review
+  </button>
+);
 
 /** The training priority (D-251): what, why, whether it gets better, and the exercise. */
 function PlanStep({ o, plan, later }: { o: HomeStart; plan: Plan; later: ReactNode }) {
@@ -204,15 +200,7 @@ function PlanStep({ o, plan, later }: { o: HomeStart; plan: Plan; later: ReactNo
           >
             {text.action}
           </button>
-          {o.next && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => go('puzzles', { session: 'daily' })}
-            >
-              Daily review
-            </button>
-          )}
+          {o.next && <DailyButton />}
         </>
       }
       more={
@@ -230,17 +218,85 @@ function PlanStep({ o, plan, later }: { o: HomeStart; plan: Plan; later: ReactNo
   );
 }
 
+/**
+ * A game that was winning and not won: once a day the first thing to do (D-525), because wins
+ * that slip cost many times more than any one weakness. The usual advice comes after it.
+ */
+function WinStep({
+  o,
+  slipped: { game, from, win },
+  plan,
+  conversion,
+  later,
+}: {
+  o: HomeStart;
+  slipped: SlippedGame;
+  plan: Plan | null | undefined;
+  conversion: Conversion | undefined;
+  later: ReactNode;
+}) {
+  const position = useMemo(() => {
+    const plies = pliesFromPgn(game.pgn);
+    return { fen: plies[from]!.fenBefore, lastMove: plies[from - 1]?.uci };
+  }, [game, from]);
+  const next = plan && !doneToday(plan) ? plan : null;
+  return (
+    <Felt
+      title="Win this game"
+      position={{
+        ...position,
+        color: game.color,
+        label: `You were winning here against ${game.opponent}. ${game.color === 'black' ? 'Black' : 'White'} to move.`,
+        href: hrefFor('win', { game: game.id }),
+      }}
+      actions={
+        <>
+          <button type="button" className="big" onClick={() => go('win', { game: game.id })}>
+            Play it out
+          </button>
+          {o.next && <DailyButton />}
+        </>
+      }
+      more={
+        <>
+          <Today />
+          <p className="small" data-testid="win-why">
+            {conversion &&
+              `You were winning in ${conversion.winning} games and didn't win ${conversion.winning - conversion.won} of them.`}
+          </p>
+          {later ??
+            (next && (
+              <p className="small">
+                After this: <a href={planHref(next)}>{planText(next).later}</a>
+              </p>
+            ))}
+        </>
+      }
+    >
+      <p data-testid="plan-evidence">
+        You were winning here against {game.opponent} on {day(game.playedAt)} ({Math.round(win)}%),
+        and {game.result === 'draw' ? 'drew' : 'lost'}. Play on from here against Stockfish: stay
+        winning for {WIN_BACK_MOVES} moves.
+      </p>
+    </Felt>
+  );
+}
+
 /** The next puzzle on the board: the daily training, when no advice comes first. */
 function DailyStep({
   o,
+  next: m,
+  game,
   plan,
   later,
 }: {
-  o: HomeStart & { next: NonNullable<HomeStart['next']> };
+  o: HomeStart;
+  next: StoredMistake;
+  /** The game the puzzle is from. */
+  game: Game | null;
   plan: Plan | null | undefined;
   later: ReactNode;
 }) {
-  const { next: m, nextGame: game } = o;
   const color = m.fenBefore.split(' ')[1] === 'b' ? 'black' : 'white';
   const side = color === 'black' ? 'Black' : 'White';
   const first = { first: m.id };
@@ -264,13 +320,13 @@ function DailyStep({
           <Today />
           <p className="small">Waiting: {describeWaiting(o.waiting)}.</p>
           {later ??
-            (o.analyzed >= MIN_PEER_GAMES && (
+            (o.analyzed >= MIN_PEER_GAMES && !(plan && !doneToday(plan)) && (
               <p className="small" data-testid="plan-note">
                 {plan === undefined
                   ? 'Comparing you with your opponents to find what to work on...'
                   : plan && isWeakness(plan)
                     ? `Today's ${FOCUS_LENGTH} for "${plan.priority.insight.title}" are done. This is your daily training.`
-                    : 'Nothing stands out right now, so your most expensive mistakes come first.'}
+                    : 'Nothing stands out right now, so your worst mistakes from recent games come first.'}
               </p>
             ))}
         </>
@@ -291,13 +347,22 @@ function DailyStep({
  * says where you are in import, analyze, train (Nielsen heuristics 1 and 6).
  * `plan` is the training priority: undefined while it is worked out, null when there is none.
  */
-export function NextStep({ o, plan: newest }: { o: HomeStart; plan: Plan | null | undefined }) {
+export function NextStep({
+  o,
+  plan,
+  conversion,
+}: {
+  o: HomeStart;
+  plan: Plan | null | undefined;
+  /** How many winning positions were won, once it is known. */
+  conversion: Conversion | undefined;
+}) {
   const run = useAnalysisRun();
-  const { plan, later } = useSteadyPlan(newest);
+  const { showAnalysis, advice, ...steady } = useSteadyAdvice(adviceOf(o, plan), run.running);
   const waitingGame = o.pending[0];
   const lastGame = useMemo(() => endOf(waitingGame), [waitingGame]);
 
-  if (run.running && run.progress) {
+  if (showAnalysis && run.progress) {
     const left = minutesLeft(run.progress);
     return (
       <Felt
@@ -344,9 +409,7 @@ export function NextStep({ o, plan: newest }: { o: HomeStart; plan: Plan | null 
       </Felt>
     );
 
-  // Puzzles first: a player with years of games would otherwise be told to analyze for
-  // weeks and never to train (D-192).
-  if (o.pending.length && !o.next) {
+  if (!advice && o.pending.length) {
     const batch = o.pending.slice(0, nextBatch(o.games - o.pending.length));
     return (
       <Felt
@@ -375,8 +438,14 @@ export function NextStep({ o, plan: newest }: { o: HomeStart; plan: Plan | null 
     );
   }
 
-  if (plan && !doneToday(plan)) return <PlanStep o={o} plan={plan} later={later} />;
-  if (o.next) return <DailyStep o={{ ...o, next: o.next }} plan={plan} later={later} />;
+  const later = steady.later && <Later advice={steady.later} onShow={steady.showLater} />;
+  if (advice?.kind === 'win')
+    return (
+      <WinStep o={o} slipped={advice.slipped} plan={plan} conversion={conversion} later={later} />
+    );
+  if (advice?.kind === 'plan') return <PlanStep o={o} plan={advice.plan} later={later} />;
+  if (advice)
+    return <DailyStep o={o} next={advice.next} game={advice.game} plan={plan} later={later} />;
 
   return (
     <Felt

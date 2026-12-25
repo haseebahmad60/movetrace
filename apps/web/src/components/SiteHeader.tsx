@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect } from 'react';
 import { db } from '../db';
 import { useDeepScan } from '../engine/deep';
+import { useRepeatCheck } from '../engine/repeat-run';
 import { minutesLeft, useAnalysisRun } from '../engine/run';
 import { reportError } from '../errors';
 import { groupOf, GROUPS, hrefFor, menuPage, type PageId } from '../nav';
@@ -125,10 +126,14 @@ function SiteNav({ page, due }: { page: PageId; due: number }) {
   );
 }
 
+/** A check of fewer positions is over before anyone has read about it. */
+const LONG_CHECK = 100;
+
 /** The felt at the top of every page: where you are, today's goal, and what is running. */
 export function SiteHeader({ page, gameId }: { page: PageId; gameId: string | null }) {
   const run = useAnalysisRun();
   const deep = useDeepScan();
+  const repeats = useRepeatCheck();
   const account = useScopeAccount();
   const paused = useRestoring();
   const due = useLiveQuery(() => (paused ? 0 : reviewsDue()), [account, paused]) ?? 0;
@@ -159,6 +164,11 @@ export function SiteHeader({ page, gameId }: { page: PageId; gameId: string | nu
               : deep.status === 'done'
                 ? 'Deep scan ready'
                 : 'Deep scan stopped'}
+          </a>
+        )}
+        {repeats.status === 'running' && repeats.total >= LONG_CHECK && (
+          <a className="chip chip-busy" href={hrefFor('dejavu')} data-testid="repeat-chip">
+            Deja vu check {Math.floor((100 * repeats.done) / repeats.total)}%
           </a>
         )}
         <ProgressChip />

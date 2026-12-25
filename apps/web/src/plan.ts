@@ -1,6 +1,7 @@
 import {
   FOCUS_LENGTH,
   filterToParams,
+  freshness,
   matchesFilter,
   onePerPosition,
   type MistakeFilter,
@@ -10,7 +11,7 @@ import {
 } from '@movetrace/core';
 import { db, type StoredMistake } from './db';
 import { hrefFor } from './nav';
-import { scopedMistakes } from './scope';
+import { scopedGameIdsNewestFirst, scopedMistakes } from './scope';
 import { skippedPuzzles } from './skips';
 import { nextPuzzle } from './stats';
 
@@ -55,11 +56,12 @@ const MIN_TRIES = 5;
 
 /** The practice of the mistakes a filter picks. Null when there is none of them. */
 export async function loadPractice(filter: MistakeFilter, now: number): Promise<Practice | null> {
-  const [all, attempts, reviews, skipped] = await Promise.all([
+  const [all, attempts, reviews, skipped, gameIds] = await Promise.all([
     scopedMistakes(),
     db.attempts.toArray(),
     db.reviews.toArray(),
     skippedPuzzles(now),
+    scopedGameIdsNewestFirst(),
   ]);
   const mistakes = all.filter((m) => matchesFilter(m, filter));
   if (!mistakes.length) return null;
@@ -72,8 +74,13 @@ export async function loadPractice(filter: MistakeFilter, now: number): Promise<
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   return {
     first:
-      nextPuzzle(onePerPosition(mistakes, reviewed), reviewed, skipped, now) ??
-      mistakes.reduce((a, b) => (b.drop > a.drop ? b : a)),
+      nextPuzzle(
+        onePerPosition(mistakes, reviewed),
+        reviewed,
+        skipped,
+        now,
+        freshness(all, gameIds),
+      ) ?? mistakes.reduce((a, b) => (b.drop > a.drop ? b : a)),
     today: tries.filter((t) => t >= midnight).length,
     tries: tries.length,
     since: tries.length >= MIN_TRIES ? tries[0]! : null,

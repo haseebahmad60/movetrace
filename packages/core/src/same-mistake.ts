@@ -26,10 +26,25 @@ const NEAR_PLIES = 2;
 
 export interface SameMistake {
   color: Color;
-  /** One visit per game: the slip, or how the player did in a position close to one. */
+  /**
+   * One visit per game where the mistake was possible: the slip, or how the player did in a
+   * position close to one. Where the usual move is fine, nothing can go wrong and nothing can
+   * be learned, so those games are left out (D-521).
+   */
   visits: SpotVisit[];
+  /** Close positions where the engine has not said yet if the usual move goes wrong there. */
+  untested: MoveTest[];
   /** The positions where the mistake was made. */
   slipKeys: Set<string>;
+}
+
+/** Would the usual mistake go wrong in this position too? The engine has to say it (D-241). */
+export interface MoveTest {
+  fen: string;
+  uci: string;
+  color: Color;
+  /** Win chance before the move. */
+  win: number;
 }
 
 /** The 64 squares as a string, "." for an empty one. */
@@ -101,13 +116,10 @@ function slipsOf(g: DejaVuGame): Slip[] {
   });
 }
 
-/**
- * Would the usual mistake have gone wrong in a nearby position too? By moveTestKey. The
- * engine has to say it: in more than half of them the move was fine (D-241).
- */
+/** The engine's answers, by moveTestKey. In more than half of them the move was fine (D-241). */
 export type MoveTests = ReadonlyMap<string, boolean>;
 
-export const moveTestKey = (t: { fen: string; uci: string }) =>
+export const moveTestKey = (t: Pick<MoveTest, 'fen' | 'uci'>) =>
   `${t.fen.split(' ', 4).join(' ')}|${t.uci}`;
 
 /** Does a move that takes the win chance from `before` to `after` count as going wrong? */
@@ -137,24 +149,25 @@ export function sameMistakes(
       // One spelling for the whole group, so "Nd2" and "Nbd2" are counted together.
       const move = group.map((s) => plainSan(s.visit.san)).sort((a, b) => a.length - b.length)[0]!;
       const slipKeys = new Set(group.map((s) => s.visit.key));
+      const untested: MoveTest[] = [];
       const visits = games.flatMap((g) => {
         if (g.color !== color) return [];
         const slip = slipOf.get(g.id);
         if (slip) return { ...slip, move };
         const found = nearest(g, spots);
-        if (!found) return [];
+        if (!found || found.visit.drop === null) return [];
         const { visit, usual, uci } = found;
-        if (visit.drop === null || isSlip(visit.drop)) return usual ? { ...visit, move } : visit;
+        if (visit.slip) return usual ? { ...visit, move } : visit;
         // The usual move, where it happens to be fine, doesn't show that anything was learned.
-        if (usual) return { ...visit, move, neutral: true };
-        // Another move, where the usual one was fine as well, doesn't show it either.
+        if (usual) return [];
         if (slipKeys.has(visit.key)) return visit;
-        const test = { fen: visit.fen, uci };
+        // Another move, where the usual one was fine as well, doesn't show it either.
+        const test = { fen: visit.fen, uci, color, win: visit.win! };
         const wrongHere = tests.get(moveTestKey(test));
-        if (wrongHere) return visit;
-        return { ...visit, neutral: true, ...(wrongHere === undefined ? { test } : {}) };
+        if (wrongHere === undefined) untested.push(test);
+        return wrongHere ? visit : [];
       });
-      out.push({ color, visits, slipKeys });
+      out.push({ color, visits, untested, slipKeys });
     }
   }
   return out;

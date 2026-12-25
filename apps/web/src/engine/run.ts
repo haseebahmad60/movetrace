@@ -48,6 +48,9 @@ function set(next: RunState) {
   listeners.forEach((l) => l());
 }
 
+/** One start analyzes at most this many games, newest first, so the first results come fast. */
+export const BATCH = 50;
+
 export function startAnalysis(games: Game[]) {
   if (state.running || !games.length) return;
   abort = new AbortController();
@@ -88,6 +91,19 @@ export function startAnalysis(games: Game[]) {
 
 export function analysisRunning(): boolean {
   return state.running;
+}
+
+/** Resolves once no analysis runs. */
+export function analysisDone(): Promise<void> {
+  return new Promise((resolve) => {
+    const check = () => {
+      if (state.running) return;
+      listeners.delete(check);
+      resolve();
+    };
+    listeners.add(check);
+    check();
+  });
 }
 
 export function stopAnalysis() {

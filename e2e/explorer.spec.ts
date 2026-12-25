@@ -55,6 +55,8 @@ function games(
 }
 
 const all = [
+  ...games(9, 'white', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4', 'Italian-Game', 'win', [30]),
+  // The newest games with 1. e4 e5: a mistake that is not fixed.
   ...games(
     5,
     'white',
@@ -63,7 +65,6 @@ const all = [
     'loss',
     [30, 30, 30, -110],
   ),
-  ...games(9, 'white', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4', 'Italian-Game', 'win', [30]),
   ...games(8, 'white', 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6', 'Sicilian-Defense', 'loss', [30]),
   ...games(7, 'black', 'e4 e5 Nf3 Nc6 Bb5 a6', 'Ruy-Lopez-Opening', 'win'),
   ...games(6, 'black', 'd4 d5 c4 e6 Nc3 Nf6', 'Queens-Gambit-Declined', 'draw'),
@@ -161,15 +162,25 @@ test('opening insights lead into the explorer, with Lichess numbers after a logi
   await openPage(page, 'Openings');
 
   // The repeated mistake, the line that goes badly, and the repertoire.
-  const leak = main.getByTestId('opening-leaks').getByRole('listitem');
-  await expect(leak).toHaveCount(1);
-  await expect(leak).toContainText('2. Qh5');
-  await expect(leak).toContainText('Better: Nf3');
+  const mistake = main.getByTestId('opening-mistakes').getByRole('listitem');
+  await expect(mistake).toHaveCount(1);
+  await expect(mistake).toContainText('2. Qh5');
+  await expect(mistake).toContainText('Better: Nf3');
+  await expect(mistake).toContainText('Went wrong in 5 of 14 games');
   await expect(main.getByTestId('weak-lines')).toContainText('1. e4 c5');
   await expect(main.getByTestId('repertoire-black')).toContainText('Against 1. d4');
 
+  // Its drill is the one of Deja vu, and refuses the usual move (D-523).
+  await mistake.getByRole('link', { name: 'Drill it' }).click();
+  await expect(main.getByTestId('drill')).toBeVisible();
+  const answered = main.getByLabel(/type a move/i);
+  await answered.fill('Qh5');
+  await answered.press('Enter');
+  await expect(main.getByTestId('drill-wrong')).toContainText("Qh5 isn't it", { timeout: 60_000 });
+  await page.goBack();
+
   // Into the explorer, at that position.
-  await leak.getByRole('link', { name: 'Open in the explorer' }).click();
+  await mistake.getByRole('link', { name: 'Open in the explorer' }).click();
   const path = main.getByTestId('explorer-path');
   await expect(path).toHaveText('1. e4e5');
   await expect(main.getByTestId('explorer-name')).toContainText("King's Pawn Game");
@@ -224,7 +235,7 @@ test('opening insights lead into the explorer, with Lichess numbers after a logi
   await main.getByRole('button', { name: 'Disconnect Lichess' }).click();
   await expect(main.getByTestId('connect-lichess')).toBeVisible();
   await main.getByRole('link', { name: 'Overview' }).click();
-  await expect(leak).toHaveCount(1);
+  await expect(mistake).toHaveCount(1);
   expect(await sideways()).toBe(0);
   expect(errors).toEqual([]);
 });

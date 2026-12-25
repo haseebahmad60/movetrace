@@ -12,10 +12,17 @@ const generationListeners = new Set<() => void>();
 const WATCHED = /^idb:\/\/movetrace\/(games|mistakes|analyses)\//;
 
 Dexie.on('storagemutated', (parts: ObservabilitySet) => {
-  if (!Object.keys(parts).some((k) => WATCHED.test(k))) return;
+  if (Object.keys(parts).some((k) => WATCHED.test(k))) dataChanged();
+});
+
+/**
+ * Tells the pages about new data by hand. The check of repeated positions (D-520) saves every
+ * few seconds, and working everything out again that often would cost more than the check.
+ */
+export function dataChanged() {
   generation++;
   generationListeners.forEach((l) => l());
-});
+}
 
 export function dataGeneration(): number {
   return generation;

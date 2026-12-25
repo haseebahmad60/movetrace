@@ -22,7 +22,12 @@ export interface DejaVuGame {
   lostPlies?: ReadonlySet<number>;
   /** The moves in SAN, one per entry of `fens`. */
   sans?: string[];
-  /** The player's win chance (0 to 100) before each ply, plus one more. Null if not analyzed. */
+  /**
+   * The engine scored every position of the game. Without it, `win` and `best` are known only
+   * where the game repeats a position of another game (D-520).
+   */
+  analyzed?: boolean;
+  /** The player's win chance (0 to 100) before each ply, plus one more. Null where it isn't known. */
   win?: (number | null)[] | null;
   /** The engine's best move before each ply, in UCI. */
   best?: (string | null)[] | null;

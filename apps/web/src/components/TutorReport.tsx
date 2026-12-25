@@ -28,6 +28,7 @@ function practiceLink(row: PeerRow, timeClass: TimeClass): { href: string; text:
         text: `Practice ${row.id} mistakes`,
       };
     case 'conversion':
+      return { href: hrefFor('win'), text: 'Win those games back' };
     case 'chances':
       return {
         href: hrefFor('puzzles', filterToParams({ kind: 'missed_win', timeClass })),

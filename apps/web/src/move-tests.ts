@@ -2,7 +2,7 @@ import {
   goesWrong,
   moveTestKey,
   winFor,
-  type Color,
+  type MoveTest,
   type MoveTests,
   type Spot,
 } from '@movetrace/core';
@@ -23,14 +23,6 @@ const MAX_KEPT = 5_000;
 /** Answers are saved after this many, so leaving the page loses little. */
 const BATCH = 20;
 
-export interface MoveTest {
-  fen: string;
-  uci: string;
-  color: Color;
-  /** Win chance before the move, from the game's analysis. */
-  win: number;
-}
-
 export async function loadMoveTests(): Promise<MoveTests> {
   const saved = (await db.settings.get(KEY))?.value as Record<string, boolean> | undefined;
   return new Map(Object.entries(saved ?? {}));
@@ -38,11 +30,7 @@ export async function loadMoveTests(): Promise<MoveTests> {
 
 /** The questions these spots still have, each once. */
 export function openTests(spots: readonly Spot[]): MoveTest[] {
-  const open = new Map<string, MoveTest>();
-  for (const s of spots)
-    for (const { test, win } of s.visits)
-      if (test && win !== null) open.set(moveTestKey(test), { ...test, win, color: s.color });
-  return [...open.values()];
+  return [...new Map(spots.flatMap((s) => s.untested).map((t) => [moveTestKey(t), t])).values()];
 }
 
 /**

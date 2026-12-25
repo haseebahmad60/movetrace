@@ -250,6 +250,19 @@ describe('checking a file', () => {
         );
     });
 
+    it('takes the games won back, and refuses a damaged one (D-525)', async () => {
+      const ok = { 'chesscom:5': { at: 5, clean: true }, 'chesscom:6': { at: 0, clean: true } };
+      const r = await parse(withSetting('winBacks', ok));
+      expect(r.backup.settings[0]!.value).toEqual(ok);
+      for (const bad of [
+        'x',
+        { '<b>': { at: 5, clean: true } },
+        { 'chesscom:5': { at: 'today', clean: true } },
+        { 'chesscom:5': { at: 5 } },
+      ])
+        await expect(parse(withSetting('winBacks', bad))).rejects.toThrow('"winBacks"');
+    });
+
     it('leaves out unknown and device-only settings, and says so', async () => {
       const b = valid();
       b.settings = [

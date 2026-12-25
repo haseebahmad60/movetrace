@@ -23,11 +23,13 @@ export const OpeningsPage = page(() => import('./pages/OpeningsPage').then((m) =
 export const ProgressPage = page(() => import('./pages/ProgressPage').then((m) => m.ProgressPage));
 export const ClockPage = page(() => import('./pages/ClockPage').then((m) => m.ClockPage));
 export const SettingsPage = page(() => import('./pages/SettingsPage').then((m) => m.SettingsPage));
+export const WinPage = page(() => import('./pages/WinPage').then((m) => m.WinPage));
 
 /** Loads every page while the player looks at the first one. The likely next ones come first. */
 export const loadPagesAhead = () =>
   loadAhead([
     PuzzlesPage,
+    WinPage,
     GamesPage,
     ReviewPage,
     DejaVuPage,

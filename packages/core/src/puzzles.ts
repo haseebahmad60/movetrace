@@ -31,7 +31,7 @@ export interface Puzzle {
   /** That move ended the game in a draw by this rule (D-274). */
   drawnBy?: RuleDraw;
   kind: MistakeKind;
-  /** How much win chance the real move lost. Bigger means the puzzle shows up more. */
+  /** How much win chance the real move lost (the queue also counts how fresh it is, D-526). */
   weight: number;
   /** Win chance (0-100) for the side to move with the best move: the first step's baseline. */
   bestWin: number;
@@ -66,6 +66,29 @@ export function markDejaVu<T extends Pick<Puzzle, 'id' | 'weight' | 'dejaVu'>>(
   return puzzles.map((p) =>
     isRepeated(p.id) ? { ...p, dejaVu: true, weight: p.weight * DEJA_VU_BOOST } : p,
   );
+}
+
+/** A mistake that is this many games old counts half as much as one from the last game. */
+export const FADE_GAMES = 100;
+
+/**
+ * How fresh a mistake is, from 1 down to 0 (D-526). New puzzles are picked by what they cost
+ * times this, so they show how the player plays now. A position is as fresh as the last game
+ * in which it went wrong. A game that isn't here counts as older than all of them.
+ *
+ * `gameIds` are the player's games, newest first, also the ones without a mistake.
+ */
+export function freshness(
+  mistakes: readonly Pick<Mistake, 'gameId' | 'positionKey'>[],
+  gameIds: readonly string[],
+): (positionKey: string) => number {
+  const gamesSince = new Map(gameIds.map((id, i) => [id, i]));
+  const last = new Map<string, number>();
+  for (const m of mistakes) {
+    const since = gamesSince.get(m.gameId) ?? gameIds.length;
+    last.set(m.positionKey, Math.min(since, last.get(m.positionKey) ?? since));
+  }
+  return (key) => 0.5 ** ((last.get(key) ?? gameIds.length) / FADE_GAMES);
 }
 
 /**
@@ -192,23 +215,24 @@ export function mixReviewsAndNew<T extends { gameId: string }>(
 
 /**
  * A random sample of n items, heavier ones more likely (Efraimidis and Spirakis: each item
- * gets the key u^(1/weight) and the n largest keys win). One pass and a sort, so it's fast
- * for any size. Used to cut a big backlog of due puzzles down to one session.
+ * gets the key u^(1/weight) and the n largest keys win; here its logarithm, which stays exact
+ * for tiny weights). One pass and a sort, so it's fast for any size. Used to cut a big backlog
+ * of new puzzles down to one session.
  */
 export function sampleWeighted<T extends { weight: number }>(items: T[], n: number, rng: Rng): T[] {
   if (items.length <= n) return [...items];
   return items
-    .map((item) => ({ item, key: Math.pow(rng(), 1 / Math.max(item.weight, 1)) }))
+    .map((item) => ({ item, key: Math.log(rng()) / item.weight }))
     .sort((a, b) => b.key - a.key)
     .slice(0, n)
     .map((x) => x.item);
 }
 
 function weightedPick<T extends { weight: number }>(items: T[], rng: Rng): T {
-  const total = items.reduce((s, p) => s + Math.max(p.weight, 1), 0);
+  const total = items.reduce((s, p) => s + p.weight, 0);
   let r = rng() * total;
   for (const p of items) {
-    r -= Math.max(p.weight, 1);
+    r -= p.weight;
     if (r <= 0) return p;
   }
   return items[items.length - 1]!;

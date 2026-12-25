@@ -59,7 +59,7 @@ For one Chess.com account:
 5. `apps/web/src/sync.ts`, from `lastLogin` to `accountDeleted`
 6. `apps/web/src/remove-data.ts`
 7. `apps/api/src/routes/sync.ts`, the `DELETE` route, and `apps/api/test/remove-account.test.ts`
-8. `apps/web/src/import-on-open.ts`
+8. `apps/web/src/import-on-open.ts`. Note 105 explains it.
 
 ## Behind the scenes
 

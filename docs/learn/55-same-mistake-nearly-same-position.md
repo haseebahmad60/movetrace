@@ -12,7 +12,7 @@ Two games are rarely equal after move 8. But you can still make the same mistake
 2. **Group by move.** Only slips with the same color and the same move are compared. `readMove` names a move by its squares, because "Nd2" and "Nbd2" can be one move (D-242).
 3. **Compare boards.** `boardSquares` writes a board as 64 letters. `squaresApart` counts the different ones. One moved piece is 2 squares. Up to 4 squares count as the same mistake, and up to 8 when the engine answers both the same way (D-241).
 4. **Build groups.** `groupSlips` starts with the slip that has the most neighbors.
-5. **Add the other games.** `nearest` looks for a position within 4 squares where the mistake was still possible. The engine then says if your usual move would have been wrong there too. Only then does another move count as played right (D-241).
+5. **Add the other games.** `nearest` looks for a position within 4 squares where the mistake was still possible. The engine then says if your usual move would have been wrong there too. Only then does the game count, with another move as played right (D-241). A game where the usual move was fine is left out (D-521).
 6. **Make a spot.** `makeSpot` is the same function as for exact positions. It keeps the exact positions in `positions`, the costliest first.
 7. **Replace.** An exact spot inside a group is dropped, so no slip counts twice.
 8. **Show it in parts.** `spotGroup` decides which part of the list a spot belongs to.

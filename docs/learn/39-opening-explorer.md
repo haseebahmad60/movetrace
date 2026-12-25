@@ -1,6 +1,6 @@
 # 39. The opening explorer and opening insights
 
-Haseeb asked for useful opening insights and an explorer as good as Lichess's. Decisions D-100 and D-101.
+Haseeb asked for useful opening insights and an explorer as good as Lichess's. Decisions D-100, D-101 and D-523.
 
 ## What it does
 
@@ -18,7 +18,7 @@ The Openings page has three views.
 1. Each game becomes an `OpeningGame` in `loadOpeningGames`: its first 40 moves, the position before each one, your win chance at each step, and the engine's best move.
 2. `buildExplorer` makes a `Map` from position to the games that reached it. The key is the position, not the moves. So 1. d4 Nf6 2. c4 and 1. c4 Nf6 2. d4 land in the same place. This is called a transposition.
 3. `explorerMoves` looks one position up and groups its games by the next move.
-4. `openingLeaks` goes through every position where it is your turn. For each move you repeat, it averages the win chance you lost. Below 5 points it says nothing. The rest are ranked by average loss times number of games.
+4. `openingMistakes` lists what keeps going wrong in the first 12 moves, with the numbers of Deja vu. Note 101 explains it. (Until December 25 a function called `openingLeaks` did this with its own rules.)
 5. `openingLines` compares your score in a line with your usual score. Before comparing, it adds four imaginary games that went the usual way. That pulls small samples toward "normal", so 0 out of 4 doesn't outrank 2 out of 14.
 6. Names come from `opening-names.json`, a public-domain list of 3,865 positions. It loads only when you open the page.
 
@@ -43,13 +43,13 @@ Lichess allows one request at a time. `fetchReference` puts requests in a queue,
 
 ## Common mistakes
 
-- Writing to the database inside a live query. Dexie refuses it. That's why `OpeningsPage` fills missing position keys in an effect.
+- Writing to the database inside a live query. Dexie refuses it. That's why a job in the worker fills in missing position keys before it reads the games.
 - Showing White's score to a player who has Black. `scoreFor` always takes the color.
 - Putting one shared Lichess token in the app. Anyone could copy it from the page's code, and Lichess's docs forbid it.
 - Trusting the return address without checking `state`. A stranger could send you a link that logs you in to their account.
 
 ## Try this
 
-- Change `LEAK_MIN_DROP` to 10 and see which leaks disappear.
+- Change `HABIT_DROP` to 10 and see which mistakes disappear.
 - Remove the four imaginary games in `openingLines` and see how the list fills with tiny samples.
 - Add a "since" date to `explorerUrl` to see only recent Lichess games.

@@ -25,9 +25,10 @@ type Saved = Record<string, SavedPlan>;
 
 /** Says cheaply what a plan is made from: how much there is of everything, and the day. */
 export async function homeStamp(now = Date.now()): Promise<string> {
-  const [games, analyses, mistakes, lastAttempt, drills, skipped] = await Promise.all([
+  const [games, analyses, repeats, mistakes, lastAttempt, drills, skipped] = await Promise.all([
     db.games.count(),
     db.analyses.count(),
+    db.positionEvals.count(),
     db.mistakes.count(),
     db.attempts.orderBy(':id').lastKey(),
     loadDrills(),
@@ -39,6 +40,7 @@ export async function homeStamp(now = Date.now()): Promise<string> {
     day,
     games,
     analyses,
+    repeats,
     mistakes,
     lastAttempt ?? null,
     lastDrill,

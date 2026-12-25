@@ -30,6 +30,13 @@ test('import all games, then only the newest, then by itself', async ({ page }) 
   await main.getByPlaceholder('username').fill('haseebatchess');
   await main.getByRole('button', { name: 'Import all games' }).click();
   await expect(main.getByRole('status')).toHaveText('Done. 2 new games from haseebatchess.');
+  // The moves that repeat are checked right away, before any game is analyzed (D-520).
+  await expect(main.getByTestId('import-next')).toContainText('are checked in all your games', {
+    timeout: 60_000,
+  });
+  // The first import has a next step of its own: the analysis.
+  const question = main.getByTestId('offer-on-open');
+  await expect(question).toBeHidden();
 
   // The username is still there after a reload.
   await page.reload();
@@ -42,6 +49,9 @@ test('import all games, then only the newest, then by itself', async ({ page }) 
   await main.getByRole('button', { name: 'Import newest games' }).click();
   await expect(main.getByTestId('import-newest')).toContainText('Done. 1 new game from');
   await expect(main.getByText('3 games are waiting for analysis.')).toBeVisible();
+  // It asks once whether new games should come by themselves (D-527).
+  await question.getByRole('button', { name: 'No, thanks' }).click();
+  await expect(question).toBeHidden();
   await main.getByRole('button', { name: 'Import newest games' }).click();
   await expect(main.getByTestId('import-newest')).toContainText('No new games.');
 
@@ -79,8 +89,19 @@ test('the newest games are not only rapid', async ({ page }) => {
   await expect(main.getByRole('status')).toHaveText('Done. 1 new game from haseebatchess.');
 
   await main.getByRole('button', { name: 'Import newest games' }).click();
-  await expect(main.getByRole('status')).toHaveText('Done. 3 new games from haseebatchess.');
+  await expect(main.getByText('Done. 3 new games from haseebatchess.')).toBeVisible();
   await expect(main.getByTestId('accounts')).toContainText('4 games');
   if (process.env.SHOTS)
     await page.screenshot({ path: `${process.env.SHOTS}/import-fixed.png`, fullPage: true });
+
+  // "Yes" analyzes the 3 new games now, and the setting does it from now on (D-527).
+  await main.getByRole('button', { name: 'Yes, from now on' }).click();
+  await expect(main.getByText('From now on Movetrace does this by itself.')).toBeVisible();
+  await main.getByRole('link', { name: 'Settings' }).click();
+  await expect(main.getByLabel('When I open Movetrace')).toHaveValue('analyze');
+  await page.goto('/#/games');
+  await expect(main.getByTestId('analysis-progress')).toContainText('Done: 3 games analyzed', {
+    timeout: 90_000,
+  });
+  await expect(main.getByText('1 game is waiting for analysis.')).toBeVisible();
 });

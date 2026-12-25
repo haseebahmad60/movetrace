@@ -5,7 +5,8 @@
 // domain). Only a small random sample is used. The evaluations inside those files are
 // ignored: they come from another engine setup, and only games somebody chose to analyze
 // have them. Instead every sampled game is analyzed here with the same Stockfish file, the
-// same depth and the same rules (`gameFacts`) as the app uses.
+// same scan (`scanGame`) and the same rules (`gameFacts`) as the app uses. The numbers of
+// Dec 23, 2026 are from before D-524, when every position was searched to depth 14.
 //
 // Three steps, because the second one takes hours:
 //   zstd -dc <month>.pgn.zst | tsx build-levels.ts pick games.json 60
@@ -28,6 +29,7 @@ import {
   pgnSans,
   positionKey,
   ratioWithError,
+  scanGame,
   toWhiteView,
   type Game,
   type GameFacts,
@@ -131,7 +133,7 @@ function startEngine() {
   return {
     stop: () => child.kill(),
     newGame: () => send('ucinewgame'),
-    position: (fen: string) =>
+    position: (fen: string, depth: number) =>
       new Promise<PositionAnalysis>((resolve) => {
         let last: ReturnType<typeof parseInfoAnyLine> = null;
         onLine = (line) => {
@@ -141,7 +143,7 @@ function startEngine() {
           resolve({ eval: toWhiteView(last!.score, fen), bestUci: best });
         };
         send(`position fen ${fen}`);
-        send(`go depth ${DEPTH}`);
+        send(`go depth ${depth}`);
       }),
   };
 }
@@ -164,10 +166,12 @@ async function analyze(from: string, out: string, part: number, parts: number) {
     const chess = new Chess();
     // Not loadPgn: it refuses two comments in a row, which analyzed Lichess games have.
     for (const san of pgnSans(p.pgn)) chess.move(san.replace(/[?!]+$/, ''));
-    const fens = [...chess.history({ verbose: true }).map((m) => m.before), chess.fen()];
+    const plies = chess
+      .history({ verbose: true })
+      .map((m) => ({ uci: m.lan, fenBefore: m.before, fenAfter: m.after }));
+    const fens = [...plies.map((m) => m.fenBefore), chess.fen()];
     engine.newGame();
-    const positions: PositionAnalysis[] = [];
-    for (const fen of fens) positions.push(await engine.position(fen));
+    const positions = await scanGame(plies, DEPTH, (i, depth) => engine.position(fens[i]!, depth));
     const game: Game = {
       id: p.id,
       platform: 'chesscom',

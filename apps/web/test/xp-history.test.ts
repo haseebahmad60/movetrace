@@ -133,7 +133,7 @@ describe('historical XP (D-074)', () => {
     };
     const engine = new Engine({ createWorker: () => quiet });
     await engine.whenReady();
-    await analyzeGame(engine, game(), 14);
+    await analyzeGame(engine, game());
     engine.terminate();
     expect(await db.mistakes.count()).toBe(0);
     expect((await db.attempts.toArray())[0]).toMatchObject({ kind: 'missed_win' });

@@ -89,6 +89,8 @@ One entry per technical decision: what we chose, why, and what else we looked at
 **Why:** In Node, the lite engine needs about 200 ms per position at depth 14 and 50 ms at depth 12. Depth 14 is still fast enough for the 15-minute gate with several workers, and finds more tactics than depth 12. The browser benchmark result is recorded in docs/progress.md.
 **Considered:** A fixed node count (more even timing, but node counts were much slower here), time per move (results depend on how busy the laptop is).
 
+> Changed by D-524: depth 14 is now for the positions around moves that change the win chance.
+
 ## D-015: Playwright browsers live in D:\MoveTrace\.cache
 
 **Chose:** `PLAYWRIGHT_BROWSERS_PATH=D:/MoveTrace/.cache/ms-playwright`. The folder is git-ignored.
@@ -1455,8 +1457,79 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 
 ## D-510: The Games page adds up the games it shows
 
-**Chose:** Four numbers above the list that follow the filters: score, your accuracy next to your opponents', blunders per game, and wins that slipped. Each game shows your color, the opponent's rating, both accuracies and your mistakes. "Was winning" opens the move where the win got away (`slipPly`). New filters: your color, and "Winning, not won".
+**Chose:** Four numbers above the list that follow the filters: score, your accuracy next to your opponents', blunders per game, and wins that slipped. Each game shows your color, the opponent's rating, both accuracies and your mistakes. "Was winning" opens the move where the win got away (`slippedWin`, changed in D-525). New filters: your color, and "Winning, not won".
 **Why:** The page had a small bar and one average that nothing stood next to. The mistakes of each game were worked out but not shown. Wins that slipped are the games most worth another look, and there was no list of them.
 **Considered:** Charts and trends (the Progress page has them). Sorting by column (more to learn, and the filters find the same games). The rating change of each game (Chess.com gives only the rating after it, and with missing games the difference is wrong).
 **Details:** A number that the filter itself decides is left out: lost games always score 0%. `listStats` serves the home page too, so the two can't disagree. The column "Moves" was gone for an hour to make room. Haseeb wanted it back, so it is there again and the columns stand a little closer.
 **Trade-off:** "Winning" means a win chance of 80% at some point, also when the player never noticed it. That is the rule of "Converted" on the home page.
+
+## D-520: Moves you repeat are checked in every game, without analyzing the games
+
+**Chose:** After an import the engine searches only the positions that two or more games share, and the position after each move played there. It uses the same depth as the analysis. The answers go into a new table, `positionEvals` (version 11 of the browser's database). Deja vu, the opening mistakes and the advice on the home page use them for games that aren't analyzed.
+**Why:** Deja vu gets better with every game, but an analysis takes hours. 874 games have 64,286 positions, about two hours of work on Haseeb's laptop. Only 1,346 of them come up in more than one game, and those took 154 seconds with one engine. We tried it with the games of two public players, 210 and 110 of them analyzed. The mistakes made in two or more games went from 2 to 12 and from 4 to 14. The verdict on a move was the same as in the full analysis for 99.9% of 2,169 moves.
+**Considered:** Analyzing more games by itself (hours, and a hot laptop). Lichess's free evaluations (openings only, and the player's positions would go to another site). Saving the answers as analyses (a game would look analyzed and have no mistakes).
+**Details:** 40 positions at a time are saved, so stopping loses little. An analysis or a puzzle that runs at the same moment gets the engines first. A Web Lock keeps two tabs from doing the same work. The table is a cache: it is not synced and not in backups, and removing an account empties it.
+**Trade-off:** Two things still need the whole analysis: mistakes in nearly the same position, and what a pawn structure costs. The page says so.
+
+## D-521: Only games where the mistake was possible count
+
+**Chose:** An entry for nearly the same position (D-230) leaves out the games where the usual move would have been fine. "Went wrong in 4 of 6 games" stands where "4 of 203" would have been.
+**Why:** With all games checked, some entries counted hundreds of games that came close. In 195 of those 203 games the move was not wrong, or nobody had checked it. The number said "you nearly always get this right", but those games had never asked the question.
+**Considered:** Showing both numbers. The second one doesn't help to fix anything.
+**Details:** This replaces the "neutral" games of D-241. Positions where the engine has not answered yet wait in `Spot.untested` and count from the moment it says that the move goes wrong there.
+
+## D-522: A mistake made twice is always on the list
+
+**Chose:** The list shows positions from three games, and also from two when the player went wrong both times.
+**Why:** Two out of two is the clearest case of a repeated mistake. For one public player the page hid the second most expensive one (0.9 points), while the home page could recommend it.
+**Considered:** Two games for everything. That adds many positions that went wrong once in two games, which is not a habit.
+
+## D-523: The opening mistakes are Deja vu's, and each has a drill
+
+**Chose:** "Mistakes you repeat in the opening" lists the same entries as Deja vu, with the same points and the same drill. It adds one kind that Deja vu leaves out: a move that loses at least 5 points of win chance on average, every time you play it. What is fixed is no longer listed.
+**Why:** The page had its own rules (`openingLeaks`, D-100). It showed one mistake twice when the position differed by one pawn, and it listed mistakes that were already fixed. Only the ones from 20 points on had a "Practice it" button. Now one rule serves both pages.
+**Considered:** Listing the small losses in Deja vu too. For one public player that adds 30 entries, most of them worth 0.1 points. In the opening they are worth a look, because you decide about the same position in every game: 6 points in 11 games cost as much as two blunders.
+**Details:** `habitSpot` marks every game with the usual move as wrong, so all texts and the drill work without a special case. The drill refuses the usual move, also when it loses less than the 10 points that a drill normally allows. The sums run in the worker, once for all games and once for each time control.
+
+## D-524: The analysis looks quickly first, and closely where it matters
+
+**Chose:** Each position of a game gets a quick search to depth 11. Where a move changes the win chance by 5 points or more, the positions before and after it are searched again to depth 14. Positions with at most two pieces next to the kings and pawns get depth 14 at once. The rule is one function in core, `scanGame`. The app uses it, and so do the two scripts that check the app.
+**Why:** The analysis is the longest wait in the app. Most moves change nothing. Every mistake, puzzle and label comes from the two positions around a move, and those still get depth 14. In a browser, 20 games of two public players took 43 seconds instead of 60. The new scan found the same 36 mistakes, and 4 more that were close to the limit of 20 points. With 93 other games, outside the browser, it took 40% less time.
+**Checked:** On those 93 games, 104 mistakes are the same in both scans. The old scan has 11 that the new one doesn't, the new one has 12 of its own. We searched them to depth 24: 7 of the 11 are real, and 11 of the 12. The old scan doesn't agree with itself either: run twice, 5 of 30 mistakes changed. The average accuracy of a game stays the same (0.1 points more, give or take 0.4).
+**Considered:** Only the quick search (it misses real mistakes, and D-370 already says no to that). Depth 10 for the first look (5% faster, but it loses more of the small slips). Searching backward or keeping the answers for known openings (measured on Dec 25, little gain).
+**Details:** After each round the function asks again, because a new score can move the change to the next move. Games that are already analyzed stay as they are. The game review still searches every position to depth 14 with two lines.
+**Trade-off:** In quiet positions the saved score is rougher. Of the small slips (10 to 20 points) the new scan finds about 5% fewer. The Lichess averages in the Tutor were made with the old scan. The new one gives a move about 0.2 points more accuracy, and two rating levels are 0.85 points apart.
+
+## D-525: "Win it back": play on where a won game got away
+
+**Chose:** A new exercise, `#/win`. It takes a game that you were winning and didn't win, and puts you back on the board shortly before the win slipped. Stockfish defends. Stay winning for 10 moves, or give mate, and the game is won back. A move that lets the win slip goes back at once, and the round goes on. The home page offers one such game a day, before its usual advice.
+**Why:** Of everything we measured, this costs the most. In the games of two public players, 74 of 399 and 25 of 55 winning games were not won. That is 2.4 and 4.0 points for every 20 games. The best advice on the home page was worth 0.06 and 0.13. The app had puzzles from missed wins, but a puzzle asks for one good move. A won game asks for good moves until it is over.
+**Checked:** We searched all 99 starting positions again to depth 16. 98 are winning. For the last one the page says "This one was not won after all" and takes it off the list. In 97 games a move of the player gave the win away, and it cost about 35 points. The two others were resigned or drawn in a winning position.
+**Considered:** Ending the round at the first slip. In their real games, the two players stayed above 70% for 10 moves in only 40% and 31% of the cases, so most rounds would end in failure. Playing until mate (often 40 moves). A weaker opponent (then you can win with bad moves). Counting 80% as the limit, as for "winning" (a step from 81% to 78% is not a mistake).
+**Details:** `slippedWin` names the move that cost the win. The old rule named the step over the 80% line, and in 18 of the 99 games that was only a small step before the real mistake. The Games page uses the new rule too. The exercise starts up to three moves early, so the position itself doesn't tell you which move matters. For the move from the game, the worse of two scores counts (D-083). A round with a slip or a hint is saved, but the game comes back when no untouched one is left.
+**Trade-off:** These two players are not worse at it than others. In even games they let 29% and 38% of their winning positions slip, and their opponents 26% and 36%. It is simply where the most points are. Whether the exercise helps will show in "Converted" on the home page. The results are in this browser and in backups, not in the account sync.
+
+## D-526: New puzzles come from recent games first
+
+**Chose:** A new puzzle weighs what the mistake cost, and half of that for every 100 games the player has played since (`freshness` in core). The daily puzzles, every practice set, the first puzzle on the home page and the one that starts a focus session all use it.
+**Why:** The daily puzzles should show how you play now. For a player with 521 analyzed games, the first five puzzles came from a median of 260 games ago, and one in ten came from the last 50. Some of those mistakes are long gone. Now the median is 74 games ago, and one in three comes from the last 50. The mistakes are about as serious as before (36 points instead of 38). The puzzle on the home page was always the most expensive one of all time. Now it is an expensive one from the last few games.
+**Considered:** Only the last 100 games (a serious mistake from game 101 would never come). Counting days instead of games (after a break everything would look old, although nothing has changed). Half after 200 games (the change was too small to notice).
+**Details:** A position is as fresh as the last game in which it went wrong, so a mistake you still repeat never looks old. Reviews keep their schedule. "Worst first" still means the worst ones. The dates come from an index, so no game is read for it. Weights can now be far below 1, so the sampling uses logarithms.
+**Trade-off:** Old mistakes come up rarely while there are new ones. They are still there with a filter, and on the Mistakes page.
+
+## D-527: Ask once whether new games should come by themselves
+
+**Chose:** After an import by hand that brings new games, Home, Games and Import ask one question: "Should Movetrace get and analyze your new games by itself when you open it?" Yes sets the setting from D-346 to "Get my new games and analyze them" and analyzes the games that just came in. No is saved as well, and the question never comes back. Three things about the setting changed too: coming back to a tab after an hour counts as opening the app, an analysis that a closed tab cut off goes on at the next opening, and one opening analyzes at most the newest 50 games.
+**Why:** Everything in this app starts with your new games, and the switch for getting them by itself was off and deep in Settings. You had to press two buttons after every evening of chess. The moment you press one of them is the best moment to ask.
+**Why these three changes:** Phones and many people keep a tab open for days. Such a page never loads again, so "when I open Movetrace" never happened for them. An analysis stops when you close the tab, and before, nobody went on with it. And after a long break, or a first import of 2,000 games, "analyze them" would have kept the computer busy for hours.
+**Considered:** Switching it on for everyone (it sends requests to Chess.com and keeps the computer busy, so the player should decide). Asking after the first import (the next step there is the first analysis, and one question at a time is enough). A box over the page (it stops you, and this can wait).
+**Trade-off:** The answer is saved in this browser only, like the other choices on Settings that belong to a device. A phone asks again.
+
+## D-528: An analysis doesn't take the headline
+
+**Chose:** If the home page has something to train, that stays in the headline while games are analyzed. The header counts the games. New advice that comes out of the analysis waits behind the link "New since you opened this page" (D-471). "Analyzing your games" takes the headline only if there is nothing to train yet, and then it stays there until the analysis is done. The home page and the header also start over when you come back to a tab after an hour, because both are about today.
+**Why:** Since D-527 an analysis can start at every opening. I opened the home page with four new games waiting and wrote down every change of the headline. "Win this game" with its button was there after 0.2 seconds. After 0.6 seconds the progress of the analysis took its place, for 8 seconds here and for longer on a slower computer. So the button went away just before you could press it.
+**Why a tab starts over:** A live query runs again when data changes, and midnight changes no data. A tab from yesterday still said "5/5 today" and had no game to win back.
+**Details:** The order is now a game to win back, the training priority, the next puzzle, and more analysis when none of these is there. Before, a player without a puzzle left was told to analyze, also when a game to win back was waiting.
+**Considered:** Starting the analysis when you leave the home page (then the new games are ready later, and people who stay there never get them). A timer that draws the page again at midnight (nobody looks at it then).
+**Trade-off:** After an hour away the home page loads again, which takes a fraction of a second, and it is at its top.

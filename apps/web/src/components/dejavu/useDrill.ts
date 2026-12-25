@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DRILL_MOVES,
-  isSlip,
   lineSteps,
   type DrillState,
   type Spot,
@@ -78,7 +77,7 @@ export function useDrill(spot: Spot) {
         // A move that went wrong here in a game is never right, whatever a quick check says.
         const known =
           moves === 0 &&
-          spot.visits.some((v) => v.key === position.key && v.san === played.san && isSlip(v.drop));
+          spot.visits.some((v) => v.key === position.key && v.san === played.san && v.slip);
         const verdict = await judgeMove(known ? { ...step, mistakeUci: uci } : step, uci);
         if (stale()) return;
         if (!verdict.correct) {
