@@ -99,6 +99,15 @@ export async function scopedGamesNewestFirst(): Promise<Game[]> {
   return games.sort((x, y) => y.playedAt - x.playedAt);
 }
 
+/** The ids of the same games. Quick, because the indexes answer it and no game is read. */
+export async function scopedGameIdsNewestFirst(): Promise<string[]> {
+  const a = scopeAccount();
+  const ids = await db.games.orderBy('playedAt').reverse().primaryKeys();
+  if (!a) return ids;
+  const own = new Set<string>(await db.games.where('account').equals(a).primaryKeys());
+  return ids.filter((id) => own.has(id));
+}
+
 /**
  * The mistakes of the chosen account. One that the server sent says whose it is, so it counts
  * without its game too (D-361). Only a mistake with neither shows under "All accounts" alone.

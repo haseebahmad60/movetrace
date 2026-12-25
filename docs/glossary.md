@@ -625,3 +625,5 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Slip**: In "Win it back", a move after which your win chance is under 70%. The piece goes back and you try again.
 
 **Hysteresis**: Two limits instead of one, so a value close to the line doesn't switch back and forth. A win starts counting at 80% and is only lost below 70% (D-525).
+
+**Half-life**: The time after which something counts half. A new puzzle has a half-life of 100 games (D-526).

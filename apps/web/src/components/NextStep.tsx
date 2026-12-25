@@ -331,7 +331,7 @@ function DailyStep({
                   ? 'Comparing you with your opponents to find what to work on...'
                   : plan && isWeakness(plan)
                     ? `Today's ${FOCUS_LENGTH} for "${plan.priority.insight.title}" are done. This is your daily training.`
-                    : 'Nothing stands out right now, so your most expensive mistakes come first.'}
+                    : 'Nothing stands out right now, so your worst mistakes from recent games come first.'}
               </p>
             ))}
         </>

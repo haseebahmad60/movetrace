@@ -795,3 +795,9 @@ Because the data said that nearly everyone makes one. In real games the two play
 
 **Q: Where do you save the results, and what are the limits of that?**
 In one row of the settings table, keyed by game (`winBacks` in `slipped-wins.ts`). It is a small list, it is always read as a whole, and backups already carry settings. The write runs in a transaction, because two tabs could overwrite each other. The limit: it is not in the account sync. That would need a new table and a migration, and I wanted to see first whether the exercise gets used.
+
+**Q: How do you decide which new puzzle comes next?**
+By chance, but not an even one. Each puzzle has a weight: the win chance the mistake cost, halved for every 100 games played since then (`freshness` in `packages/core/src/puzzles.ts`, D-526). A puzzle with twice the weight is twice as likely to come next. A fixed order would always show the same worst game first, and pure chance would ignore how serious a mistake was.
+
+**Q: How do you pick 300 out of 3,000 items by weight without a slow loop?**
+Each item gets the key `log(random) / weight`, and the 300 largest keys win. That is the method of Efraimidis and Spirakis. It needs one pass and one sort. The usual formula is `random ^ (1 / weight)`. For tiny weights that number is too small for a computer and becomes 0, so I take the logarithm, which keeps the same order (`sampleWeighted`).

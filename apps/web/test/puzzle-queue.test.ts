@@ -116,6 +116,58 @@ describe('the daily queue (D-081, D-220)', () => {
     expect(later.some((p) => p.id === first)).toBe(false);
   });
 
+  it('starts with mistakes from recent games, and keeps the reviews as they are (D-526)', async () => {
+    const game = (i: number, account = 'ann') => ({
+      id: `chesscom:${i}`,
+      platform: 'chesscom' as const,
+      platformGameId: String(i),
+      account,
+      url: '',
+      pgn: '1. e4 e5 *',
+      playedAt: i,
+      timeControl: '600',
+      timeClass: 'rapid' as const,
+      color: 'white' as const,
+      result: 'loss' as const,
+      opponent: 'x',
+      playerRating: null,
+      opponentRating: null,
+      openingEco: null,
+    });
+    // Game 399 is the newest. The oldest ones cost the most.
+    await seed(0, NOW);
+    await db.games.bulkAdd(Array.from({ length: 400 }, (_, i) => game(i)));
+    await db.mistakes.toCollection().modify((m) => {
+      m.drop = Number(m.gameId.split(':')[1]) < 100 ? 90 : 30;
+    });
+    const n = (p: { id: string }) => Number(p.id.split(':')[1]);
+    const first = async (opts = {}) =>
+      (await loadPuzzleQueue('shuffled', {}, { now: NOW, ...opts })).slice(0, 30).map(n);
+    const recent = (list: number[]) => list.filter((i) => i >= 200).length;
+    expect(recent(await first())).toBeGreaterThan(18);
+    expect((await loadOverview(NOW)).next!.id).toBe('chesscom:399:30');
+    // "Worst first" means the worst ones, whenever that was.
+    expect(recent(await first({ worstFirst: true }))).toBe(0);
+    // Made again in the last game, an old mistake is fresh.
+    await db.mistakes.update('chesscom:399:30', { positionKey: 'p5' });
+    expect((await loadOverview(NOW)).next!.id).toBe('chesscom:5:30');
+    // Only the games of the chosen account count: for Bob, game 0 is the newest one.
+    await db.games.where('playedAt').above(0).modify({ account: 'bob' });
+    await db.mistakes.toCollection().modify((m) => {
+      m.account = m.gameId === 'chesscom:0' ? 'ann' : 'bob';
+    });
+    setScopeAccount('ann');
+    expect((await loadPuzzleQueue('shuffled', {}, { now: NOW }))[0]!.weight).toBe(90);
+    setScopeAccount('bob');
+    const old = (await loadPuzzleQueue('shuffled', {}, { now: NOW, first: 'chesscom:99:30' }))[0]!;
+    expect(old.weight).toBeCloseTo(90 * 0.5 ** 3, 5);
+    // Once tried, the schedule decides and not the age.
+    await db.reviews.put({ ...newReviewState(old.id, NOW - DAY), dueAt: NOW - 1 });
+    const q = await loadPuzzleQueue('shuffled', {}, { now: NOW });
+    expect(q.find((p) => p.id === old.id)!.weight).toBe(90);
+    forgetScopeAccount();
+  });
+
   it('shows the most expensive new mistake on the home page, else the most overdue review', async () => {
     await seed(9, NOW - 1);
     await db.reviews.update('chesscom:4:30', { dueAt: NOW - DAY });
@@ -274,7 +326,8 @@ describe('opening the puzzles at once (D-470)', () => {
     const repeated = new Set(await findRepeated());
     const q = await loadPuzzleQueue('shuffled', {}, { repeated });
     // One per position: the three games with the same one are one puzzle.
-    expect(q.map((p) => [p.dejaVu, p.weight]).sort()).toEqual([
+    // Rounded, because one game back is a little less than new (D-526).
+    expect(q.map((p) => [p.dejaVu, Math.round(p.weight)]).sort()).toEqual([
       [false, 25],
       [true, 50],
     ]);

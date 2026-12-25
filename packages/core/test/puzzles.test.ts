@@ -5,6 +5,7 @@ import {
   DEJA_VU_BOOST,
   groupedByGame,
   mixReviewsAndNew,
+  freshness,
   sampleWeighted,
   keepsResult,
   markDejaVu,
@@ -271,6 +272,44 @@ describe('sampleWeighted', () => {
     expect(out).toHaveLength(50);
     expect(new Set(out.map((p) => p.id)).size).toBe(50);
     expect(out.filter((p) => p.id < 10).length).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('freshness (D-526)', () => {
+  const ids = Array.from({ length: 300 }, (_, i) => `g${i}`);
+  const m = (gameId: string, positionKey = gameId) => ({ gameId, positionKey });
+
+  it('counts half as much for every 100 games played since', () => {
+    const fade = freshness([m('g0'), m('g100'), m('g200')], ids);
+    expect([fade('g0'), fade('g100'), fade('g200')]).toEqual([1, 0.5, 0.25]);
+  });
+
+  it('takes the last game in which the position went wrong', () => {
+    const fade = freshness([m('g250', 'p'), m('g100', 'p'), m('g200', 'p')], ids);
+    expect(fade('p')).toBe(0.5);
+  });
+
+  it('treats a game that is not here as older than all of them', () => {
+    const fade = freshness([m('gone')], ids);
+    expect(fade('gone')).toBe(0.125);
+    // Without any game nothing is older than the rest.
+    expect(freshness([m('gone')], [])('gone')).toBe(1);
+  });
+
+  it('picks by it, also far below a weight of 1', () => {
+    let seed = 11;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const items = [0.02, 0.02, 0.0001, 0.0001].map((weight, i) => ({ gameId: `g${i}`, weight }));
+    let heavy = 0;
+    for (let n = 0; n < 100; n++) {
+      if (sampleWeighted(items, 1, rng)[0]!.weight === 0.02) heavy++;
+      if (shuffledOrder(items, rng)[0]!.weight === 0.02) heavy++;
+    }
+    expect(heavy).toBeGreaterThan(190);
+    // Four equal ones each win about a quarter of the time, not the first one nearly always.
+    const light = [0, 1, 2, 3].map((id) => ({ id, weight: 0.0001 }));
+    const wins = Array.from({ length: 200 }, () => sampleWeighted(light, 1, rng)[0]!.id);
+    expect(wins.filter((id) => id === 0).length).toBeLessThan(80);
   });
 });
 
