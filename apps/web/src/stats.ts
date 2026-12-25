@@ -1,5 +1,4 @@
 import {
-  conversion,
   countWaiting,
   onePerPosition,
   firstMoverOf,
@@ -8,6 +7,7 @@ import {
   openingFamily,
   openingVariation,
   puzzleStage,
+  slipPly,
   moveCount,
   type Conversion,
   type GameStat,
@@ -23,8 +23,14 @@ export interface GameRow {
   game: Game;
   /** Null when the game isn't analyzed yet. */
   accuracy: number | null;
+  /** The opponent's accuracy in the same game: how hard the game was says a lot (D-510). */
+  opponentAccuracy: number | null;
   blunders: number;
   mistakes: number;
+  /** The player had a winning position at some point. */
+  wasWinning: boolean;
+  /** The move that let the win slip. Null when nothing slipped: never winning, or won. */
+  slipPly: number | null;
   /** Full moves in the game (D-056). */
   moves: number;
   /** The opening family, like "Sicilian Defense", when Chess.com names it. */
@@ -116,10 +122,46 @@ export async function loadHomeStart(now = Date.now()): Promise<HomeStart> {
   return homeStart(games, new Set(analyzed), mistakes, now);
 }
 
-/** The average of the games' accuracies, with one decimal. Null when none is analyzed. */
-export function averageAccuracy(rows: readonly GameRow[]): number | null {
-  const mean = avg(rows.flatMap((r) => r.accuracy ?? []));
-  return mean === null ? null : Math.round(mean * 10) / 10;
+/** What a list of games adds up to (D-510). The engine's numbers count analyzed games only. */
+export interface ListStats {
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  /** Points per game in percent: a win is 1, a draw 0.5. */
+  scorePct: number | null;
+  analyzed: number;
+  accuracy: number | null;
+  opponentAccuracy: number | null;
+  blundersPerGame: number | null;
+  /** Analyzed games without a blunder. */
+  clean: number;
+  conversion: Conversion;
+}
+
+const oneDecimal = (x: number | null) => (x === null ? null : Math.round(x * 10) / 10);
+
+export function listStats(rows: readonly GameRow[]): ListStats {
+  const n = (result: string) => rows.filter((r) => r.game.result === result).length;
+  const [wins, draws, losses] = [n('win'), n('draw'), n('loss')];
+  const done = rows.filter((r) => r.accuracy !== null);
+  const winning = rows.filter((r) => r.wasWinning);
+  return {
+    games: rows.length,
+    wins,
+    draws,
+    losses,
+    scorePct: rows.length ? Math.round(((wins + draws / 2) / rows.length) * 100) : null,
+    analyzed: done.length,
+    accuracy: oneDecimal(avg(done.map((r) => r.accuracy!))),
+    opponentAccuracy: oneDecimal(avg(done.flatMap((r) => r.opponentAccuracy ?? []))),
+    blundersPerGame: oneDecimal(avg(done.map((r) => r.blunders))),
+    clean: done.filter((r) => !r.blunders).length,
+    conversion: {
+      winning: winning.length,
+      won: winning.filter((r) => r.game.result === 'win').length,
+    },
+  };
 }
 
 /**
@@ -143,37 +185,27 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
 
   const rows: GameRow[] = games.map((game) => {
     const a = analysisOf.get(game.id);
+    const first = firstMoverOf(game.pgn);
+    const other = game.color === 'white' ? 'black' : 'white';
+    const slip = a ? slipPly(a.positions, game.color, first) : null;
     return {
       game,
-      accuracy: a ? gameAccuracy(a.positions, game.color, firstMoverOf(game.pgn)) : null,
+      accuracy: a ? gameAccuracy(a.positions, game.color, first) : null,
+      opponentAccuracy: a ? gameAccuracy(a.positions, other, first) : null,
+      wasWinning: slip !== null,
+      slipPly: game.result === 'win' ? null : slip,
       ...(counts.get(game.id) ?? { blunders: 0, mistakes: 0 }),
       moves: moveCount(game.pgn),
       opening: openingFamily(game.pgn),
     };
   });
-  const done = rows.filter((r) => r.accuracy !== null);
+  const { accuracy, blundersPerGame, conversion } = listStats(rows);
   return {
     ...(await homeStart(games, new Set(analysisOf.keys()), mistakes, now)),
-    accuracy: averageAccuracy(rows),
-    blundersPerGame: done.length
-      ? Math.round((done.reduce((s, r) => s + r.blunders, 0) / done.length) * 10) / 10
-      : null,
+    accuracy,
+    blundersPerGame,
+    conversion,
     mistakesTotal: mistakes.length,
-    conversion: conversion(
-      games.flatMap((g) => {
-        const a = analysisOf.get(g.id);
-        return a
-          ? [
-              {
-                positions: a.positions,
-                color: g.color,
-                result: g.result,
-                first: firstMoverOf(g.pgn),
-              },
-            ]
-          : [];
-      }),
-    ),
     rows,
   };
 }

@@ -4,7 +4,7 @@ import { AnalyzeBar } from '../components/AnalyzeBar';
 import { GameFilters } from '../components/GameFilters';
 import { ImportNewest } from '../components/ImportNewest';
 import { GamesLine } from '../components/StatTiles';
-import { ScoreBar } from '../components/ScoreBar';
+import { GamesSummary } from '../components/GamesSummary';
 import { DeepScanLink, isLongGame } from '../components/DeepScanLink';
 import { NothingYet } from '../components/NothingYet';
 import { Loading } from '../components/Slow';
@@ -12,9 +12,15 @@ import { day } from '../dates';
 import { deepScannedGames } from '../engine/deep';
 import { DEFAULT_DEPTH } from '../engine/settings';
 import { ENGINE_NAME } from '../engine/engine';
-import { gameFilterFrom, gameFilterParams, isFiltered, matchesGame } from '../game-filter';
+import {
+  gameFilterFrom,
+  gameFilterParams,
+  isFiltered,
+  matchesGame,
+  type GameFilter,
+} from '../game-filter';
 import { go, hrefFor, replaceParams, rowClick } from '../nav';
-import { averageAccuracy, gamesToRecheck, loadOverview, type GameRow } from '../stats';
+import { gamesToRecheck, loadOverview, type GameRow } from '../stats';
 import { useKept } from '../visits';
 
 const PAGE_ROWS = 300;
@@ -46,7 +52,13 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
 
   const waiting = new Set(o.pending.map((g) => g.id));
   const filtered = isFiltered(filter);
-  const rows = o.rows.filter((r) => matchesGame(filter, r.game, !waiting.has(r.game.id)));
+  const rows = o.rows.filter((r) =>
+    matchesGame(filter, r.game, !waiting.has(r.game.id), r.slipPly !== null),
+  );
+  const show = (next: GameFilter) => {
+    setShown(PAGE_ROWS);
+    replaceParams('games', gameFilterParams(next));
+  };
   const pending = o.pending.filter((g) => matchesGame(filter, g, false));
 
   return (
@@ -64,15 +76,13 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
         recheck={recheck}
       />
 
-      <GameFilters
+      <GameFilters filter={filter} rows={o.rows} onChange={show} />
+      <GamesSummary
+        rows={rows}
         filter={filter}
-        rows={o.rows}
-        onChange={(next) => {
-          setShown(PAGE_ROWS);
-          replaceParams('games', gameFilterParams(next));
-        }}
+        filtered={filtered}
+        onShowSlipped={() => show({ ...filter, result: 'slipped' })}
       />
-      <GamesFacts rows={rows} filtered={filtered} />
 
       <div className="table-scroll">
         <table className="table games-table">
@@ -91,10 +101,10 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
               <th scope="col">Opponent</th>
               <th scope="col">Result</th>
               <th scope="col">Opening</th>
-              <th scope="col">Moves</th>
-              <th scope="col" title="How close your moves were to Stockfish's, 0 to 100">
-                Your accuracy
+              <th scope="col" title="Accuracy: how close the moves were to Stockfish's, 0 to 100">
+                Accuracy / theirs
               </th>
+              <th scope="col">Mistakes</th>
               <th scope="col">
                 <span className="sr-only">Review and analysis</span>
               </th>
@@ -109,16 +119,51 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
               >
                 <td className="game-date">{day(r.game.playedAt)}</td>
                 <td className="game-type cap">{r.game.timeClass}</td>
-                <td className="game-opponent">{r.game.opponent}</td>
-                <td className={`game-result result-${r.game.result} cap`}>{r.game.result}</td>
+                <td className="game-opponent">
+                  <span
+                    className={`side side-${r.game.color}`}
+                    role="img"
+                    aria-label={`You had ${r.game.color}`}
+                    title={`You had ${r.game.color}`}
+                  />
+                  <span className="name" title={r.game.opponent}>
+                    {r.game.opponent}
+                  </span>
+                  {r.game.opponentRating !== null && (
+                    <span className="muted small rating"> {r.game.opponentRating}</span>
+                  )}
+                </td>
+                <td className="game-result">
+                  <span className={`result-${r.game.result} cap`}>{r.game.result}</span>
+                  {r.slipPly !== null && (
+                    <a
+                      className="slipped small"
+                      href={hrefFor('review', { game: r.game.id, ply: String(r.slipPly) })}
+                      title="Open the move where the win slipped"
+                    >
+                      was winning
+                    </a>
+                  )}
+                </td>
                 <td className="game-opening small">
                   {r.opening ?? <span className="muted">Unknown</span>}
                 </td>
-                <td className="game-moves">{r.moves}</td>
                 {r.accuracy === null ? (
-                  <td className="game-accuracy muted">Not analyzed yet</td>
+                  <td className="game-accuracy muted" colSpan={2}>
+                    Not analyzed yet
+                  </td>
                 ) : (
-                  <td className={`game-accuracy ${accuracyClass(r.accuracy)}`}>{r.accuracy}%</td>
+                  <>
+                    <td className="game-accuracy">
+                      <span className={accuracyClass(r.accuracy)}>{r.accuracy}%</span>
+                      {r.opponentAccuracy !== null && (
+                        <span className="muted small"> / {r.opponentAccuracy}%</span>
+                      )}
+                    </td>
+                    <td className="game-mistakes">
+                      <Mistakes row={r} />
+                    </td>
+                  </>
                 )}
                 <td className="game-links">
                   <a
@@ -154,24 +199,22 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
   );
 }
 
-/** What the list adds up to, for the games that fit the filters. */
-function GamesFacts({ rows, filtered }: { rows: GameRow[]; filtered: boolean }) {
-  if (!rows.length) return <p>No game fits these filters.</p>;
-  const n = (result: string) => rows.filter((r) => r.game.result === result).length;
-  const [wins, draws, losses] = [n('win'), n('draw'), n('loss')];
-  const accuracy = averageAccuracy(rows);
+/** How many mistakes you made, with a way to them. */
+function Mistakes({ row }: { row: GameRow }) {
+  const all = row.blunders + row.mistakes;
+  if (!all) return <span className="muted">None</span>;
   return (
-    <p className="games-facts" aria-live="polite">
-      {filtered && (
-        <strong>
-          {rows.length.toLocaleString()} {rows.length === 1 ? 'game fits.' : 'games fit.'}
-        </strong>
+    <>
+      <a href={hrefFor('mistakes', { game: row.game.id })}>
+        {all}
+        <span className="mistakes-word"> {all === 1 ? 'mistake' : 'mistakes'}</span>
+      </a>
+      {row.blunders > 0 && (
+        <span className="small kind-blunder">
+          {' '}
+          ({row.blunders} {row.blunders === 1 ? 'blunder' : 'blunders'})
+        </span>
       )}
-      <ScoreBar wins={wins} draws={draws} losses={losses} />
-      <span>
-        {wins.toLocaleString()} won, {draws.toLocaleString()} drawn, {losses.toLocaleString()} lost
-      </span>
-      {accuracy !== null && <span className="muted">{accuracy}% average accuracy</span>}
-    </p>
+    </>
   );
 }

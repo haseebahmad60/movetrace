@@ -664,3 +664,13 @@ Haseeb asked to improve how the app works as a whole. We took it as: make what i
 - Learn note 98.
 - Checked: 590 tests in core, 383 in the web app, 120 in the API, 55 browser tests, and the upgrade on a browser profile that the old version had filled with 833 games.
 - Live since Dec 25 (PR 48). Open: a look at it with Haseeb's own games.
+
+## Better numbers on the Games page (Dec 25)
+
+Haseeb asked to improve the stats of the games section. Branch `claude/project-thread-flxohw`.
+
+- Four numbers above the list, and they follow the filters: score, accuracy next to the opponents', blunders per game, wins that slipped (D-510).
+- Each game shows your color, the opponent's rating, both accuracies and your mistakes. "Was winning" opens the move where the win got away.
+- New filters: your color, and "Winning, not won". The column "Moves" is gone.
+- Learn note 99. No change to the API or to the browser's database, and no new analysis is needed.
+- Open: Haseeb's go to put it live, and a look at it with his own games.

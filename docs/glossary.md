@@ -609,3 +609,5 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Free piece**: A piece you can take without losing as much in return. "Missed free piece" is the label for not taking it (D-502).
 
 **Even trade**: Both sides lose pieces of the same value, like a rook for a rook.
+
+**Win that slipped**: A game in which you had a win chance of 80% or more at some point and didn't win (D-510).

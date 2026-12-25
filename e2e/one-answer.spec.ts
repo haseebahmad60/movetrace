@@ -132,3 +132,48 @@ test('the Games page is filtered, analyzes what it shows, and fits a phone (D-44
   await expect(box).toHaveValue('2');
   await expect(main.getByRole('button', { name: 'Analyze 2 games' })).toBeVisible();
 });
+
+test('the Games page adds up what it shows, and opens the move where a win slipped (D-510)', async ({
+  page,
+}) => {
+  // Three lost rapid games and three won blitz games.
+  await addPuzzles(page, 6);
+  await page.evaluate(async () => {
+    const open = indexedDB.open('movetrace');
+    const db: IDBDatabase = await new Promise((r) => (open.onsuccess = () => r(open.result)));
+    const tx = db.transaction(['games', 'analyses'], 'readwrite');
+    const games = tx.objectStore('games');
+    const get = games.get('chesscom:line0');
+    get.onsuccess = () => games.put({ ...get.result, pgn: '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *' });
+    tx.objectStore('analyses').put({
+      gameId: 'chesscom:line0',
+      depth: 14,
+      // White is winning until 2. Nf3.
+      positions: [20, 20, 700, 0, 0, 0, 0].map((cp) => ({ eval: { cp }, bestUci: 'a2a3' })),
+      analyzedAt: Date.now(),
+      ms: 1,
+      history: true,
+    });
+    await new Promise((r) => (tx.oncomplete = r));
+  });
+  await page.goto('/#/games');
+  await page.reload();
+  const main = page.getByRole('main');
+  const summary = main.getByTestId('games-summary');
+  await expect(summary).toContainText('Score50%');
+  await expect(summary).toContainText('3 won, 0 drawn, 3 lost');
+
+  const filters = main.getByTestId('game-filters');
+  await filters.getByLabel('Your color').selectOption('black');
+  await expect(main.getByText('No game fits these filters.')).toBeVisible();
+  await filters.getByLabel('Your color').selectOption('white');
+  await filters.getByLabel('Time control').selectOption('blitz');
+  await expect(summary).toContainText('Score100%');
+  await filters.getByRole('button', { name: 'Show all games' }).click();
+
+  await summary.getByRole('button', { name: 'Show it' }).click();
+  await expect(main.getByRole('link', { name: /^Review the game/ })).toHaveCount(1);
+  await main.getByRole('link', { name: 'was winning' }).click();
+  await expect(page).toHaveURL(/game=chesscom.*ply=2/);
+  await expect(main.getByRole('heading', { name: 'Game review' })).toBeVisible();
+});

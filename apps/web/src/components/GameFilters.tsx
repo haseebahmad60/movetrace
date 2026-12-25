@@ -37,6 +37,15 @@ export function GameFilters({
           <option value="win">Won</option>
           <option value="draw">Drawn</option>
           <option value="loss">Lost</option>
+          <option value="slipped">Winning, not won</option>
+        </select>
+      </label>
+      <label>
+        <span className="sr-only">Your color</span>
+        <select value={filter.color ?? ''} onChange={(e) => set('color', e.target.value)}>
+          <option value="">Both colors</option>
+          <option value="white">With White</option>
+          <option value="black">With Black</option>
         </select>
       </label>
       <label>
