@@ -8,25 +8,19 @@
  * Example: the Carlsbad structure is the same key whether or not the knights are out.
  */
 export function structureKey(fen: string): string {
-  const board = fen.trim().split(/\s+/)[0];
-  if (!board || board.split('/').length !== 8) {
-    throw new Error(`Not a valid FEN board: "${fen}"`);
+  let key = '';
+  let ranks = 1;
+  let empty = 0;
+  // One pass over the characters: this runs for every position of every game.
+  for (const ch of fen.trimStart()) {
+    if (ch === ' ') break;
+    if (ch === '/' || ch === 'p' || ch === 'P') {
+      if (empty) key += String(empty);
+      key += ch;
+      empty = 0;
+      if (ch === '/') ranks++;
+    } else empty += ch >= '1' && ch <= '8' ? Number(ch) : 1;
   }
-  return board
-    .split('/')
-    .map((rank) => {
-      let out = '';
-      let empty = 0;
-      for (const ch of rank) {
-        if (ch >= '1' && ch <= '8') empty += Number(ch);
-        else if (ch === 'p' || ch === 'P') {
-          if (empty) out += String(empty);
-          out += ch;
-          empty = 0;
-        } else empty += 1;
-      }
-      if (empty) out += String(empty);
-      return out;
-    })
-    .join('/');
+  if (ranks !== 8) throw new Error(`Not a valid FEN board: "${fen}"`);
+  return empty ? key + String(empty) : key;
 }
