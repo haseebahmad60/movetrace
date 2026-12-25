@@ -194,7 +194,7 @@ export function App() {
 
       <footer className="footer">
         <span>
-          Movetrace is open source under GPL-3. <a href="/privacy.html">Privacy</a>
+          Movetrace is open source under GPL-3. <a href="/privacy">Privacy</a>
         </span>
         {BUY_ME_A_COFFEE_URL && (
           <a href={BUY_ME_A_COFFEE_URL} target="_blank" rel="noreferrer">

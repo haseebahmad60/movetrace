@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chess puzzles from your own games, free | Movetrace</title>
+    <meta
+      name="description"
+      content="Turn the blunders in your Chess.com games into puzzles you solve until you stop making them. Free, open source, no account needed."
+    />
+    <link rel="canonical" href="https://movetrace-54w.pages.dev/chess-puzzles-from-your-games" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="theme-color" content="#1f4534" />
+    <link rel="stylesheet" href="/guides/guides.css" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Movetrace" />
+    <meta property="og:title" content="Chess puzzles from your own games, free" />
+    <meta
+      property="og:description"
+      content="Turn the blunders in your Chess.com games into puzzles you solve until you stop making them. Free, open source, no account needed."
+    />
+    <meta
+      property="og:url"
+      content="https://movetrace-54w.pages.dev/chess-puzzles-from-your-games"
+    />
+    <meta property="og:image" content="https://movetrace-54w.pages.dev/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <header>
+      <a href="/"><img src="/logo.svg" width="28" height="28" alt="" />Movetrace</a>
+    </header>
+    <main>
+      <h1>Chess puzzles from your own games</h1>
+      <p>
+        Movetrace takes the moves you got wrong in your Chess.com games and gives each position back
+        to you as a puzzle. You see the board as it was, and you look for the move you should have
+        played.
+      </p>
+      <p><a class="start" href="/">Open Movetrace</a></p>
+      <p>
+        It is free and needs no account. To look around first, press "Try it with sample games" on
+        the first page.
+      </p>
+      <figure>
+        <img
+          src="/guides/puzzle.webp"
+          width="1400"
+          height="839"
+          alt="A chess puzzle: Black to move in a position from a real game, with the board on the left and the text Find the best move for Black on the right."
+        />
+        <figcaption>
+          Black played 12... Bxe4 here, and the chance to win fell from 79% to 18%. The puzzle asks
+          for the better move.
+        </figcaption>
+      </figure>
+      <h2>Why not only normal puzzles?</h2>
+      <p>
+        A normal puzzle set is made from the games of strangers. It is good practice for tactics in
+        general. It can't know that you leave pieces hanging when the clock runs low, or that you
+        lose your way in the same opening every week. Your own games show both.
+      </p>
+      <p>
+        The positions also look like the ones you will get again, because you reached them with your
+        own openings.
+      </p>
+      <h2>How a game becomes a puzzle</h2>
+      <ol>
+        <li>
+          You type your Chess.com username. Movetrace fetches your public games. It never asks for
+          your Chess.com password.
+        </li>
+        <li>Stockfish checks every move, in your browser.</li>
+        <li>
+          Each blunder, mistake and missed win becomes a puzzle. What those words mean here is
+          explained in <a href="/blunder-mistake-missed-win">blunder, mistake or missed win</a>.
+        </li>
+      </ol>
+      <p>
+        Often more than one move is good. Any move that is about as good as the engine's first
+        choice counts as solved. If you were winning, the puzzle can go on for a few moves, and the
+        engine answers you.
+      </p>
+      <h2>When a puzzle comes back</h2>
+      <p>
+        After the first solve you see the puzzle again a day later, then after 3 days, then after
+        about a week. Four solves in a row and it is done. A wrong answer brings it back the next
+        day, and the count starts again.
+      </p>
+      <p>
+        Two puzzles from the same game don't come close together, so you can't guess the answer from
+        the one before.
+      </p>
+      <h2>If you have only a few games</h2>
+      <p>
+        Then there are few mistakes to train on. Movetrace adds puzzles from the open Lichess
+        database that fit your weak spots and your level.
+      </p>
+    </main>
+    <footer>
+      <ul>
+        <li><a href="/analyze-chess-com-games">Analyze your Chess.com games for free</a></li>
+        <li><a href="/repeated-chess-mistakes">Find the chess mistakes you repeat</a></li>
+        <li><a href="/blunder-mistake-missed-win">Blunder, mistake or missed win?</a></li>
+      </ul>
+      <p>
+        Movetrace is open source under GPL-3:
+        <a href="https://github.com/haseebahmad60/movetrace">code on GitHub</a>.
+        <a href="/privacy">Privacy</a>. It is not connected with Chess.com or Lichess.
+      </p>
+    </footer>
+  </body>
+</html>

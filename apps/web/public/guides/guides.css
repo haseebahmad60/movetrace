@@ -1,0 +1,156 @@
+/*
+  The pages for people who come from a search engine (D-490). They are plain HTML, so they need
+  their own small copy of the app's look. The colors are the ones at the top of src/styles.css.
+*/
+@font-face {
+  font-family: 'Archivo Variable';
+  /* Copied here by scripts/copy-engine.mjs. */
+  src: url('/fonts/archivo.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+:root {
+  --bg: #f1f3ee;
+  --text: #1b1f1c;
+  --muted: #5b635c;
+  --border: #d9ddd4;
+  --accent: #2f6b4f;
+  --on-accent: #ffffff;
+  --felt: #1f4534;
+  --on-felt: #f3f1e4;
+
+  color-scheme: light dark;
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181a18;
+    --text: #e8e9e2;
+    --muted: #a3a99f;
+    --border: #373c36;
+    --accent: #6fb08a;
+    --on-accent: #10201a;
+    --felt: #17342a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+header {
+  background: var(--felt);
+}
+
+header a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--on-felt);
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-stretch: 116%;
+  text-decoration: none;
+}
+
+header,
+main,
+footer {
+  padding: 0.75rem max(1rem, calc((100% - 46rem) / 2));
+}
+
+main {
+  padding-top: 1.5rem;
+}
+
+h1,
+h2 {
+  line-height: 1.2;
+  text-wrap: balance;
+  font-stretch: 112%;
+}
+
+h1 {
+  font-size: 2rem;
+}
+
+h2 {
+  margin-top: 2.25rem;
+  font-size: 1.3rem;
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+header a:focus-visible {
+  outline-color: var(--on-felt);
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+figure {
+  margin: 1.5rem 0;
+}
+
+figcaption {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+li {
+  margin: 0.4rem 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.45rem 0.5rem 0.45rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.start {
+  display: inline-block;
+  padding: 0.7rem 1.4rem;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+footer {
+  margin-top: 2rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+footer ul {
+  padding: 0;
+  list-style: none;
+}

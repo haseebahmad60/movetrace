@@ -83,16 +83,19 @@ function HowItWorks() {
         </li>
         <li>
           <strong>Analyze</strong> them with Stockfish, on your own computer. Every move gets
-          checked, and each game gets an accuracy score.
+          checked, and each game gets an accuracy score.{' '}
+          <a href="/analyze-chess-com-games">More about the analysis</a>
         </li>
         <li>
-          <strong>Train</strong> on puzzles made from your own blunders, mistakes and missed wins.
-          They come back on a schedule until you stop getting them wrong.
+          <strong>Train</strong> on puzzles made from your own{' '}
+          <a href="/blunder-mistake-missed-win">blunders, mistakes and missed wins</a>. They come
+          back on a schedule until you stop getting them wrong.{' '}
+          <a href="/chess-puzzles-from-your-games">How the puzzles work</a>
         </li>
       </ol>
       <p className="muted">
         Deja vu shows the positions and pawn structures you keep reaching, and how you score in
-        them.
+        them. <a href="/repeated-chess-mistakes">See an example</a>
       </p>
     </>
   );

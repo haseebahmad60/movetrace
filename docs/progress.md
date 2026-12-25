@@ -638,3 +638,14 @@ Haseeb asked for better UI, UX and "other functioning related things", and no pi
 - Live since Dec 25 (PR 44). A browser with games from the old version kept its games, analyses and mistakes.
 - An unused Cloudflare Worker with the same name as the site put a red cross on every commit on GitHub. It is disconnected since Dec 25. The site comes from the Pages project.
 - Open: a look at it on Haseeb's own laptop and phone.
+
+## Found by search engines (Dec 25)
+
+Haseeb asked to improve the site's SEO as a whole. Branch `claude/project-thread-jocl7b`.
+
+- For a search engine the site was two pages, because the app's pages are behind a `#`. Now there are four more, each about one thing people search for (D-490).
+- The home page has text without JavaScript (D-491). A clearer title, a correct sitemap and information about the app (D-492).
+- Lighthouse, on a local copy: one of the new pages gets 100 in performance, accessibility, best practices and SEO.
+- Learn note 97. No change to the API or to the browser's database.
+- Open, for Haseeb after it is live: add the site to Google Search Console, and put links to it where chess players are. Both matter more now than further changes to the code.
+- Open: an own domain. `movetrace-54w.pages.dev` is hard to remember. When it changes, the address is in `index.html`, the pages in `public/`, `robots.txt`, `sitemap.xml` and `seo.test.ts`.
