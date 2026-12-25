@@ -15,7 +15,7 @@
 3. Weight each move by how sharp the game was around it: the standard deviation of the win chances in a small window of moves. A slip in a calm, level position matters less than one in a wild fight.
 4. Average two means of your move accuracies: the weighted mean from step 3, and the **harmonic mean**. The harmonic mean is pulled down hard by one small value, so a single blunder shows clearly.
 
-The page computes accuracy from the stored evals every time (`loadOverview` in `apps/web/src/stats.ts`). There's nothing to keep in sync, and games analyzed before this feature get an accuracy too.
+The page computes accuracy from the stored evals (`withScores` in `apps/web/src/stats.ts`) and saves nothing. So there's nothing to keep in sync, and games analyzed before this feature get an accuracy too.
 
 ## How the guidance works
 

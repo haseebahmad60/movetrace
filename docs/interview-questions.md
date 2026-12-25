@@ -294,7 +294,7 @@ Authorization code flow on the server (`apps/api/src/routes/google.ts`). Start s
 The accounts are linked: we store the Google id on the existing user. That's safe only because Google marks the email as verified; without that check, someone could make a Google account with your email and take over yours. A Google-only user has no password hash, and login with a password checks against a dummy hash, so it fails in the same time as a wrong password.
 
 **Q: How do the deja vu filters stay fast with thousands of games?**
-The expensive part, replaying PGNs into positions, happens once and is cached in IndexedDB. Filtering is a plain array filter, and finding repeats is one pass over the positions with a Map from key to games. The page wraps it in `useMemo` so it only reruns when a filter changes. The mistakes are filtered too, so the counts match the games shown. The phase buttons need four lists at once, so each game's pawn keys and phases are also worked out only once, when the data loads. `dejaVuLines` in apps/web/src/dejavu.ts.
+The expensive part, replaying PGNs into positions, happens once and is cached in IndexedDB. The games stay in a worker, which filters them and makes the lists (`dejaVuLines` in apps/web/src/dejavu-lists.ts, D-530). Finding repeats is a few passes over the positions with a Map from key to games. The page gets the lists only and never waits with a frozen screen. The phase buttons need four lists at once, so each game's pawn keys and phases are worked out only once, when the data loads. With 4,881 games a filter answers in 0.3 to 0.7 seconds.
 
 **Q: How did you decide which competitor features to copy?**
 I listed each feature we have, found which app does it best, and took what was cheap and clearly useful: Lichess Insights-style filters and Chessigma/Aimchess's conversion rate, both computable from data we already store. I left out what needs data we don't have (rating comparisons), or is out of scope (AI explanations). docs/competitor-review.md.
@@ -537,7 +537,7 @@ In the background after the start, in groups of 200 games, each group in one tra
 It only got the position, and a position has no history. Now it gets the moves since the last capture or pawn move (`positionHistories`, D-274). The final position still needs a rule of our own, because an engine always assumes that play goes on.
 
 **Q: You changed the analysis. Do all users have to analyze their games again?**
-No. The change matters only in games that come back to a position, about 1 in 13. The app finds them from saved position keys and offers a new analysis for those (`gamesToRecheck`).
+No. The change matters only in games that come back to a position, about 1 in 13. The app finds them from saved position keys and offers a new analysis for those (`recheck` in `stats.ts`).
 
 ## Loading and speed
 
@@ -810,3 +810,21 @@ The numbers come from live queries, which run again when the data changes. Midni
 
 **Q: The user closes the tab in the middle of a long job. How does it go on later?**
 I don't save where it was. The app knows what should be there (the games of the last import) and what is there (their analyses), and does the difference at the next opening. That also works after a crash, when there was no time to save anything.
+
+**Q: All tests passed, and then real data broke the page. What was missing?**
+Size. The tests use a few games, and Haseeb has 4,881. I imported all of them into a test browser and let it list every long task. Deja vu froze for 1.5 seconds, and one mistake was counted in many entries. Now a test builds a list where the counting would go wrong, and I keep a filled browser profile to measure with (D-529, D-530).
+
+**Q: How do you keep pages quick while a long job writes to the database every few seconds?**
+Three rules. Read only what is new: an index on the time of each analysis says which ones (`analysisTimes`, D-532). Let a report rest ten times as long as it took, so it never uses more than a tenth of the time (`restTime`, D-533). And never cancel a report because new data came in. Deja vu did that, and with a new game every two seconds it never finished.
+
+**Q: Why ten times as long as it took, and not a fixed pause?**
+Because the report takes 20 milliseconds for one player and 6 seconds for another. A fixed pause is wrong for one of them. The measured time also covers slow computers, without asking which one it is.
+
+**Q: What does an index cost?**
+Space, and a bit of time at every write. Building it once took about half a second with 2,000 analyses. It pays off because the times can be read without the rows. One analysis is 20 KB and its time is a number. Without the index the browser would have to load 40 MB to find the one new row.
+
+**Q: Clicking an entry made the list jump to the top. Why?**
+The component had `key={spot.key}`. For React another key is another component, so it removed the old one and built a new one, and the list inside started at the top. I took the key away and let the component notice by itself that it shows another entry (`SpotView.tsx`, D-531). Saving and restoring the scroll position would have hidden the cause.
+
+**Q: Stockfish says a move costs 14 points, but the player scores better with it. Who is right?**
+Both. Stockfish expects the best answer, and opponents at 1650 often miss it. The page shows both numbers and says that the results don't show the mistake so far (`resultsNote`, D-534). It needs 20 games with each move, because a score from five games is mostly luck.

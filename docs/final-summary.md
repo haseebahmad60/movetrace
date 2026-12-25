@@ -43,7 +43,7 @@ Four phases after plan v2 (D-038 to D-047, learn notes 20 to 23):
 
 ## Plan v3 (December 25)
 
-Haseeb asked what else to improve. The app ran with the public games of two real players first, and [plan-v3.md](plan-v3.md) ranks what came out of it. All six steps are built (D-520 to D-528, learn notes 100 to 105):
+Haseeb asked what else to improve. The app ran with the public games of two real players first, and [plan-v3.md](plan-v3.md) ranks what came out of it. All six steps are live (D-520 to D-528, learn notes 100 to 105):
 
 1. **Win it back:** play on from where a won game got away, against Stockfish. Games like that cost the two players 2.4 and 4.0 points in every 20 games.
 2. **Deja vu for all games:** the engine first checks only the positions that come back, about 1 in 50. Minutes instead of hours.
@@ -51,6 +51,8 @@ Haseeb asked what else to improve. The app ran with the public games of two real
 4. **Puzzles from recent games first.**
 5. **New games by themselves** when the app opens, after one question.
 6. **A drill for every opening mistake** you repeat, with the same numbers as Deja vu.
+
+Then the app got all 4,881 of Haseeb's own games. Deja vu counted one mistake many times, froze when it opened, and didn't open at all during an analysis. The tests had not seen it, because they use a few games. D-529 to D-534 and learn note 106 tell what was wrong and how it was measured.
 
 ## Hardest problems
 
@@ -89,5 +91,5 @@ Each step builds on the one before. Read the learn note, then the files it lists
 10. **The Dec 22 improvements**: 36 (puzzle feedback and reviews), with docs/improvement-report.md for how the problems were found.
 11. **The better game review**: 38 (comments from the board, counting material, learn from your mistakes).
 12. **Measuring progress**: 85 (are you improving?), with docs/progress-review.md for the numbers. A good exercise in telling a real change from luck.
-13. **Plan v3**: 100 (Deja vu for all games), 101 (one function for two pages), 102 (a quick look first), 103 (win it back), 104 (fresh mistakes first), 105 (new games by themselves). Read docs/plan-v3.md before them. It shows how the order came from measuring.
+13. **Plan v3**: 100 (Deja vu for all games), 101 (one function for two pages), 102 (a quick look first), 103 (win it back), 104 (fresh mistakes first), 105 (new games by themselves), 106 (quick with thousands of games). Read docs/plan-v3.md before them. It shows how the order came from measuring.
 14. **Review**: read docs/decisions.md top to bottom, then answer docs/interview-questions.md out loud without looking, and check against the code.

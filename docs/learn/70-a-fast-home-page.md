@@ -44,6 +44,7 @@ There were three causes:
 
 - **Why does a worker help?** JavaScript on a page does one thing at a time. While it counts, no click is handled. A worker is a second thread.
 - **What does a worker cost?** It can't see the page, and every answer is copied. So it sends back small results, not the games.
+- **What if the data changes all the time?** During an analysis it does, every few seconds. Then the jobs rest, see note 106.
 - **Why is the tactics code four times faster?** Six checks each played the same engine line again. Now it is played once and the result is kept as long as the line is in use.
 - **Why name tactics during the analysis?** A game takes many seconds there. A few milliseconds more go unnoticed.
 

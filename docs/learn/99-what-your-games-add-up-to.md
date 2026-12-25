@@ -14,7 +14,7 @@ The page had a small bar and one average. The average had no comparison: is 82% 
 
 ## How it works, step by step
 
-1. `loadOverview` reads the games, analyses and mistakes, and makes one `GameRow` for each game.
+1. `listGames` reads the games. `withScores` adds what the analyses say, and makes one `GameRow` for each game.
 2. For an analyzed game, `gameAccuracy` runs twice: for you and for your opponent. The engine scored every position, so no new analysis is needed.
 3. `slippedWin` finds the move that let the win get away. It looks for the last time you stepped from a winning position (win chance of 80% or more) to one below that. Often that step is small, and the real mistake comes a move or two later. So it goes on to the first move of yours after which the win chance is under 70% (D-525).
 4. The page keeps the rows that match the filters. `listStats` adds up exactly those rows.
@@ -23,7 +23,7 @@ The page had a small bar and one average. The average had no comparison: is 82% 
 ## Files to read, in this order
 
 1. `packages/core/src/conversion.ts`: `reachedWinning`, `slippedWin`
-2. `apps/web/src/stats.ts`: `GameRow`, `loadOverview`, `listStats`
+2. `apps/web/src/stats.ts`: `GameRow`, `listGames`, `withScores`, `listStats`
 3. `apps/web/src/game-filter.ts`: `matchesGame`
 4. `apps/web/src/components/GamesSummary.tsx` and `apps/web/src/pages/GamesPage.tsx`
 5. `apps/web/test/list-stats.test.ts` and the last test in `e2e/one-answer.spec.ts`
@@ -33,7 +33,7 @@ The page had a small bar and one average. The average had no comparison: is 82% 
 - **Two kinds of counts.** The score counts every game. The other three need the engine, so they count analyzed games only. The page says how many.
 - **Why is the score gone when I filter by "Lost"?** It would always be 0%. The filter decides that number, not your play.
 - **A game lost on time while winning.** No move gave the win away, so `slippedWin` gives the last move from a winning position.
-- **The cost.** With 2,000 analyzed games the page needs about 20 ms more than before.
+- **The cost.** Each analysis is read once and its numbers are kept, so the list also stays quick with 2,000 analyzed games. See note 106.
 
 ## Common mistakes
 

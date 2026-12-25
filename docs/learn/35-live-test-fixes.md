@@ -52,7 +52,7 @@ It tries the text as typed, then with a capital first letter (`nf3` → `Nf3`), 
 
 ## Files to read, in order
 
-1. `apps/web/src/scope.ts`, then `loadOverview` in `stats.ts`.
+1. `apps/web/src/scope.ts`, then `listGames` in `stats.ts`.
 2. `apps/web/src/components/Board.tsx`: the `fitHeight` effect and `MoveInput`.
 3. `packages/core/src/tactics.ts`: `isLineFork`, `lineMotifs`. Then `linesMotifs` and `retagMotifs` in `motifs.ts`.
 4. `apps/web/src/pages/PuzzlesPage.tsx`: `intro`. `openingMove` in `puzzles.ts`.

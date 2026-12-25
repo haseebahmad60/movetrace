@@ -1533,3 +1533,48 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Details:** The order is now a game to win back, the training priority, the next puzzle, and more analysis when none of these is there. Before, a player without a puzzle left was told to analyze, also when a game to win back was waiting.
 **Considered:** Starting the analysis when you leave the home page (then the new games are ready later, and people who stay there never get them). A timer that draws the page again at midnight (nobody looks at it then).
 **Trade-off:** After an hour away the home page loads again, which takes a fraction of a second, and it is at its top.
+
+## D-529: One wrong move counts in one entry of Deja vu
+
+**Chose:** Each position has one usual mistake: the wrong move that cost the most there. Positions belong to one entry when that mistake is the same move and Stockfish answers it the same way, or when the same better move was missed close by. Everything else that went wrong in those positions is part of the same entry. The title, the red arrow and the "Why not" all speak about the usual mistake.
+**Why:** We imported all 4,881 of Haseeb's games and looked at the page. One move was wrong in 97 games. The page showed it many times, because every rare mistake in the same position had its own entry, and each of those counted the 97 again. The entry at the top was about a move played three times. In all, 696 wrong moves were counted 1,292 times too often.
+**Checked:** With the new rule his page has 148 entries and counts no wrong move twice. We searched the 20 most expensive ones again to depth 18. In 18 the usual move loses 10 points of win chance or more, and in the other two it loses 9.
+**Considered:** One entry for each position, without grouping (a mistake in nearly the same position would be split again, which D-230 solved). Showing the rare mistakes in their own entries and leaving the usual one out (the sum would be right, but the same board would come up five times).
+**Details:** A move that went wrong twice comes before a single accident, even when the accident cost more. In the first moves all boards look alike. 1. e4 d5 and 1. e4 e5 differ in four squares. So two boards are close only when they share at least as many changes since the start as they differ in (`squaresApart`).
+
+## D-530: The worker makes the lists of Deja vu
+
+**Chose:** The worker for the big sums keeps the games and answers one question: which entries, for these filters? The page gets lists and no games. While the page is open, the worker is not stopped, so the next filter is quick.
+**Why:** With 4,881 games the page stood still for 1.5 seconds when it opened, and again at every filter. It got all games from the worker (37 MB, copied) and then made the lists itself.
+**Checked:** With the same games the longest stop is now 52 ms, and the page is there after 4.1 seconds instead of 5.4. A filter answers in 0.3 to 0.7 seconds. The answer is 4 MB.
+**Considered:** Making the lists quicker on the page (a few passes over 390,000 positions stay a few passes). Sending only a part of the games (the filters need all of them).
+**Details:** Sorting and "Show" need no worker, so they answer at once. While a new answer is on its way, the old list stays and gets paler after a quarter of a second. A job can now have an input (`JobInput` in `heavy-jobs.ts`).
+
+## D-531: Opening an entry doesn't move the list
+
+**Chose:** When you open another entry of Deja vu, only its content changes. The list keeps its place, and the filter box stays open until you close it.
+**Why:** With 50 entries you scroll down, open number 15, and the list jumped back to the top. The reason was a `key` on the entry. In React another key means another component, so everything inside was built anew, and the list is inside. The filter box closed for the same reason as soon as a filter brought another entry to the top.
+**Considered:** Saving the scroll position and setting it again (it works, but you see the jump).
+**Details:** `SpotView` keeps which position and how many moves you look at, together with the entry they belong to. For another entry they start again.
+
+## D-532: Only new analyses are read
+
+**Chose:** Version 12 of the browser's database adds two indexes: when each game was analyzed, and which games have named tactics. The Games page, the home page, Insights and Tutor keep what they worked out for a game. They ask the index which analyses are new, and read only those.
+**Why:** An analysis is the biggest thing in the database, about 20 KB. The Games page read all of them again after every analyzed game. With 2,000 analyzed games that stopped the page for 0.7 seconds each time, and the analysis itself got slower.
+**Checked:** We analyzed 12 more games in a browser that already had 2,000. Before: 27.7 seconds, and the page stood still for 8.3 of them. Now: 22.2 seconds and 0.5. Insights went from 5.5 to 0.4 seconds in 8 games. The Games page opens in 0.3 seconds instead of 0.8 when you come back to it.
+**Considered:** Saving the accuracy next to each game (one more thing that can go stale, and every rule change would have to rewrite it). Asking less often (the list would lag behind the analysis you are watching).
+**Details:** Making the indexes happens once, at the first visit, and changes no data. The id of a mistake begins with its game, so counting the mistakes needs the index only. For more than 200 rows `eachOf` walks through the table in parts. One request for each row is slower then.
+
+## D-533: Reports rest while games are analyzed
+
+**Chose:** While an analysis runs, a report is made again only after ten times as long as it took to make. A new game never cancels a report that is on its way. When the analysis is over, every report is made once more.
+**Why:** An analysis saves a game every few seconds, and every page asked for its numbers again each time. With 2,000 analyzed games the numbers took longer than the next game. With the home page open, 29 jobs were asked for while 10 games were analyzed, and 25 were still waiting at the end. Deja vu was worse: every new game cancelled the lists and started them again, so the page did not open at all.
+**Checked:** The home page now asks for 4 jobs in the same 10 games, and none waits at the end. Deja vu opens after 7 seconds during an analysis. Before, it was not there after 50.
+**Considered:** A fixed pause of a minute (too long for a player with 50 games, where everything takes a moment). Stopping the reports until the analysis ends (that can be an hour).
+**Trade-off:** During a long analysis some numbers are up to a minute old. The list on the Games page still follows every game.
+
+## D-534: The page says when your results disagree with Stockfish
+
+**Chose:** When you score at least as well with the usual mistake as with the better move, the entry says so: "Your results don't show it so far: you score 63% with Nf3 and 59% with exd5." Both moves need 20 games. The numbers are those of the table of moves below.
+**Why:** The most expensive entry on Haseeb's page said that a move "has cost you about 13.9 points". The table below it showed a better score for that move. Both are true. Stockfish expects the best answer, and opponents at his level often don't find it. Without a word about it, one of the two numbers looks wrong.
+**Considered:** Taking such entries off the list (stronger opponents will find the answer, and the player should decide). Lowering the cost by the results (then nobody could say what the number means).

@@ -23,7 +23,7 @@ There are two scans. "Analyze" reads many games and saves them in the table `ana
 1. `apps/web/src/engine/analyze.ts`: `analyzeGame`, `saveAnalysis`, `countReview`
 2. `apps/web/src/engine/review.ts`: `analyzeForReview`, `countSavedReviews`
 3. `apps/web/src/old-reviews.ts`: games reviewed before this change
-4. `apps/web/src/stats.ts`: `loadOverview`, which fills the list
+4. `apps/web/src/stats.ts`: `withScores`, which fills the list
 5. `apps/web/test/review.test.ts` and the last test in `e2e/review.spec.ts`
 
 ## Behind the scenes
