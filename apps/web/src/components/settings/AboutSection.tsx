@@ -24,7 +24,7 @@ export function AboutSection() {
               </a>
             </li>
             <li>
-              <a href="/privacy.html">Privacy policy</a>
+              <a href="/privacy">Privacy policy</a>
             </li>
             {BUY_ME_A_COFFEE_URL && (
               <li>

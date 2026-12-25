@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Find the chess mistakes you keep repeating | Movetrace</title>
+    <meta
+      name="description"
+      content="See the chess positions you reach again and again, the move that keeps failing there, and what it costs you. Free, for Chess.com games."
+    />
+    <link rel="canonical" href="https://movetrace-54w.pages.dev/repeated-chess-mistakes" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="theme-color" content="#1f4534" />
+    <link rel="stylesheet" href="/guides/guides.css" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Movetrace" />
+    <meta property="og:title" content="Find the chess mistakes you keep repeating" />
+    <meta
+      property="og:description"
+      content="See the chess positions you reach again and again, the move that keeps failing there, and what it costs you. Free, for Chess.com games."
+    />
+    <meta property="og:url" content="https://movetrace-54w.pages.dev/repeated-chess-mistakes" />
+    <meta property="og:image" content="https://movetrace-54w.pages.dev/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <header>
+      <a href="/"><img src="/logo.svg" width="28" height="28" alt="" />Movetrace</a>
+    </header>
+    <main>
+      <h1>Find the chess mistakes you repeat</h1>
+      <p>
+        Some mistakes happen once. Others happen in every tenth game, in the same position, and you
+        don't notice, because the games are weeks apart. Movetrace compares all your games and shows
+        you the second kind. The page is called Deja vu.
+      </p>
+      <p><a class="start" href="/">Open Movetrace</a></p>
+      <p>
+        It is free and needs no account. To look around first, press "Try it with sample games" on
+        the first page.
+      </p>
+      <h2>An example: 5... g6 in the Caro-Kann</h2>
+      <figure>
+        <img
+          src="/guides/deja-vu.webp"
+          width="1400"
+          height="895"
+          alt="A repeated mistake in the Caro-Kann Defense: Black plays g6 and White answers with knight to f6, checkmate. Knight takes e4 was better."
+        />
+        <figcaption>
+          One player, 397 games. The red arrow is the move played, the green one is the better move.
+        </figcaption>
+      </figure>
+      <p>
+        White's queen stands on e2, behind the knight on e4. Black wants to develop the bishop and
+        plays g6. White answers Nf6, and it is checkmate: the knight gives check, the king has no
+        free square, and the e7 pawn can't take the knight because it is pinned by the queen.
+      </p>
+      <p>
+        In 397 games this player had this kind of position 46 times. It went wrong in 11 of them.
+        The cure is one move, Nxe4, but you only learn it if somebody shows you that it is always
+        the same position.
+      </p>
+      <h2>How repeated mistakes are found</h2>
+      <ul>
+        <li>
+          Positions count as the same when the pieces stand on the same squares, whatever the move
+          number. Positions that are nearly the same are grouped too.
+        </li>
+        <li>You need to have been there in at least 3 games.</li>
+        <li>
+          The list is sorted by cost, in points. A win is 1 point and a draw is half, so a move that
+          costs 2.2 points has cost you more than two whole games.
+        </li>
+      </ul>
+      <p>
+        There is a second list for pawn structures. The pieces differ there, but the pawns are the
+        same, and so are the plans.
+      </p>
+      <h2>How to get rid of one</h2>
+      <p>
+        Press <strong>Drill these positions</strong> and play the position against Stockfish until
+        you get it right. After your next import, Movetrace tells you if you met the position again
+        and what you played.
+      </p>
+      <h2>How many games you need</h2>
+      <p>
+        With 4 games there is hardly anything to repeat. Analyze 50 or more. How to do that is in
+        <a href="/analyze-chess-com-games">analyze your Chess.com games</a>.
+      </p>
+    </main>
+    <footer>
+      <ul>
+        <li><a href="/chess-puzzles-from-your-games">Chess puzzles from your own games</a></li>
+        <li><a href="/analyze-chess-com-games">Analyze your Chess.com games for free</a></li>
+        <li><a href="/blunder-mistake-missed-win">Blunder, mistake or missed win?</a></li>
+      </ul>
+      <p>
+        Movetrace is open source under GPL-3:
+        <a href="https://github.com/haseebahmad60/movetrace">code on GitHub</a>.
+        <a href="/privacy">Privacy</a>. It is not connected with Chess.com or Lichess.
+      </p>
+    </footer>
+  </body>
+</html>

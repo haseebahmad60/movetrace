@@ -1398,3 +1398,22 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Considered:** One file for the whole app (then the first screen waits for the board and all reports, D-068). Loading a page when the mouse is over its link (a phone has no mouse). `startTransition`, which keeps the old page until the new one is ready (our router reads the address with `useSyncExternalStore`, and React always draws such a change right away).
 **Details:** After an update of the site an open tab has all its pages already, so it rarely needs the reload of D-195. A file that can't be loaded ahead changes nothing. It is asked for again when you open that page, and only then the page reloads.
 **Trade-off:** Every start reads 270 kB of code that a visit may not need. It is downloaded anyway, for use without internet (D-280). On a processor four times slower this never kept the page busy for more than 0.05 seconds at a time.
+
+## D-490: Four pages for people who come from a search engine
+
+**Chose:** Four plain HTML pages in `apps/web/public`: puzzles from your own games, analyzing Chess.com games, repeated mistakes, and what a blunder, a mistake and a missed win are. Each has its own title, description and address, and a picture from the real app. They link to each other, and the first screen of a new visitor links to them. The privacy page has the same look now.
+**Why:** Google ignores everything after the `#` in an address. All pages of the app live there (`#/puzzles`), so for a search engine the whole site was the home page and the privacy page. Nobody who searched for "chess puzzles from my own games" could find it.
+**Considered:** Real addresses instead of `#` for the whole app (D-033). That changes every link and bookmark, and the pages would still be empty for a search engine, because they show the player's own games. A static site generator (a new tool for four pages). Many small pages, one per keyword (Google treats those as spam, and nobody wants to read them).
+**Trade-off:** The head and the foot are repeated in five files. `test/seo.test.ts` checks that they fit together. `pnpm dev` doesn't find these pages under their short address, only `pnpm preview` and the live site do.
+
+## D-491: The home page has text without JavaScript
+
+**Chose:** A `<noscript>` block in `index.html` with a heading, one paragraph and links to all pages.
+**Why:** The HTML of the home page was an empty `<div>`. Google runs JavaScript, but later than it reads the HTML. Many other crawlers never run it.
+**Considered:** Putting the text in `#root` until React starts. A returning player would see the text for new visitors flash up on every visit, and the script that notices a failed start (D-202) looks at whether `#root` is empty.
+
+## D-492: Titles, sitemap and app information
+
+**Chose:** The home page's title says "chess puzzles from your own Chess.com games". The sitemap and all links use `/privacy`. A JSON-LD block names the site and describes it as a free web app.
+**Why:** The old title didn't have the words that people search for. `/privacy.html` in the sitemap was a redirect to `/privacy`, because Cloudflare Pages removes `.html`. With the JSON-LD, Google can show "Movetrace" as the site's name in place of the address.
+**Considered:** Star ratings in the JSON-LD (we have no ratings, and invented ones break Google's rules). A keywords tag (Google ignores it). An `llms.txt` file (no search engine has said that it uses it).

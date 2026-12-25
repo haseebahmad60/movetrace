@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Blunder, mistake or missed win? What they mean | Movetrace</title>
+    <meta
+      name="description"
+      content="What makes a chess move a blunder, a mistake or a missed win? The numbers behind the labels, with examples from real games."
+    />
+    <link rel="canonical" href="https://movetrace-54w.pages.dev/blunder-mistake-missed-win" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="theme-color" content="#1f4534" />
+    <link rel="stylesheet" href="/guides/guides.css" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Movetrace" />
+    <meta property="og:title" content="Blunder, mistake or missed win? What they mean" />
+    <meta
+      property="og:description"
+      content="What makes a chess move a blunder, a mistake or a missed win? The numbers behind the labels, with examples from real games."
+    />
+    <meta property="og:url" content="https://movetrace-54w.pages.dev/blunder-mistake-missed-win" />
+    <meta property="og:image" content="https://movetrace-54w.pages.dev/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <header>
+      <a href="/"><img src="/logo.svg" width="28" height="28" alt="" />Movetrace</a>
+    </header>
+    <main>
+      <h1>Blunder, mistake or missed win?</h1>
+      <p>
+        All three words mean that you played a move that made your position worse. The difference is
+        how much worse. Movetrace measures it in winning chance, not in pawns.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Label</th>
+            <th scope="col">What happened</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Mistake</td>
+            <td>The move cost 20 to 30 points of winning chance.</td>
+          </tr>
+          <tr>
+            <td>Blunder</td>
+            <td>It cost 30 points or more.</td>
+          </tr>
+          <tr>
+            <td>Missed win</td>
+            <td>
+              You were at 70% or more. After the move you were below 55%, and it cost at least 20
+              points.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        A game review also marks inaccuracies, which are smaller. They don't become puzzles, because
+        the difference is often too small to learn from.
+      </p>
+      <h2>Why not count in pawns?</h2>
+      <p>
+        An engine says +2 when White is about two pawns better. But two pawns are not always worth
+        the same. This is how the engine's number turns into a winning chance, with the formula that
+        Lichess worked out from real games:
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Engine says</th>
+            <th scope="col">Winning chance</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>0</td>
+            <td>50%</td>
+          </tr>
+          <tr>
+            <td>+1</td>
+            <td>59%</td>
+          </tr>
+          <tr>
+            <td>+2</td>
+            <td>68%</td>
+          </tr>
+          <tr>
+            <td>+3</td>
+            <td>75%</td>
+          </tr>
+          <tr>
+            <td>+6</td>
+            <td>90%</td>
+          </tr>
+          <tr>
+            <td>+9</td>
+            <td>96%</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Lose a knight in an equal position, from 0 to -3, and you drop from 50% to 25%. That is a
+        mistake, and almost a blunder. Give back three pawns when you are at +9 and you go from 96%
+        to 90%. You are still winning, so there is nothing to train.
+      </p>
+      <p>
+        For the same reason Movetrace skips positions that are already decided. If you are worse
+        than -6, your next move doesn't get a label.
+      </p>
+      <h2>What a missed win looks like</h2>
+      <figure>
+        <img
+          src="/guides/missed-mate.webp"
+          width="1400"
+          height="839"
+          alt="A missed win: Black played 46... Rh2+ and the winning chance fell from 98% to 50%. Rg3+ forced checkmate."
+        />
+        <figcaption>
+          Black had 18 seconds left. 46... Rg3+ 47. Ke1 Rg1 is mate. The move played was 46... Rh2+,
+          and the chance to win fell from 98% to 50%.
+        </figcaption>
+      </figure>
+      <p>
+        Missed wins are easy to overlook. You didn't lose a piece, so nothing felt wrong. But the
+        half point is gone, and the winning move was there.
+      </p>
+      <h2>Other sites use other numbers</h2>
+      <p>
+        Lichess also uses 20 and 30 points for mistakes and blunders. Chess.com has its own formula
+        and more labels. The same move can be a mistake on one site and a blunder on another.
+      </p>
+      <h2>See your own</h2>
+      <p>
+        Movetrace finds all three in your Chess.com games and makes
+        <a href="/chess-puzzles-from-your-games">puzzles from them</a>.
+      </p>
+      <p><a class="start" href="/">Open Movetrace</a></p>
+      <p>
+        It is free and needs no account. To look around first, press "Try it with sample games" on
+        the first page.
+      </p>
+    </main>
+    <footer>
+      <ul>
+        <li><a href="/chess-puzzles-from-your-games">Chess puzzles from your own games</a></li>
+        <li><a href="/analyze-chess-com-games">Analyze your Chess.com games for free</a></li>
+        <li><a href="/repeated-chess-mistakes">Find the chess mistakes you repeat</a></li>
+      </ul>
+      <p>
+        Movetrace is open source under GPL-3:
+        <a href="https://github.com/haseebahmad60/movetrace">code on GitHub</a>.
+        <a href="/privacy">Privacy</a>. It is not connected with Chess.com or Lichess.
+      </p>
+    </footer>
+  </body>
+</html>

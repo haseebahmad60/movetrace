@@ -13,15 +13,15 @@
       crossorigin
       href="./node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2"
     />
-    <title>Movetrace: train on the chess mistakes you keep making</title>
+    <title>Movetrace: chess puzzles from your own Chess.com games</title>
     <meta
       name="description"
-      content="Free, open-source chess trainer. Import your Chess.com games, analyze them with Stockfish in your browser, and turn your own blunders into puzzles."
+      content="Free chess trainer that turns the blunders in your Chess.com games into puzzles. Stockfish analyzes them in your browser. No account needed."
     />
     <link rel="canonical" href="https://movetrace-54w.pages.dev/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Movetrace" />
-    <meta property="og:title" content="Movetrace: train on the chess mistakes you keep making" />
+    <meta property="og:title" content="Movetrace: chess puzzles from your own Chess.com games" />
     <meta
       property="og:description"
       content="Import your Chess.com games, analyze them with Stockfish in your browser, and turn your own blunders into puzzles."
@@ -35,9 +35,50 @@
       content="The Movetrace home page: train on the mistakes you keep making, with a chess board beside it."
     />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- Tells search engines the site's name and what the app is. The browser runs none of it. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Movetrace",
+            "url": "https://movetrace-54w.pages.dev/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Movetrace",
+            "url": "https://movetrace-54w.pages.dev/",
+            "description": "Turns the blunders in your Chess.com games into puzzles.",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <!-- For readers without JavaScript. Many crawlers are such readers (D-491). -->
+    <noscript>
+      <h1>Movetrace: chess puzzles from your own games</h1>
+      <p>
+        Movetrace imports your Chess.com games, analyzes them with Stockfish in your browser, and
+        turns your blunders, mistakes and missed wins into puzzles. It also finds the mistakes you
+        repeat in the same position. It is free and open source, and it needs JavaScript.
+      </p>
+      <ul>
+        <li><a href="/chess-puzzles-from-your-games">Chess puzzles from your own games</a></li>
+        <li><a href="/analyze-chess-com-games">Analyze your Chess.com games for free</a></li>
+        <li><a href="/repeated-chess-mistakes">Find the chess mistakes you repeat</a></li>
+        <li><a href="/blunder-mistake-missed-win">Blunder, mistake or missed win?</a></li>
+        <li><a href="/privacy">Privacy policy</a></li>
+      </ul>
+    </noscript>
     <script>
       // For some seconds after an update, Cloudflare can send the new page with the old files,
       // or the other way around. Then the main file is missing and the page stays empty (D-202).

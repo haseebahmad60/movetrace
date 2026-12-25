@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Analyze your Chess.com games free with Stockfish | Movetrace</title>
+    <meta
+      name="description"
+      content="Import all your Chess.com games and let Stockfish check every move in your browser. No daily limit, nothing to install, no account."
+    />
+    <link rel="canonical" href="https://movetrace-54w.pages.dev/analyze-chess-com-games" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <meta name="theme-color" content="#1f4534" />
+    <link rel="stylesheet" href="/guides/guides.css" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Movetrace" />
+    <meta property="og:title" content="Analyze your Chess.com games free with Stockfish" />
+    <meta
+      property="og:description"
+      content="Import all your Chess.com games and let Stockfish check every move in your browser. No daily limit, nothing to install, no account."
+    />
+    <meta property="og:url" content="https://movetrace-54w.pages.dev/analyze-chess-com-games" />
+    <meta property="og:image" content="https://movetrace-54w.pages.dev/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <header>
+      <a href="/"><img src="/logo.svg" width="28" height="28" alt="" />Movetrace</a>
+    </header>
+    <main>
+      <h1>Analyze your Chess.com games for free</h1>
+      <p>
+        Type your Chess.com username, and Movetrace imports your games and checks every move with
+        Stockfish 19. There is no daily limit, because the engine runs on your own computer and not
+        on a server that somebody has to pay for.
+      </p>
+      <p><a class="start" href="/">Open Movetrace</a></p>
+      <p>
+        It is free and needs no account. To look around first, press "Try it with sample games" on
+        the first page.
+      </p>
+      <h2>How to do it</h2>
+      <ol>
+        <li>Open Movetrace and press <strong>Import games</strong>.</li>
+        <li>Type your username. You don't log in to Chess.com, because the games are public.</li>
+        <li>
+          Press <strong>Import all games</strong>. If you only want blitz, or only this year, open
+          the choices below the name.
+        </li>
+        <li>
+          On the Games page, press <strong>Analyze</strong>. The newest games come first, so you can
+          start reading while the rest is checked.
+        </li>
+      </ol>
+      <p>
+        On an older laptop (Intel i5-7200U), 100 rapid games took 12.6 minutes in our test. A phone
+        can do it too, but it is slow.
+      </p>
+      <h2>What you get for each game</h2>
+      <figure>
+        <img
+          src="/guides/missed-win.webp"
+          width="1400"
+          height="839"
+          alt="The explanation of a missed win: White played 34. Rxa6 and lost the rook to Qxa6+, while Qh5 kept a winning position."
+        />
+        <figcaption>
+          From one of the sample games: 34. Rxa6 loses the rook to 34... Qxa6+. The move was played
+          with 27 seconds left.
+        </figcaption>
+      </figure>
+      <ul>
+        <li>
+          An accuracy score for both players, also split into opening, middlegame and endgame.
+        </li>
+        <li>A comment on every move, and the moments that decided the game.</li>
+        <li>
+          The reason why a move was bad: what the best answer wins, and what the better move would
+          have done. You can play both lines on the board.
+        </li>
+        <li>Your clock at each mistake.</li>
+      </ul>
+      <h2>Why the numbers differ from Chess.com</h2>
+      <p>
+        Movetrace uses another engine setting and another formula, so its accuracy and its labels
+        won't match Chess.com's Game Review. Compare your own games with each other inside one tool,
+        and don't mix the two.
+      </p>
+      <h2>Where your games are kept</h2>
+      <p>
+        In your browser. They go from Chess.com to your computer and not to our server. An account
+        is optional. With one, your mistakes and your puzzle progress follow you to another device.
+        The <a href="/privacy">privacy policy</a> says what is stored then.
+      </p>
+      <h2>After the analysis</h2>
+      <p>
+        A list of errors alone doesn't change much. Solve them as
+        <a href="/chess-puzzles-from-your-games">puzzles from your own games</a>, and look at
+        <a href="/repeated-chess-mistakes">the mistakes you repeat</a>.
+      </p>
+    </main>
+    <footer>
+      <ul>
+        <li><a href="/chess-puzzles-from-your-games">Chess puzzles from your own games</a></li>
+        <li><a href="/repeated-chess-mistakes">Find the chess mistakes you repeat</a></li>
+        <li><a href="/blunder-mistake-missed-win">Blunder, mistake or missed win?</a></li>
+      </ul>
+      <p>
+        Movetrace is open source under GPL-3:
+        <a href="https://github.com/haseebahmad60/movetrace">code on GitHub</a>.
+        <a href="/privacy">Privacy</a>. It is not connected with Chess.com or Lichess.
+      </p>
+    </footer>
+  </body>
+</html>

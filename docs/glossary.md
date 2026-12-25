@@ -593,3 +593,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Safe area**: The part of a phone's screen that nothing covers, like the line at the bottom of an iPhone. `env(safe-area-inset-bottom)` gives its size.
 
 **Lazy building**: Making a thing only when it is needed. A puzzle is built when it comes on the board (D-470).
+
+**SEO**: Search engine optimization. Making a site easy to find and to read for Google and others (D-490).
+
+**Crawler**: The program of a search engine that fetches pages and follows their links.
+
+**Canonical address**: The one address of a page that a search engine should show, when the page can be reached in several ways.
+
+**JSON-LD**: A block of JSON in a page that tells machines what the page is about. The browser doesn't run it.
+
+**URL fragment**: The part of an address after `#`. It stays in the browser and is never sent to the server.

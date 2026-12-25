@@ -741,3 +741,12 @@ I used the app as four different players, one of them brand new. The empty pages
 
 **Q: A sync fails. What happens?**
 The rows stay in the queue, the page says what is wrong, and the next try is planned: 30 seconds, then twice as long each time, up to 10 minutes. The plan is made where the failure is handled, so it doesn't matter who started the sync (`retryLater` in `sync.ts`, D-480). Before, only the automatic sync tried again, but the page promised it for "Sync now" too.
+
+**Q: Your app is a single-page app. How does Google find it?**
+It finds the home page and four plain HTML pages. The app's own pages are behind a `#`, which Google ignores, and that is fine: they show a player's own games and are empty for everyone else. The public text is in static HTML in `apps/web/public`, which every crawler can read without running code (D-490).
+
+**Q: Why not server-side rendering?**
+The server doesn't have the data. Games live in the visitor's browser (IndexedDB). SSR would send an empty page with more work. Four static files do the job.
+
+**Q: How do you keep the SEO from breaking?**
+`apps/web/test/seo.test.ts` reads every public page. Each needs its own title and description, the right canonical address, a line in the sitemap, and links that lead somewhere.
