@@ -40,6 +40,34 @@ export function material(chess: Chess, color: C): number {
   return sum;
 }
 
+/**
+ * After each of the player's moves in an engine line: the material won so far that the
+ * rest of the line never gives back, in pawns. Read after the opponent's reply, so a
+ * capture that is taken back wins nothing. A line that stops in the middle of an exchange
+ * is read up to the exchange.
+ */
+export function heldGains(fen: string, line: string[]): number[] {
+  const chess = new Chess(fen);
+  const me = chess.turn();
+  const them = me === 'w' ? 'b' : 'w';
+  const lead = () => material(chess, me) - material(chess, them);
+  const start = lead();
+  const gains: number[] = [];
+  for (let i = 0; i < line.length; i += 2) {
+    let last = playUci(chess, line[i]!);
+    if (!last) break;
+    const reply = line[i + 1];
+    if (reply) last = playUci(chess, reply);
+    if (!last) break;
+    const canTakeBack = () =>
+      chess.moves({ verbose: true }).some((m) => m.captured && m.to === last.to);
+    if (i + 2 >= line.length && last.captured && canTakeBack()) break;
+    gains.push(lead() - start);
+  }
+  for (let i = gains.length - 2; i >= 0; i--) gains[i] = Math.min(gains[i]!, gains[i + 1]!);
+  return gains;
+}
+
 export interface LineOutcome {
   /** Legal moves of the line that were played (an illegal move stops it). */
   played: number;

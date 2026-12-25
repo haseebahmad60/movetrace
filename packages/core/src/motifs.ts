@@ -1,12 +1,22 @@
 import { Chess, type Square } from 'chess.js';
 import { forColor, type Color, type Eval } from './eval';
-import { lineMotifs, lineOutcome, moveGain, works, type LineMotif } from './tactics';
+import {
+  heldGains,
+  lineMotifs,
+  lineOutcome,
+  moveGain,
+  VALUE,
+  works,
+  type LineMotif,
+} from './tactics';
 
-export type Motif = 'hanging_piece' | 'fork' | 'missed_mate' | 'back_rank' | LineMotif;
+export type Motif =
+  'hanging_piece' | 'free_piece' | 'fork' | 'missed_mate' | 'back_rank' | LineMotif;
 
 /** Every motif, in the order they are shown. The server's tag list matches this. */
 export const MOTIFS: readonly Motif[] = [
   'hanging_piece',
+  'free_piece',
   'fork',
   'missed_mate',
   'back_rank',
@@ -20,6 +30,7 @@ export const MOTIFS: readonly Motif[] = [
 /** Plain names for the UI. */
 export const MOTIF_LABEL: Record<Motif, string> = {
   hanging_piece: 'Hanging piece',
+  free_piece: 'Missed free piece',
   fork: 'Fork',
   missed_mate: 'Missed mate',
   back_rank: 'Back rank',
@@ -48,8 +59,16 @@ export interface MotifInput {
   refutationLine?: string[];
   /** The engine's line from the position before the mistake (starting with the best move). */
   bestLine?: string[];
+  /** The move before the mistake, to tell a free piece from one that is only taken back. */
+  previous?: PreviousPly | null;
   /** True for a missed win: the tactic in the best line is what the player missed. */
   missedWin?: boolean;
+}
+
+/** The opponent's move just before a mistake: the position it was played in, and its SAN. */
+export interface PreviousPly {
+  fen: string;
+  san: string;
 }
 
 function toChessColor(c: Color): 'w' | 'b' {
@@ -72,6 +91,7 @@ function playUci(chess: Chess, uci: string) {
 export function detectMotifs(input: MotifInput): Motif[] {
   const motifs: Motif[] = [];
   if (isMissedMate(input)) motifs.push('missed_mate');
+  else if (isFreePiece(input)) motifs.push('free_piece');
 
   if (input.refutationUci) {
     const chess = new Chess(input.fenBefore);
@@ -155,6 +175,53 @@ export function fairMotifs(m: {
   playUci(chess, m.playedUci);
   if (isHangingPiece(chess.fen(), line[0]!, mover, line, paid)) return m.motifs;
   return m.motifs.filter((x) => x !== 'hanging_piece');
+}
+
+/** What one capture must win for a "missed free piece": more than a pawn. */
+const FREE_GAIN = 2;
+
+/**
+ * The best move simply took a piece and kept it, and the player played something else
+ * (D-502): the other side of a hanging piece. Three things must hold:
+ * - the engine's line never gives the piece back (heldGains),
+ * - it is more than taking back: what the opponent took on that square a move ago counts,
+ * - the played move didn't win as much by itself.
+ * Without the engine's line there is no proof, and no label.
+ */
+export function isFreePiece({
+  fenBefore,
+  playedUci,
+  bestLine,
+  previous,
+}: Pick<MotifInput, 'fenBefore' | 'playedUci' | 'bestLine' | 'previous'>): boolean {
+  const best = bestLine?.[0];
+  if (!best) return false;
+  const chess = new Chess(fenBefore);
+  const target = best.slice(2, 4) as Square;
+  const victim = chess.get(target);
+  if (!victim || victim.type === 'p') return false;
+  // Promoting is another idea than taking a piece that stands there.
+  if (best.length > 4) return false;
+  if (moveGain(fenBefore, best) - moveGain(fenBefore, playedUci) < FREE_GAIN) return false;
+  const kept = heldGains(fenBefore, bestLine)[0] ?? 0;
+  return kept >= FREE_GAIN && kept - takenJustNow(target, previous) >= FREE_GAIN;
+}
+
+/** What the opponent's last move took on this square, in pawns. */
+function takenJustNow(square: Square, previous?: PreviousPly | null): number {
+  if (!previous?.san.includes('x') || !previous.san.includes(square)) return 0;
+  const move = new Chess(previous.fen).move(previous.san);
+  return move.to === square && move.captured ? VALUE[move.captured]! : 0;
+}
+
+/** Stored labels brought to today's rules: fairMotifs (D-500) and "missed free piece" (D-502). */
+export function renewMotifs(
+  m: Parameters<typeof fairMotifs>[0] & Pick<MotifInput, 'bestLine'>,
+  previous: PreviousPly | null,
+): Motif[] {
+  const found = new Set(fairMotifs(m));
+  if (!found.has('missed_mate') && isFreePiece({ ...m, previous })) found.add('free_piece');
+  return MOTIFS.filter((x) => found.has(x));
 }
 
 /** The mover had a forced mate and played a move that no longer mates. */

@@ -3,7 +3,7 @@ import {
   maxPuzzleMoves,
   type ErrorTactics,
   readClocks,
-  fairMotifs,
+  renewMistakeMotifs,
   retagMotifs,
   type MistakeKind,
   type Game,
@@ -118,7 +118,7 @@ export interface DeepScan {
   createdAt: number;
 }
 
-/** The rules the saved tactics follow: 2 counts what the mistake itself took (D-500). */
+/** The rules the saved tactics follow: 2 is since D-500 and D-502. */
 export const TACTIC_RULES = 2;
 
 export interface GameKeys {
@@ -266,11 +266,13 @@ db.version(8)
 // Version 9 can list the deep scans without reading the big review rows (D-374).
 db.version(9).stores({ gameReviews: 'gameId, deep.depth' });
 
-// Version 10 takes away "hanging piece" from trades (D-500): a rook that took a rook and was
-// taken back. Changed games go back in the sync queue.
+// Version 10 takes "hanging piece" off trades (D-500), a rook that took a rook and was taken
+// back, and names the free pieces that were not taken (D-502). Changed games go back in the sync queue.
 db.version(10)
   .stores({})
   .upgrade(async (tx) => {
+    const pgns = new Map<string, string>();
+    await tx.table<Game, string>('games').each((g) => void pgns.set(g.id, g.pgn));
     const changed = new Set<string>();
     await tx
       .table<StoredMistake, string>('mistakes')
@@ -278,11 +280,12 @@ db.version(10)
       .modify((m) => {
         let motifs = m.motifs ?? [];
         try {
-          motifs = fairMotifs({ ...m, motifs });
+          motifs = renewMistakeMotifs({ ...m, motifs }, pgns.get(m.gameId));
         } catch {
           // A position chess.js refuses keeps its labels. An upgrade must never fail.
         }
-        if (motifs.length === (m.motifs ?? []).length) return;
+        const old = new Set(m.motifs ?? []);
+        if (motifs.length === old.size && motifs.every((x) => old.has(x))) return;
         m.motifs = motifs;
         changed.add(m.gameId);
       });

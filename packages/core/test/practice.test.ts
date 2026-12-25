@@ -51,6 +51,9 @@ describe('themes', () => {
     expect(practiceThemeOf({ theme: 'mateIn2' })).toBe('missed_mate');
     expect(practiceThemeOf({ theme: 'pin' })).toBe('pin');
     expect(practiceThemeOf({ theme: 'quietMove' })).toBeNull();
+    // Lichess has one theme for both sides of a free piece (D-502).
+    expect(practiceThemeOf({ motif: 'free_piece' })).toBe('hanging_piece');
+    expect(practiceThemeOf({ theme: 'free_piece' })).toBe('hanging_piece');
     expect(practiceThemeOf({ gameId: 'x' })).toBeNull();
   });
 

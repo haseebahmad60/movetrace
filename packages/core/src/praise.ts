@@ -3,8 +3,7 @@ import { exchangeText, lineBalance } from './balance';
 import type { Color } from './eval';
 import { factsText, moveFacts } from './move-facts';
 import type { PreviousMove } from './explain';
-import { heldGains } from './puzzle-themes';
-import { lineMotifs, playUci, type LineMotif } from './tactics';
+import { heldGains, lineMotifs, playUci, type LineMotif } from './tactics';
 
 /*
  * What the player did well, said when a puzzle is solved (D-171). Like the explanations,

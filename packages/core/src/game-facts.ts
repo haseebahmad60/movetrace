@@ -5,7 +5,7 @@ import { reachedWinning } from './conversion';
 import { toCentipawns, winPercent, type Color, type Eval } from './eval';
 import { readClocks, type Game, type GameResult, type TimeClass } from './game';
 import type { PositionAnalysis } from './mistakes';
-import { detectMotifs, type Motif } from './motifs';
+import { detectMotifs, renewMotifs, type Motif } from './motifs';
 import { moveTimes, parseTimeControl } from './move-times';
 import { openingFamily, pgnSans } from './opening';
 import { gamePhase, type Phase } from './phase';
@@ -189,8 +189,8 @@ export function gameEnding(pgn: string, result: GameResult): Ending | null {
  * (D-250). It replays engine lines with chess.js, a few milliseconds per error, so the
  * caller keeps the result.
  *
- * `old` are the tactics of the same errors by the rules before D-500. Those rules differ only
- * for a hanging piece after a capture or a promotion, so the other errors keep what they have.
+ * `old` are the tactics of the same errors by the rules before D-500. Bringing them up to date
+ * is much less work than finding them again.
  */
 export function errorTactics(
   facts: GameFacts,
@@ -203,19 +203,21 @@ export function errorTactics(
   const sans = pgnSans(pgn);
   facts.moves.forEach((m, ply) => {
     if (!m.error) return;
-    const kept = old?.[ply];
-    if (kept && (!kept.includes('hanging_piece') || !/[x=]/.test(sans[ply]!))) {
-      out[ply] = kept;
-      return;
-    }
     const fenBefore = `${keys[ply]} 0 1`;
+    const previous = ply > 0 ? { fen: `${keys[ply - 1]} 0 1`, san: sans[ply - 1]! } : null;
     try {
       const move = new Chess(fenBefore).move(sans[ply]!);
       const before = positions[ply]!;
       const after = positions[ply + 1]!;
+      const playedUci = move.from + move.to + (move.promotion ?? '');
+      if (old?.[ply]) {
+        const lines = { refutationLine: after.pv, bestLine: before.pv };
+        out[ply] = renewMotifs({ fenBefore, playedUci, ...lines, motifs: old[ply] }, previous);
+        return;
+      }
       out[ply] = detectMotifs({
         fenBefore,
-        playedUci: move.from + move.to + (move.promotion ?? ''),
+        playedUci,
         mover: sideToMove(fenBefore),
         evalBefore: before.eval,
         evalAfter: after.eval,
@@ -223,6 +225,7 @@ export function errorTactics(
         refutationLine: after.pv,
         bestLine: before.pv,
         missedWin: m.kind === 'missed_win',
+        previous,
       });
     } catch {
       // A position chess.js refuses: no proof, no label.

@@ -20,9 +20,19 @@ import type { TimeClass } from './game';
  * rating band (scripts/build-lichess-puzzles.ts).
  */
 
-export type PracticeTheme = Motif | Phase | 'winning' | 'quick';
+/** Lichess's "hanging piece" puzzles are about taking a free piece, so they train both sides. */
+type PracticeTactic = Exclude<Motif, 'free_piece'>;
+const TACTICS = MOTIFS.filter((m): m is PracticeTactic => m !== 'free_piece');
+const tacticOf = (m: Motif): PracticeTactic => (m === 'free_piece' ? 'hanging_piece' : m);
 
-export const PRACTICE_THEMES: readonly PracticeTheme[] = [...MOTIFS, ...PHASES, 'winning', 'quick'];
+export type PracticeTheme = PracticeTactic | Phase | 'winning' | 'quick';
+
+export const PRACTICE_THEMES: readonly PracticeTheme[] = [
+  ...TACTICS,
+  ...PHASES,
+  'winning',
+  'quick',
+];
 
 export const PRACTICE_LABEL: Record<PracticeTheme, string> = {
   hanging_piece: 'Hanging pieces',
@@ -46,9 +56,10 @@ export const isPracticeTheme = (x: string | null): x is PracticeTheme =>
 
 /** The theme that trains the same thing as a set of own mistakes, or null when none does. */
 export function practiceThemeOf(f: MistakeFilter): PracticeTheme | null {
-  if (f.motif) return f.motif;
+  if (f.motif) return tacticOf(f.motif);
   if (f.theme) {
     if (/^mate(In\d)?$/.test(f.theme)) return 'missed_mate';
+    if (f.theme === 'free_piece') return 'hanging_piece';
     return isPracticeTheme(f.theme) ? f.theme : null;
   }
   if (f.phase) return f.phase;
@@ -59,7 +70,7 @@ export function practiceThemeOf(f: MistakeFilter): PracticeTheme | null {
 
 /** One tactic and what it cost the player. */
 export interface TacticCost {
-  theme: Motif;
+  theme: PracticeTactic;
   mistakes: number;
   /** Game points lost with it. 1 is a whole game. */
   lost: number;
@@ -71,8 +82,8 @@ export interface TacticCost {
  * no weak spot is clear. Fewer than MIN_EXAMPLES mistakes say nothing yet.
  */
 export function costlyTactics(mistakes: readonly Pick<Mistake, 'motifs' | 'drop'>[]): TacticCost[] {
-  return MOTIFS.map((theme) => {
-    const hit = mistakes.filter((m) => m.motifs.includes(theme));
+  return TACTICS.map((theme) => {
+    const hit = mistakes.filter((m) => m.motifs.some((x) => tacticOf(x) === theme));
     return { theme, mistakes: hit.length, lost: hit.reduce((s, m) => s + m.drop, 0) / 100 };
   })
     .filter((t) => t.mistakes >= MIN_EXAMPLES)

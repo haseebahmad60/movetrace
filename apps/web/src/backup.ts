@@ -6,7 +6,13 @@ import {
   type Setting,
   type StoredMistake,
 } from './db';
-import { fairMotifs, otherViewId, plainId, type Game, type ReviewState } from '@movetrace/core';
+import {
+  otherViewId,
+  plainId,
+  renewMistakeMotifs,
+  type Game,
+  type ReviewState,
+} from '@movetrace/core';
 import { stampAttempts } from './attempt-stamps';
 import { migratePuzzleRating } from './puzzles';
 import { settleViews, VIEW_TABLES } from './game-views';
@@ -311,10 +317,11 @@ async function writeImport(backup: Backup, mode: ImportMode) {
 
   const games = pick('games', backup.games);
   const analyses = pick('analyses', backup.analyses).filter((a) => fits(a.gameId));
+  const pgns = new Map(backup.games.map((g) => [g.id, g.pgn]));
   const mistakes = pick('mistakes', backup.mistakes)
     .filter((m) => fits(m.gameId))
     // The file can be older than D-500.
-    .map((m) => ({ ...m, motifs: fairMotifs(m) }));
+    .map((m) => ({ ...m, motifs: renewMistakeMotifs(m, pgns.get(m.gameId)) }));
   const attempts = pick('attempts', backup.attempts);
   const reviews = pick('reviews', backup.reviews).filter((r) => fits(gameOfPuzzle(r.puzzleId)));
   const settings = pick(

@@ -88,6 +88,7 @@ const per100 =
 
 const MOTIF_TITLE: Record<Motif, string> = {
   hanging_piece: 'Stop leaving pieces hanging',
+  free_piece: 'Take what is free',
   fork: 'See forks coming',
   missed_mate: 'Finish with the mate',
   back_rank: 'Guard your back rank',
@@ -102,7 +103,9 @@ const MOTIF_TITLE: Record<Motif, string> = {
 const motifEvidence = (motif: Motif) => (you: string, them: string) =>
   motif === 'hanging_piece'
     ? `You leave a piece hanging ${you} times in 100 moves. Your opponents do it ${them} times.`
-    : `${MOTIF_LABEL[motif]}: it decides ${you} of your mistakes in 100 moves, and ${them} of your opponents'.`;
+    : motif === 'free_piece'
+      ? `You miss a free piece ${you} times in 100 moves. Your opponents do it ${them} times.`
+      : `${MOTIF_LABEL[motif]}: it decides ${you} of your mistakes in 100 moves, and ${them} of your opponents'.`;
 
 const motifWeakness = (motif: Motif): Weakness => {
   const hit = (m: MoveFact) => m.motifs.includes(motif);

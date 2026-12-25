@@ -82,14 +82,17 @@ describe('database upgrade to version 8 (D-079)', () => {
   });
 });
 
-describe('database upgrade to version 10 (D-500)', () => {
-  it('takes "hanging piece" off trades and queues their games for sync', async () => {
+describe('database upgrade to version 10 (D-500, D-502)', () => {
+  it('takes "hanging piece" off trades, names free pieces, and queues their games for sync', async () => {
     db.close();
     await Dexie.delete('movetrace');
     const old = new Dexie('movetrace');
     old.version(9).stores(V5);
     await old.open();
-    await old.table('games').put({ id: 'chesscom:1', pgn: '*' });
+    await old.table('games').bulkPut([
+      { id: 'chesscom:1', pgn: '*' },
+      { id: 'chesscom:2', pgn: '1. e4 Nf6 2. e5 Nd5 3. c4 Nb6 4. d4 a6 5. c5 h6 6. a3 *' },
+    ]);
     const trade = {
       gameId: 'chesscom:1',
       motifs: ['hanging_piece'],
@@ -102,14 +105,24 @@ describe('database upgrade to version 10 (D-500)', () => {
       { ...trade, id: 'chesscom:1:102', ply: 102, refutationLine: undefined },
       // A damaged row must not stop the upgrade.
       { ...trade, id: 'chesscom:1:104', ply: 104, fenBefore: 'nonsense' },
+      {
+        id: 'chesscom:2:10',
+        gameId: 'chesscom:2',
+        ply: 10,
+        motifs: ['pin'],
+        fenBefore: 'rnbqkb1r/1pppppp1/pn5p/2P1P3/3P4/8/PP3PPP/RNBQKBNR w KQkq - 0 6',
+        playedUci: 'a2a3',
+        bestLine: ['c5b6', 'c7b6'],
+      },
     ]);
     old.close();
 
     await db.open();
     const motifs = (await db.mistakes.orderBy('id').toArray()).map((m) => m.motifs);
-    expect(motifs).toEqual([[], ['hanging_piece'], ['hanging_piece']]);
+    expect(motifs).toEqual([[], ['hanging_piece'], ['hanging_piece'], ['free_piece', 'pin']]);
     expect((await db.syncQueue.toArray()).map((q) => q.payload)).toEqual([
       { gameId: 'chesscom:1' },
+      { gameId: 'chesscom:2' },
     ]);
   });
 });

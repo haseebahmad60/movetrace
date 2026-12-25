@@ -88,6 +88,7 @@ export interface Explanation {
 /** One-line definitions, shown next to a motif the position actually shows. */
 export const MOTIF_MEANING: Record<Motif, string> = {
   hanging_piece: 'a piece is left where it can be taken for free or for less.',
+  free_piece: 'a piece could be taken for free or for less, and it was not taken.',
   fork: 'one piece attacks two valuable pieces at once.',
   missed_mate: 'there was a forced checkmate.',
   back_rank: 'the king is trapped on its back rank by its own pawns.',
@@ -440,6 +441,9 @@ export function explainMistake(
     }
     sentences.push(parts.join(' '));
   }
+
+  if (m.motifs.includes('free_piece'))
+    patterns.push(`${MOTIF_LABEL.free_piece}: ${MOTIF_MEANING.free_piece}`);
 
   // A missed mate is an engine fact (it reported a forced mate), not an interpretation.
   if (m.motifs.includes('missed_mate') && !bestLine?.outcome.mate && !missedMate)
