@@ -101,6 +101,7 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
               <th scope="col">Opponent</th>
               <th scope="col">Result</th>
               <th scope="col">Opening</th>
+              <th scope="col">Moves</th>
               <th scope="col" title="Accuracy: how close the moves were to Stockfish's, 0 to 100">
                 Accuracy / theirs
               </th>
@@ -148,6 +149,7 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
                 <td className="game-opening small">
                   {r.opening ?? <span className="muted">Unknown</span>}
                 </td>
+                <td className="game-moves">{r.moves}</td>
                 {r.accuracy === null ? (
                   <td className="game-accuracy muted" colSpan={2}>
                     Not analyzed yet
