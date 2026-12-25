@@ -603,3 +603,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **JSON-LD**: A block of JSON in a page that tells machines what the page is about. The browser doesn't run it.
 
 **URL fragment**: The part of an address after `#`. It stays in the browser and is never sent to the server.
+
+**Precision (of a label)**: Of all the things that got a label, the part that really deserves it. 51 right out of 74 is 69% (D-500).
+
+**Free piece**: A piece you can take without losing as much in return. "Missed free piece" is the label for not taking it (D-502).
+
+**Even trade**: Both sides lose pieces of the same value, like a rook for a rook.

@@ -750,3 +750,9 @@ The server doesn't have the data. Games live in the visitor's browser (IndexedDB
 
 **Q: How do you keep the SEO from breaking?**
 `apps/web/test/seo.test.ts` reads every public page. Each needs its own title and description, the right canonical address, a line in the sitemap, and links that lead somewhere.
+
+**Q: How do you know that your tactic labels are right?**
+We checked them on real games. In 439 mistakes of two public players, 23 of the 74 "hanging piece" labels were even trades. The rule now subtracts what the move itself took (`isHangingPiece` in `motifs.ts`, D-500), and all 23 are gone while no other label changed. Each rule has tests for a position where it applies and for one that only looks similar (`tactics-precision.test.ts`).
+
+**Q: You change a rule. What happens to the data that users have already saved?**
+A one-time upgrade of the browser's database runs the same function on each saved mistake (`db.version(10)` in `db.ts`). It needs no engine, because the engine's lines are saved too. Changed games go into the sync queue. Values that are only a cache carry the number of their rules, and an old number means "work it out again".
