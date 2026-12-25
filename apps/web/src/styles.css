@@ -757,6 +757,12 @@ p.error {
   display: none;
 }
 
+/* Many columns: a little less room between them. */
+.games-table th,
+.games-table td {
+  padding-right: 0.6rem;
+}
+
 .game-date,
 .game-opponent,
 .game-accuracy,
@@ -1406,7 +1412,8 @@ label.check {
     display: block;
   }
 
-  .games-table thead {
+  .games-table thead,
+  .games-table .game-moves {
     display: none;
   }
 

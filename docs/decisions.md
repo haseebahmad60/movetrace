@@ -1460,7 +1460,7 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** Four numbers above the list that follow the filters: score, your accuracy next to your opponents', blunders per game, and wins that slipped. Each game shows your color, the opponent's rating, both accuracies and your mistakes. "Was winning" opens the move where the win got away (`slippedWin`, changed in D-525). New filters: your color, and "Winning, not won".
 **Why:** The page had a small bar and one average that nothing stood next to. The mistakes of each game were worked out but not shown. Wins that slipped are the games most worth another look, and there was no list of them.
 **Considered:** Charts and trends (the Progress page has them). Sorting by column (more to learn, and the filters find the same games). The rating change of each game (Chess.com gives only the rating after it, and with missing games the difference is wrong).
-**Details:** A number that the filter itself decides is left out: lost games always score 0%. `listStats` serves the home page too, so the two can't disagree. The column "Moves" made room for the new ones.
+**Details:** A number that the filter itself decides is left out: lost games always score 0%. `listStats` serves the home page too, so the two can't disagree. The column "Moves" was gone for an hour to make room. Haseeb wanted it back, so it is there again and the columns stand a little closer.
 **Trade-off:** "Winning" means a win chance of 80% at some point, also when the player never noticed it. That is the rule of "Converted" on the home page.
 
 ## D-520: Moves you repeat are checked in every game, without analyzing the games

@@ -671,6 +671,6 @@ Haseeb asked to improve the stats of the games section. Branch `claude/project-t
 
 - Four numbers above the list, and they follow the filters: score, accuracy next to the opponents', blunders per game, wins that slipped (D-510).
 - Each game shows your color, the opponent's rating, both accuracies and your mistakes. "Was winning" opens the move where the win got away.
-- New filters: your color, and "Winning, not won". The column "Moves" is gone.
+- New filters: your color, and "Winning, not won". The column "Moves" stays, because Haseeb asked for it.
 - Learn note 99. No change to the API or to the browser's database, and no new analysis is needed.
-- Open: Haseeb's go to put it live, and a look at it with his own games.
+- Live since Dec 25 (PR 49). Open: a look at it with his own games.
