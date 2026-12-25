@@ -647,5 +647,6 @@ Haseeb asked to improve the site's SEO as a whole. Branch `claude/project-thread
 - The home page has text without JavaScript (D-491). A clearer title, a correct sitemap and information about the app (D-492).
 - Lighthouse, on a local copy: one of the new pages gets 100 in performance, accessibility, best practices and SEO.
 - Learn note 97. No change to the API or to the browser's database.
-- Open, for Haseeb after it is live: add the site to Google Search Console, and put links to it where chess players are. Both matter more now than further changes to the code.
+- Live since Dec 25 (PR 46). The site is registered in Google Search Console (D-493).
+- Open, for Haseeb: put links to the site where chess players are. That matters more now than further changes to the code.
 - Open: an own domain. `movetrace-54w.pages.dev` is hard to remember. When it changes, the address is in `index.html`, the pages in `public/`, `robots.txt`, `sitemap.xml` and `seo.test.ts`.
