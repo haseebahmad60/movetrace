@@ -12,6 +12,7 @@ import {
   type SpotPosition,
 } from '@movetrace/core';
 import { day } from '../../dates';
+import { db } from '../../db';
 import { drillOf, loadDrills } from '../../drills';
 import { hrefFor } from '../../nav';
 import { BoardStage, useRoomBesideBoard } from '../BoardStage';
@@ -64,7 +65,8 @@ export function SpotView({
   const habit = spot.habit;
   // The move that went wrong in the position on the board.
   const wrong = here.worst ? uciOf(fen, here.worst.san) : null;
-  const why = useMemo(() => whyWrong(here), [here]);
+  const replyLine = useReplyLine(here.worst);
+  const why = useMemo(() => whyWrong(here, replyLine), [here, replyLine]);
   const good = useMemo(() => (here.bestUci ? moveFacts(here.fen, here.bestUci) : []), [here]);
   const latest = here.worst ?? spot.visits.at(-1)!;
   const since = drill?.doneAt ? visitsSince(spot, drill.doneAt) : null;
@@ -261,14 +263,27 @@ export function SpotView({
   );
 }
 
+/**
+ * The engine's line after the costliest move here (D-501), from the analysis of that game. The
+ * first reply alone often explains nothing: Bxf7+ only "takes a pawn".
+ */
+function useReplyLine(worst: SpotPosition['worst']): string[] | undefined {
+  const { gameId, ply, reply } = worst ?? {};
+  return useLiveQuery(async () => {
+    if (!gameId || ply === undefined || !reply) return undefined;
+    const pv = (await db.analyses.get(gameId))?.positions[ply + 1]?.pv;
+    return pv?.[0] === reply ? pv : undefined;
+  }, [gameId, ply, reply]);
+}
+
 /** Why the costliest move here is wrong, from the stored analysis of that game. */
-function whyWrong({ fen, worst }: SpotPosition): string[] {
+function whyWrong({ fen, worst }: SpotPosition, line: string[] | undefined): string[] {
   const uci = worst && uciOf(fen, worst.san);
   if (!uci || worst.win === null || worst.drop === null) return [];
   return explainWrongMove({
     fen,
     uci,
-    line: worst.reply ? [worst.reply] : [],
+    line: line ?? (worst.reply ? [worst.reply] : []),
     winBefore: worst.win,
     winAfter: worst.win - worst.drop,
     inGame: false,

@@ -299,3 +299,35 @@ describe('explainWrongMove (D-084)', () => {
     expect(explainWrongMove({ ...base, uci: 'd2d7', line: [] })).toEqual([]);
   });
 });
+
+describe('a sacrifice is explained by what follows (D-501)', () => {
+  // 5... Bg4 in the Sicilian: the pawn on f7 is not the point.
+  const bg4 = {
+    fen: 'r1bqkbnr/1p2pppp/p1np4/2p5/2B1P3/P2P1N2/1PP2PPP/RNBQK2R b KQkq - 0 5',
+    uci: 'c8g4',
+    winBefore: 50,
+    winAfter: 33,
+    inGame: false,
+  };
+
+  it('says what comes after the piece is taken', () => {
+    const line = ['c4f7', 'e8f7', 'f3g5', 'f7e8', 'd1g4'];
+    expect(explainWrongMove({ ...bg4, line })).toContain(
+      'It gives up a bishop: after Kxf7 comes Ng5+. Then Qxg4 takes your bishop.',
+    );
+  });
+
+  it('says nothing more when only the first reply is known', () => {
+    const text = explainWrongMove({ ...bg4, line: ['c4f7'] }).join(' ');
+    expect(text).toContain('Bxf7+');
+    expect(text).not.toContain('gives up');
+  });
+
+  it('does not call a queen trade a sacrifice', () => {
+    const line = ['d1d4', 'd8d4', 'c3d4'];
+    const fen = '3qk3/8/8/8/3p4/2P5/7p/3QK3 b - - 0 1';
+    const text = explainWrongMove({ ...bg4, fen, uci: 'e8e7', line: line }).join(' ');
+    expect(text).toContain('Qxd4');
+    expect(text).not.toContain('gives up');
+  });
+});

@@ -141,6 +141,36 @@ function describeReply(fenBefore: string, played: MoveStep, reply: MoveStep): st
   return `${side}'s best answer is ${reply.san}${facts.length ? `, which ${factsText(facts)}` : ''}.`;
 }
 
+/**
+ * What makes a sacrifice work (D-501). When the reply gives up a bigger piece for a smaller
+ * one, "Bxf7+, taking your pawn" explains nothing: the point is what comes after you take
+ * it. Null when the reply is no sacrifice, or the line doesn't take it.
+ */
+function describeSacrifice(played: MoveStep, steps: MoveStep[]): string | null {
+  const [reply, back, next, , later] = steps;
+  if (!reply || !back || !next) return null;
+  const square = reply.uci.slice(2, 4);
+  const given = capturedBy(reply.fen, back.uci);
+  if (!given || back.uci.slice(2, 4) !== square) return null;
+  const bait = capturedBy(played.fen, reply.uci);
+  if (VALUE[given]! - (bait ? VALUE[bait]! : 0) < 2) return null;
+
+  const start = `It gives up a ${PIECE_NAME[given]}: after ${back.san} comes ${next.san}`;
+  const won = capturedBy(back.fen, next.uci);
+  if (won && VALUE[won]! >= 3) {
+    // Taken back on the same square for as much: a trade in two steps, not a sacrifice.
+    if (next.uci.slice(2, 4) === square && VALUE[won]! <= VALUE[given]!) return null;
+    return `${start}, taking your ${PIECE_NAME[won]}.`;
+  }
+  // The "+" already says that it is a check.
+  const facts = moveFacts(back.fen, next.uci).filter((f) => f !== 'gives check');
+  const does = facts.length ? `, which ${factsText(facts)}` : '';
+  const last = later && capturedBy(steps[3]!.fen, later.uci);
+  const then =
+    last && VALUE[last]! >= 3 ? ` Then ${later.san} takes your ${PIECE_NAME[last]}.` : '';
+  return `${start}${does}.${then}`;
+}
+
 /** "In the engine's line you lose a rook for a bishop (2 points of material)." */
 function lossText(b: Balance): string | null {
   if (b.net > -1) return null;
@@ -244,6 +274,8 @@ export function explainWrongMove(w: WrongMove): string[] {
   const refutation = report(played.fen, w.line);
   if (refutation) {
     out.push(describeReply(w.fen, played, refutation.steps[0]!));
+    const sacrifice = describeSacrifice(played, refutation.steps);
+    if (sacrifice) out.push(sacrifice);
     const loss = lossText(lineBalance(w.fen, [w.uci, ...w.line], played.color));
     if (refutation.outcome.mate) out.push("The engine's line ends in checkmate.");
     else if (loss) out.push(loss);
@@ -329,6 +361,8 @@ export function explainMistake(
   else if (played && refutation) {
     const reply = refutation.steps[0]!;
     sentences.push(describeReply(m.fenBefore, played, reply));
+    const sacrifice = describeSacrifice(played, refutation.steps);
+    if (sacrifice) sentences.push(sacrifice);
     const n = refutation.steps.length;
     // Only a loss that the better move avoids explains anything.
     // One pawn deep in the line is often won back a move later, so a single point counts
