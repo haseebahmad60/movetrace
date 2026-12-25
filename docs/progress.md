@@ -4,7 +4,7 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Everything up to PR 48 is live since Dec 25. Plan v2 is done. The Dec 17 audit is live (see below). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
+**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Everything up to PR 50 is live since Dec 25. Plan v2 is done. Plan v3 (docs/plan-v3.md) is built and waits for Haseeb's go, see the end of this file. The Dec 17 audit is live (see below). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
 
 ## Phase gates
 
@@ -674,3 +674,17 @@ Haseeb asked to improve the stats of the games section. Branch `claude/project-t
 - New filters: your color, and "Winning, not won". The column "Moves" stays, because Haseeb asked for it.
 - Learn note 99. No change to the API or to the browser's database, and no new analysis is needed.
 - Live since Dec 25 (PR 49). Open: a look at it with his own games.
+
+## Plan v3: six improvements (Dec 25)
+
+Haseeb asked what else to improve, for a plan, and to start building it. Branch `claude/project-thread-debmei`. The plan with its numbers: [plan-v3.md](plan-v3.md).
+
+- Deja vu knows all your games a few minutes after an import. The engine checks only the positions that come back (D-520). "Went wrong in 4 of 6 games" now counts only games where it could go wrong (D-521), and a mistake made twice is listed too (D-522).
+- Every opening mistake you repeat has a drill. The Openings page and Deja vu show the same numbers (D-523).
+- An analysis takes about a third less time (D-524).
+- New page "Win it back": play on from where a won game got away. The home page offers one game a day, and it comes before the usual advice (D-525).
+- New puzzles come from recent games first (D-526).
+- After an import by hand the app asks once whether new games should come by themselves (D-527). The home page keeps its headline while they are analyzed, and a tab that stays open starts over after an hour (D-528).
+- Learn notes 100 to 105. No change to the API. The browser's database gets version 11, with one new table that can always be made again. Saved games, analyses, puzzles and progress stay as they are.
+- Checked: 619 tests in core, 414 in the web app, 120 in the API, 59 browser tests. A browser that the live version had filled with 120 games kept every row after the update.
+- Open: Haseeb's go to put it live, and a test with his own games. Chess.com can't be reached from where Claude works, unless he allows it.

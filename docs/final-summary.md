@@ -41,6 +41,17 @@ Four phases after plan v2 (D-038 to D-047, learn notes 20 to 23):
 3. **Long-term improvement.** "Are you improving?" (last 10 vs 10 before, same time control and depth, verdict only beyond noise), the Openings page, deja vu details ("reached in 14 games, mistakes in 6"), and six training sessions with summaries.
 4. **Polish.** A phone layout, accessibility fixes, dark theme, backup export/import, clear notes on what is local and what syncs. A board-click bug found through a CI trace.
 
+## Plan v3 (December 25)
+
+Haseeb asked what else to improve. The app ran with the public games of two real players first, and [plan-v3.md](plan-v3.md) ranks what came out of it. All six steps are built (D-520 to D-528, learn notes 100 to 105):
+
+1. **Win it back:** play on from where a won game got away, against Stockfish. Games like that cost the two players 2.4 and 4.0 points in every 20 games.
+2. **Deja vu for all games:** the engine first checks only the positions that come back, about 1 in 50. Minutes instead of hours.
+3. **A faster analysis:** a quick look at every position, a close one only where the win chance changes.
+4. **Puzzles from recent games first.**
+5. **New games by themselves** when the app opens, after one question.
+6. **A drill for every opening mistake** you repeat, with the same numbers as Deja vu.
+
 ## Hardest problems
 
 1. **Making analysis fast enough.** One engine at depth 14 would take about 27 minutes for 100 games. Games are independent, so a pool of workers (cores minus one) splits the work. Measuring first (about 200 ms per position) made the choice of depth a calculation instead of a guess. docs/learn/06.
@@ -54,12 +65,13 @@ Four phases after plan v2 (D-038 to D-047, learn notes 20 to 23):
 ## Known limitations
 
 - Puzzles are at most 5 moves long (a mate up to 4). Puzzle difficulty is an estimate, not calibrated from many players.
-- Tactic labels need the engine line as proof (D-065), so they rarely mislabel, but tactics that start with a quiet move are still missed.
-- Analysis uses the lite Stockfish network at depth 14. It is strong, but not as strong as a full server engine.
+- Tactic labels need the engine line as proof (D-065), so they rarely mislabel, but some mistakes have no label.
+- Analysis uses the lite Stockfish network, at depth 14 around the moves that matter and depth 11 elsewhere (D-524). It is strong, but not as strong as a full server engine. It misses about 1 real mistake in 5, all of them close to the limit ([accuracy-check.md](accuracy-check.md)).
+- Games you won back are saved in the browser and in a backup file. They don't sync to the account.
 - Only mistakes and progress sync. On a new device, deja vu and the Games page need a re-import.
 - The API runs as a Vercel function, so the first request on a new instance waits a second or two while it starts (D-031).
 - Only Chess.com is supported. Lichess, lessons and mobile were out of scope, but the import and core are written so a second source could be added beside `chesscom.ts`.
-- The Buy me a coffee link is still a placeholder.
+- The Buy me a coffee link is hidden until it has an address.
 
 ## Suggested study order
 
@@ -77,4 +89,5 @@ Each step builds on the one before. Read the learn note, then the files it lists
 10. **The Dec 22 improvements**: 36 (puzzle feedback and reviews), with docs/improvement-report.md for how the problems were found.
 11. **The better game review**: 38 (comments from the board, counting material, learn from your mistakes).
 12. **Measuring progress**: 85 (are you improving?), with docs/progress-review.md for the numbers. A good exercise in telling a real change from luck.
-13. **Review**: read docs/decisions.md top to bottom, then answer docs/interview-questions.md out loud without looking, and check against the code.
+13. **Plan v3**: 100 (Deja vu for all games), 101 (one function for two pages), 102 (a quick look first), 103 (win it back), 104 (fresh mistakes first), 105 (new games by themselves). Read docs/plan-v3.md before them. It shows how the order came from measuring.
+14. **Review**: read docs/decisions.md top to bottom, then answer docs/interview-questions.md out loud without looking, and check against the code.

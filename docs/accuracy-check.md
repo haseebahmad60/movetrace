@@ -73,6 +73,16 @@ The same engine at several depths, on 216 of the judged moves, with two lines pe
 
 So a deep scan finds more, but it is not more often right when it flags a move. The judge had about 300,000 nodes a move with the full network, so it is not far above depth 20 itself. The small differences between 18 and 20 say nothing. Decision D-370.
 
+## Does the faster scan find as much? (Dec 25)
+
+Since D-524 the app looks at every position quickly (depth 11) and searches to depth 14 only around moves that change the win chance. We analyzed 93 games of two public players both ways.
+
+- 104 mistakes are the same. 11 were found only by the old scan, 12 only by the new one.
+- A search to depth 24 called 7 of those 11 real, and 11 of those 12.
+- The old scan doesn't agree with itself either: run twice, 5 of 30 mistakes changed.
+
+So the numbers above should hold for the new scan too. We have not repeated the big check with it.
+
 ## Would the endgame tables help? (Dec 24)
 
 Lichess has free tables with the exact result of every position with 7 pieces or fewer. We compared them with the normal scan (depth 14) on 2,400 random rated Lichess games, 800 to 2400, all but correspondence. 277 of them (12%) reach such an ending.
