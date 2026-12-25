@@ -162,6 +162,8 @@ test('the Games page adds up what it shows, and opens the move where a win slipp
   const summary = main.getByTestId('games-summary');
   await expect(summary).toContainText('Score50%');
   await expect(summary).toContainText('3 won, 0 drawn, 3 lost');
+  // Haseeb wants the number of moves in the list.
+  await expect(main.getByRole('columnheader', { name: 'Moves' })).toBeVisible();
 
   const filters = main.getByTestId('game-filters');
   await filters.getByLabel('Your color').selectOption('black');
