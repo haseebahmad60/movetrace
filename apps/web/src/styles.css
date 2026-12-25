@@ -2614,6 +2614,10 @@ button.link-button:hover:not(:disabled) {
   color: var(--on-felt-muted);
 }
 
+.felt p a {
+  color: inherit;
+}
+
 .felt button {
   border-color: var(--on-felt);
   background: var(--on-felt);

@@ -29,6 +29,7 @@ export function planText(p: Plan) {
     const { insight } = p.priority;
     return {
       title: insight.title,
+      later: insight.title,
       evidence: insight.text,
       basis: `Measured in ${insight.games} games against players near your rating. The gap costs you about ${points(insight.extraCost)} every 20 games.`,
       trend: trendText(p),
@@ -39,6 +40,10 @@ export function planText(p: Plan) {
   const same = spot.positions.length > 1 ? 'nearly the same position' : 'this position';
   return {
     title: spot.habit ? `Stop playing ${spot.habit.san} here` : 'Fix this position',
+    /** For a link, where the position is not on the board beside it. */
+    later: spot.habit
+      ? `a position where you keep playing ${spot.habit.san}`
+      : 'a position you keep getting wrong',
     evidence: `You went wrong ${slips} times in ${same}. ${statusSentence(spot)}`,
     basis: `You reached it in ${checkedGames(spot)}. Counting the newest ${plural(games, 'game')} Stockfish has checked, it costs you about ${points(cost)} every 20 games.`,
     trend: 'It counts as fixed after three right moves in a row in real games.',

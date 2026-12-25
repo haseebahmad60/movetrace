@@ -619,3 +619,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Costly habit**: A move that loses only 5 to 10 points of win chance, but that you play every time in the same opening position. The Openings page adds the losses up (D-523).
 
 **Two-step scan**: The analysis searches every position quickly, and searches again to the full depth only around moves that change the win chance (D-524).
+
+**Win it back**: The exercise in which you play on from a game that you were winning and didn't win. Stay winning for 10 moves against Stockfish (D-525).
+
+**Slip**: In "Win it back", a move after which your win chance is under 70%. The piece goes back and you try again.
+
+**Hysteresis**: Two limits instead of one, so a value close to the line doesn't switch back and forth. A win starts counting at 80% and is only lost below 70% (D-525).

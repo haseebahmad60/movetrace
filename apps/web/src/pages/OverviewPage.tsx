@@ -38,7 +38,7 @@ function Home({ o, saved }: { o: HomeStart; saved: Plan | null | undefined }) {
 
   return (
     <>
-      <NextStep o={o} plan={plan} />
+      <NextStep o={o} plan={plan} conversion={numbers?.conversion} />
       <div className="home-body">
         {o.games === 0 ? (
           <HowItWorks />

@@ -107,6 +107,7 @@
 .line-steps {
   display: inline-flex;
   gap: 0.3rem;
+  margin: 0.2rem 0;
 }
 
 .line-steps span {

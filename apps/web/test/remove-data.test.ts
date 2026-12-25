@@ -3,6 +3,7 @@ import type { Game } from '@movetrace/core';
 import { db, type StoredMistake } from '../src/db';
 import { loadProgress } from '../src/progress';
 import { clearBrowser, removeAccount } from '../src/remove-data';
+import { loadWonBacks, saveWonBack } from '../src/slipped-wins';
 import { queueSync, resetSyncForTests, setSignedIn } from '../src/sync';
 
 /* Removing one Chess.com account (D-342), and clearing the browser (D-345). */
@@ -137,9 +138,12 @@ describe('removing a Chess.com account', () => {
     await queueSync('game', { gameId: 'chesscom:2' });
     // A checked position names no account, so it goes too (D-520).
     await db.positionEvals.put({ key: fen(2), eval: { cp: 5 }, bestUci: 'e1d1' });
+    await saveWonBack('chesscom:1', true, 5);
+    await saveWonBack('chesscom:2', true, 5);
 
     await removeAccount('Ann');
     expect(await db.positionEvals.count()).toBe(0);
+    expect(Object.keys(await loadWonBacks())).toEqual(['chesscom:2']);
     const only = ['chesscom:2'];
     expect(await keys()).toEqual({
       accounts: ['chesscom:bob'],

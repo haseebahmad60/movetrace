@@ -4,6 +4,7 @@ import { stampAttempts } from './attempt-stamps';
 import { db } from './db';
 import { moveMistakes, VIEW_TABLES } from './game-views';
 import { disconnectLichess } from './lichess';
+import { forgetWonBacks } from './slipped-wins';
 import { getSyncStatus, syncNow, withSyncLock } from './sync';
 
 /*
@@ -38,7 +39,8 @@ export async function removeAccount(username: string): Promise<void> {
 }
 
 async function removeHere(name: string, onServer: ServerGame[]) {
-  await db.transaction('rw', [...VIEW_TABLES(), db.gameReviews, db.positionEvals], async () => {
+  const tables = [...VIEW_TABLES(), db.gameReviews, db.positionEvals, db.settings];
+  await db.transaction('rw', tables, async () => {
     const games = await db.games.where('account').equals(name).toArray();
     const ids = games.map((g) => g.id);
     const puzzles = [
@@ -51,6 +53,7 @@ async function removeHere(name: string, onServer: ServerGame[]) {
     await db.reviews.bulkDelete(puzzles);
     await db.games.bulkDelete(ids);
     for (const table of [db.analyses, db.gameKeys, db.gameReviews]) await table.bulkDelete(ids);
+    await forgetWonBacks(ids);
     await db.accounts.delete(`chesscom:${name}`);
     // The checked positions don't say whose they are (D-520). An account that stays gets its
     // own back from the next check.

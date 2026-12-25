@@ -16,13 +16,13 @@ The page had a small bar and one average. The average had no comparison: is 82% 
 
 1. `loadOverview` reads the games, analyses and mistakes, and makes one `GameRow` for each game.
 2. For an analyzed game, `gameAccuracy` runs twice: for you and for your opponent. The engine scored every position, so no new analysis is needed.
-3. `slipPly` goes through the positions from the end to the start. It looks for your last move from a winning position (win chance of 80% or more) to one that is not winning.
+3. `slippedWin` finds the move that let the win get away. It looks for the last time you stepped from a winning position (win chance of 80% or more) to one below that. Often that step is small, and the real mistake comes a move or two later. So it goes on to the first move of yours after which the win chance is under 70% (D-525).
 4. The page keeps the rows that match the filters. `listStats` adds up exactly those rows.
 5. `GamesSummary` shows the numbers. The home page uses `listStats` too, so both pages can't disagree.
 
 ## Files to read, in this order
 
-1. `packages/core/src/conversion.ts`: `reachedWinning`, `slipPly`
+1. `packages/core/src/conversion.ts`: `reachedWinning`, `slippedWin`
 2. `apps/web/src/stats.ts`: `GameRow`, `loadOverview`, `listStats`
 3. `apps/web/src/game-filter.ts`: `matchesGame`
 4. `apps/web/src/components/GamesSummary.tsx` and `apps/web/src/pages/GamesPage.tsx`
@@ -32,7 +32,7 @@ The page had a small bar and one average. The average had no comparison: is 82% 
 
 - **Two kinds of counts.** The score counts every game. The other three need the engine, so they count analyzed games only. The page says how many.
 - **Why is the score gone when I filter by "Lost"?** It would always be 0%. The filter decides that number, not your play.
-- **A game lost on time while winning.** No move gave the win away, so `slipPly` gives the last move from a winning position.
+- **A game lost on time while winning.** No move gave the win away, so `slippedWin` gives the last move from a winning position.
 - **The cost.** With 2,000 analyzed games the page needs about 20 ms more than before.
 
 ## Common mistakes
@@ -43,4 +43,4 @@ The page had a small bar and one average. The average had no comparison: is 82% 
 ## Try this
 
 1. Change `CONVERSION_WINNING` from 80 to 95. What happens to "Wins that slipped"? Which other pages change?
-2. In `slipPly`, go from the start to the end instead. Which test fails, and which move would you see?
+2. In `slippedWin`, use `find` instead of `findLast` for the step over the line. Which test fails, and which move would you see?

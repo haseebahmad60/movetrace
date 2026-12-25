@@ -7,7 +7,7 @@ import {
   openingFamily,
   openingVariation,
   puzzleStage,
-  slipPly,
+  slippedWin,
   moveCount,
   type Conversion,
   type GameStat,
@@ -17,6 +17,7 @@ import {
 } from '@movetrace/core';
 import { db, type StoredMistake } from './db';
 import { skippedPuzzles } from './skips';
+import { gameForToday, type SlippedGame } from './slipped-wins';
 import { scopedGames, scopedGamesNewestFirst, scopedMistakes } from './scope';
 
 export interface GameRow {
@@ -37,7 +38,7 @@ export interface GameRow {
   opening: string | null;
 }
 
-/** What the home page needs to say what to do next. Quick, because no analysis is read. */
+/** What the home page needs to say what to do next. Quick, because it reads few analyses. */
 export interface HomeStart {
   games: number;
   analyzed: number;
@@ -50,6 +51,8 @@ export interface HomeStart {
   next: StoredMistake | null;
   /** The game that puzzle is from. */
   nextGame: Game | null;
+  /** Today's game to win back, until one is done (D-525). */
+  slipped: SlippedGame | null;
 }
 
 /** The numbers that come from the engine's scores. */
@@ -106,12 +109,13 @@ async function homeStart(
     ),
     next,
     nextGame: games.find((g) => g.id === next?.gameId) ?? null,
+    slipped: await gameForToday(games, analyzed, now),
   };
 }
 
 /**
  * The top of the home page. An analysis is the biggest thing in the database, so this only
- * asks which games have one (D-320).
+ * asks which games have one (D-320), and reads a few to find a win that slipped.
  */
 export async function loadHomeStart(now = Date.now()): Promise<HomeStart> {
   const [games, analyzed, mistakes] = await Promise.all([
@@ -187,13 +191,13 @@ export async function loadOverview(now = Date.now()): Promise<Overview> {
     const a = analysisOf.get(game.id);
     const first = firstMoverOf(game.pgn);
     const other = game.color === 'white' ? 'black' : 'white';
-    const slip = a ? slipPly(a.positions, game.color, first) : null;
+    const slipped = a ? slippedWin(a.positions, game.color, first) : null;
     return {
       game,
       accuracy: a ? gameAccuracy(a.positions, game.color, first) : null,
       opponentAccuracy: a ? gameAccuracy(a.positions, other, first) : null,
-      wasWinning: slip !== null,
-      slipPly: game.result === 'win' ? null : slip,
+      wasWinning: slipped !== null,
+      slipPly: game.result === 'win' || !slipped ? null : slipped.slip,
       ...(counts.get(game.id) ?? { blunders: 0, mistakes: 0 }),
       moves: moveCount(game.pgn),
       opening: openingFamily(game.pgn),

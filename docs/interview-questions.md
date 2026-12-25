@@ -761,7 +761,7 @@ A one-time upgrade of the browser's database runs the same function on each save
 Both call `listStats` in `apps/web/src/stats.ts` (D-510). The home page gives it all rows, the Games page only the rows that fit the filters. There is one place that decides what counts as analyzed and how a number is rounded.
 
 **Q: How do you find the move where a won game got away?**
-The engine's score for every position is saved. `slipPly` in `conversion.ts` goes from the end of the game to the start and stops at your last move that led from a win chance of 80% or more to less than that. From the end, because in some games the advantage goes back and forth, and the last chance is the one that decided the game.
+The engine's score for every position is saved. `slippedWin` in `conversion.ts` looks for the last time you stepped below a win chance of 80%. The last time, because in some games the advantage goes back and forth, and the last chance decided the game. From there it takes your first move that left less than 70%. My first version stopped at the 80% line. On real games that was the wrong move in 18 of 99 cases: a step from 81% to 78%, right before the real mistake.
 
 **Q: A feature needs hours of computing before it is useful. What did you do?**
 I asked which part of the work the feature really needs. Deja vu needs scores only for positions that come back. In one player's 874 games that is 1,346 positions out of 64,286, so the answer is there in minutes and not in hours (`openRepeats` in `repeat-check.ts`, D-520). The full analysis still exists for everything else.
@@ -783,3 +783,15 @@ I ran both versions on the same 93 games and looked only at the mistakes where t
 
 **Q: How do you test code that needs a chess engine?**
 The part that decides doesn't talk to the engine. `scanGame` gets a function that answers "position 12 at depth 14", and the tests pass one with made-up scores. One more test runs the real `Engine` class with a fake worker that speaks the same text commands. Only the browser tests start Stockfish.
+
+**Q: How did you decide which feature to build next?**
+I measured what costs the players points. In the games of two public players, winning games that were not won cost 2.4 and 4.0 points for every 20 games. The advice that the home page gave was worth 0.06 and 0.13. So "Win it back" came first (D-525). Before that I would have guessed openings or tactics.
+
+**Q: In "Win it back", how does the app know that a move keeps the win?**
+Stockfish searches the position after the move once, to depth 16. That one search answers three questions: the player's win chance, Stockfish's own reply, and the move it expects from the player next, which is the hint. From 70% on the move holds (`holdWin` in `win-back.ts`). A draw by stalemate or repetition has an exact answer, so chess.js decides that and not the engine.
+
+**Q: Why does a mistake not end the round?**
+Because the data said that nearly everyone makes one. In real games the two players stayed above 70% for 10 moves in only 40% and 31% of the cases. If a slip ended the round, most rounds would end in failure, and people stop doing exercises like that. So the piece goes back, you look for a better move, and the game comes up again another day.
+
+**Q: Where do you save the results, and what are the limits of that?**
+In one row of the settings table, keyed by game (`winBacks` in `slipped-wins.ts`). It is a small list, it is always read as a whole, and backups already carry settings. The write runs in a transaction, because two tabs could overwrite each other. The limit: it is not in the account sync. That would need a new table and a migration, and I wanted to see first whether the exercise gets used.

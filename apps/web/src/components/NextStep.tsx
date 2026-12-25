@@ -3,6 +3,8 @@ import {
   FOCUS_LENGTH,
   MIN_PEER_GAMES,
   pliesFromPgn,
+  WIN_BACK_MOVES,
+  type Conversion,
   type Game,
 } from '@movetrace/core';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -188,6 +190,13 @@ function useSteadyPlan(plan: Plan | null | undefined) {
   return { plan: kept.plan, later };
 }
 
+/** Beside another first step: the puzzles that wait. */
+const DailyButton = () => (
+  <button type="button" className="secondary" onClick={() => go('puzzles', { session: 'daily' })}>
+    Daily review
+  </button>
+);
+
 /** The training priority (D-251): what, why, whether it gets better, and the exercise. */
 function PlanStep({ o, plan, later }: { o: HomeStart; plan: Plan; later: ReactNode }) {
   const text = planText(plan);
@@ -204,15 +213,7 @@ function PlanStep({ o, plan, later }: { o: HomeStart; plan: Plan; later: ReactNo
           >
             {text.action}
           </button>
-          {o.next && (
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => go('puzzles', { session: 'daily' })}
-            >
-              Daily review
-            </button>
-          )}
+          {o.next && <DailyButton />}
         </>
       }
       more={
@@ -226,6 +227,66 @@ function PlanStep({ o, plan, later }: { o: HomeStart; plan: Plan; later: ReactNo
       }
     >
       <p data-testid="plan-evidence">{text.evidence}</p>
+    </Felt>
+  );
+}
+
+/**
+ * A game that was winning and not won: once a day the first thing to do (D-525), because wins
+ * that slip cost many times more than any one weakness. The usual advice comes after it.
+ */
+function WinStep({
+  o,
+  plan,
+  conversion,
+}: {
+  o: HomeStart & { slipped: NonNullable<HomeStart['slipped']> };
+  plan: Plan | null | undefined;
+  conversion: Conversion | undefined;
+}) {
+  const { game, from, win } = o.slipped;
+  const position = useMemo(() => {
+    const plies = pliesFromPgn(game.pgn);
+    return { fen: plies[from]!.fenBefore, lastMove: plies[from - 1]?.uci };
+  }, [game, from]);
+  const next = plan && !doneToday(plan) ? plan : null;
+  return (
+    <Felt
+      title="Win this game"
+      position={{
+        ...position,
+        color: game.color,
+        label: `You were winning here against ${game.opponent}. ${game.color === 'black' ? 'Black' : 'White'} to move.`,
+        href: hrefFor('win', { game: game.id }),
+      }}
+      actions={
+        <>
+          <button type="button" className="big" onClick={() => go('win', { game: game.id })}>
+            Play it out
+          </button>
+          {o.next && <DailyButton />}
+        </>
+      }
+      more={
+        <>
+          <Today />
+          <p className="small" data-testid="win-why">
+            {conversion &&
+              `You were winning in ${conversion.winning} games and didn't win ${conversion.winning - conversion.won} of them.`}
+          </p>
+          {next && (
+            <p className="small">
+              After this: <a href={planHref(next)}>{planText(next).later}</a>
+            </p>
+          )}
+        </>
+      }
+    >
+      <p data-testid="plan-evidence">
+        You were winning here against {game.opponent} on {day(game.playedAt)} ({Math.round(win)}%),
+        and {game.result === 'draw' ? 'drew' : 'lost'}. Play on from here against Stockfish: stay
+        winning for {WIN_BACK_MOVES} moves.
+      </p>
     </Felt>
   );
 }
@@ -291,7 +352,16 @@ function DailyStep({
  * says where you are in import, analyze, train (Nielsen heuristics 1 and 6).
  * `plan` is the training priority: undefined while it is worked out, null when there is none.
  */
-export function NextStep({ o, plan: newest }: { o: HomeStart; plan: Plan | null | undefined }) {
+export function NextStep({
+  o,
+  plan: newest,
+  conversion,
+}: {
+  o: HomeStart;
+  plan: Plan | null | undefined;
+  /** How many winning positions were won, once it is known. */
+  conversion: Conversion | undefined;
+}) {
   const run = useAnalysisRun();
   const { plan, later } = useSteadyPlan(newest);
   const waitingGame = o.pending[0];
@@ -375,6 +445,8 @@ export function NextStep({ o, plan: newest }: { o: HomeStart; plan: Plan | null 
     );
   }
 
+  if (o.slipped)
+    return <WinStep o={{ ...o, slipped: o.slipped }} plan={plan} conversion={conversion} />;
   if (plan && !doneToday(plan)) return <PlanStep o={o} plan={plan} later={later} />;
   if (o.next) return <DailyStep o={{ ...o, next: o.next }} plan={plan} later={later} />;
 

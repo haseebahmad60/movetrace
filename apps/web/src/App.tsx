@@ -19,6 +19,7 @@ import {
   PuzzlesPage,
   ReviewPage,
   SettingsPage,
+  WinPage,
 } from './page-files';
 import { OverviewPage } from './pages/OverviewPage';
 import { useScopeAccount } from './scope';
@@ -37,6 +38,7 @@ const TITLES: Record<Exclude<PageId, 'overview'>, string> = {
   review: 'Game review',
   analysis: 'Analysis board',
   clock: 'Clock',
+  win: 'Win it back',
 };
 
 export function App() {
@@ -136,6 +138,9 @@ export function App() {
       );
       break;
     }
+    case 'win':
+      content = <WinPage key={query} gameId={params.get('game')} />;
+      break;
     default:
       content = <OverviewPage />;
   }
@@ -146,6 +151,7 @@ export function App() {
     page === 'analysis' ||
     page === 'dejavu' ||
     page === 'puzzles' ||
+    page === 'win' ||
     (page === 'mistakes' && params.has('id')) ||
     (page === 'openings' && params.get('view') === 'explorer');
 

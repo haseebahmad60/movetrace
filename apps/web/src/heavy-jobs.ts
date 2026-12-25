@@ -17,6 +17,7 @@ import { oneRating, playedClasses, ratedGames } from './rating';
 import { findRepeated } from './repeated';
 import { loadPlayChanges } from './reports';
 import { homeStamp, savedPlan, savePlan } from './saved-plan';
+import { loadSlippedGames } from './slipped-wins';
 import { loadGameStats, loadOverview, type GameRow, type HomeNumbers } from './stats';
 
 /*
@@ -112,6 +113,7 @@ export const JOBS = {
   openRepeats: openRepeatsJob,
   openings: openingsJob,
   openingMistakes: openingMistakesJob,
+  slippedGames: loadSlippedGames,
 };
 
 export type Job = keyof typeof JOBS;

@@ -136,4 +136,5 @@ export const heavy = {
   openRepeats: () => jobs.run('openRepeats'),
   openings: () => jobs.run('openings'),
   openingMistakes: () => jobs.run('openingMistakes'),
+  slippedGames: () => jobs.run('slippedGames'),
 };

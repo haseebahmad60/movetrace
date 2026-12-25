@@ -32,7 +32,23 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
   await expect(accuracyCells).toHaveCount(4);
   await expect(accuracyCells.first()).toHaveText(/^\d+(\.\d)?%$/);
 
-  // The Overview now points to training.
+  // The Overview starts with the game that was winning and not won (D-525). Played on with the
+  // engine's own moves, it is won back.
+  await openPage(page, 'Home');
+  await main.getByRole('button', { name: 'Play it out' }).click();
+  const winBack = main.getByTestId('win-back');
+  const move = main.getByLabel(/type a move/i);
+  await expect(async () => {
+    const phase = await winBack.getAttribute('data-phase');
+    if (phase === 'yours') {
+      await move.fill((await winBack.getAttribute('data-best'))!);
+      await move.press('Enter');
+    }
+    expect(phase).toBe('done');
+  }).toPass({ timeout: 60_000, intervals: [200] });
+  await expect(main.getByTestId('win-done')).toContainText('Without a single slip.');
+
+  // One a day: the Overview now points to training.
   await openPage(page, 'Home');
   await expect(main.getByTestId('next-step')).toContainText('Start training');
   // It shows one of the player's own positions, and training starts with exactly that one.
