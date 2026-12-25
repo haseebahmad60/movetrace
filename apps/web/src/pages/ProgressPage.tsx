@@ -16,7 +16,7 @@ import { RatingTrend } from '../components/RatingTrend';
 import { Loading } from '../components/Slow';
 import { TutorReport } from '../components/TutorReport';
 import { NothingYet } from '../components/NothingYet';
-import { loadDejaVu } from '../dejavu';
+import { fillKeyCache } from '../dejavu';
 import { reportError } from '../errors';
 import { loadGameFacts } from '../facts';
 import { heavy } from '../heavy';
@@ -220,9 +220,9 @@ function FactsView({
 }) {
   const data = useLiveQuery(() => loadGameFacts(), []);
   const missing = (data?.missingKeys ?? 0) > 0;
-  // Loading deja vu saves the missing position keys, and then the query above runs again.
+  // This saves the missing position keys, and then the query above runs again.
   useEffect(() => {
-    if (missing) loadDejaVu().catch((err: unknown) => reportError(err, 'Position keys'));
+    if (missing) fillKeyCache().catch((err: unknown) => reportError(err, 'Position keys'));
   }, [missing]);
   if (!data) return <Loading what="This view" />;
   // One engine depth, like the trends: accuracy depends on it (D-042).

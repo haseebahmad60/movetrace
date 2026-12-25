@@ -1,5 +1,5 @@
-import { comparedGames, errorTactics, gameFacts, type GameFacts } from '@movetrace/core';
-import { db, TACTIC_RULES, type GameKeys } from './db';
+import { comparedGames, errorTactics, gameFacts, type Game, type GameFacts } from '@movetrace/core';
+import { analysisTimes, db, eachOf, TACTIC_RULES, type GameKeys } from './db';
 import { reportError } from './errors';
 import { scopedGames } from './scope';
 
@@ -15,7 +15,7 @@ import { scopedGames } from './scope';
  */
 const cache = new Map<
   string,
-  { analyzedAt: number; pgn: string; keys: number; tagged: boolean; facts: GameFacts | null }
+  { analyzedAt: number; pgn: string; tagged: boolean; facts: GameFacts | null }
 >();
 
 export interface FactsData {
@@ -28,46 +28,56 @@ export interface FactsData {
   untagged: string[];
 }
 
+/** The games whose tactics were named by today's rules, with the time of that analysis. */
+async function tacticTimes(): Promise<Map<string, number>> {
+  const [ids, named] = await db.transaction('r', db.gameKeys, () =>
+    Promise.all([
+      db.gameKeys.orderBy('[tactics.analyzedAt+tactics.rules]').primaryKeys(),
+      db.gameKeys.orderBy('[tactics.analyzedAt+tactics.rules]').keys(),
+    ]),
+  );
+  const times = ids.flatMap((id, i) => {
+    const [analyzedAt, rules] = named[i] as unknown as [number, number];
+    return rules === TACTIC_RULES ? [[id, analyzedAt] as const] : [];
+  });
+  return new Map(times);
+}
+
 export async function loadGameFacts(): Promise<FactsData> {
-  const [games, analyses, keyRows] = await Promise.all([
+  const [all, analyzedAt, namedAt] = await Promise.all([
     scopedGames(),
-    db.analyses.toArray(),
-    db.gameKeys.toArray(),
+    analysisTimes(),
+    tacticTimes(),
   ]);
-  const analysisOf = new Map(analyses.map((a) => [a.gameId, a]));
-  const keysOf = new Map(keyRows.map((k) => [k.gameId, k]));
+  const games = all.filter((g) => analyzedAt.has(g.id));
+  /** The facts made before, while everything they were made from is still the same. */
+  const kept = (g: Game) => {
+    const hit = cache.get(g.id);
+    const time = analyzedAt.get(g.id);
+    const same = hit && hit.analyzedAt === time && hit.pgn === g.pgn;
+    // Tactics of an older analysis are about other mistakes.
+    return same && hit.tagged === (namedAt.get(g.id) === time) ? hit : undefined;
+  };
+  const fresh = new Map(games.filter((g) => !kept(g)).map((g) => [g.id, g]));
+  const rowOf = new Map<string, GameKeys>();
+  await eachOf('gameKeys', [...fresh.keys()], (k) => rowOf.set(k.gameId, k));
+  await eachOf('analyses', [...rowOf.keys()], (a) => {
+    const g = fresh.get(a.gameId)!;
+    const { keys, tactics } = rowOf.get(g.id)!;
+    const tagged = tactics?.analyzedAt === a.analyzedAt && tactics.rules === TACTIC_RULES;
+    cache.set(g.id, {
+      analyzedAt: a.analyzedAt,
+      pgn: g.pgn,
+      tagged,
+      facts: gameFacts(g, a, keys, tagged ? tactics.byPly : null),
+    });
+  });
+
   const out: FactsData = { games: [], missingKeys: 0, unreadable: 0, untagged: [] };
   for (const g of games) {
-    const a = analysisOf.get(g.id);
-    if (!a) continue;
-    const row = keysOf.get(g.id);
-    if (!row) {
-      out.missingKeys++;
-      continue;
-    }
-    const { keys } = row;
-    // Tactics of an older analysis are about other mistakes.
-    const saved = row.tactics;
-    const tactics =
-      saved?.analyzedAt === a.analyzedAt && saved.rules === TACTIC_RULES ? saved.byPly : null;
-    let hit = cache.get(g.id);
-    if (
-      !hit ||
-      hit.analyzedAt !== a.analyzedAt ||
-      hit.pgn !== g.pgn ||
-      hit.keys !== keys.length ||
-      hit.tagged !== (tactics !== null)
-    ) {
-      hit = {
-        analyzedAt: a.analyzedAt,
-        pgn: g.pgn,
-        keys: keys.length,
-        tagged: tactics !== null,
-        facts: gameFacts(g, a, keys, tactics),
-      };
-      cache.set(g.id, hit);
-    }
-    if (hit.facts) out.games.push(hit.facts);
+    const hit = kept(g);
+    if (!hit) out.missingKeys++;
+    else if (hit.facts) out.games.push(hit.facts);
     else out.unreadable++;
   }
   out.untagged = comparedGames(out.games)

@@ -14,7 +14,7 @@ function fake() {
   return { w, asked, say };
 }
 
-const onPage = vi.fn(async (job: string) => `${job} on the page`);
+const onPage = vi.fn(async (job: string, _input: unknown[]) => `${job} on the page`);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -38,6 +38,21 @@ describe('big sums in a worker (D-320)', () => {
     expect(await plan).toBe('the plan');
     expect(await week).toBe('the week');
     expect(onPage).not.toHaveBeenCalled();
+  });
+
+  it('hands a job its input, in the worker and on the page (D-530)', async () => {
+    const f = fake();
+    const jobs = new HeavyJobs(() => f.w, onPage);
+    const ask = { filter: { color: 'black' as const }, minGames: 5 };
+    const lists = jobs.run('dejaVu', ask);
+    expect(f.asked[0]).toMatchObject({ job: 'dejaVu', input: [ask] });
+    f.w.onerror!({ message: 'boom' } as ErrorEvent);
+    expect(await lists).toBe('dejaVu on the page');
+    void jobs.run('week');
+    expect(onPage.mock.calls).toEqual([
+      ['dejaVu', [ask]],
+      ['week', []],
+    ]);
   });
 
   it('passes on a job that failed, and goes on with the next one', async () => {
@@ -88,5 +103,22 @@ describe('big sums in a worker (D-320)', () => {
     expect(workers[0]!.w.terminate).toHaveBeenCalled();
     void jobs.run('week');
     expect(made).toBe(2);
+  });
+
+  it('keeps the games it has read while a page with filters is open (D-530)', async () => {
+    const f = fake();
+    const jobs = new HeavyJobs(() => f.w, onPage);
+    const letGo = jobs.hold();
+    const plan = jobs.run('plan');
+    f.say({ type: 'ready' });
+    f.say({ type: 'done', id: 1, result: null });
+    await plan;
+    vi.advanceTimersByTime(600_000);
+    expect(f.w.terminate).not.toHaveBeenCalled();
+    letGo();
+    vi.advanceTimersByTime(59_000);
+    expect(f.w.terminate).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1_000);
+    expect(f.w.terminate).toHaveBeenCalledOnce();
   });
 });

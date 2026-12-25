@@ -21,7 +21,7 @@ import {
   type GameFilter,
 } from '../game-filter';
 import { go, hrefFor, replaceParams, rowClick } from '../nav';
-import { gamesToRecheck, loadOverview, type GameRow } from '../stats';
+import { listGames, withScores, type GameRow } from '../stats';
 import { useKept } from '../visits';
 
 const PAGE_ROWS = 300;
@@ -34,16 +34,17 @@ function accuracyClass(a: number): string {
 }
 
 export function GamesPage({ params }: { params: URLSearchParams }) {
-  const o = useLiveQuery(() => loadOverview(), []);
+  // In two steps: an analysis changes the second one only, game after game (D-532).
+  const games = useLiveQuery(listGames);
+  const all = useLiveQuery(() => games && withScores(games), [games]);
   const filter = useMemo(() => gameFilterFrom(params), [params]);
-  const recheck = useLiveQuery(gamesToRecheck, []) ?? [];
   const deepScanned = useLiveQuery(deepScannedGames, []);
   // Long lists render in pages of 300 rows, so 2,000+ games stay quick to show.
   const [shown, setShown] = useKept('rows', PAGE_ROWS);
 
-  if (!o) return <Loading what="The Games page" title="Games" />;
+  if (!all) return <Loading what="The Games page" title="Games" />;
 
-  if (!o.games)
+  if (!all.length)
     return (
       <section>
         <h1>Games</h1>
@@ -51,16 +52,14 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
       </section>
     );
 
-  const waiting = new Set(o.pending.map((g) => g.id));
   const filtered = isFiltered(filter);
-  const rows = o.rows.filter((r) =>
-    matchesGame(filter, r.game, !waiting.has(r.game.id), r.slipPly !== null),
-  );
+  const rows = all.filter((r) => matchesGame(filter, r.game, r.analyzed, r.slipPly !== null));
   const show = (next: GameFilter) => {
     setShown(PAGE_ROWS);
     replaceParams('games', gameFilterParams(next));
   };
-  const pending = o.pending.filter((g) => matchesGame(filter, g, false));
+  const waiting = all.filter((r) => !r.analyzed).map((r) => r.game);
+  const analyzed = all.length - waiting.length;
 
   return (
     <section>
@@ -68,17 +67,17 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
         <h1>Games</h1>
         <ImportNewest />
       </div>
-      <GamesLine games={o.games} analyzed={o.analyzed} />
+      <GamesLine games={all.length} analyzed={analyzed} />
 
       <AnalyzeBar
-        pending={pending}
-        analyzed={o.games - o.pending.length}
+        pending={waiting.filter((g) => matchesGame(filter, g, false))}
+        analyzed={analyzed}
         filtered={filtered}
-        recheck={recheck}
+        recheck={all.filter((r) => r.recheck).map((r) => r.game)}
       />
       <OfferOnOpen />
 
-      <GameFilters filter={filter} rows={o.rows} onChange={show} />
+      <GameFilters filter={filter} rows={all} onChange={show} />
       <GamesSummary
         rows={rows}
         filter={filter}

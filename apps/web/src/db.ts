@@ -306,3 +306,55 @@ db.version(10)
 
 // Version 11 keeps the engine's scores of single positions, for the moves you repeat (D-520).
 db.version(11).stores({ positionEvals: 'key' });
+
+// Version 12 says which analyses are new, and which have named tactics, without reading them:
+// they are the biggest rows here (D-532).
+db.version(12).stores({
+  analyses: 'gameId, analyzedAt',
+  gameKeys: 'gameId, [tactics.analyzedAt+tactics.rules]',
+});
+
+/**
+ * When each game was analyzed, from the index alone. Whoever keeps what they worked out reads
+ * only the analyses that are newer than that (D-532).
+ */
+export const analysisTimes = (): Promise<Map<string, number>> =>
+  db.transaction('r', db.analyses, async () => {
+    const [ids, times] = await Promise.all([
+      db.analyses.orderBy('analyzedAt').primaryKeys(),
+      db.analyses.orderBy('analyzedAt').keys(),
+    ]);
+    return new Map(ids.map((id, i) => [id, times[i] as number]));
+  });
+
+/** Rows in memory at the same time. An analysis is about 20 KB. */
+const PART = 200;
+
+interface RowsByGame {
+  analyses: GameAnalysis;
+  gameKeys: GameKeys;
+}
+
+/**
+ * Reads these games' rows of a table. Asking for one after the other is slow for many rows, so
+ * then it goes through the whole table, some rows at a time.
+ */
+export async function eachOf<T extends keyof RowsByGame>(
+  name: T,
+  gameIds: readonly string[],
+  each: (row: RowsByGame[T]) => void,
+) {
+  const table = db.table<RowsByGame[T], string>(name);
+  if (gameIds.length <= PART) {
+    for (const row of await table.bulkGet([...gameIds])) if (row) each(row);
+    return;
+  }
+  const wanted = new Set(gameIds);
+  let last = '';
+  let part: RowsByGame[T][];
+  do {
+    part = await table.where('gameId').above(last).limit(PART).toArray();
+    for (const row of part) if (wanted.has(row.gameId)) each(row);
+    last = part.at(-1)?.gameId ?? last;
+  } while (part.length === PART);
+}

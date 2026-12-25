@@ -4,16 +4,16 @@
  */
 
 const DAY = 86_400_000;
+const DAY_AND_MONTH = { day: 'numeric', month: 'short' } as const;
+// Made once: making one takes longer than writing a hundred dates with it.
+const thisYear = new Intl.DateTimeFormat(undefined, DAY_AND_MONTH);
+const otherYear = new Intl.DateTimeFormat(undefined, { ...DAY_AND_MONTH, year: 'numeric' });
 const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
 
 /** "24 Nov" or "Nov 24", with the year when it is another one. */
 export function day(at: number, now = Date.now()): string {
-  const year = new Date(at).getFullYear() !== new Date(now).getFullYear();
-  return new Date(at).toLocaleDateString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    ...(year && { year: 'numeric' }),
-  });
+  const same = new Date(at).getFullYear() === new Date(now).getFullYear();
+  return (same ? thisYear : otherYear).format(at);
 }
 
 /** When something comes back: "tomorrow", "in 3 days", or after two weeks "on 24 Jan". */

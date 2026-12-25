@@ -1,37 +1,16 @@
 import {
   dejaVuKey,
-  filterGames,
+  gamePhase,
   lostEndgamePlies,
-  findSpots,
-  findStructures,
-  mergeLines,
   moveDrops,
   openingFamily,
   pgnSans,
-  POSITION_DEFAULTS,
-  STRUCTURE_DEFAULTS,
-  type DejaVuFilter,
-  repeatedPositions,
-  SPOT_DEFAULTS,
-  spotNews,
-  spotPhase,
-  gamePhase,
-  positionKey,
-  structureKey,
   sideToMove,
+  structureKey,
   winChanceAt,
-  repeatedStructures,
   type DejaVuGame,
-  type Line,
-  type MoveTests,
-  type Phase,
-  type RepeatedPattern,
-  type Spot,
-  type SpotNews,
-  type StructureSpot,
 } from '@movetrace/core';
 import { dataGeneration } from './generation';
-import { latestImport } from './latest-import';
 import { db, type GameKeys, type PositionEval, type StoredMistake } from './db';
 import { scopeAccount, scopedGames, scopedMistakes } from './scope';
 import { reportError } from './errors';
@@ -39,9 +18,6 @@ import { reportError } from './errors';
 export type PatternKind = 'positions' | 'structures';
 
 export interface DejaVuData {
-  /** Patterns over all games, with the default settings (what puzzles use). */
-  positions: RepeatedPattern[];
-  structures: RepeatedPattern[];
   /** Every game, with what the filters need. */
   games: DejaVuGame[];
   /** Each mistake's game and pattern keys, so filtered views count only their own. */
@@ -231,14 +207,14 @@ export async function positionEvals(): Promise<Map<string, PositionEval>> {
  * (D-086). For a game that isn't analyzed it is known where the game repeats a position
  * (D-520). 200 games at a time, because an analysis is the biggest thing in the database.
  */
-async function addEngineFacts(games: DejaVuGame[]) {
+async function addEngineFacts(games: DejaVuGame[], keysOf: ReadonlyMap<string, string[]>) {
   const repeated = await positionEvals();
   for (let i = 0; i < games.length; i += 200) {
     const part = games.slice(i, i + 200);
     const analyses = await db.analyses.bulkGet(part.map((g) => g.id));
     part.forEach((g, n) => {
       const analysis = analyses[n]?.positions;
-      const positions = analysis ?? g.fens.map((fen) => repeated.get(positionKey(fen)));
+      const positions = analysis ?? (keysOf.get(g.id) ?? []).map((key) => repeated.get(key));
       const first = sideToMove(g.fens[0] ?? '');
       g.analyzed = analysis !== undefined;
       g.win = positions.map((p, ply) => (p ? winChanceAt(p.eval, ply, g.color, first) : null));
@@ -248,6 +224,7 @@ async function addEngineFacts(games: DejaVuGame[]) {
         g.fens,
         g.color,
         positions.map((p) => p?.eval),
+        g.phases,
       );
     });
   }
@@ -266,7 +243,7 @@ async function compute(
     scopedMistakes(),
   ]);
   const keysOf = new Map(keys.map((k) => [k.gameId, k.keys]));
-  // A position key plus " 0 1" is a full FEN again, which is all findRepeated needs.
+  // A position key plus " 0 1" is a full FEN again.
   const list: DejaVuGame[] = games.map((g) => ({
     id: g.id,
     color: g.color,
@@ -281,7 +258,7 @@ async function compute(
     g.structures = g.fens.map(structureKey);
     g.phases = g.fens.map(gamePhase);
   }
-  await addEngineFacts(list);
+  await addEngineFacts(list, keysOf);
   const colorOf = new Map(list.map((g) => [g.id, g.color]));
   const mistakeKeys = mistakes.map((m) => ({
     gameId: m.gameId,
@@ -289,95 +266,5 @@ async function compute(
     positions: mistakeKey(m, 'positions', colorOf),
     structures: mistakeKey(m, 'structures', colorOf),
   }));
-  const data = { games: list, mistakeKeys, colorOf, skippedGames };
-  return { ...data, ...findDejaVu(data, {}, 3) };
-}
-
-/**
- * The Deja vu page's lists for its filters: one entry per line, costliest first (D-130,
- * D-131), for the whole game and for each phase (D-160). A few passes over the positions, so
- * it is quick even for 2,000 games.
- */
-export function dejaVuLines(
-  data: Pick<DejaVuData, 'games'>,
-  filter: DejaVuFilter,
-  minGames = 3,
-  tests?: MoveTests,
-) {
-  const games = filterGames(data.games, filter);
-  const opts = { ...SPOT_DEFAULTS, minGames, wrongTwice: minGames <= SPOT_DEFAULTS.minGames };
-  const spots = findSpots(games, opts, tests);
-  const byPhase = (phase?: Phase): PhaseLines => ({
-    positions: mergeLines(phase ? spots.filter((s) => spotPhase(s) === phase) : spots),
-    structures: mergeLines(findStructures(games, opts, phase)),
-  });
-  return {
-    spots,
-    games: games.length,
-    analyzed: games.filter((g) => g.analyzed).length,
-    all: byPhase(),
-    opening: byPhase('opening'),
-    middlegame: byPhase('middlegame'),
-    endgame: byPhase('endgame'),
-  };
-}
-
-export interface PhaseLines {
-  positions: Line<Spot>[];
-  structures: Line<StructureSpot>[];
-}
-
-export interface ImportNews {
-  /** When the import finished. */
-  at: number;
-  /** Games it added, and how many of them are analyzed so far. */
-  games: number;
-  analyzed: number;
-  news: SpotNews[];
-}
-
-/**
- * What the latest import says about old mistakes (D-133). Null when there was no import
- * since this was added, or when it brought every game there is: then nothing came before it.
- */
-export async function loadImportNews(
-  data: Pick<DejaVuData, 'games'>,
-  tests?: MoveTests,
-): Promise<ImportNews | null> {
-  const latest = await latestImport();
-  if (!latest) return null;
-  const ids = new Set(latest.ids);
-  const added = data.games.filter((g) => ids.has(g.id));
-  if (!added.length || added.length === data.games.length) return null;
-  return {
-    at: latest.at,
-    games: added.length,
-    analyzed: added.filter((g) => g.analyzed).length,
-    news: spotNews(findSpots(data.games, { ...SPOT_DEFAULTS, minGames: 2 }, tests), ids),
-  };
-}
-
-/**
- * Deja vu for a subset of games (the page's filters). Only the filtered games' mistakes
- * count, so "your mistakes here" matches the games shown. Fast: one pass over the positions.
- */
-export function findDejaVu(
-  data: Pick<DejaVuData, 'games' | 'mistakeKeys'>,
-  filter: DejaVuFilter,
-  minGames: number,
-): Pick<DejaVuData, 'positions' | 'structures'> {
-  const games = filterGames(data.games, filter);
-  const ids = new Set(games.map((g) => g.id));
-  const keysFor = (kind: PatternKind) =>
-    data.mistakeKeys
-      .filter((m) => ids.has(m.gameId))
-      .map((m) => m[kind])
-      .filter((k): k is string => k !== null);
-  return {
-    positions: repeatedPositions(games, keysFor('positions'), { ...POSITION_DEFAULTS, minGames }),
-    structures: repeatedStructures(games, keysFor('structures'), {
-      ...STRUCTURE_DEFAULTS,
-      minGames,
-    }),
-  };
+  return { games: list, mistakeKeys, colorOf, skippedGames };
 }

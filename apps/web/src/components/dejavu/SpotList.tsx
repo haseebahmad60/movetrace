@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { SPOT_GROUPS, spotGroup, type Line, type Ranked, type Spot } from '@movetrace/core';
 import { commonOpening, GROUP_TEXT, moveNo, plural, points, wentWrong } from './text';
 
@@ -44,6 +45,24 @@ export function SpotGroups({ lines, ...rest }: Omit<ListProps, 'lines'> & { line
   );
 }
 
+/**
+ * Beside the board the list scrolls by itself. "Next mistake" and the way back from a drill open
+ * an entry that can be far down in it, so the list goes there.
+ */
+function useInSight(selected: string) {
+  const row = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const box = row.current?.closest('.stage-side-card');
+    if (!box || box.scrollHeight <= box.clientHeight || row.current!.closest('details:not([open])'))
+      return;
+    const view = box.getBoundingClientRect();
+    const at = row.current!.getBoundingClientRect();
+    if (at.top < view.top || at.bottom > view.bottom)
+      box.scrollTop += at.top - view.top - (view.height - at.height) / 2;
+  }, [selected]);
+  return row;
+}
+
 /** The entries on the left, one per line of play. */
 export function SpotList({
   lines,
@@ -52,6 +71,7 @@ export function SpotList({
   openingOf,
   label,
 }: ListProps & { label: string }) {
+  const openRow = useInSight(selected);
   return (
     <ol className="spot-list" aria-label={label}>
       {lines.map(({ lead, also }) => {
@@ -61,6 +81,7 @@ export function SpotList({
         return (
           <li key={lead.key}>
             <button
+              ref={active ? openRow : undefined}
               type="button"
               className={active ? 'spot-item active' : 'spot-item'}
               aria-pressed={active}

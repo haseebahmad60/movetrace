@@ -16,27 +16,41 @@ import {
   type ReviewState,
   type Waiting,
 } from '@movetrace/core';
-import { db, type StoredMistake } from './db';
+import { analysisTimes, db, eachOf, type GameAnalysis, type StoredMistake } from './db';
 import { skippedPuzzles } from './skips';
 import { gameForToday, type SlippedGame } from './slipped-wins';
 import { scopedGames, scopedGamesNewestFirst, scopedMistakes } from './scope';
 
-export interface GameRow {
+/** A game with what its PGN says. */
+export interface ListedGame {
   game: Game;
-  /** Null when the game isn't analyzed yet. */
-  accuracy: number | null;
-  /** The opponent's accuracy in the same game: how hard the game was says a lot (D-510). */
-  opponentAccuracy: number | null;
-  blunders: number;
-  mistakes: number;
-  /** The player had a winning position at some point. */
-  wasWinning: boolean;
-  /** The move that let the win slip. Null when nothing slipped: never winning, or won. */
-  slipPly: number | null;
   /** Full moves in the game (D-056). */
   moves: number;
   /** The opening family, like "Sicilian Defense", when Chess.com names it. */
   opening: string | null;
+}
+
+/** What an analysis says about its game. */
+interface Scores {
+  /** Null when the game isn't analyzed yet, and in a game without moves. */
+  accuracy: number | null;
+  /** The opponent's accuracy in the same game: how hard the game was says a lot (D-510). */
+  opponentAccuracy: number | null;
+  /** The player had a winning position at some point. */
+  wasWinning: boolean;
+  /** The move that let the win slip. Null when nothing slipped: never winning, or won. */
+  slipPly: number | null;
+  /**
+   * The game comes back to a position, and was analyzed before the engine knew the earlier
+   * moves (D-274). A new analysis can change its mistakes; in all other games it would not.
+   */
+  recheck: boolean;
+}
+
+export interface GameRow extends ListedGame, Scores {
+  analyzed: boolean;
+  blunders: number;
+  mistakes: number;
 }
 
 /** What the home page needs to say what to do next. Quick, because it reads few analyses. */
@@ -65,26 +79,7 @@ export interface HomeNumbers {
   conversion: Conversion;
 }
 
-export interface Overview extends HomeStart, HomeNumbers {
-  mistakesTotal: number;
-  rows: GameRow[];
-}
-
 const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
-
-/**
- * Analyzed games that come back to a position, from before the engine knew the earlier moves
- * (D-274). A new analysis can change their mistakes; in all other games it would not.
- */
-export async function gamesToRecheck(): Promise<Game[]> {
-  const ids: string[] = [];
-  await db.gameKeys.each((k) => {
-    if (hasRepetition(k.keys)) ids.push(k.gameId);
-  });
-  const analyses = await db.analyses.bulkGet(ids);
-  const old = new Set(analyses.flatMap((a) => (a && !a.history ? [a.gameId] : [])));
-  return (await scopedGamesNewestFirst()).filter((g) => old.has(g.id));
-}
 
 async function homeStart(
   games: Game[],
@@ -173,51 +168,96 @@ export function listStats(rows: readonly GameRow[]): ListStats {
   };
 }
 
-/**
- * Everything the Games page shows, computed from the browser database. Accuracy is computed
- * from the stored engine evals each time, so it never goes stale.
- */
-export async function loadOverview(now = Date.now()): Promise<Overview> {
-  const [games, analyses, mistakes] = await Promise.all([
-    scopedGamesNewestFirst(),
-    db.analyses.toArray(),
-    scopedMistakes(),
-  ]);
-  const analysisOf = new Map(analyses.map((a) => [a.gameId, a]));
-  const counts = new Map<string, { blunders: number; mistakes: number }>();
-  for (const m of mistakes) {
-    const c = counts.get(m.gameId) ?? { blunders: 0, mistakes: 0 };
-    if (m.kind === 'blunder') c.blunders++;
-    else c.mistakes++;
-    counts.set(m.gameId, c);
-  }
+/** The chosen account's games, newest first. Only an import changes this part of the list. */
+export async function listGames(): Promise<ListedGame[]> {
+  return (await scopedGamesNewestFirst()).map((game) => ({
+    game,
+    moves: moveCount(game.pgn),
+    opening: openingFamily(game.pgn),
+  }));
+}
 
-  const rows: GameRow[] = games.map((game) => {
-    const a = analysisOf.get(game.id);
-    const first = firstMoverOf(game.pgn);
-    const other = game.color === 'white' ? 'black' : 'white';
-    const slipped = a ? slippedWin(a.positions, game.color, first) : null;
-    return {
-      game,
-      accuracy: a ? gameAccuracy(a.positions, game.color, first) : null,
-      opponentAccuracy: a ? gameAccuracy(a.positions, other, first) : null,
-      wasWinning: slipped !== null,
-      slipPly: game.result === 'win' || !slipped ? null : slipped.slip,
-      ...(counts.get(game.id) ?? { blunders: 0, mistakes: 0 }),
-      moves: moveCount(game.pgn),
-      opening: openingFamily(game.pgn),
-    };
-  });
-  const { accuracy, blundersPerGame, conversion } = listStats(rows);
+const NO_SCORES: Scores = {
+  accuracy: null,
+  opponentAccuracy: null,
+  wasWinning: false,
+  slipPly: null,
+  recheck: false,
+};
+
+function scoresFrom({ positions }: GameAnalysis, game: Game): Scores {
+  const first = firstMoverOf(game.pgn);
+  const slipped = slippedWin(positions, game.color, first);
   return {
-    ...(await homeStart(games, new Set(analysisOf.keys()), mistakes, now)),
-    accuracy,
-    blundersPerGame,
-    conversion,
-    mistakesTotal: mistakes.length,
-    rows,
+    accuracy: gameAccuracy(positions, game.color, first),
+    opponentAccuracy: gameAccuracy(positions, game.color === 'white' ? 'black' : 'white', first),
+    wasWinning: slipped !== null,
+    slipPly: game.result === 'win' || !slipped ? null : slipped.slip,
+    recheck: false,
   };
 }
+
+/** The scores worked out so far, by game, with the moment of the analysis they come from. */
+const known = new Map<string, { analyzedAt: number | null; scores: Scores }>();
+
+/**
+ * Adds what the engine found in each game. The Games page asks after every analyzed game, and
+ * with thousands of them, reading every analysis again stopped it for most of a second. So
+ * only the new ones are read: the index on `analyzedAt` says which (D-532).
+ */
+export async function withScores(games: readonly ListedGame[]): Promise<GameRow[]> {
+  const [analyzedAt, mistakes, blunders] = await Promise.all([
+    analysisTimes(),
+    // The id of a mistake starts with its game, so no mistake is read either.
+    db.mistakes.toCollection().primaryKeys(),
+    db.mistakes.where('kind').equals('blunder').primaryKeys(),
+  ]);
+  const fresh = new Map(
+    games
+      .filter(({ game: { id } }) => analyzedAt.has(id))
+      .filter(({ game: { id } }) => known.get(id)?.analyzedAt !== analyzedAt.get(id))
+      .map(({ game }) => [game.id, game]),
+  );
+  const old: string[] = [];
+  await eachOf('analyses', [...fresh.keys()], (a) => {
+    const scores = scoresFrom(a, fresh.get(a.gameId)!);
+    // Whether an old game comes back to a position shows once its positions are saved. Until
+    // then its time is not kept, so it is asked again.
+    known.set(a.gameId, { analyzedAt: a.history ? a.analyzedAt : null, scores });
+    if (!a.history) old.push(a.gameId);
+  });
+  await eachOf('gameKeys', old, ({ gameId, keys }) => {
+    const { scores } = known.get(gameId)!;
+    known.set(gameId, {
+      analyzedAt: analyzedAt.get(gameId)!,
+      scores: { ...scores, recheck: hasRepetition(keys) },
+    });
+  });
+
+  const count = (of: string[]) => {
+    const n = new Map<string, number>();
+    for (const id of of) {
+      const gameId = id.slice(0, id.lastIndexOf(':'));
+      n.set(gameId, (n.get(gameId) ?? 0) + 1);
+    }
+    return n;
+  };
+  const [wrong, worst] = [count(mistakes), count(blunders)];
+  return games.map((g) => {
+    const { id } = g.game;
+    const analyzed = analyzedAt.has(id);
+    const n = worst.get(id) ?? 0;
+    return {
+      ...g,
+      ...((analyzed && known.get(id)?.scores) || NO_SCORES),
+      analyzed,
+      blunders: n,
+      mistakes: (wrong.get(id) ?? 0) - n,
+    };
+  });
+}
+
+export const loadGameRows = async () => withScores(await listGames());
 
 /**
  * The puzzle on the home page: the new one that weighs most, by what it cost and how fresh it

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
 import { db } from '../src/db';
-import { dejaVuLines, loadDejaVu, resetDejaVuCache, setKeysWorkerFactory } from '../src/dejavu';
+import { loadDejaVu, resetDejaVuCache, setKeysWorkerFactory } from '../src/dejavu';
+import { dejaVuLines } from '../src/dejavu-lists';
 import type { Engine } from '../src/engine/engine';
 import { startRepeatCheck, stopRepeatCheck } from '../src/engine/repeat-run';
 import { searchPositions } from '../src/engine/repeat-search';
@@ -152,7 +153,7 @@ describe('searching single positions (D-520)', () => {
 describe('Deja vu for games that are not analyzed (D-520)', () => {
   it('finds the mistake that repeats after a check, and has nothing left to check', async () => {
     await db.games.bulkPut(GAMES);
-    const before = dejaVuLines(await loadDejaVu(), {});
+    const before = await dejaVuLines(await loadDejaVu(), {});
     expect(before.spots.every((s) => s.status === 'unknown')).toBe(true);
 
     const e = fakeEngines(score);
@@ -165,7 +166,7 @@ describe('Deja vu for games that are not analyzed (D-520)', () => {
     expect(await homeStamp()).not.toBe(stamp);
 
     resetDejaVuCache();
-    const { spots, analyzed } = dejaVuLines(await loadDejaVu(), {});
+    const { spots, analyzed } = await dejaVuLines(await loadDejaVu(), {});
     expect(spots[0]).toMatchObject({ ply: 10, games: 3, slips: 3, status: 'open' });
     expect(spots[0]!.habit!.san).toBe('Ng5');
     expect(analyzed).toBe(0);

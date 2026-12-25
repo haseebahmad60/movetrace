@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
 import { db, type GameAnalysis, type StoredMistake } from '../src/db';
-import { listStats, loadOverview } from '../src/stats';
+import { listGames, listStats, loadGameRows, withScores } from '../src/stats';
 
 const game = (id: string, over: Partial<Game> = {}): Game => ({
   id,
@@ -28,6 +28,7 @@ const analysis = (gameId: string, ...cps: number[]) =>
     depth: 14,
     positions: cps.map((cp) => ({ eval: { cp }, bestUci: null })),
     analyzedAt: 1,
+    history: true,
     ms: 1,
   }) as GameAnalysis;
 
@@ -53,7 +54,7 @@ describe('what a list of games adds up to (D-510)', () => {
   });
 
   it('counts results over all games, and engine numbers over the analyzed ones', async () => {
-    const { rows } = await loadOverview();
+    const rows = await loadGameRows();
     expect(listStats(rows)).toMatchObject({
       games: 4,
       wins: 2,
@@ -68,7 +69,7 @@ describe('what a list of games adds up to (D-510)', () => {
   });
 
   it('gives the accuracy of both players', async () => {
-    const { rows } = await loadOverview();
+    const rows = await loadGameRows();
     const [first] = rows.filter((r) => r.game.id === '1');
     // Black's first move lost the game. White never lost anything.
     expect(first!.accuracy).toBe(100);
@@ -80,7 +81,7 @@ describe('what a list of games adds up to (D-510)', () => {
   });
 
   it('knows the move that let a win slip, and never says so about a won game', async () => {
-    const { rows } = await loadOverview();
+    const rows = await loadGameRows();
     const slips = Object.fromEntries(rows.map((r) => [r.game.id, [r.wasWinning, r.slipPly]]));
     expect(slips).toEqual({
       1: [true, null],
@@ -90,9 +91,35 @@ describe('what a list of games adds up to (D-510)', () => {
     });
   });
 
+  it('reads an analysis once, and again when it changed (D-532)', async () => {
+    const games = await listGames();
+    await withScores(games);
+    const read = vi.spyOn(db.Table.prototype, 'bulkGet');
+    const asked = () => read.mock.calls.splice(0).flatMap(([ids]) => ids);
+    await withScores(games);
+    expect(asked()).toEqual([]);
+
+    // Game 4 gets an analysis, and game 1 a new one where Black's first move is fine.
+    await db.analyses.bulkPut([
+      { ...analysis('4', 0, 0, 0, 0, 0), analyzedAt: 2 },
+      { ...analysis('1', 0, 0, 0, 0, 0), analyzedAt: 2 },
+    ]);
+    await db.mistakes.put(mistake('4', 2, 'missed_win'));
+    const rows = await withScores(games);
+    expect(asked().sort()).toEqual(['1', '4']);
+    expect(rows.find((r) => r.game.id === '1')).toMatchObject({ opponentAccuracy: 100 });
+    expect(rows.find((r) => r.game.id === '4')).toMatchObject({
+      analyzed: true,
+      accuracy: 100,
+      blunders: 0,
+      mistakes: 1,
+    });
+    read.mockRestore();
+  });
+
   it('has no numbers for an empty list, and no engine numbers without an analysis', async () => {
     expect(listStats([])).toMatchObject({ scorePct: null, accuracy: null, blundersPerGame: null });
-    const { rows } = await loadOverview();
+    const rows = await loadGameRows();
     const waiting = rows.filter((r) => r.game.id === '4');
     expect(listStats(waiting)).toMatchObject({ scorePct: 100, analyzed: 0, accuracy: null });
   });
