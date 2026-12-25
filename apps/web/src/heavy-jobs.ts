@@ -1,5 +1,7 @@
-import { firstRange, type RatingReport } from '@movetrace/core';
-import { loadDejaVu } from './dejavu';
+import { firstRange, openRepeats, type RatingReport } from '@movetrace/core';
+import { db } from './db';
+import { fillKeyCache, loadDejaVu } from './dejavu';
+import { loadOpeningGames } from './openings';
 import { isWeakness, type Plan, type Week } from './plan';
 import { loadCarryOver, loadComparison, loadPlan, loadWeek } from './priority';
 import { sessionChoices, themeCounts } from './puzzle-queue';
@@ -56,6 +58,22 @@ async function sessionsJob() {
   return { plan, focus, ...(await sessionChoices(focus)) };
 }
 
+/** What the check of repeated moves still has to search, and in how many games (D-520). */
+async function openRepeatsJob(): Promise<{ keys: string[]; games: number }> {
+  const { games } = await loadDejaVu();
+  // The games can be older than the last answers, which are saved without a word to anyone.
+  const have = new Set(await db.positionEvals.toCollection().primaryKeys());
+  return { keys: openRepeats(games).keys.filter((k) => !have.has(k)), games: games.length };
+}
+
+/** The Openings page: the numbers of each game, and its first moves with their scores. */
+async function openingsJob() {
+  // Games that were just imported have no positions yet.
+  await fillKeyCache();
+  const [stats, games] = await Promise.all([loadGameStats(), loadOpeningGames()]);
+  return { stats, games };
+}
+
 export const JOBS = {
   numbers: loadNumbers,
   plan: planJob,
@@ -68,6 +86,8 @@ export const JOBS = {
   sessions: sessionsJob,
   themes: themeCounts,
   dejaVu: () => loadDejaVu(),
+  openRepeats: openRepeatsJob,
+  openings: openingsJob,
 };
 
 export type Job = keyof typeof JOBS;

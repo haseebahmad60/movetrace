@@ -39,6 +39,7 @@ function game(moves: string, p: Partial<OpeningGame> = {}): OpeningGame {
     opening: null,
     sans,
     keys,
+    analyzed: !!p.win,
     win: null,
     best: null,
     ...p,

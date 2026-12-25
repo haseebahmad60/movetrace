@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { HttpError } from '@movetrace/core';
 import { db } from './db';
+import { startRepeatCheck } from './engine/repeat-run';
 import { keepStorage } from './storage';
 import { saveLatestImport } from './latest-import';
 import { importAccount, importNewest, TIME_CLASSES, type ImportRequest } from './importer';
@@ -120,6 +121,8 @@ async function run(
       await saveLatestImport(known).catch((err: unknown) =>
         reportError(err, 'Saving the latest import'),
       );
+    // The mistakes you repeat in the new games, without waiting for the analysis (D-520).
+    void startRepeatCheck();
   }
   return result;
 }

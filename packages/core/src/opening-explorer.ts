@@ -35,9 +35,11 @@ export interface OpeningGame {
   sans: string[];
   /** The position key before each of those moves. */
   keys: string[];
-  /** The player's win chance (0 to 100) before each ply, plus one more. Null if not analyzed. */
+  /** The engine scored every position. Otherwise only the repeated ones (see DejaVuGame). */
+  analyzed: boolean;
+  /** The player's win chance (0 to 100) before each ply, plus one more. Null where it isn't known. */
   win: (number | null)[] | null;
-  /** The engine's best move before each ply, in UCI. Null if not analyzed. */
+  /** The engine's best move before each ply, in UCI. Null where it isn't known. */
   best: (string | null)[] | null;
 }
 
@@ -48,7 +50,7 @@ export function winChanceAt(e: Eval, ply: number, color: Color, first: Color = '
   return color === 'white' ? white : 100 - white;
 }
 
-/** Win chance the player lost with their move at `ply`; null when not analyzed. */
+/** Win chance the player lost with their move at `ply`; null when it isn't known. */
 function dropAt(g: OpeningGame, ply: number): number | null {
   const before = g.win?.[ply];
   const after = g.win?.[ply + 1];
@@ -325,7 +327,7 @@ export const EXIT_MIN_GAMES = 5;
  * "I play this opening badly" from "I play it fine and lose later", which need different work.
  */
 export function openingExit(games: readonly OpeningGame[]): OpeningExit | null {
-  const reached = games.filter((g) => g.win?.[INSIGHT_PLIES] != null);
+  const reached = games.filter((g) => g.analyzed && g.win?.[INSIGHT_PLIES] != null);
   if (reached.length < EXIT_MIN_GAMES) return null;
   const winPct = Math.round(mean(reached.map((g) => g.win![INSIGHT_PLIES]!)));
   const { scorePct } = tally(reached);

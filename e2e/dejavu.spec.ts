@@ -102,7 +102,7 @@ test('deja vu shows the habit, the better move and a drill that remembers rounds
   await expect(main.getByTestId('spot-why')).toContainText('Better: Nxd4');
   await expect(main.getByTestId('spot-why')).toContainText("Black's best answer is Qg5");
   await expect(main.getByTestId('spot-moves')).toContainText('Nxe5');
-  await expect(main.getByTestId('spot-status')).toContainText('Same mistake again');
+  await expect(main.getByTestId('spot-status')).toContainText('made the same mistake again on');
 
   // The board is big and centered, and the table of moves fits its narrow panel.
   const width = page.viewportSize()!.width;
@@ -148,6 +148,18 @@ test('deja vu shows the habit, the better move and a drill that remembers rounds
   await expect(drill).toContainText('Drill done');
   await main.getByRole('button', { name: 'Go back' }).click();
   await expect(main.getByTestId('since-drill')).toBeVisible();
+});
+
+test('the moves you repeat are checked without analyzing a single game', async ({ page }) => {
+  await load(page, { ...backup, analyses: [] });
+  const main = page.getByRole('main');
+  // The real engine searches the few positions these games share (D-520). For it the second
+  // move of the trap costs the most: 5... Qxg2 wins at once.
+  const repeated = main.getByTestId('dejavu-list').getByRole('list', { name: 'Repeated mistakes' });
+  await expect(repeated).toContainText('5. Nxf7', { timeout: 60_000 });
+  await expect(repeated).toContainText('Went wrong in 3 of 3 games');
+  await expect(main.getByTestId('spot-why')).toContainText('best answer is Qxg2');
+  await expect(main.getByTestId('repeat-check')).toHaveCount(0);
 });
 
 /** The same trap, after 3. a3 h6: another position, the same mistake (D-230). */

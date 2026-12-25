@@ -762,3 +762,15 @@ Both call `listStats` in `apps/web/src/stats.ts` (D-510). The home page gives it
 
 **Q: How do you find the move where a won game got away?**
 The engine's score for every position is saved. `slipPly` in `conversion.ts` goes from the end of the game to the start and stops at your last move that led from a win chance of 80% or more to less than that. From the end, because in some games the advantage goes back and forth, and the last chance is the one that decided the game.
+
+**Q: A feature needs hours of computing before it is useful. What did you do?**
+I asked which part of the work the feature really needs. Deja vu needs scores only for positions that come back. In one player's 874 games that is 1,346 positions out of 64,286, so the answer is there in minutes and not in hours (`openRepeats` in `repeat-check.ts`, D-520). The full analysis still exists for everything else.
+
+**Q: How do you know that the short way gives the same answers?**
+I compared it with the full analysis on 2,169 moves of two public players. The verdict was the same for 99.9% of them. The depth is the same. Small differences come from the engine's memory: in a full analysis it still knows the positions it searched just before.
+
+**Q: Your app works in two tabs. How do you stop both from doing the same long job?**
+With the Web Locks API. The job runs inside `navigator.locks.request('movetrace-repeat-check', ...)`, so the second tab waits. When it gets the lock, it asks again what is left, and usually that is nothing (`repeat-run.ts`).
+
+**Q: "Went wrong in 4 of 203 games" was correct. Why did you change it?**
+It was correct and misleading. In 195 of those games the mistake wasn't possible, or nobody had checked. A rate needs the right group to divide by: only the games where it could have gone wrong. Now it says 4 of 6 (D-521).

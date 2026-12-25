@@ -51,6 +51,10 @@ export class EngineError extends Error {
   }
 }
 
+/** How many engines of this page are searching a position right now. */
+let searching = 0;
+export const enginesSearching = () => searching;
+
 export interface EngineOptions {
   createWorker?: WorkerFactory;
   initTimeoutMs?: number;
@@ -206,8 +210,9 @@ export class Engine {
     /** Stop after this many positions, also before `depth`. */
     nodes?: number,
   ): Promise<EngineResult> {
-    return this.enqueue(() =>
-      this.guarded<EngineResult>(this.moveTimeoutMs, 'analysis', (resolve) => {
+    return this.enqueue(() => {
+      searching++;
+      return this.guarded<EngineResult>(this.moveTimeoutMs, 'analysis', (resolve) => {
         let last: Eval | null = null;
         let pv: string[] = [];
         let second: { uci: string; eval: Eval } | null = null;
@@ -241,8 +246,8 @@ export class Engine {
         const moves = history?.moves.length ? ` moves ${history.moves.join(' ')}` : '';
         this.worker.postMessage(`position fen ${moves ? history!.fen : fen}${moves}`);
         this.worker.postMessage(`go depth ${depth}${nodes ? ` nodes ${nodes}` : ''}`);
-      }),
-    );
+      }).finally(() => searching--);
+    });
   }
 
   /**

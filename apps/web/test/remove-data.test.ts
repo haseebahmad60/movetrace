@@ -135,8 +135,11 @@ describe('removing a Chess.com account', () => {
     await queueSync('game', { gameId: 'chesscom:1' });
     await queueSync('attempt', attempt('chesscom:1:2'));
     await queueSync('game', { gameId: 'chesscom:2' });
+    // A checked position names no account, so it goes too (D-520).
+    await db.positionEvals.put({ key: fen(2), eval: { cp: 5 }, bestUci: 'e1d1' });
 
     await removeAccount('Ann');
+    expect(await db.positionEvals.count()).toBe(0);
     const only = ['chesscom:2'];
     expect(await keys()).toEqual({
       accounts: ['chesscom:bob'],

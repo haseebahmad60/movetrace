@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   byCost,
   byWork,
@@ -22,6 +22,7 @@ import { StructureView } from '../components/dejavu/StructureView';
 import { drillPositions } from '../components/dejavu/useDrill';
 import { commonOpening, plural } from '../components/dejavu/text';
 import { NothingYet } from '../components/NothingYet';
+import { checkIsNews, RepeatCheckNote } from '../components/RepeatCheckNote';
 import '../components/dejavu/dejavu.css';
 import { go, hrefFor } from '../nav';
 import {
@@ -32,6 +33,7 @@ import {
   type PatternKind,
 } from '../dejavu';
 import { dejaVuForPage } from '../dejavu-load';
+import { useRepeats } from '../engine/repeat-run';
 import { useDataGeneration } from '../generation';
 import { loadMoveTests, openTests, runMoveTests } from '../move-tests';
 import { reportError } from '../errors';
@@ -143,8 +145,6 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   const [filters, setFilters] = useKept<Filters>('filters', {
     ...DEFAULT_FILTERS,
     opening: opening ?? '',
-    // The home page also picks a mistake from two games.
-    minGames: drill ? 2 : DEFAULT_FILTERS.minGames,
   });
   const roomBeside = useRoomBesideBoard();
   const [data, setData] = useState<DejaVuData | null>(null);
@@ -161,6 +161,22 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   const [attempt, setAttempt] = useState(0);
   /** Changes when games or mistakes change anywhere (an analysis, a backup): reload then. */
   const generation = useDataGeneration();
+  /** The moves you repeat, checked in every game (D-520). New answers change `generation`. */
+  const check = useRepeats();
+  /**
+   * The mistake that opened by itself. When new data puts another one first, that one opens
+   * instead, unless the player already does something here.
+   */
+  const opened = useRef<Spot | StructureSpot | null>(null);
+  const used = useRef(false);
+  useEffect(() => {
+    const use = () => void (used.current = true);
+    const signs = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
+    for (const sign of signs) window.addEventListener(sign, use, { passive: true });
+    return () => {
+      for (const sign of signs) window.removeEventListener(sign, use);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -176,6 +192,10 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
             const known = await loadMoveTests();
             const latest = await loadImportNews(d, known);
             if (cancelled) return;
+            if (used.current && opened.current) {
+              setPicked(opened.current);
+              setPickedKey(opened.current.key);
+            }
             setTests(known);
             setData(d);
             setNews(latest);
@@ -270,6 +290,9 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
       ? (again<StructureSpot>(lines?.[phase].structures) ?? structures[0]?.lead ?? null)
       : null;
   const shown = spot ?? structure;
+  useEffect(() => {
+    opened.current = pickedKey === null && shown?.cost ? shown : null;
+  });
   const puzzles = shown
     ? data!.mistakeKeys.filter((m) => m[tab] === shown.key && shown.gameIds.includes(m.gameId))
         .length
@@ -321,10 +344,14 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
     <div className="stage-title">
       <h1 className={roomBeside ? undefined : 'sr-only'}>Deja vu</h1>
       {roomBeside && (
-        <p className="muted small">
-          {tab === 'positions'
-            ? 'Mistakes you repeat in the same position, the most expensive first.'
-            : 'Pawn structures you reach again and again, the most expensive first.'}
+        <p className="muted small stage-lead">
+          {checkIsNews(check) ? (
+            <RepeatCheckNote check={check} />
+          ) : tab === 'positions' ? (
+            'Mistakes you repeat in the same position, the most expensive first.'
+          ) : (
+            'Pawn structures you reach again and again, the most expensive first.'
+          )}
         </p>
       )}
       <div className="views">
@@ -390,6 +417,11 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   const notes = (
     <div className="dejavu-notes muted small">
       <p>A point is a game: a win is 1, a draw is half.</p>
+      {!roomBeside && checkIsNews(check) && (
+        <p>
+          <RepeatCheckNote check={check} />
+        </p>
+      )}
       {checking > 0 && (
         <p role="status" data-testid="dejavu-checking">
           Checking {plural(checking, 'nearby position')}: would your usual move be wrong there too?
@@ -404,8 +436,10 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
       {lines && lines.analyzed < lines.games && (
         <p data-testid="dejavu-unanalyzed">
           {plural(lines.games - lines.analyzed, 'game')} here{' '}
-          {lines.games - lines.analyzed === 1 ? 'is' : 'are'} not analyzed, so what your moves cost
-          there is unknown. <a href={hrefFor('games')}>Analyze games</a>
+          {lines.games - lines.analyzed === 1 ? 'is' : 'are'} not analyzed. Moves you repeat in
+          exactly the same position are checked there too. Mistakes in nearly the same position, and
+          what a pawn structure costs, need the analysis.{' '}
+          <a href={hrefFor('games')}>Analyze games</a>
         </p>
       )}
     </div>
@@ -478,7 +512,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
           >
             {[2, 3, 5, 10].map((n) => (
               <option key={n} value={n}>
-                {n} games
+                {n} games{n === DEFAULT_FILTERS.minGames && ', or wrong twice'}
               </option>
             ))}
           </select>
@@ -567,9 +601,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
                     ? 'Nothing repeats in the games these filters match.'
                     : 'Nothing repeats in 3 or more of your games yet.'}
               </p>
-              <p className="muted">
-                Deja vu needs a few dozen games. Import a few more months, then analyze them.
-              </p>
+              <p className="muted">Deja vu needs a few dozen games. Import a few more months.</p>
               <div className="row">
                 {filters.minGames > 2 && (
                   <button type="button" onClick={() => set({ minGames: 2 })}>

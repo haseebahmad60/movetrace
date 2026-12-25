@@ -87,9 +87,8 @@ describe('carryOver (D-253)', () => {
     expect(r.verdict).toBeNull();
   });
 
-  it('counts one move once, and skips games without an analysis or a real test', () => {
+  it('counts one move once, and skips games where the engine has not scored the move', () => {
     const a = spot('a', [40, 0, null]);
-    a.visits.push({ ...a.visits[1]!, gameId: 'n', playedAt: 9, neutral: true });
     expect(carryOver([a, { ...a, key: 'near' }], () => null).without).toEqual({
       games: 1,
       right: 1,

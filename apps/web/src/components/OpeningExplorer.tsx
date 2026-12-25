@@ -284,7 +284,7 @@ function MyMoves({ moves, onPlay }: { moves: ExplorerMove[]; onPlay: (san: strin
             <th scope="col">Won / drawn / lost</th>
             <th scope="col">Score</th>
             {cost && (
-              <th scope="col" title="Average win chance the move loses, from analyzed games">
+              <th scope="col" title="Average win chance the move loses">
                 Cost
               </th>
             )}

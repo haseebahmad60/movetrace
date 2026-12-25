@@ -16,6 +16,7 @@ import {
   spotNews,
   spotPhase,
   gamePhase,
+  positionKey,
   structureKey,
   sideToMove,
   winChanceAt,
@@ -31,7 +32,7 @@ import {
 } from '@movetrace/core';
 import { dataGeneration } from './generation';
 import { latestImport } from './latest-import';
-import { db, type GameKeys, type StoredMistake } from './db';
+import { db, type GameKeys, type PositionEval, type StoredMistake } from './db';
 import { scopeAccount, scopedGames, scopedMistakes } from './scope';
 import { reportError } from './errors';
 
@@ -219,25 +220,34 @@ export function resetDejaVuCache() {
   cache = null;
 }
 
+/** What the check of repeated positions found, by position key (D-520). */
+export async function positionEvals(): Promise<Map<string, PositionEval>> {
+  return new Map((await db.positionEvals.toArray()).map((p) => [p.key, p]));
+}
+
 /**
  * Adds what the engine says about each game: the win chance and best move at every ply, what
  * each of the player's moves cost (D-130), and the lost endgame positions deja vu leaves out
- * (D-086). 200 games at a time, because an analysis is the biggest thing in the database.
+ * (D-086). For a game that isn't analyzed it is known where the game repeats a position
+ * (D-520). 200 games at a time, because an analysis is the biggest thing in the database.
  */
 async function addEngineFacts(games: DejaVuGame[]) {
+  const repeated = await positionEvals();
   for (let i = 0; i < games.length; i += 200) {
     const part = games.slice(i, i + 200);
     const analyses = await db.analyses.bulkGet(part.map((g) => g.id));
     part.forEach((g, n) => {
-      const positions = analyses[n]?.positions;
+      const analysis = analyses[n]?.positions;
+      const positions = analysis ?? g.fens.map((fen) => repeated.get(positionKey(fen)));
       const first = sideToMove(g.fens[0] ?? '');
-      g.win = positions?.map((p, ply) => winChanceAt(p.eval, ply, g.color, first)) ?? null;
-      g.best = positions?.map((p) => p.bestUci) ?? null;
+      g.analyzed = analysis !== undefined;
+      g.win = positions.map((p, ply) => (p ? winChanceAt(p.eval, ply, g.color, first) : null));
+      g.best = positions.map((p) => p?.bestUci ?? null);
       g.drops = moveDrops(g);
       g.lostPlies = lostEndgamePlies(
         g.fens,
         g.color,
-        positions?.map((p) => p.eval),
+        positions.map((p) => p?.eval),
       );
     });
   }
@@ -295,7 +305,7 @@ export function dejaVuLines(
   tests?: MoveTests,
 ) {
   const games = filterGames(data.games, filter);
-  const opts = { ...SPOT_DEFAULTS, minGames };
+  const opts = { ...SPOT_DEFAULTS, minGames, wrongTwice: minGames <= SPOT_DEFAULTS.minGames };
   const spots = findSpots(games, opts, tests);
   const byPhase = (phase?: Phase): PhaseLines => ({
     positions: mergeLines(phase ? spots.filter((s) => spotPhase(s) === phase) : spots),
@@ -304,7 +314,7 @@ export function dejaVuLines(
   return {
     spots,
     games: games.length,
-    analyzed: games.filter((g) => g.win).length,
+    analyzed: games.filter((g) => g.analyzed).length,
     all: byPhase(),
     opening: byPhase('opening'),
     middlegame: byPhase('middlegame'),
@@ -342,7 +352,7 @@ export async function loadImportNews(
   return {
     at: latest.at,
     games: added.length,
-    analyzed: added.filter((g) => g.win).length,
+    analyzed: added.filter((g) => g.analyzed).length,
     news: spotNews(findSpots(data.games, { ...SPOT_DEFAULTS, minGames: 2 }, tests), ids),
   };
 }

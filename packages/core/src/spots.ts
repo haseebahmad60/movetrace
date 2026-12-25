@@ -5,7 +5,7 @@ import type { GameResult } from './game';
 import { isPlayersTurn } from './opening-explorer';
 import { gamePhase, type Phase } from './phase';
 import { INACCURACY_DROP } from './review';
-import { sameMistakes, type MoveTests } from './same-mistake';
+import { sameMistakes, type MoveTest, type MoveTests } from './same-mistake';
 import { structureKey } from './structure-key';
 
 /*
@@ -100,20 +100,13 @@ export interface SpotVisit {
    * the other pieces ("Nd2", "Nbd2", "Nd2+"), and they are one move (D-242).
    */
   move?: string;
-  /** Win chance lost by the move; null when the game is not analyzed. */
+  /** Win chance lost by the move; null when the engine hasn't scored it. */
   drop: number | null;
   /** The player's win chance before the move. */
   win: number | null;
   best: string | null;
   /** The engine's answer to the move, in UCI. */
   reply: string | null;
-  /**
-   * A nearby position where the usual mistake is no mistake, or where nobody has checked
-   * that yet. It counts as a game, but not as "played it right" (D-230, D-241).
-   */
-  neutral?: boolean;
-  /** Not checked yet: the usual mistake, to be tried by the engine in this position. */
-  test?: { fen: string; uci: string };
 }
 
 /** What to call and compare a visit's move by. */
@@ -129,7 +122,7 @@ export interface SpotPosition {
   cost: number;
   /** The engine's move, in UCI, most often chosen by the analyses. */
   bestUci: string | null;
-  /** Average win chance before the move, over analyzed games. */
+  /** Average win chance before the move, over the scored games. */
   winBefore: number | null;
   /** The costliest slip made here. */
   worst: SpotVisit | null;
@@ -140,16 +133,16 @@ export interface SpotMove {
   games: number;
   record: Record3;
   scorePct: number;
-  /** Average win chance lost, over its analyzed games. Null when none is analyzed. */
+  /** Average win chance lost, over its scored games. Null when none is scored. */
   avgDrop: number | null;
-  /** Analyzed games in which it was a slip. */
+  /** Scored games in which it was a slip. */
   slips: number;
 }
 
 /**
- * - unknown: no analyzed game here yet,
+ * - unknown: no scored game here yet,
  * - solid: never a slip,
- * - open: the last analyzed game here was a slip,
+ * - open: the last scored game here was a slip,
  * - improving: right since the last slip, but fewer than FIXED_AFTER times,
  * - fixed: right FIXED_AFTER or more times in a row since the last slip.
  */
@@ -192,11 +185,13 @@ export interface Spot extends Ranked {
   habit: SpotMove | null;
   /** The engine's move, in UCI, most often chosen by the analyses. */
   bestUci: string | null;
-  /** Average win chance before the move, over analyzed games. */
+  /** Average win chance before the move, over the scored games. */
   winBefore: number | null;
   status: SpotStatus;
   /** Right moves in a row up to now. */
   streak: number;
+  /** Nearly the same positions that may belong here too, once the engine has answered (D-241). */
+  untested: MoveTest[];
 }
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
@@ -223,11 +218,13 @@ function groupBy<T>(list: readonly T[], keyOf: (x: T) => string): Map<string, T[
 
 export interface SpotOptions {
   minGames: number;
+  /** Lists a mistake made twice even when the position came up in fewer games (D-522). */
+  wrongTwice?: boolean;
   /** Spots that cost nothing are listed only from this ply on: everyone knows move one. */
   minPly: number;
 }
 
-export const SPOT_DEFAULTS: SpotOptions = { minGames: 3, minPly: 10 };
+export const SPOT_DEFAULTS: SpotOptions = { minGames: 3, wrongTwice: true, minPly: 10 };
 
 /** What happened at one ply of a game, or null when it is no use for deja vu. */
 export function visitAt(g: DejaVuGame, ply: number): SpotVisit | null {
@@ -271,9 +268,12 @@ export function findSpots(
     });
   }
 
+  const listed = (visits: readonly SpotVisit[]) =>
+    visits.length >= opts.minGames ||
+    (opts.wrongTwice === true && visits.filter((v) => isSlip(v.drop)).length > 1);
   const exact: Spot[] = [];
   for (const { color, visits } of byKey.values()) {
-    if (visits.length < opts.minGames) continue;
+    if (!listed(visits)) continue;
     const ply = Math.min(...visits.map((v) => v.ply));
     if (ply < opts.minPly && !visits.some((v) => isSlip(v.drop))) continue;
     exact.push(makeSpot(color, visits));
@@ -283,8 +283,8 @@ export function findSpots(
   const near = sameMistakes(games, tests)
     // The same position every time is an exact spot already.
     .filter((m) => m.slipKeys.size > 1 || !exactKeys.has([...m.slipKeys][0]!))
-    .filter((m) => m.visits.length >= opts.minGames)
-    .map((m) => ({ spot: makeSpot(m.color, m.visits), keys: m.slipKeys }));
+    .filter((m) => listed(m.visits))
+    .map((m) => ({ spot: makeSpot(m.color, m.visits, m.untested), keys: m.slipKeys }));
   const covered = new Set(near.flatMap((n) => [...n.keys]));
   return [...exact.filter((s) => !covered.has(s.key)), ...near.map((n) => n.spot)].sort(byCost);
 }
@@ -316,7 +316,7 @@ function makePosition(key: string, visits: SpotVisit[]): SpotPosition {
   };
 }
 
-function makeSpot(color: Color, unsorted: readonly SpotVisit[]): Spot {
+function makeSpot(color: Color, unsorted: readonly SpotVisit[], untested: MoveTest[] = []): Spot {
   const visits = [...unsorted].sort((a, b) => a.playedAt - b.playedAt);
   const analyzed = visits.filter((v) => v.drop !== null);
   const slips = analyzed.filter((v) => isSlip(v.drop));
@@ -345,9 +345,8 @@ function makeSpot(color: Color, unsorted: readonly SpotVisit[]): Spot {
     .filter((m) => m.slips > 0)
     .sort((a, b) => costOf(bySan.get(b.san)!) - costOf(bySan.get(a.san)!))[0];
 
-  const tests = analyzed.filter((v) => !v.neutral);
   let streak = 0;
-  for (let i = tests.length - 1; i >= 0 && !isSlip(tests[i]!.drop); i--) streak++;
+  for (let i = analyzed.length - 1; i >= 0 && !isSlip(analyzed[i]!.drop); i--) streak++;
   const status: SpotStatus = !analyzed.length
     ? 'unknown'
     : !slips.length
@@ -377,6 +376,7 @@ function makeSpot(color: Color, unsorted: readonly SpotVisit[]): Spot {
     winBefore: lead.winBefore,
     status,
     streak,
+    untested,
   };
 }
 
@@ -386,13 +386,14 @@ export const byCost = (a: Ranked, b: Ranked) =>
 
 /**
  * The parts of the page's list (D-231): mistakes made more than once, a single slip in a
- * position that repeats, mistakes that are fixed, and positions where nothing went wrong.
+ * position that repeats, mistakes that are fixed, positions the engine has not looked at yet,
+ * and positions where nothing went wrong.
  */
-export type SpotGroup = 'repeated' | 'once' | 'fixed' | 'fine';
-export const SPOT_GROUPS: readonly SpotGroup[] = ['repeated', 'once', 'fixed', 'fine'];
+export type SpotGroup = 'repeated' | 'once' | 'fixed' | 'unknown' | 'fine';
+export const SPOT_GROUPS: readonly SpotGroup[] = ['repeated', 'once', 'fixed', 'unknown', 'fine'];
 
 export function spotGroup(s: Pick<Spot, 'status' | 'slips'>): SpotGroup {
-  if (s.status === 'fixed') return 'fixed';
+  if (s.status === 'fixed' || s.status === 'unknown') return s.status;
   if (!s.slips) return 'fine';
   return s.slips > 1 ? 'repeated' : 'once';
 }
@@ -494,7 +495,8 @@ export function findStructures(
       byKey.set(key, entry);
       const visit = entry.visits.get(game.id) ?? { game, ply, slips: [] };
       entry.visits.set(game.id, visit);
-      const drop = game.drops?.[ply] ?? null;
+      // A game that isn't analyzed has scores for a few positions only (D-520).
+      const drop = game.analyzed ? (game.drops?.[ply] ?? null) : null;
       if (isSlip(drop)) visit.slips.push({ ply, drop: drop! });
     });
 
@@ -513,7 +515,7 @@ export function findStructures(
       ply: Math.min(...visits.map((v) => v.ply)),
       cost: round2(slips.reduce((s, x) => s + x.drop, 0) / 100),
       slips: slips.length,
-      analyzed: visits.filter((v) => v.game.win).length,
+      analyzed: visits.filter((v) => v.game.analyzed).length,
       worst: visits
         .flatMap((v) => {
           const top = [...v.slips].sort((a, b) => b.drop - a.drop)[0];
@@ -553,9 +555,7 @@ export function spotNews(spots: readonly Spot[], newGames: ReadonlySet<string>):
   const told = new Set<string>();
   for (const spot of spots) {
     if (!spot.slips) continue;
-    const visit = spot.visits.findLast(
-      (v) => newGames.has(v.gameId) && v.drop !== null && !v.neutral,
-    );
+    const visit = spot.visits.findLast((v) => newGames.has(v.gameId) && v.drop !== null);
     if (!visit) continue;
     const before = spot.visits.filter(
       (v) => !newGames.has(v.gameId) && v.playedAt <= visit.playedAt && isSlip(v.drop),
@@ -578,7 +578,7 @@ export function spotNews(spots: readonly Spot[], newGames: ReadonlySet<string>):
 
 /** Analyzed games that reached the spot after a moment (a finished drill), and how many went right. */
 export function visitsSince(spot: Spot, at: number): { games: number; right: number } {
-  const later = spot.visits.filter((v) => v.playedAt > at && v.drop !== null && !v.neutral);
+  const later = spot.visits.filter((v) => v.playedAt > at && v.drop !== null);
   return { games: later.length, right: later.filter((v) => !isSlip(v.drop)).length };
 }
 

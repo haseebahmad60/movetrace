@@ -101,11 +101,6 @@ summary.spot-group {
   background: var(--danger);
 }
 
-/* The usual move where it did no harm: neither right nor wrong. */
-.visit-neutral {
-  background: var(--border);
-}
-
 .drill-rounds .visit {
   margin-right: 0.25rem;
   vertical-align: -0.1rem;

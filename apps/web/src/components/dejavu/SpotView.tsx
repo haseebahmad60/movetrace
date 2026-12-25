@@ -7,6 +7,7 @@ import {
   isSlip,
   lineSteps,
   moveFacts,
+  positionKey,
   visitsSince,
   type Spot,
   type SpotPosition,
@@ -165,7 +166,7 @@ export function SpotView({
                   <th scope="col">Move</th>
                   <th scope="col">Games</th>
                   <th scope="col">Score</th>
-                  <th scope="col" title="Average win chance the move loses, from analyzed games">
+                  <th scope="col" title="Average win chance the move loses">
                     Cost
                   </th>
                 </tr>
@@ -226,7 +227,7 @@ export function SpotView({
               Drilled on {day(drill.doneAt)}.{' '}
               {since.games
                 ? `Since then you reached it in ${plural(since.games, 'game')} and played it right in ${since.right}.`
-                : 'You have not reached it in an analyzed game since.'}
+                : 'You have not reached it in a checked game since.'}
             </p>
           )}
 
@@ -264,16 +265,25 @@ export function SpotView({
 }
 
 /**
- * The engine's line after the costliest move here (D-501), from the analysis of that game. The
- * first reply alone often explains nothing: Bxf7+ only "takes a pawn".
+ * The engine's line after the costliest move here (D-501), from the analysis of that game or
+ * from the check of repeated positions (D-520). The first reply alone often explains nothing:
+ * Bxf7+ only "takes a pawn".
  */
 function useReplyLine(worst: SpotPosition['worst']): string[] | undefined {
-  const { gameId, ply, reply } = worst ?? {};
+  const { gameId, fen, san, ply, reply } = worst ?? {};
   return useLiveQuery(async () => {
-    if (!gameId || ply === undefined || !reply) return undefined;
-    const pv = (await db.analyses.get(gameId))?.positions[ply + 1]?.pv;
-    return pv?.[0] === reply ? pv : undefined;
-  }, [gameId, ply, reply]);
+    if (!gameId || !fen || !san || ply === undefined || !reply) return undefined;
+    const analysis = await db.analyses.get(gameId);
+    const next = analysis?.positions[ply + 1] ?? (await db.positionEvals.get(keyAfter(fen, san)));
+    return next?.pv?.[0] === reply ? next.pv : undefined;
+  }, [gameId, fen, san, ply, reply]);
+}
+
+/** The position key after a move. */
+function keyAfter(fen: string, san: string): string {
+  const chess = new Chess(fen);
+  chess.move(san);
+  return positionKey(chess.fen());
 }
 
 /** Why the costliest move here is wrong, from the stored analysis of that game. */

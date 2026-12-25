@@ -38,7 +38,7 @@ export async function removeAccount(username: string): Promise<void> {
 }
 
 async function removeHere(name: string, onServer: ServerGame[]) {
-  await db.transaction('rw', [...VIEW_TABLES(), db.gameReviews], async () => {
+  await db.transaction('rw', [...VIEW_TABLES(), db.gameReviews, db.positionEvals], async () => {
     const games = await db.games.where('account').equals(name).toArray();
     const ids = games.map((g) => g.id);
     const puzzles = [
@@ -52,6 +52,9 @@ async function removeHere(name: string, onServer: ServerGame[]) {
     await db.games.bulkDelete(ids);
     for (const table of [db.analyses, db.gameKeys, db.gameReviews]) await table.bulkDelete(ids);
     await db.accounts.delete(`chesscom:${name}`);
+    // The checked positions don't say whose they are (D-520). An account that stays gets its
+    // own back from the next check.
+    await db.positionEvals.clear();
 
     // The server refuses these now: they would wait in the queue forever.
     const gone = new Set<string>([...ids, ...puzzles]);

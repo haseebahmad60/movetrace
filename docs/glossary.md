@@ -611,3 +611,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Even trade**: Both sides lose pieces of the same value, like a rook for a rook.
 
 **Win that slipped**: A game in which you had a win chance of 80% or more at some point and didn't win (D-510).
+
+**Repeat check**: The engine searches only the positions that two or more of your games share, so Deja vu knows your repeated mistakes without a full analysis (D-520).
+
+**AbortController**: A browser object with a signal that says "stop". Code that runs for long gets the signal and ends when it fires. The repeat check and the analysis stop this way.

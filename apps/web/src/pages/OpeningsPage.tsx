@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
 import {
   bookExit,
@@ -23,13 +22,11 @@ import { OpeningInsights } from '../components/OpeningInsights';
 import { ScoreBar } from '../components/ScoreBar';
 import { NothingYet } from '../components/NothingYet';
 import { Loading } from '../components/Slow';
-import { fillKeyCache } from '../dejavu';
-import { useDataGeneration } from '../generation';
 import { ENGINE_NAME } from '../engine/engine';
+import { heavy } from '../heavy';
 import { hrefFor, replaceParams, revealDetail } from '../nav';
-import { loadOpeningBook, loadOpeningGames } from '../openings';
-import { loadGameStats } from '../stats';
-import { reportError } from '../errors';
+import { loadOpeningBook } from '../openings';
+import { useReport } from '../report';
 import { keepScroll } from '../visits';
 
 const RELIABILITY: Record<OpeningRow['reliability'], string> = {
@@ -58,34 +55,20 @@ const ONE: Record<Color, Color[]> = { white: ['white'], black: ['black'] };
  * Opening names per game come from Chess.com's own link in each PGN; nothing is guessed.
  */
 export function OpeningsPage({ params }: { params: URLSearchParams }) {
-  const generation = useDataGeneration();
-  const [reading, setReading] = useState(true);
   const [book, setBook] = useState<OpeningBook>({});
-  // Newly imported games have no position keys yet. Filling them writes to the database,
-  // which a live query may not do, so it runs here; the query below then sees them.
-  useEffect(() => {
-    let wanted = true;
-    fillKeyCache(undefined, () => wanted)
-      .catch((err: unknown) => reportError(err, 'Positions for openings'))
-      .finally(() => wanted && setReading(false));
-    return () => {
-      wanted = false;
-    };
-  }, [generation]);
   useEffect(() => void loadOpeningBook().then(setBook), []);
-  const data = useLiveQuery(() => Promise.all([loadGameStats(), loadOpeningGames()]), []);
+  const data = useReport(heavy.openings, 'Openings page');
   const view: View = VIEWS.find((v) => v.id === params.get('view'))?.id ?? 'insights';
   const colorParam = params.get('color');
   const color: Color | '' = colorParam === 'white' || colorParam === 'black' ? colorParam : '';
   const timeClass: TimeClass | '' = TIME_CLASSES.find((t) => t === params.get('tc')) ?? '';
   const line = params.get('line') ?? '';
 
-  if (!data || reading)
+  if (!data)
     return (
       <Loading what="The Openings page" title={view === 'explorer' ? undefined : 'Openings'} />
     );
-  const [stats, games] = data;
-  return <Openings {...{ stats, games, book, view, color, timeClass, line }} />;
+  return <Openings {...{ ...data, book, view, color, timeClass, line }} />;
 }
 
 function Openings({
@@ -193,11 +176,7 @@ function Openings({
           top={top}
         />
       ) : view === 'insights' ? (
-        <OpeningInsights
-          games={games}
-          colors={color ? ONE[color] : BOTH}
-          analyzing={games.filter((g) => !g.win && (!color || g.color === color)).length}
-        />
+        <OpeningInsights games={games} colors={color ? ONE[color] : BOTH} />
       ) : (
         <>
           <p className="muted small">

@@ -14,7 +14,7 @@ export const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one
 export const moveNo = (ply: number) => `${Math.floor(ply / 2) + 1}${ply % 2 === 0 ? '.' : '...'}`;
 
 export const STATUS_TEXT: Record<SpotStatus, string> = {
-  unknown: 'Not analyzed',
+  unknown: 'Not checked',
   solid: 'Played well',
   open: 'Still going wrong',
   improving: 'Getting better',
@@ -25,23 +25,16 @@ export const GROUP_TEXT: Record<SpotGroup, string> = {
   repeated: 'Repeated mistakes',
   once: 'Went wrong once',
   fixed: 'Fixed',
+  unknown: 'Not checked yet',
   fine: 'Nothing went wrong',
 };
 
 /** What one game here says, for the dot that stands for it. */
 export function visitText(v: SpotVisit): { mark: string; text: string } {
-  if (v.drop === null) return { mark: '', text: 'not analyzed' };
-  if (isSlip(v.drop)) return { mark: 'visit-slip', text: 'went wrong' };
-  if (v.neutral)
-    return {
-      mark: 'visit-neutral',
-      text: v.move
-        ? 'your usual move, fine this time'
-        : v.test
-          ? 'another move, not checked yet if the usual one was wrong here'
-          : 'another move, but the usual one was fine here too',
-    };
-  return { mark: 'visit-right', text: 'right' };
+  if (v.drop === null) return { mark: '', text: 'not checked' };
+  return isSlip(v.drop)
+    ? { mark: 'visit-slip', text: 'went wrong' }
+    : { mark: 'visit-right', text: 'right' };
 }
 
 /**
@@ -53,26 +46,25 @@ export function points(cost: number): string {
   return `${shown} ${shown === '1.0' ? 'point' : 'points'}`;
 }
 
+/** "12 games", or how many of them the engine has looked at when it isn't all of them. */
+export const checkedGames = ({ games, analyzed }: Pick<Spot, 'games' | 'analyzed'>) =>
+  `${plural(analyzed, 'game')}${analyzed < games ? ' Stockfish has checked' : ''}`;
+
 /** What the last games here say, in one sentence. */
 export function statusSentence(s: Spot): string {
   switch (s.status) {
     case 'unknown':
-      return 'None of these games is analyzed yet, so there is nothing to say about your moves.';
+      return 'Stockfish has not looked at your moves here yet.';
     case 'solid':
-      return `You played it right in all ${plural(s.analyzed, 'analyzed game')}.`;
+      return `You played it right in all ${checkedGames(s)}.`;
     case 'open': {
-      // The game this status comes from. In a later one the usual move may have been harmless,
-      // and then "the last time" would blame the wrong game.
-      const at = s.visits.findLastIndex((v) => v.drop !== null && !v.neutral);
-      const last = s.visits[at]!;
-      if (s.visits.slice(at + 1).some((v) => v.drop !== null))
-        return `You last went wrong here on ${day(last.playedAt)}, with ${last.san}.`;
+      const last = s.visits.findLast((v) => v.drop !== null)!;
       const before = s.visits.some(
         (v) => v !== last && moveName(v) === moveName(last) && isSlip(v.drop),
       );
       return before
-        ? `Same mistake again: you played ${last.san} the last time too.`
-        : `The last time you were here you went wrong with ${last.san}.`;
+        ? `You made the same mistake again on ${day(last.playedAt)}, with ${last.san}.`
+        : `You last went wrong here on ${day(last.playedAt)}, with ${last.san}.`;
     }
     case 'improving':
       return s.streak === 1

@@ -14,7 +14,9 @@ import {
   type OpeningLeak,
   type OpeningLine,
 } from '@movetrace/core';
+import { useRepeats } from '../engine/repeat-run';
 import { hrefFor } from '../nav';
+import { checkIsNews, RepeatCheckNote } from './RepeatCheckNote';
 import { ScoreBar } from './ScoreBar';
 
 /** Rows of a repertoire table: a first move seen once or twice says little. */
@@ -32,16 +34,9 @@ const moveNo = (ply: number) => `${Math.floor(ply / 2) + 1}${ply % 2 === 0 ? '.'
  * What the player's own games say about their openings (decision D-100): moves they repeat
  * that cost win chance, the opponent's lines that give them trouble, and their repertoire.
  */
-export function OpeningInsights({
-  games,
-  colors,
-  analyzing,
-}: {
-  games: OpeningGame[];
-  colors: Color[];
-  /** Games in this selection that the engine hasn't looked at yet. */
-  analyzing: number;
-}) {
+export function OpeningInsights({ games, colors }: { games: OpeningGame[]; colors: Color[] }) {
+  /** The moves you repeat, checked in every game (D-520), not only in the analyzed ones. */
+  const check = useRepeats();
   const sides = useMemo(
     () =>
       colors.map((color) => {
@@ -81,15 +76,14 @@ export function OpeningInsights({
           </ol>
         ) : (
           <p>
-            {analyzing
-              ? 'None found yet.'
-              : 'None found. You do not repeat a costly move in these openings.'}
+            {check.status === 'idle'
+              ? 'None found. You do not repeat a costly move in these openings.'
+              : 'None found yet.'}
           </p>
         )}
-        {analyzing > 0 && (
+        {checkIsNews(check) && (
           <p className="muted small">
-            {plural(analyzing, 'game')} here {analyzing === 1 ? 'is' : 'are'} not analyzed yet, so
-            more may turn up. <a href={hrefFor('games')}>Analyze games</a>
+            <RepeatCheckNote check={check} />
           </p>
         )}
       </section>
@@ -131,7 +125,7 @@ function Leak({ leak: l }: { leak: OpeningLeak }) {
       </p>
       <p className="small">
         {l.line.length > 0 && <>After {sansToText(l.line)}. </>}
-        Played in {plural(l.times, 'analyzed game')}.{' '}
+        Played in {plural(l.times, 'game')}.{' '}
         {l.bestSan && (
           <>
             Better: <strong>{l.bestSan}</strong>.{' '}

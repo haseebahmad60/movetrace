@@ -82,7 +82,7 @@ export function carryOver(
     const practiced = practicedAt(spot);
     for (const v of spot.visits) {
       const id = `${v.gameId}:${v.ply}`;
-      if (v.drop === null || v.neutral || v.playedAt <= first.playedAt || told.has(id)) continue;
+      if (v.drop === null || v.playedAt <= first.playedAt || told.has(id)) continue;
       told.add(id);
       const pair = games.get(v.gameId) ?? { a: { sum: 0, n: 0 }, b: { sum: 0, n: 0 } };
       games.set(v.gameId, pair);

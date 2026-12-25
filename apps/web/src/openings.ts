@@ -8,21 +8,30 @@ import {
   type OpeningGame,
 } from '@movetrace/core';
 import { db } from './db';
+import { positionEvals } from './dejavu';
 import { loadOpeningNames } from './opening-names';
 import { scopedGames } from './scope';
 import { reportError } from './errors';
 
 /**
  * Every game reduced to its opening: the first moves, the positions they pass through and,
- * when analyzed, the player's win chance at each step (decision D-100). The position keys
+ * where the engine has looked, the player's win chance (decision D-100). The position keys
  * come from the cache deja vu uses (fillKeyCache makes them); a game without them has none.
  */
 export async function loadOpeningGames(): Promise<OpeningGame[]> {
   const games = await scopedGames();
   const ids = games.map((g) => g.id);
-  const [keys, analyses] = await Promise.all([db.gameKeys.bulkGet(ids), db.analyses.bulkGet(ids)]);
+  const [allKeys, analyses, repeated] = await Promise.all([
+    db.gameKeys.bulkGet(ids),
+    db.analyses.bulkGet(ids),
+    positionEvals(),
+  ]);
   return games.map((g, i) => {
-    const positions = analyses[i]?.positions.slice(0, EXPLORER_PLIES + 1);
+    const keys = allKeys[i]?.keys ?? [];
+    const analysis = analyses[i]?.positions;
+    // Of a game that isn't analyzed, only the repeated positions have a score (D-520).
+    const positions = (analysis ?? keys.map((k) => repeated.get(k))).slice(0, EXPLORER_PLIES + 1);
+    const first = firstMoverOf(g.pgn);
     return {
       id: g.id,
       color: g.color,
@@ -34,11 +43,10 @@ export async function loadOpeningGames(): Promise<OpeningGame[]> {
       opponentRating: g.opponentRating,
       opening: openingFamily(g.pgn),
       sans: pgnSans(g.pgn).slice(0, EXPLORER_PLIES),
-      keys: (keys[i]?.keys ?? []).slice(0, EXPLORER_PLIES),
-      win: positions?.length
-        ? positions.map((p, ply) => winChanceAt(p.eval, ply, g.color, firstMoverOf(g.pgn)))
-        : null,
-      best: positions?.length ? positions.map((p) => p.bestUci) : null,
+      keys: keys.slice(0, EXPLORER_PLIES),
+      analyzed: !!analysis?.length,
+      win: positions.map((p, ply) => (p ? winChanceAt(p.eval, ply, g.color, first) : null)),
+      best: positions.map((p) => p?.bestUci ?? null),
     };
   });
 }

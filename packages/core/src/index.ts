@@ -47,6 +47,7 @@ export * from './play-changes';
 export * from './rating-sites';
 export * from './spots';
 export * from './same-mistake';
+export * from './repeat-check';
 export * from './redact';
 export * from './priority';
 export * from './week';

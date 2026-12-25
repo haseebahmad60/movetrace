@@ -1460,3 +1460,24 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Considered:** Charts and trends (the Progress page has them). Sorting by column (more to learn, and the filters find the same games). The rating change of each game (Chess.com gives only the rating after it, and with missing games the difference is wrong).
 **Details:** A number that the filter itself decides is left out: lost games always score 0%. `listStats` serves the home page too, so the two can't disagree. The column "Moves" made room for the new ones.
 **Trade-off:** "Winning" means a win chance of 80% at some point, also when the player never noticed it. That is the rule of "Converted" on the home page.
+
+## D-520: Moves you repeat are checked in every game, without analyzing the games
+
+**Chose:** After an import the engine searches only the positions that two or more games share, and the position after each move played there. It uses the same depth as the analysis. The answers go into a new table, `positionEvals` (version 11 of the browser's database). Deja vu, the opening mistakes and the advice on the home page use them for games that aren't analyzed.
+**Why:** Deja vu gets better with every game, but an analysis takes hours. 874 games have 64,286 positions, about two hours of work on Haseeb's laptop. Only 1,346 of them come up in more than one game, and those took 154 seconds with one engine. We tried it with the games of two public players, 210 and 110 of them analyzed. The mistakes made in two or more games went from 2 to 12 and from 4 to 14. The verdict on a move was the same as in the full analysis for 99.9% of 2,169 moves.
+**Considered:** Analyzing more games by itself (hours, and a hot laptop). Lichess's free evaluations (openings only, and the player's positions would go to another site). Saving the answers as analyses (a game would look analyzed and have no mistakes).
+**Details:** 40 positions at a time are saved, so stopping loses little. An analysis or a puzzle that runs at the same moment gets the engines first. A Web Lock keeps two tabs from doing the same work. The table is a cache: it is not synced and not in backups, and removing an account empties it.
+**Trade-off:** Two things still need the whole analysis: mistakes in nearly the same position, and what a pawn structure costs. The page says so.
+
+## D-521: Only games where the mistake was possible count
+
+**Chose:** An entry for nearly the same position (D-230) leaves out the games where the usual move would have been fine. "Went wrong in 4 of 6 games" stands where "4 of 203" would have been.
+**Why:** With all games checked, some entries counted hundreds of games that came close. In 195 of those 203 games the move was not wrong, or nobody had checked it. The number said "you nearly always get this right", but those games had never asked the question.
+**Considered:** Showing both numbers. The second one doesn't help to fix anything.
+**Details:** This replaces the "neutral" games of D-241. Positions where the engine has not answered yet wait in `Spot.untested` and count from the moment it says that the move goes wrong there.
+
+## D-522: A mistake made twice is always on the list
+
+**Chose:** The list shows positions from three games, and also from two when the player went wrong both times.
+**Why:** Two out of two is the clearest case of a repeated mistake. For one public player the page hid the second most expensive one (0.9 points), while the home page could recommend it.
+**Considered:** Two games for everything. That adds many positions that went wrong once in two games, which is not a habit.

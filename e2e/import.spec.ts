@@ -30,6 +30,10 @@ test('import all games, then only the newest, then by itself', async ({ page }) 
   await main.getByPlaceholder('username').fill('haseebatchess');
   await main.getByRole('button', { name: 'Import all games' }).click();
   await expect(main.getByRole('status')).toHaveText('Done. 2 new games from haseebatchess.');
+  // The moves that repeat are checked right away, before any game is analyzed (D-520).
+  await expect(main.getByTestId('import-next')).toContainText('are checked in all your games', {
+    timeout: 60_000,
+  });
 
   // The username is still there after a reload.
   await page.reload();
