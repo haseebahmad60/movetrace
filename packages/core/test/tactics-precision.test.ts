@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import { detectMotifs, isFork, isHangingPiece } from '../src/motifs';
+import { detectMotifs, fairMotifs, isFork, isHangingPiece } from '../src/motifs';
 import {
   isDeflection,
   isDiscoveredAttack,
@@ -129,6 +129,38 @@ describe('hanging piece', () => {
   it('shape only: a defended knight taken by a queen is a trade, not a hanging piece', () => {
     const fen = '3qk3/8/8/8/3N4/2P5/8/6K1 b - - 0 1';
     expect(isHangingPiece(fen, 'd8d4', 'white', legal(fen, ['d8d4', 'c3d4']))).toBe(false);
+  });
+});
+
+describe('hanging piece after a capture (D-500)', () => {
+  // From a real game: Rxc2 bxc2 trades the rooks and lets the pawn through.
+  const trade = {
+    fenBefore: '8/2r2pk1/6p1/8/8/1p3P2/2r3RP/1R4K1 w - - 4 51',
+    playedUci: 'g2c2',
+    refutationLine: ['b3c2', 'b1c1', 'g7f6', 'g1f2', 'f6e5', 'f2e2', 'c7c3', 'h2h3'],
+  };
+  const base = { mover: 'white' as const, evalBefore: { cp: 0 }, evalAfter: { cp: -500 } };
+
+  it('a trade is not a hanging piece', () => {
+    const m = { ...trade, ...base, refutationUci: 'b3c2' };
+    expect(detectMotifs(m)).not.toContain('hanging_piece');
+    expect(detectMotifs({ ...m, refutationLine: undefined })).not.toContain('hanging_piece');
+  });
+
+  it('a queen that took a rook and is taken is one', () => {
+    const m = {
+      fenBefore: '3rk3/8/8/8/8/8/3Q4/6K1 w - - 0 1',
+      playedUci: 'd2d8',
+      refutationLine: ['e8d8', 'g1g2'],
+    };
+    expect(detectMotifs({ ...m, ...base, refutationUci: 'e8d8' })).toContain('hanging_piece');
+    expect(fairMotifs({ ...m, motifs: ['hanging_piece'] })).toEqual(['hanging_piece']);
+  });
+
+  it('fairMotifs takes only that label off a stored mistake', () => {
+    expect(fairMotifs({ ...trade, motifs: ['hanging_piece', 'pin'] })).toEqual(['pin']);
+    const unknown = { ...trade, refutationLine: undefined, motifs: ['hanging_piece' as const] };
+    expect(fairMotifs(unknown)).toEqual(['hanging_piece']);
   });
 });
 

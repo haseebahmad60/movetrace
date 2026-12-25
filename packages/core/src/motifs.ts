@@ -1,6 +1,6 @@
 import { Chess, type Square } from 'chess.js';
 import { forColor, type Color, type Eval } from './eval';
-import { lineMotifs, lineOutcome, works, type LineMotif } from './tactics';
+import { lineMotifs, lineOutcome, moveGain, works, type LineMotif } from './tactics';
 
 export type Motif = 'hanging_piece' | 'fork' | 'missed_mate' | 'back_rank' | LineMotif;
 
@@ -79,7 +79,8 @@ export function detectMotifs(input: MotifInput): Motif[] {
     const afterMistake = chess.fen();
     const line =
       input.refutationLine?.[0] === input.refutationUci ? input.refutationLine : undefined;
-    if (isHangingPiece(afterMistake, input.refutationUci, input.mover, line)) {
+    const paid = moveGain(input.fenBefore, input.playedUci);
+    if (isHangingPiece(afterMistake, input.refutationUci, input.mover, line, paid)) {
       motifs.push('hanging_piece');
     }
     if (isFork(afterMistake, input.refutationUci, input.mover, line)) motifs.push('fork');
@@ -134,6 +135,28 @@ export function retagMotifs(m: {
   return MOTIFS.filter((x) => found.has(x));
 }
 
+/**
+ * A stored mistake's labels, without "hanging piece" where the piece was only traded (D-500):
+ * the rook took a rook (Rxc2) and was taken back (bxc2). Forks, pins and the rest stay, since
+ * they can be what makes a trade go wrong. Without the engine's reply nothing changes.
+ */
+export function fairMotifs(m: {
+  motifs: Motif[];
+  fenBefore: string;
+  playedUci: string;
+  refutationLine?: string[];
+}): Motif[] {
+  const line = m.refutationLine;
+  if (!line?.length || !m.motifs.includes('hanging_piece')) return m.motifs;
+  const paid = moveGain(m.fenBefore, m.playedUci);
+  if (!paid) return m.motifs;
+  const chess = new Chess(m.fenBefore);
+  const mover: Color = chess.turn() === 'w' ? 'white' : 'black';
+  playUci(chess, m.playedUci);
+  if (isHangingPiece(chess.fen(), line[0]!, mover, line, paid)) return m.motifs;
+  return m.motifs.filter((x) => x !== 'hanging_piece');
+}
+
 /** The mover had a forced mate and played a move that no longer mates. */
 export function isMissedMate({ evalBefore, evalAfter, mover }: MotifInput): boolean {
   const hadMate = evalBefore.mate !== undefined && forColor(evalBefore.mate, mover) > 0;
@@ -150,12 +173,15 @@ export function isMissedMate({ evalBefore, evalAfter, mover }: MotifInput): bool
  *   capture walks into a pin or a fork is not hanging.
  * - Without a line, only an undefended piece counts. A defended piece taken by a smaller
  *   one needs the line to show the trade really wins.
+ * `paid` is what the mistake itself took. A rook that takes a rook and is taken back was
+ * traded, not left hanging (D-500).
  */
 export function isHangingPiece(
   fenAfterMistake: string,
   refutationUci: string,
   mover: Color,
   line?: string[],
+  paid = 0,
 ) {
   const chess = new Chess(fenAfterMistake);
   const target = refutationUci.slice(2, 4) as Square;
@@ -165,9 +191,10 @@ export function isHangingPiece(
   if (victim.type === 'p') return false;
 
   const defended = chess.attackers(target, toChessColor(mover)).length > 0;
-  if (!line) return !defended;
+  if (!line) return !defended && PIECE_VALUE[victim.type]! - paid >= 2;
   if (defended && PIECE_VALUE[victim.type]! <= PIECE_VALUE[attacker.type]!) return false;
-  return works(lineOutcome(fenAfterMistake, line));
+  const o = lineOutcome(fenAfterMistake, line);
+  return o.mate || o.swing - paid >= 2;
 }
 
 /**

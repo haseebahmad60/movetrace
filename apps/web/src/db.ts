@@ -1,8 +1,9 @@
-import Dexie, { type EntityTable } from 'dexie';
+import Dexie, { type EntityTable, type Transaction } from 'dexie';
 import {
   maxPuzzleMoves,
   type ErrorTactics,
   readClocks,
+  fairMotifs,
   retagMotifs,
   type MistakeKind,
   type Game,
@@ -117,6 +118,9 @@ export interface DeepScan {
   createdAt: number;
 }
 
+/** The rules the saved tactics follow: 2 counts what the mistake itself took (D-500). */
+export const TACTIC_RULES = 2;
+
 export interface GameKeys {
   gameId: string;
   keys: string[];
@@ -124,7 +128,7 @@ export interface GameKeys {
    * The tactics in both players' errors, for the comparison with opponents (D-250), and the
    * analysis they were read from. A cache like the keys: it can always be made again.
    */
-  tactics?: { analyzedAt: number; byPly: ErrorTactics };
+  tactics?: { analyzedAt: number; byPly: ErrorTactics; rules?: typeof TACTIC_RULES };
 }
 
 /** A small key-value store for user settings, such as the daily goal. */
@@ -226,6 +230,19 @@ db.version(7)
       });
   });
 
+/** Puts changed games back in the sync queue, inside an upgrade. */
+async function queueGames(tx: Transaction, changed: Set<string>) {
+  const games = new Set(await tx.table('games').toCollection().primaryKeys());
+  const now = Date.now();
+  await tx
+    .table('syncQueue')
+    .bulkAdd(
+      [...changed]
+        .filter((id) => games.has(id))
+        .map((gameId) => ({ kind: 'game', payload: { gameId }, createdAt: now })),
+    );
+}
+
 // Version 8 names more tactics in mistakes already analyzed (D-079): tactics that start on
 // the line's second or third move, forks found in the line, and the tactic the better move
 // had for every mistake (not only missed wins). Labels are only added, never taken away.
@@ -243,16 +260,31 @@ db.version(8)
         m.motifs = motifs;
         changed.add(m.gameId);
       });
-    const games = new Set(await tx.table('games').toCollection().primaryKeys());
-    const now = Date.now();
-    await tx
-      .table('syncQueue')
-      .bulkAdd(
-        [...changed]
-          .filter((id) => games.has(id))
-          .map((gameId) => ({ kind: 'game', payload: { gameId }, createdAt: now })),
-      );
+    await queueGames(tx, changed);
   });
 
 // Version 9 can list the deep scans without reading the big review rows (D-374).
 db.version(9).stores({ gameReviews: 'gameId, deep.depth' });
+
+// Version 10 takes away "hanging piece" from trades (D-500): a rook that took a rook and was
+// taken back. Changed games go back in the sync queue.
+db.version(10)
+  .stores({})
+  .upgrade(async (tx) => {
+    const changed = new Set<string>();
+    await tx
+      .table<StoredMistake, string>('mistakes')
+      .toCollection()
+      .modify((m) => {
+        let motifs = m.motifs ?? [];
+        try {
+          motifs = fairMotifs({ ...m, motifs });
+        } catch {
+          // A position chess.js refuses keeps its labels. An upgrade must never fail.
+        }
+        if (motifs.length === (m.motifs ?? []).length) return;
+        m.motifs = motifs;
+        changed.add(m.gameId);
+      });
+    await queueGames(tx, changed);
+  });

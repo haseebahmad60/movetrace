@@ -188,17 +188,26 @@ export function gameEnding(pgn: string, result: GameResult): Ending | null {
  * (`detectMotifs`), so that "you leave pieces hanging" can be compared with the opponents
  * (D-250). It replays engine lines with chess.js, a few milliseconds per error, so the
  * caller keeps the result.
+ *
+ * `old` are the tactics of the same errors by the rules before D-500. Those rules differ only
+ * for a hanging piece after a capture or a promotion, so the other errors keep what they have.
  */
 export function errorTactics(
   facts: GameFacts,
   pgn: string,
   positions: readonly PositionAnalysis[],
   keys: readonly string[],
+  old: ErrorTactics | null = null,
 ): ErrorTactics {
   const out: ErrorTactics = {};
   const sans = pgnSans(pgn);
   facts.moves.forEach((m, ply) => {
     if (!m.error) return;
+    const kept = old?.[ply];
+    if (kept && (!kept.includes('hanging_piece') || !/[x=]/.test(sans[ply]!))) {
+      out[ply] = kept;
+      return;
+    }
     const fenBefore = `${keys[ply]} 0 1`;
     try {
       const move = new Chess(fenBefore).move(sans[ply]!);

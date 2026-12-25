@@ -122,6 +122,13 @@ export function lineOutcome(fen: string, line: string[], maxPlies = 8): LineOutc
   };
 }
 
+/** What one move wins by itself, in pawns: the piece it takes, and a promotion. */
+export function moveGain(fen: string, uci: string): number {
+  const m = playUci(new Chess(fen), uci);
+  if (!m) return 0;
+  return (m.captured ? VALUE[m.captured]! : 0) + (m.promotion ? VALUE[m.promotion]! - 1 : 0);
+}
+
 /** The line wins at least a minor piece's worth (net), or mates. */
 export function works(o: LineOutcome): boolean {
   return o.mate || o.swing >= 2;

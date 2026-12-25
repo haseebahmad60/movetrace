@@ -11,7 +11,7 @@ import {
   type GamePly,
   type PositionAnalysis,
 } from '@movetrace/core';
-import { db, type GameReviewAnalysis, type StoredMistake } from '../db';
+import { db, TACTIC_RULES, type GameReviewAnalysis, type StoredMistake } from '../db';
 import { stampAttempts } from '../attempt-stamps';
 import { queueSync } from '../sync';
 import { Engine, EngineError } from './engine';
@@ -85,7 +85,7 @@ async function saveAnalysis(
     await db.gameKeys.put({
       gameId: game.id,
       keys,
-      ...(byPly && { tactics: { analyzedAt, byPly } }),
+      ...(byPly && { tactics: { analyzedAt, byPly, rules: TACTIC_RULES } }),
     });
     await db.mistakes.where('gameId').equals(game.id).delete();
     await db.mistakes.bulkPut(mistakes);

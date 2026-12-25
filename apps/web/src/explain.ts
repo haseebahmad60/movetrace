@@ -1,6 +1,7 @@
 import {
-  lineMotifs,
+  fairMotifs,
   LINE_LENGTH,
+  lineMotifs,
   MOTIFS,
   puzzleFromMistake,
   type Motif,
@@ -65,8 +66,13 @@ export async function ensureLines(m: StoredMistake): Promise<StoredMistake> {
     lineMotifs(afterPlayed.fen(), refutationLine).forEach((x) => found.add(x));
   if (m.kind === 'missed_win' && bestLine.length)
     lineMotifs(m.fenBefore, bestLine).forEach((x) => found.add(x));
-  const motifs = MOTIFS.filter((x) => found.has(x));
-  const changed = motifs.length !== m.motifs.length;
+  // Only now is the engine's reply known, so an even exchange can still lose its label (D-500).
+  const motifs = fairMotifs({
+    ...m,
+    refutationLine,
+    motifs: MOTIFS.filter((x) => found.has(x)),
+  });
+  const changed = motifs.join() !== MOTIFS.filter((x) => m.motifs.includes(x)).join();
 
   const updated: StoredMistake = {
     ...m,

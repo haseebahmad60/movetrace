@@ -1,5 +1,5 @@
 import { comparedGames, errorTactics, gameFacts, type GameFacts } from '@movetrace/core';
-import { db, type GameKeys } from './db';
+import { db, TACTIC_RULES, type GameKeys } from './db';
 import { reportError } from './errors';
 import { scopedGames } from './scope';
 
@@ -47,7 +47,9 @@ export async function loadGameFacts(): Promise<FactsData> {
     }
     const { keys } = row;
     // Tactics of an older analysis are about other mistakes.
-    const tactics = row.tactics?.analyzedAt === a.analyzedAt ? row.tactics.byPly : null;
+    const saved = row.tactics;
+    const tactics =
+      saved?.analyzedAt === a.analyzedAt && saved.rules === TACTIC_RULES ? saved.byPly : null;
     let hit = cache.get(g.id);
     if (
       !hit ||
@@ -102,13 +104,17 @@ async function tagAll(ids: readonly string[]) {
     ]);
     if (!g || !a || !k) continue;
     let byPly = {};
+    const old = k.tactics?.analyzedAt === a.analyzedAt ? k.tactics.byPly : null;
     try {
       const facts = gameFacts(g, a, k.keys);
-      if (facts) byPly = errorTactics(facts, g.pgn, a.positions, k.keys);
+      if (facts) byPly = errorTactics(facts, g.pgn, a.positions, k.keys, old);
     } catch (err) {
       reportError(err, 'Naming tactics');
     }
-    ready.push({ key: id, changes: { tactics: { analyzedAt: a.analyzedAt, byPly } } });
+    ready.push({
+      key: id,
+      changes: { tactics: { analyzedAt: a.analyzedAt, byPly, rules: TACTIC_RULES } },
+    });
     // An update and not a put: the game may be deleted or analyzed again meanwhile. Then the
     // date does not match its new analysis and the tactics are ignored.
     if (ready.length >= TAG_BATCH) await db.gameKeys.bulkUpdate(ready.splice(0));

@@ -81,3 +81,35 @@ describe('database upgrade to version 8 (D-079)', () => {
     expect(queued.map((q) => q.payload)).toEqual([{ gameId: 'chesscom:1' }]);
   });
 });
+
+describe('database upgrade to version 10 (D-500)', () => {
+  it('takes "hanging piece" off trades and queues their games for sync', async () => {
+    db.close();
+    await Dexie.delete('movetrace');
+    const old = new Dexie('movetrace');
+    old.version(9).stores(V5);
+    await old.open();
+    await old.table('games').put({ id: 'chesscom:1', pgn: '*' });
+    const trade = {
+      gameId: 'chesscom:1',
+      motifs: ['hanging_piece'],
+      fenBefore: '8/2r2pk1/6p1/8/8/1p3P2/2r3RP/1R4K1 w - - 4 51',
+      playedUci: 'g2c2',
+      refutationLine: ['b3c2', 'b1c1', 'g7f6'],
+    };
+    await old.table('mistakes').bulkPut([
+      { ...trade, id: 'chesscom:1:100', ply: 100 },
+      { ...trade, id: 'chesscom:1:102', ply: 102, refutationLine: undefined },
+      // A damaged row must not stop the upgrade.
+      { ...trade, id: 'chesscom:1:104', ply: 104, fenBefore: 'nonsense' },
+    ]);
+    old.close();
+
+    await db.open();
+    const motifs = (await db.mistakes.orderBy('id').toArray()).map((m) => m.motifs);
+    expect(motifs).toEqual([[], ['hanging_piece'], ['hanging_piece']]);
+    expect((await db.syncQueue.toArray()).map((q) => q.payload)).toEqual([
+      { gameId: 'chesscom:1' },
+    ]);
+  });
+});
