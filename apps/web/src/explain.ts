@@ -1,8 +1,9 @@
 import {
-  lineMotifs,
   LINE_LENGTH,
+  lineMotifs,
   MOTIFS,
   puzzleFromMistake,
+  renewMistakeMotifs,
   type Motif,
   type Puzzle,
 } from '@movetrace/core';
@@ -65,8 +66,12 @@ export async function ensureLines(m: StoredMistake): Promise<StoredMistake> {
     lineMotifs(afterPlayed.fen(), refutationLine).forEach((x) => found.add(x));
   if (m.kind === 'missed_win' && bestLine.length)
     lineMotifs(m.fenBefore, bestLine).forEach((x) => found.add(x));
-  const motifs = MOTIFS.filter((x) => found.has(x));
-  const changed = motifs.length !== m.motifs.length;
+  // The labels that need these lines as proof (D-500, D-502).
+  const motifs = renewMistakeMotifs(
+    { ...m, bestLine, refutationLine, motifs: MOTIFS.filter((x) => found.has(x)) },
+    (await db.games.get(m.gameId))?.pgn,
+  );
+  const changed = motifs.join() !== MOTIFS.filter((x) => m.motifs.includes(x)).join();
 
   const updated: StoredMistake = {
     ...m,

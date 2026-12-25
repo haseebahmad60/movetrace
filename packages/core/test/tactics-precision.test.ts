@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import { detectMotifs, isFork, isHangingPiece } from '../src/motifs';
+import {
+  detectMotifs,
+  fairMotifs,
+  isFork,
+  isFreePiece,
+  isHangingPiece,
+  renewMotifs,
+} from '../src/motifs';
+import { renewMistakeMotifs } from '../src/mistakes';
 import {
   isDeflection,
   isDiscoveredAttack,
@@ -132,6 +140,38 @@ describe('hanging piece', () => {
   });
 });
 
+describe('hanging piece after a capture (D-500)', () => {
+  // From a real game: Rxc2 bxc2 trades the rooks and lets the pawn through.
+  const trade = {
+    fenBefore: '8/2r2pk1/6p1/8/8/1p3P2/2r3RP/1R4K1 w - - 4 51',
+    playedUci: 'g2c2',
+    refutationLine: ['b3c2', 'b1c1', 'g7f6', 'g1f2', 'f6e5', 'f2e2', 'c7c3', 'h2h3'],
+  };
+  const base = { mover: 'white' as const, evalBefore: { cp: 0 }, evalAfter: { cp: -500 } };
+
+  it('a trade is not a hanging piece', () => {
+    const m = { ...trade, ...base, refutationUci: 'b3c2' };
+    expect(detectMotifs(m)).not.toContain('hanging_piece');
+    expect(detectMotifs({ ...m, refutationLine: undefined })).not.toContain('hanging_piece');
+  });
+
+  it('a queen that took a rook and is taken is one', () => {
+    const m = {
+      fenBefore: '3rk3/8/8/8/8/8/3Q4/6K1 w - - 0 1',
+      playedUci: 'd2d8',
+      refutationLine: ['e8d8', 'g1g2'],
+    };
+    expect(detectMotifs({ ...m, ...base, refutationUci: 'e8d8' })).toContain('hanging_piece');
+    expect(fairMotifs({ ...m, motifs: ['hanging_piece'] })).toEqual(['hanging_piece']);
+  });
+
+  it('fairMotifs takes only that label off a stored mistake', () => {
+    expect(fairMotifs({ ...trade, motifs: ['hanging_piece', 'pin'] })).toEqual(['pin']);
+    const unknown = { ...trade, refutationLine: undefined, motifs: ['hanging_piece' as const] };
+    expect(fairMotifs(unknown)).toEqual(['hanging_piece']);
+  });
+});
+
 describe('back rank', () => {
   const before = '4r1k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1';
   const base = {
@@ -170,5 +210,88 @@ describe('back rank', () => {
       refutationLine: legal(fen, ['f3g2']),
     });
     expect(m).not.toContain('back_rank');
+  });
+});
+
+describe('missed free piece (D-502)', () => {
+  // The knight on d5 has no defender, and White moved the king.
+  const free = {
+    fenBefore: '6k1/5ppp/8/3n4/8/8/5PPP/3R2K1 w - - 0 1',
+    playedUci: 'g1f1',
+    bestLine: ['d1d5', 'g7g6', 'd5d8', 'g8g7'],
+  };
+
+  it('works: the best move takes a knight and keeps it', () => {
+    expect(isFreePiece(free)).toBe(true);
+    const m = detectMotifs({
+      ...free,
+      mover: 'white',
+      evalBefore: { cp: 500 },
+      evalAfter: { cp: 100 },
+      refutationUci: null,
+    });
+    expect(m).toEqual(['free_piece']);
+  });
+
+  it('no line, no label', () => {
+    expect(isFreePiece({ ...free, bestLine: undefined })).toBe(false);
+    expect(isFreePiece({ ...free, bestLine: ['d1d5'] })).toBe(true);
+  });
+
+  it('a piece that is taken back was not free', () => {
+    const defended = '3r2k1/5ppp/8/3n4/8/8/5PPP/3R2K1 w - - 0 1';
+    const line = ['d1d5', 'd8d5', 'g1f1'];
+    expect(isFreePiece({ ...free, fenBefore: defended, bestLine: line })).toBe(false);
+  });
+
+  it('a pawn is not a piece', () => {
+    const pawn = '6k1/5ppp/8/3p4/8/8/5PPP/3R2K1 w - - 0 1';
+    expect(isFreePiece({ ...free, fenBefore: pawn })).toBe(false);
+  });
+
+  it('taking back what the opponent just took is not a free piece', () => {
+    // Black's knight has just taken a knight on d5.
+    const previous = { fen: '6k1/5ppp/5n2/3N4/8/8/5PPP/3R2K1 b - - 0 1', san: 'Nxd5' };
+    expect(isFreePiece({ ...free, previous })).toBe(false);
+    // Had it taken only a pawn, most of the knight would still be free.
+    const pawn = { fen: '6k1/5ppp/5n2/3P4/8/8/5PPP/3R2K1 b - - 0 1', san: 'Nxd5' };
+    expect(isFreePiece({ ...free, previous: pawn })).toBe(true);
+  });
+
+  it('the player took something as valuable elsewhere', () => {
+    const two = '6k1/5ppp/8/3n4/8/n1R5/5PPP/3R2K1 w - - 0 1';
+    expect(isFreePiece({ ...free, fenBefore: two, playedUci: 'c3a3' })).toBe(false);
+  });
+
+  it('renewMotifs adds it to a stored mistake, but not beside a missed mate', () => {
+    expect(renewMotifs({ ...free, motifs: ['pin'] }, null)).toEqual(['free_piece', 'pin']);
+    expect(renewMotifs({ ...free, motifs: ['missed_mate'] }, null)).toEqual(['missed_mate']);
+  });
+
+  it('renewMistakeMotifs reads the move before from the game', () => {
+    const pgn = '1. e4 e5 2. Nf3 Nc6 3. Bb5 Nf6 4. Bxc6 a6 *';
+    const m = {
+      ply: 7,
+      fenBefore: 'r1bqkb1r/pppp1ppp/2B2n2/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4',
+      playedUci: 'a7a6',
+      bestLine: ['d7c6', 'd2d3'],
+      motifs: [],
+    };
+    // White's bishop had just taken a knight, so dxc6 only takes back.
+    expect(renewMistakeMotifs(m, pgn)).toEqual([]);
+    // Without the game nobody can tell, so there is no label.
+    expect(renewMistakeMotifs(m, undefined)).toEqual([]);
+    const quiet = '1. e4 Nf6 2. e5 Nd5 3. c4 Nb6 4. d4 a6 5. c5 h6 6. a3 *';
+    const chess = new Chess();
+    for (const san of 'e4 Nf6 e5 Nd5 c4 Nb6 d4 a6 c5 h6'.split(' ')) chess.move(san);
+    const attacked = {
+      ply: 10,
+      fenBefore: chess.fen(),
+      playedUci: 'a2a3',
+      bestLine: ['c5b6', 'c7b6'],
+      motifs: [],
+    };
+    // cxb6 cxb6 gives back only a pawn for the knight.
+    expect(renewMistakeMotifs(attacked, quiet)).toEqual(['free_piece']);
   });
 });

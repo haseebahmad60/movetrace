@@ -1424,3 +1424,31 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** Search Console tells Google about the sitemap, and shows which pages Google knows and what people searched for.
 **Considered:** Google's HTML file (Cloudflare Pages redirects addresses that end in `.html`). A DNS record (we can't add one to `pages.dev`).
 **Trade-off:** Without the tag Google stops showing us the data, so it has to stay.
+
+## D-500: A trade is not a hanging piece
+
+**Chose:** A move gets the label "Hanging piece" only when the opponent wins 2 pawns or more after what the move itself took is subtracted (`isHangingPiece` in `motifs.ts`).
+**Why:** A rook that takes a rook and is taken back was called a hanging piece. In 439 mistakes of two strong public players, 23 of the 74 "hanging piece" labels were such even trades. They filled the list with false examples and pushed "Stop leaving pieces hanging" up as a weak spot.
+**Considered:** Subtracting the capture for every tactic. That took away a real fork, where a knight took a rook and lost the queen to a fork a move later. So only this one label looks at the trade.
+**Trade-off:** Saved mistakes had to be corrected too. Version 10 of the browser's database does it once, without the engine. The tactics that compare you with your opponents (`gameKeys.tactics`) are worked out again when they are needed, because they carry the number of their rules.
+
+## D-501: A sacrifice is explained by what follows it
+
+**Chose:** When the opponent's answer first gives something up, the explanation says so and goes on until the point where it pays off: "It gives up a bishop: after Kxf7 comes Ng5+. Then Qxg4 takes your bishop." Deja vu reads the engine's saved line, so it can say the same.
+**Why:** The text was "The best answer is Bxf7+, taking your pawn on f7." The bishop can be taken on f7, so the reader learned nothing about why the move was wrong.
+**Considered:** Showing only the line of moves. It is there already, but the reader has to find the idea alone.
+**Trade-off:** A queen that takes a queen and is taken back is no sacrifice, so take-backs on the same square are left out. A sacrifice whose point comes after the end of the saved line keeps the short text.
+
+## D-502: "Missed free piece"
+
+**Chose:** A tenth tactic label: the best move simply took a piece and kept it, and the player played something else. The engine's line must keep at least 2 pawns, a piece that is only taken back doesn't count, and the played move must not have won as much.
+**Why:** 324 of 439 mistakes had no tactic at all. The app named the pieces you leave hanging, but not the ones your opponent leaves and you don't see. 17 of the 439 are such misses.
+**Considered:** Putting them under "Hanging piece". That is the opposite mistake: one is a careless move, the other is not looking at what the opponent left. Labels for pawns (too many, and a pawn is seldom the reason).
+**Details:** To know if a piece was only taken back, we need the opponent's move before. The upgrade reads it from the saved game, and only for the few mistakes where it matters. The practice puzzles have no new theme, because Lichess's "hanging piece" puzzles are exactly about taking a free piece.
+**Trade-off:** The server needs one more row in `tags` (migration 0011).
+
+## Measured on Dec 25 and not built
+
+- **Analyzing a game from the last move to the first**, so that the engine remembers what comes later. On 16 games it found the same mistakes and was not clearly faster.
+- **Keeping the engine's answer for openings you play often.** It would save about one position in ten.
+- **Dropping puzzles where most moves are right.** In 7 of 110 puzzles at least half of all legal moves pass. Too few to add a rule for.

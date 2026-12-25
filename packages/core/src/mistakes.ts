@@ -1,8 +1,8 @@
 import { classifyMove, sideToMove, type MistakeKind } from './classify';
 import type { Color, Eval } from './eval';
-import type { GamePly } from './game';
+import { pliesFromPgn, type GamePly } from './game';
 import { clocksBefore } from './move-times';
-import { detectMotifs, type Motif } from './motifs';
+import { detectMotifs, renewMotifs, type Motif } from './motifs';
 import { gamePhase, type Phase } from './phase';
 import { positionKey } from './position-key';
 import type { RuleDraw } from './repetition';
@@ -54,6 +54,8 @@ export interface Mistake {
   /** The move ended the game in a draw by this rule (D-274). There is no reply then. */
   drawnBy?: RuleDraw;
 }
+
+const previousPly = (p: GamePly | undefined) => (p ? { fen: p.fenBefore, san: p.san } : null);
 
 /**
  * Finds the player's mistakes in one analyzed game.
@@ -121,8 +123,24 @@ export function findMistakes(
         refutationLine: after.pv,
         bestLine: before.pv,
         missedWin: c.kind === 'missed_win',
+        previous: previousPly(plies[p.ply - 1]),
       }),
     });
   }
   return out;
+}
+
+/**
+ * A stored mistake's tactic labels by today's rules (D-500, D-502). Replaying a game is slow,
+ * so its moves are only read when "missed free piece" depends on the move before. Without the
+ * game (`pgn`) that label can't be proven and is not given.
+ */
+export function renewMistakeMotifs(
+  m: Parameters<typeof renewMotifs>[0] & Pick<Mistake, 'ply'>,
+  pgn: string | undefined,
+): Motif[] {
+  const motifs = renewMotifs(m, null);
+  if (!motifs.includes('free_piece') || m.motifs.includes('free_piece')) return motifs;
+  const previous = pgn && m.ply > 0 ? previousPly(pliesFromPgn(pgn)[m.ply - 1]) : null;
+  return previous ? renewMotifs(m, previous) : motifs.filter((x) => x !== 'free_piece');
 }

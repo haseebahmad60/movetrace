@@ -77,6 +77,19 @@ describe('tagTactics (D-250)', () => {
     expect((await loadGameFacts()).untagged).toEqual(['g1']);
   });
 
+  it('names them again when they were saved by older rules (D-500)', async () => {
+    await db.games.add(game('g0'));
+    await db.gameKeys.bulkAdd(replayKeys([game('g0')]));
+    await db.analyses.add(analysis('g0', [0, -500, -500, -500]));
+    await db.gameKeys.update('g0', { tactics: { analyzedAt: 1, byPly: { 0: ['pin'] } } });
+    expect((await loadGameFacts()).untagged).toEqual(['g0']);
+    await tagTactics(['g0']);
+    const after = await loadGameFacts();
+    expect(after.untagged).toEqual([]);
+    // e4 took nothing, so its label did not have to be found again.
+    expect(after.games[0]!.moves[0]!.motifs).toEqual(['pin']);
+  });
+
   it('does not bring back a game deleted meanwhile', async () => {
     await tagTactics(['gone']);
     expect(await db.gameKeys.count()).toBe(0);

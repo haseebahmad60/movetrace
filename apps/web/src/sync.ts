@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { plainId, type ReviewState } from '@movetrace/core';
+import { fairMotifs, plainId, type ReviewState } from '@movetrace/core';
 import { api, ApiError } from './api';
 import { stampAttempts } from './attempt-stamps';
 import {
@@ -436,6 +436,8 @@ function fromServer(m: ServerMistake, gameId: string, before?: StoredMistake): S
     gameId,
     id: `${gameId}:${m.ply}`,
     drop: Math.round((m.winBefore - m.winAfter) * 10) / 10,
+    // Another device may still run an older version (D-500).
+    motifs: fairMotifs(m),
     // Null when the other device ran an older version: the clock here is right.
     clockBefore: m.clockBefore ?? (same ? before.clockBefore : null) ?? null,
     ...(same && !m.drawnBy && before.drawnBy && { drawnBy: before.drawnBy }),

@@ -248,9 +248,10 @@ export const puzzleAttempts = pgTable(
   ],
 );
 
-/** Seeded by migrations 0001 and 0004. Must match MOTIFS in packages/core/src/motifs.ts. */
+/** Seeded by migrations 0001, 0004 and 0011. Must match MOTIFS in packages/core/src/motifs.ts. */
 export const MOTIF_TAGS = [
   'hanging_piece',
+  'free_piece',
   'fork',
   'missed_mate',
   'back_rank',

@@ -86,16 +86,16 @@ describe('sync routes', () => {
     expect(state.accounts).toEqual([{ platform: 'chesscom', username: 'haseebatchess' }]);
   });
 
-  it('accepts the line motifs (pin, skewer, ...) added in migration 0004', async () => {
+  it('accepts the line motifs (pin, skewer, ...) and "missed free piece" (D-502)', async () => {
     const payload = gamesPayload('haseebatchess', '555');
-    payload.games[0]!.mistakes[0]!.motifs = ['pin', 'deflection'];
+    payload.games[0]!.mistakes[0]!.motifs = ['pin', 'deflection', 'free_piece'];
     // A different position, so the repeated-mistakes test below keeps its count.
     payload.games[0]!.mistakes[0]!.positionKey = '8/8/8/8/8/8/8/K6k w - -';
     const res = await send('POST', '/api/sync/games', alice, payload);
     expect(res.statusCode).toBe(200);
     const state = (await send('GET', '/api/sync/state', alice)).json();
     const m = state.mistakes.find((x: { gameId: string }) => x.gameId === 'chesscom:555');
-    expect([...m.motifs].sort()).toEqual(['deflection', 'pin']);
+    expect([...m.motifs].sort()).toEqual(['deflection', 'free_piece', 'pin']);
   });
 
   it('the seeded tag list matches the motifs in core', () => {

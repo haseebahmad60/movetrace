@@ -4,7 +4,7 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Everything up to PR 44 is live since Dec 25. Plan v2 is done. The Dec 17 audit is live (see below). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
+**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Everything up to PR 48 is live since Dec 25. Plan v2 is done. The Dec 17 audit is live (see below). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
 
 ## Phase gates
 
@@ -650,3 +650,17 @@ Haseeb asked to improve the site's SEO as a whole. Branch `claude/project-thread
 - Live since Dec 25 (PR 46). The site is registered in Google Search Console (D-493).
 - Open, for Haseeb: put links to the site where chess players are. That matters more now than further changes to the code.
 - Open: an own domain. `movetrace-54w.pages.dev` is hard to remember. When it changes, the address is in `index.html`, the pages in `public/`, `robots.txt`, `sitemap.xml` and `seo.test.ts`.
+
+## Better labels and explanations (Dec 25)
+
+Haseeb asked to improve how the app works as a whole. We took it as: make what is there more right, and add no features. Branch `claude/project-thread-xtlue0`.
+
+- Tested every feature with the games of two strong public players (439 mistakes).
+- "Hanging piece" is no longer given to even trades. That was 23 of 74 (D-500).
+- A sacrifice is explained by what comes after it, also in Deja vu (D-501).
+- New label "Missed free piece", for a piece you could have taken and didn't (D-502).
+- Saved mistakes get the new labels when the app opens (version 10 of the browser's database). No new analysis is needed. The API gets one more tag (migration 0011).
+- Measured and not built: three ideas for faster analysis and fewer easy puzzles (end of decisions.md).
+- Learn note 98.
+- Checked: 590 tests in core, 383 in the web app, 120 in the API, 55 browser tests, and the upgrade on a browser profile that the old version had filled with 833 games.
+- Live since Dec 25 (PR 48). Open: a look at it with Haseeb's own games.
