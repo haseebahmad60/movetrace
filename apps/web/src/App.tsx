@@ -22,6 +22,7 @@ import {
   WinPage,
 } from './page-files';
 import { OverviewPage } from './pages/OverviewPage';
+import { useReturns } from './opening';
 import { useScopeAccount } from './scope';
 
 /** What the browser's tab says. The home page keeps the full title from index.html. */
@@ -46,6 +47,7 @@ export function App() {
   const run = useAnalysisRun();
   const dbProblem = useDbProblem();
   const account = useScopeAccount();
+  const returns = useReturns();
 
   const name = page === 'overview' ? HOME_TITLE : `${TITLES[page]} | Movetrace`;
   // An analysis takes minutes, and the player may be in another tab.
@@ -142,7 +144,7 @@ export function App() {
       content = <WinPage key={query} gameId={params.get('game')} />;
       break;
     default:
-      content = <OverviewPage />;
+      content = <OverviewPage key={returns} />;
   }
 
   /** Pages with a large board use the whole window. */
@@ -167,7 +169,7 @@ export function App() {
       >
         Skip to content
       </a>
-      <SiteHeader page={page} gameId={params.get('game')} />
+      <SiteHeader key={returns} page={page} gameId={params.get('game')} />
       {/* Tells a screen reader which page has opened. */}
       <div className="sr-only" aria-live="polite">
         {page === 'overview' ? 'Home' : TITLES[page]}

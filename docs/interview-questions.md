@@ -722,7 +722,7 @@ The queue now holds only what sorting needs, and each row has a function that bu
 I did. Then I timed every item of the menu twice, and every first visit took a bit over 300 ms, whatever the page. A number that is the same everywhere is not work, it is a timer. React keeps a "Loading..." of `Suspense` on the screen for at least 300 ms, against flicker. My files are there after 10 ms, so I load them with 20 lines of my own, and all of them ahead, when the browser has nothing to do. A first visit now takes 5 to 30 ms (`components/loadable.tsx`, D-481).
 
 **Q: The most important thing on your home page takes seconds to work out. What do you show meanwhile?**
-The answer of the last visit, if it can still be right. After a solved puzzle it can, after a finished drill it can't, and then I show the next puzzle. The worker finds the new answer. If it is a different one and comes after 4 seconds, it waits behind a link, because a button must not change while someone moves the mouse to it (`savedPlan`, `useSteadyPlan`, D-471).
+The answer of the last visit, if it can still be right. After a solved puzzle it can, after a finished drill it can't, and then I show the next puzzle. The worker finds the new answer. If it is a different one and comes after 4 seconds, it waits behind a link, because a button must not change while someone moves the mouse to it (`savedPlan`, `useSteadyAdvice`, D-471).
 
 **Q: How do you make sure that "twice as fast" is true?**
 I measure the old and the new build on the same data, with the same steps, several times. My first numbers came from two different test browsers. One had saved less of its work, so the old version looked worse than it was. I measured again and corrected the notes.
@@ -770,7 +770,7 @@ I asked which part of the work the feature really needs. Deja vu needs scores on
 I compared it with the full analysis on 2,169 moves of two public players. The verdict was the same for 99.9% of them. The depth is the same. Small differences come from the engine's memory: in a full analysis it still knows the positions it searched just before.
 
 **Q: Your app works in two tabs. How do you stop both from doing the same long job?**
-With the Web Locks API. The job runs inside `navigator.locks.request('movetrace-repeat-check', ...)`, so the second tab waits. When it gets the lock, it asks again what is left, and usually that is nothing (`repeat-run.ts`).
+With the Web Locks API. The check of repeated positions runs inside `navigator.locks.request('movetrace-repeat-check', ...)`, so the second tab waits. When it gets the lock, it asks again what is left, and usually that is nothing (`repeat-run.ts`). Getting new games at the start asks with `ifAvailable` instead: if another tab has the lock, this one does nothing (`import-on-open.ts`, D-527). The browser gives a lock back when a tab closes or crashes. A flag in localStorage would stay there after a crash.
 
 **Q: "Went wrong in 4 of 203 games" was correct. Why did you change it?**
 It was correct and misleading. In 195 of those games the mistake wasn't possible, or nobody had checked. A rate needs the right group to divide by: only the games where it could have gone wrong. Now it says 4 of 6 (D-521).
@@ -802,8 +802,11 @@ By chance, but not an even one. Each puzzle has a weight: the win chance the mis
 **Q: How do you pick 300 out of 3,000 items by weight without a slow loop?**
 Each item gets the key `log(random) / weight`, and the 300 largest keys win. That is the method of Efraimidis and Spirakis. It needs one pass and one sort. The usual formula is `random ^ (1 / weight)`. For tiny weights that number is too small for a computer and becomes 0, so I take the logarithm, which keeps the same order (`sampleWeighted`).
 
-**Q: Two tabs are open. How do you make sure that only one does the work in the background?**
-With the Web Locks API. The first tab asks for a lock by name and holds it until the work is done. A second tab asks with `ifAvailable`, gets nothing, and leaves the work alone (`inOneTab` in `import-on-open.ts`, D-527). The browser gives the lock back when a tab closes or crashes. A flag in localStorage would stay there forever after a crash.
+**Q: All your tests passed and the page was still annoying. How did you notice?**
+I wrote down what the headline said on every frame while new games came in. The right button was there after 0.2 seconds and a progress bar took its place after 0.6. In the end the page was right again, and a test only looks at the end. Now a browser test collects every headline it sees, and there may be only one (`e2e/win.spec.ts`, D-528).
+
+**Q: A tab stays open overnight. Why did it still show yesterday's numbers?**
+The numbers come from live queries, which run again when the data changes. Midnight changes no data. When the player comes back after an hour or more, I give the page a new `key`, and React builds it again (`useReturns` in `opening.ts`).
 
 **Q: The user closes the tab in the middle of a long job. How does it go on later?**
 I don't save where it was. The app knows what should be there (the games of the last import) and what is there (their analyses), and does the difference at the next opening. That also works after a crash, when there was no time to save anything.

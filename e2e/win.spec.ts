@@ -53,7 +53,9 @@ const backup = {
   format: 'movetrace-backup',
   version: 3,
   exportedAt: 1,
-  accounts: [],
+  accounts: [
+    { id: 'chesscom:tester', platform: 'chesscom', username: 'tester', lastImportedAt: 1 },
+  ],
   games,
   analyses: games.map((g, i) => ({
     gameId: g.id,
@@ -128,10 +130,70 @@ test('a win that slipped is played on until it is won back', async ({ page }) =>
   await page.goto('/#/');
   await expect(main.getByTestId('next-step')).toBeVisible();
   await expect(main.getByRole('heading', { name: 'Win this game' })).toBeHidden();
+  // The next day it is there again, also in a tab that stayed open (D-528).
+  await page.clock.setFixedTime(Date.now() + 86_400_000);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(main.getByRole('heading', { name: 'Win this game' })).toBeVisible();
 
   // It is saved: the next visit starts with the one that took a slip.
   await page.reload();
   await page.goto('/#/win');
   await expect(board).toContainText('You were winning against scholar');
   await expect(main.getByTestId('win-count')).toHaveText('1 of 2 won back');
+});
+
+test('new games are analyzed by themselves, and the headline stays (D-528)', async ({ page }) => {
+  // Chess.com answers once the page has been open for a while.
+  let answer = () => {};
+  const waited = new Promise<void>((resolve) => (answer = resolve));
+  const month = new Date().toISOString().slice(0, 7).replace('-', '/');
+  const newcomer = {
+    url: 'https://www.chess.com/game/live/300009',
+    pgn: `${SCHOLAR.moves} *`,
+    time_control: '600',
+    end_time: Math.floor(Date.now() / 1000) - 3600,
+    time_class: 'rapid',
+    rules: 'chess',
+    white: { username: 'tester', rating: 1200, result: 'resigned' },
+    black: { username: 'newcomer', rating: 1200, result: 'win' },
+  };
+  await page.route('https://api.chess.com/**', async (route) => {
+    await waited;
+    const url = route.request().url();
+    await route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: url.endsWith('/archives')
+        ? { archives: [url.replace('/archives', `/${month}`)] }
+        : { games: [newcomer] },
+    });
+  });
+
+  await load(page);
+  const main = page.getByRole('main');
+  await page.goto('/#/settings');
+  await main.getByLabel('When I open Movetrace').selectOption('analyze');
+  await page.goto('/#/');
+  await page.reload();
+  const why = main.getByTestId('plan-evidence');
+  await expect(why).toContainText('winning here against scholar');
+  // Every headline from here on.
+  await page.evaluate(() => {
+    const seen = new Set<string>();
+    const look = () => {
+      seen.add(document.querySelector('h1')?.textContent ?? '');
+      document.body.dataset.seen = [...seen].join(', ');
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await page.waitForTimeout(4_500);
+  answer();
+
+  // The new game was winning too. It waits behind a link, once it is analyzed.
+  const later = main.getByTestId('plan-later');
+  await expect(later).toContainText('win your game against newcomer', { timeout: 60_000 });
+  await expect(why).toContainText('winning here against scholar');
+  await expect(page.locator('body')).toHaveAttribute('data-seen', 'Win this game');
+  await later.getByRole('button').click();
+  await expect(why).toContainText('winning here against newcomer');
 });

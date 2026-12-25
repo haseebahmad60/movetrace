@@ -4,26 +4,18 @@ import { reportError } from './errors';
 import { clearImportResult, startImportNewest } from './import-run';
 import { ownAccounts } from './importer';
 import { latestImport } from './latest-import';
+import { onReturn } from './opening';
 import { pref } from './prefs';
 
 /** Chess.com is asked at most this often, however often the app is opened. */
 export const ASK_AGAIN_MS = 60 * 60_000;
 
-/**
- * Looks for new games now, and when the player comes back to a tab that was left open for an
- * hour. Phones keep tabs for days, so there coming back is what opening the app is (D-527).
- */
+/** Looks for new games now, and when the player comes back to a tab that stayed open. */
 export function watchOpening() {
-  let opened = 0;
-  const open = () => {
-    if (Date.now() - opened < ASK_AGAIN_MS) return;
-    opened = Date.now();
-    importOnOpen().catch((err: unknown) => reportError(err, 'Import when the app opens'));
-  };
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') open();
-  });
+  const open = () =>
+    void importOnOpen().catch((err: unknown) => reportError(err, 'Import when the app opens'));
   open();
+  onReturn(open);
 }
 
 /**

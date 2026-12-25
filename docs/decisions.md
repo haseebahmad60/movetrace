@@ -1524,3 +1524,12 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why these three changes:** Phones and many people keep a tab open for days. Such a page never loads again, so "when I open Movetrace" never happened for them. An analysis stops when you close the tab, and before, nobody went on with it. And after a long break, or a first import of 2,000 games, "analyze them" would have kept the computer busy for hours.
 **Considered:** Switching it on for everyone (it sends requests to Chess.com and keeps the computer busy, so the player should decide). Asking after the first import (the next step there is the first analysis, and one question at a time is enough). A box over the page (it stops you, and this can wait).
 **Trade-off:** The answer is saved in this browser only, like the other choices on Settings that belong to a device. A phone asks again.
+
+## D-528: An analysis doesn't take the headline
+
+**Chose:** If the home page has something to train, that stays in the headline while games are analyzed. The header counts the games. New advice that comes out of the analysis waits behind the link "New since you opened this page" (D-471). "Analyzing your games" takes the headline only if there is nothing to train yet, and then it stays there until the analysis is done. The home page and the header also start over when you come back to a tab after an hour, because both are about today.
+**Why:** Since D-527 an analysis can start at every opening. I opened the home page with four new games waiting and wrote down every change of the headline. "Win this game" with its button was there after 0.2 seconds. After 0.6 seconds the progress of the analysis took its place, for 8 seconds here and for longer on a slower computer. So the button went away just before you could press it.
+**Why a tab starts over:** A live query runs again when data changes, and midnight changes no data. A tab from yesterday still said "5/5 today" and had no game to win back.
+**Details:** The order is now a game to win back, the training priority, the next puzzle, and more analysis when none of these is there. Before, a player without a puzzle left was told to analyze, also when a game to win back was waiting.
+**Considered:** Starting the analysis when you leave the home page (then the new games are ready later, and people who stay there never get them). A timer that draws the page again at midnight (nobody looks at it then).
+**Trade-off:** After an hour away the home page loads again, which takes a fraction of a second, and it is at its top.

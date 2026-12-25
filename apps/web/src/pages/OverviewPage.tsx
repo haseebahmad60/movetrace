@@ -51,7 +51,7 @@ function Home({ o, saved }: { o: HomeStart; saved: Plan | null | undefined }) {
                 <GamesLine games={o.games} analyzed={o.analyzed} />
               </div>
               <div className="title-actions">
-                <AnalyzeMore o={o} />
+                <AnalyzeMore o={o} plan={plan} />
                 <ImportNewest />
               </div>
             </div>
