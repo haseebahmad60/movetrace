@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromChessCom, type ChessComGame, type Game } from '@movetrace/core';
-import { db } from '../src/db';
-import { startAnalysis } from '../src/engine/run';
-import { ASK_AGAIN_MS, importOnOpen } from '../src/import-on-open';
+import { db, type GameAnalysis } from '../src/db';
+import { BATCH, startAnalysis } from '../src/engine/run';
+import { ASK_AGAIN_MS, importOnOpen, watchOpening } from '../src/import-on-open';
+import { importRunning } from '../src/import-run';
 import { setPref } from '../src/prefs';
 
-vi.mock('../src/engine/run', () => ({ startAnalysis: vi.fn() }));
+vi.mock(import('../src/engine/run'), async (original) => ({
+  ...(await original()),
+  startAnalysis: vi.fn(),
+}));
 
-/* New games by themselves when the app opens (D-346). */
+/* New games by themselves when the app opens (D-346, D-527). */
 
 const BASE = 'https://api.chess.com/pub/player/tester/games';
 const NOW = Date.UTC(2026, 10, 10, 12);
@@ -43,8 +47,9 @@ beforeEach(async () => {
   vi.stubGlobal('navigator', {
     onLine: true,
     locks: {
-      request: (_name: string, _options: object, fn: (lock: object | null) => unknown) =>
-        fn(busy ? null : {}),
+      // The last argument is the work. The options before it can be left out.
+      request: (...args: unknown[]) =>
+        (args.at(-1) as (lock: object | null) => unknown)(busy ? null : {}),
     },
   });
   vi.useFakeTimers({ toFake: ['Date'], now: NOW });
@@ -98,6 +103,60 @@ describe('when the app opens', () => {
     await importOnOpen();
     expect(asked).toBeGreaterThan(0);
     expect(analyzed()).toEqual([]);
+  });
+
+  it('goes on with the new games that were not analyzed yet when the tab closed', async () => {
+    setPref('onOpen', 'import');
+    await importOnOpen();
+    await db.analyses.put({ gameId: 'chesscom:3' } as GameAnalysis);
+    setPref('onOpen', 'analyze');
+    asked = 0;
+    await importOnOpen();
+    expect(asked).toBe(0);
+    expect(analyzed()).toEqual([['2']]);
+  });
+
+  it(`takes the newest ${BATCH} after a long break, and not the others next time`, async () => {
+    setPref('onOpen', 'analyze');
+    for (let i = 0; i < BATCH; i++) played.push(game(100 + i, NOW - 60_000 * (BATCH - i)));
+    await importOnOpen();
+    expect(await db.games.count()).toBe(BATCH + 3);
+    const first = analyzed()[0]!;
+    expect(first).toHaveLength(BATCH);
+    expect([first[0], first.at(-1)]).toEqual([String(99 + BATCH), '100']);
+
+    const ids = (await db.games.toArray())
+      .filter((g) => first.includes(g.platformGameId))
+      .map((g) => g.id);
+    await db.analyses.bulkPut(ids.map((gameId) => ({ gameId }) as GameAnalysis));
+    await importOnOpen();
+    expect(analyzed()[1]).toEqual([]);
+  });
+
+  it('looks again when the player comes back to the tab after an hour', async () => {
+    const tab = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    vi.stubGlobal('document', tab);
+    const change = (visibilityState: string, at: number) => {
+      vi.setSystemTime(at);
+      Object.assign(tab, { visibilityState }).dispatchEvent(new Event('visibilitychange'));
+    };
+    // Not vi.waitFor, because that moves the clock.
+    const imported = async (at: number) => {
+      const last = async () => (await db.accounts.get('chesscom:tester'))?.lastImportedAt;
+      while ((await last()) !== at || importRunning()) await new Promise((r) => setTimeout(r, 10));
+    };
+    setPref('onOpen', 'import');
+    watchOpening();
+    await imported(NOW);
+
+    asked = 0;
+    change('visible', NOW + ASK_AGAIN_MS - 1);
+    change('hidden', NOW + ASK_AGAIN_MS);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(asked).toBe(0);
+    change('visible', NOW + ASK_AGAIN_MS);
+    await imported(NOW + ASK_AGAIN_MS);
+    expect(asked).toBeGreaterThan(0);
   });
 
   it.each([

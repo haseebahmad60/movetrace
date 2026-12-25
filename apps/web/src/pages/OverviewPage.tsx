@@ -4,6 +4,7 @@ import { reportError } from '../errors';
 import { ImportNewest } from '../components/ImportNewest';
 import { AnalyzeMore, NextStep } from '../components/NextStep';
 import { RatingTeaser } from '../components/RatingTrend';
+import { OfferOnOpen } from '../components/OfferOnOpen';
 import { GamesLine, StatTiles } from '../components/StatTiles';
 import { WeekCard } from '../components/WeekCard';
 import { Loading } from '../components/Slow';
@@ -54,6 +55,7 @@ function Home({ o, saved }: { o: HomeStart; saved: Plan | null | undefined }) {
                 <ImportNewest />
               </div>
             </div>
+            <OfferOnOpen />
             <StatTiles scorePct={o.scorePct} numbers={numbers} />
           </>
         )}

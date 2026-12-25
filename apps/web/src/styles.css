@@ -1970,6 +1970,29 @@ a.tab {
   margin: 1rem 0;
 }
 
+/* The question whether new games should come by themselves, and its answer (D-527). */
+.offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin: 1rem 0;
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--border);
+}
+
+.offer p {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+.panel .offer {
+  margin: 1rem 0 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
 .form details[open] {
   display: grid;
   gap: 0.75rem;
@@ -1977,6 +2000,10 @@ a.tab {
 
 .form p {
   margin: 0;
+}
+
+.next-step > p:first-child {
+  margin-top: 0;
 }
 
 .sample-row,

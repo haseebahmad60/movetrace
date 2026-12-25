@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { watchDatabase } from './dbstatus';
-import { importOnOpen } from './import-on-open';
+import { watchOpening } from './import-on-open';
 import { initAutoSync } from './sync';
 import { finishLichessLogin } from './lichess';
 import { countOldReviews } from './old-reviews';
@@ -34,10 +34,11 @@ import('./game-views')
   // So do games reviewed before a review counted as an analysis (D-430).
   .then(countOldReviews)
   .catch((err: unknown) => reportError(err, 'Counting old reviews'))
-  .finally(() => void initAutoSync())
-  // The player's own choice on Settings; most of the time it does nothing.
-  .then(() => importOnOpen())
-  .catch((err: unknown) => reportError(err, 'Import when the app opens'));
+  .finally(() => {
+    void initAutoSync();
+    // The player's own choice; until they make it, this does nothing.
+    watchOpening();
+  });
 // A puzzle rating from before D-058 moves to the current scale once (D-075).
 // Loaded on its own, so the puzzle code stays out of the main bundle (D-068).
 import('./puzzles')

@@ -27,7 +27,8 @@ const unsaved = new Map<string, string>();
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
 
-export function pref<N extends PrefName>(name: N): PrefValue<N> {
+/** What the player chose, or null when they never did. */
+function chosen<N extends PrefName>(name: N): PrefValue<N> | null {
   const { key, values } = PREFS[name];
   let value = unsaved.get(key) ?? null;
   try {
@@ -35,7 +36,11 @@ export function pref<N extends PrefName>(name: N): PrefValue<N> {
   } catch {
     // No storage at all: the first value.
   }
-  return (values as readonly string[]).includes(value ?? '') ? (value as PrefValue<N>) : values[0];
+  return (values as readonly string[]).includes(value ?? '') ? (value as PrefValue<N>) : null;
+}
+
+export function pref<N extends PrefName>(name: N): PrefValue<N> {
+  return chosen(name) ?? PREFS[name].values[0];
 }
 
 export function setPref<N extends PrefName>(name: N, value: PrefValue<N>) {
@@ -49,17 +54,25 @@ export function setPref<N extends PrefName>(name: N, value: PrefValue<N>) {
   tell();
 }
 
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  window.addEventListener('storage', l);
+  return () => {
+    listeners.delete(l);
+    window.removeEventListener('storage', l);
+  };
+};
+
 /** A choice as React state. Every part of the page that shows it follows, also in other tabs. */
 export function usePref<N extends PrefName>(name: N): PrefValue<N> {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      window.addEventListener('storage', l);
-      return () => {
-        listeners.delete(l);
-        window.removeEventListener('storage', l);
-      };
-    },
-    () => pref(name),
-  );
+  return useSyncExternalStore(subscribe, () => pref(name));
+}
+
+/** Whether the player ever chose. A question about it is only asked until then (D-527). */
+export function isChosen(name: PrefName): boolean {
+  return chosen(name) !== null;
+}
+
+export function useIsChosen(name: PrefName): boolean {
+  return useSyncExternalStore(subscribe, () => isChosen(name));
 }

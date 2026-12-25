@@ -10,7 +10,7 @@ Status: live at https://movetrace-54w.pages.dev. No Chess.com account needed to 
 
 ## What it does
 
-1. **Import** games from one or more Chess.com accounts, filtered by time control and date. Requests go one at a time, so Chess.com's rate limits are respected.
+1. **Import** games from one or more Chess.com accounts, filtered by time control and date. Requests go one at a time, so Chess.com's rate limits are respected. If you want, new games come and get analyzed by themselves each time you open the app.
 2. **Analyze** every position with Stockfish (compiled to WebAssembly) in a pool of Web Workers, on your own device. A move is a mistake when it drops your win chance by 20 points, a blunder at 30, and a missed win when you throw away a winning position. Positions that are already decided are skipped.
 3. **Explain** each mistake with the engine's own line: what the reply wins, what the better move does, replayable move by move. Tactics (hanging piece, fork, missed mate, back rank, pin, skewer, discovered attack, removing the defender, deflection, missed free piece) are named only when the line proves them, also when a quiet move sets them up. Every mistake is also tagged with the game phase and your clock time.
    **Game review**: the story of the game, a comment on every move, opening names, accuracy per phase, time per move, both engine lines playable on the board, and "Learn from your mistakes", which asks you to find the better move. Opening names come from [chess-openings](https://github.com/lichess-org/chess-openings) (CC0).

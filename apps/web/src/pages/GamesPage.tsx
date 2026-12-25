@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { AnalyzeBar } from '../components/AnalyzeBar';
 import { GameFilters } from '../components/GameFilters';
 import { ImportNewest } from '../components/ImportNewest';
+import { OfferOnOpen } from '../components/OfferOnOpen';
 import { GamesLine } from '../components/StatTiles';
 import { GamesSummary } from '../components/GamesSummary';
 import { DeepScanLink, isLongGame } from '../components/DeepScanLink';
@@ -75,6 +76,7 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
         filtered={filtered}
         recheck={recheck}
       />
+      <OfferOnOpen />
 
       <GameFilters filter={filter} rows={o.rows} onChange={show} />
       <GamesSummary

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pref, setPref } from '../src/prefs';
+import { isChosen, pref, setPref } from '../src/prefs';
 
 describe('choices of this browser (D-341)', () => {
   let saved: Map<string, string>;
@@ -40,10 +40,18 @@ describe('choices of this browser (D-341)', () => {
     expect(pref('boardColors')).toBe('wood');
   });
 
+  it('knows whether the player ever chose, also when they keep the first value (D-527)', () => {
+    expect(isChosen('onOpen')).toBe(false);
+    setPref('onOpen', 'nothing');
+    expect(isChosen('onOpen')).toBe(true);
+    expect(isChosen('boardColors')).toBe(false);
+  });
+
   it('works until the tab closes when nothing can be saved', () => {
     full = true;
     setPref('coordinates', 'off');
     expect(pref('coordinates')).toBe('off');
+    expect(isChosen('coordinates')).toBe(true);
     full = false;
     setPref('coordinates', 'on');
     expect(pref('coordinates')).toBe('on');

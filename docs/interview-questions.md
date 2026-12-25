@@ -801,3 +801,9 @@ By chance, but not an even one. Each puzzle has a weight: the win chance the mis
 
 **Q: How do you pick 300 out of 3,000 items by weight without a slow loop?**
 Each item gets the key `log(random) / weight`, and the 300 largest keys win. That is the method of Efraimidis and Spirakis. It needs one pass and one sort. The usual formula is `random ^ (1 / weight)`. For tiny weights that number is too small for a computer and becomes 0, so I take the logarithm, which keeps the same order (`sampleWeighted`).
+
+**Q: Two tabs are open. How do you make sure that only one does the work in the background?**
+With the Web Locks API. The first tab asks for a lock by name and holds it until the work is done. A second tab asks with `ifAvailable`, gets nothing, and leaves the work alone (`inOneTab` in `import-on-open.ts`, D-527). The browser gives the lock back when a tab closes or crashes. A flag in localStorage would stay there forever after a crash.
+
+**Q: The user closes the tab in the middle of a long job. How does it go on later?**
+I don't save where it was. The app knows what should be there (the games of the last import) and what is there (their analyses), and does the difference at the next opening. That also works after a crash, when there was no time to save anything.

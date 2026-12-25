@@ -11,7 +11,13 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { day } from '../dates';
 import { defaultPoolSize } from '../engine/settings';
-import { measuredSecondsPerGame, minutesLeft, startAnalysis, useAnalysisRun } from '../engine/run';
+import {
+  BATCH,
+  measuredSecondsPerGame,
+  minutesLeft,
+  startAnalysis,
+  useAnalysisRun,
+} from '../engine/run';
 import { importSample } from '../importer';
 import { go, hrefFor } from '../nav';
 import { doneToday, isWeakness, planHref, type Plan } from '../plan';
@@ -34,8 +40,6 @@ HomeBoard.load().catch(() => undefined);
 
 /** About how long one game takes on one engine: the Phase B benchmark, less 30% since D-524. */
 const SECONDS_PER_GAME = 16;
-/** Analyze at most this many games per click, newest first, so the first results come fast. */
-export const BATCH = 50;
 /**
  * The first run is short: the newest 10 games, so the first puzzles show up within a
  * minute or two. Later runs take BATCH at a time.
