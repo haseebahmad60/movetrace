@@ -219,10 +219,8 @@ const LONG =
 const QUIET =
   '1. c4 e5 2. g3 Nf6 3. Bg2 d5 4. cxd5 Nxd5 5. Nc3 Nb6 6. Nf3 Nc6 7. O-O Be7 8. d3 O-O';
 
-test('on a phone the position, its button and the arrows to the next one share the first screen', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 760 });
+/** Two mistakes that come back, 4. Nxe5 and 5. d4, and an opening where nothing goes wrong. */
+function twoMistakes() {
   const long = [5, 6, 7].map((n) => game(n, LONG, 'win'));
   const quiet = [8, 9, 10].map((n) => game(n, QUIET, 'win'));
   /** An even game, with one bad move or none. */
@@ -234,7 +232,7 @@ test('on a phone the position, its button and the arrows to the next one share t
     }));
     return { ...a, positions };
   };
-  await load(page, {
+  return {
     ...backup,
     games: [...games, ...long, ...quiet],
     analyses: [
@@ -242,7 +240,14 @@ test('on a phone the position, its button and the arrows to the next one share t
       ...long.map((g) => even(g, 8)), // 5. d4
       ...quiet.map((g) => even(g, null)),
     ],
-  });
+  };
+}
+
+test('on a phone the position, its button and the arrows to the next one share the first screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await load(page, twoMistakes());
   const main = page.getByRole('main');
   const drill = main.getByTestId('drill-start');
   await expect(drill).toBeInViewport({ ratio: 1 });
@@ -265,6 +270,38 @@ test('on a phone the position, its button and the arrows to the next one share t
   await drill.click();
   await expect(main.getByText('Find a good move for White')).toBeInViewport({ ratio: 1 });
   await expect(main.locator('.board-stage .board-wrap')).toBeInViewport({ ratio: 1 });
+});
+
+test('the list and the filter box stay as they are while the entries change (D-531)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await load(page, twoMistakes());
+  const main = page.getByRole('main');
+  const filters = main.getByTestId('dejavu-filters');
+  await filters.getByText('More filters and sorting').click();
+  await expect(filters).toContainText('10 of 10 games');
+
+  // Another entry opens beside the same list: it isn't built anew, so it keeps its place.
+  const mistakes = main.getByRole('list', { name: 'Repeated mistakes' });
+  await expect(mistakes.getByRole('listitem')).toHaveCount(2);
+  const list = await mistakes.elementHandle();
+  const other = mistakes.getByRole('button', { pressed: false });
+  const move = (await other.locator('strong').innerText()).split(' ')[1]!;
+  await other.click();
+  await expect(main.getByText(`${move} goes wrong here`)).toBeVisible();
+  expect(await list!.evaluate((el) => el.isConnected)).toBe(true);
+
+  // The worker makes the lists for a filter. The box stays open, also when nothing is left.
+  await filters.getByLabel('Result').selectOption('loss');
+  await expect(filters).toContainText('2 of 10 games');
+  await expect(mistakes.getByRole('listitem')).toHaveCount(1);
+  await expect(main.getByText('Nxe5 goes wrong here')).toBeVisible();
+  await filters.getByLabel('Time control').selectOption('daily');
+  await expect(main.getByTestId('dejavu-empty')).toBeVisible();
+  await filters.getByRole('button', { name: 'Reset filters' }).click();
+  await expect(mistakes.getByRole('listitem')).toHaveCount(2);
+  await expect(filters.getByLabel('Result')).toBeVisible();
 });
 
 test('the phase buttons narrow pawn structures and positions down', async ({ page }) => {

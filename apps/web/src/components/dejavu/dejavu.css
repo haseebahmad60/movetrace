@@ -42,6 +42,13 @@ summary.spot-group {
   cursor: pointer;
 }
 
+/* Still the lists of the last filters: the worker is making the new ones (D-530). */
+.dejavu-found[aria-busy='true'] {
+  opacity: 0.45;
+  /* A quick answer comes without a flicker. */
+  transition: opacity 0.1s 0.25s;
+}
+
 /* The main filter: always in sight, one button per phase. Two by two in a narrow column. */
 .stage-title:has(> .phase-filter) {
   container-type: inline-size;

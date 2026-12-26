@@ -126,7 +126,7 @@ export interface SpotPosition {
   bestUci: string | null;
   /** Average win chance before the move, over the scored games. */
   winBefore: number | null;
-  /** The costliest slip made here. */
+  /** The costliest slip made here with the usual mistake, or with any move without one. */
   worst: SpotVisit | null;
 }
 
@@ -183,7 +183,7 @@ export interface Spot extends Ranked {
   positions: SpotPosition[];
   /** The moves the player tried here, most played first. */
   moves: SpotMove[];
-  /** The move that cost the most here, if any was a slip. */
+  /** The usual mistake: the move that cost the most, first of those that went wrong again. */
   habit: SpotMove | null;
   /** The engine's move, in UCI, most often chosen by the analyses. */
   bestUci: string | null;
@@ -310,12 +310,16 @@ const averageWin = (list: readonly SpotVisit[]) => {
 };
 
 /** One exact position from its visits, which are oldest first. */
-function makePosition(key: string, visits: SpotVisit[]): SpotPosition {
+function makePosition(key: string, visits: SpotVisit[], habit: string | undefined): SpotPosition {
   // Newest first, so of two equally common choices the latest analysis wins.
   const best = [
     ...groupBy(visits.filter((v) => v.drop !== null && v.best).reverse(), (v) => v.best!),
   ].sort((a, b) => b[1].length - a[1].length)[0];
-  const worst = visits.filter((v) => v.slip).sort((a, b) => b.drop! - a.drop!)[0];
+  // The usual mistake first: the title names it, so the arrow and the reason are about it too.
+  const usual = (v: SpotVisit) => Number(moveName(v) === habit);
+  const worst = visits
+    .filter((v) => v.slip)
+    .sort((a, b) => usual(b) - usual(a) || b.drop! - a.drop!)[0];
   return {
     key,
     fen: visits[0]!.fen,
@@ -337,13 +341,6 @@ export function makeSpot(
   const analyzed = visits.filter((v) => v.drop !== null);
   const slips = analyzed.filter((v) => v.slip);
 
-  const all = [...groupBy(visits, (v) => v.key)]
-    .map(([key, list]) => makePosition(key, list))
-    .sort((a, b) => b.cost - a.cost || b.games - a.games);
-  // Nearby positions where it went right count as visits, but there is nothing to fix there.
-  const positions = all.length > 1 ? all.filter((p) => p.cost > 0) : all;
-  const lead = positions[0]!;
-
   const bySan = groupBy(visits, moveName);
   const moves = [...bySan]
     .map(([san, list]): SpotMove => {
@@ -357,9 +354,20 @@ export function makeSpot(
       };
     })
     .sort((a, b) => b.games - a.games || a.san.localeCompare(b.san));
+  // One expensive accident is not the habit when another move goes wrong again and again.
+  const again = (m: SpotMove) => Number(m.slips > 1);
   const habit = moves
     .filter((m) => m.slips > 0)
-    .sort((a, b) => costOf(bySan.get(b.san)!) - costOf(bySan.get(a.san)!))[0];
+    .sort(
+      (a, b) => again(b) - again(a) || costOf(bySan.get(b.san)!) - costOf(bySan.get(a.san)!),
+    )[0];
+
+  const all = [...groupBy(visits, (v) => v.key)]
+    .map(([key, list]) => makePosition(key, list, habit?.san))
+    .sort((a, b) => b.cost - a.cost || b.games - a.games);
+  // Nearby positions where it went right count as visits, but there is nothing to fix there.
+  const positions = all.length > 1 ? all.filter((p) => p.cost > 0) : all;
+  const lead = positions[0]!;
 
   let streak = 0;
   for (let i = analyzed.length - 1; i >= 0 && !analyzed[i]!.slip; i--) streak++;

@@ -2,7 +2,7 @@
 import { resetDejaVuCache, setKeysWorkerFactory, type KeysWorker } from './dejavu';
 import { forwardReports } from './errors';
 import type { FromWorker, ToWorker } from './heavy';
-import { JOBS } from './heavy-jobs';
+import { runJob } from './heavy-jobs';
 import { replayKeys } from './keys';
 import { setScopeAccount } from './scope';
 
@@ -37,13 +37,13 @@ async function work() {
   if (busy) return;
   busy = true;
   for (let next = waiting.shift(); next; next = waiting.shift()) {
-    const { id, job, account, generation: asked } = next;
+    const { id, job, input, account, generation: asked } = next;
     setScopeAccount(account);
     // Dexie tells this worker about changes too, but maybe a moment after the page asked.
     if (asked !== generation) resetDejaVuCache();
     generation = asked;
     try {
-      send({ type: 'done', id, result: await JOBS[job]() });
+      send({ type: 'done', id, result: await runJob(job, input) });
     } catch (err) {
       send({ type: 'failed', id, message: err instanceof Error ? err.message : String(err) });
     }

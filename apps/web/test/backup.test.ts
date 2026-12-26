@@ -10,7 +10,7 @@ import {
 } from '../src/backup';
 import { MAX_BACKUP_BYTES } from '../src/backup-schema';
 import { resetSyncForTests } from '../src/sync';
-import { gamesToRecheck } from '../src/stats';
+import { loadGameRows } from '../src/stats';
 import { pliesFromPgn, positionKey, type Game } from '@movetrace/core';
 
 function game(id: string): Game {
@@ -673,7 +673,8 @@ describe('a backup from before the analysis rules changed', () => {
         gameId: 'chesscom:1',
         depth: 14,
         positions: [...plies, null].map(() => ({ eval: { cp: 20 }, bestUci: 'd2d4', pv: [] })),
-        analyzedAt: 5,
+        // Each its own time: the app knows an analysis it has read by it (D-532).
+        analyzedAt: version,
         ms: 1,
       },
     ],
@@ -715,12 +716,14 @@ describe('a backup from before the analysis rules changed', () => {
     const queued = (await db.syncQueue.toArray()).map((i) => i.kind);
     expect(queued).toEqual(expect.arrayContaining(['game', 'attempt', 'review', 'settings']));
 
+    const again = async () => (await loadGameRows()).filter((r) => r.recheck).map((r) => r.game.id);
+    expect(await again()).toEqual([]);
     // The app reads the positions later. Then it offers a new analysis: the game repeats moves.
     await db.gameKeys.put({
       gameId: 'chesscom:1',
       keys: plies.map((p) => positionKey(p.fenBefore)),
     });
-    expect((await gamesToRecheck()).map((g) => g.id)).toEqual(['chesscom:1']);
+    expect(await again()).toEqual(['chesscom:1']);
   });
 
   it('a second restore of the same file adds nothing', async () => {

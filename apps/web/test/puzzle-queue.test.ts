@@ -9,7 +9,7 @@ import { recordAttempt } from '../src/puzzles';
 import { findRepeated, lastRepeated } from '../src/repeated';
 import { forgetScopeAccount, setScopeAccount } from '../src/scope';
 import { skipPuzzle } from '../src/skips';
-import { loadOverview } from '../src/stats';
+import { loadHomeStart } from '../src/stats';
 import { resetSyncForTests } from '../src/sync';
 
 const START = '4k3/8/8/8/8/8/R7/1R2K3 w - - 0 1';
@@ -104,7 +104,7 @@ describe('the daily queue (D-081, D-220)', () => {
 
   it('starts with the puzzle the home page shows, once, and only while it waits', async () => {
     await seed(9, NOW - 1);
-    const first = (await loadOverview(NOW)).next!.id;
+    const first = (await loadHomeStart(NOW)).next!.id;
     const q = await loadPuzzleQueue('shuffled', {}, { now: NOW, first });
     expect(q[0]!.id).toBe(first);
     expect(q).toHaveLength(300);
@@ -145,12 +145,12 @@ describe('the daily queue (D-081, D-220)', () => {
       (await loadPuzzleQueue('shuffled', {}, { now: NOW, ...opts })).slice(0, 30).map(n);
     const recent = (list: number[]) => list.filter((i) => i >= 200).length;
     expect(recent(await first())).toBeGreaterThan(18);
-    expect((await loadOverview(NOW)).next!.id).toBe('chesscom:399:30');
+    expect((await loadHomeStart(NOW)).next!.id).toBe('chesscom:399:30');
     // "Worst first" means the worst ones, whenever that was.
     expect(recent(await first({ worstFirst: true }))).toBe(0);
     // Made again in the last game, an old mistake is fresh.
     await db.mistakes.update('chesscom:399:30', { positionKey: 'p5' });
-    expect((await loadOverview(NOW)).next!.id).toBe('chesscom:5:30');
+    expect((await loadHomeStart(NOW)).next!.id).toBe('chesscom:5:30');
     // Only the games of the chosen account count: for Bob, game 0 is the newest one.
     await db.games.where('playedAt').above(0).modify({ account: 'bob' });
     await db.mistakes.toCollection().modify((m) => {
@@ -172,13 +172,13 @@ describe('the daily queue (D-081, D-220)', () => {
     await seed(9, NOW - 1);
     await db.reviews.update('chesscom:4:30', { dueAt: NOW - DAY });
     await db.mistakes.update('chesscom:50:30', { drop: 99 });
-    expect((await loadOverview(NOW)).next!.id).toBe('chesscom:50:30');
+    expect((await loadHomeStart(NOW)).next!.id).toBe('chesscom:50:30');
     await skipPuzzle('chesscom:50:30', NOW);
-    expect((await loadOverview(NOW)).next!.id).not.toBe('chesscom:50:30');
+    expect((await loadHomeStart(NOW)).next!.id).not.toBe('chesscom:50:30');
     await db.mistakes.bulkDelete(Array.from({ length: 391 }, (_, i) => `chesscom:${i + 9}:30`));
-    expect((await loadOverview(NOW)).next!.id).toBe('chesscom:4:30');
+    expect((await loadHomeStart(NOW)).next!.id).toBe('chesscom:4:30');
     await db.mistakes.clear();
-    expect((await loadOverview(NOW)).next).toBeNull();
+    expect((await loadHomeStart(NOW)).next).toBeNull();
   });
 
   it('leaves out puzzles that are not due yet, except as extra practice at the end', async () => {
@@ -205,7 +205,7 @@ describe('the daily queue (D-081, D-220)', () => {
     });
     const q = await loadPuzzleQueue('shuffled', {}, { now: NOW });
     expect(q).toHaveLength(40);
-    expect((await loadOverview(NOW)).waiting).toEqual({ due: 0, fresh: 40 });
+    expect((await loadHomeStart(NOW)).waiting).toEqual({ due: 0, fresh: 40 });
 
     // Solved once: the same position from the other games stays away too.
     await db.reviews.put({ ...newReviewState(q[0]!.id, NOW), dueAt: NOW + DAY });

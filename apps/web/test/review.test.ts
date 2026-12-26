@@ -6,7 +6,7 @@ import type { WorkerLike } from '../src/engine/engine';
 import { deepScannedGames, timeLeft } from '../src/engine/deep';
 import { analyzeDeep, analyzeForReview, forgetUnfinishedReviews } from '../src/engine/review';
 import { countOldReviews } from '../src/old-reviews';
-import { loadOverview } from '../src/stats';
+import { loadGameRows } from '../src/stats';
 import { DEEP_SCAN } from '../src/engine/settings';
 
 /**
@@ -204,12 +204,12 @@ describe('analyzeForReview', () => {
 
     it('gets its accuracy, mistakes and puzzles from the review', async () => {
       await db.games.put(GAME);
-      expect((await loadOverview()).rows[0]!.accuracy).toBeNull();
+      expect(await loadGameRows()).toMatchObject([{ accuracy: null, analyzed: false }]);
       const r = await review();
 
-      const o = await loadOverview();
-      expect(o.pending).toEqual([]);
-      expect(o.rows[0]!.accuracy).toBe(gameAccuracy(r.positions, 'white', 'white'));
+      expect(await loadGameRows()).toMatchObject([
+        { accuracy: gameAccuracy(r.positions, 'white', 'white'), analyzed: true },
+      ]);
       expect((await db.mistakes.toArray()).map((m) => m.id)).toEqual([`${GAME.id}:2`]);
       const saved = (await db.analyses.get(GAME.id))!;
       expect(saved).toMatchObject({ depth: 14, history: true, analyzedAt: r.createdAt });

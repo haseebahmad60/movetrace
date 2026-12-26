@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
 import { db } from '../src/db';
 import { loadGameFacts, tagTactics } from '../src/facts';
@@ -57,6 +57,28 @@ describe('loadGameFacts', () => {
     await db.analyses.put(analysis('a', [0, -500, -500, -500], 2));
     expect((await loadGameFacts()).games[0]!.moves[0]!.error).toBe(true);
   });
+
+  it('reads an analysis once, until it changes or gets its tactics (D-532)', async () => {
+    const ids = ['n1', 'n2'];
+    await db.games.bulkAdd(ids.map(game));
+    await db.gameKeys.bulkAdd(replayKeys(ids.map(game)));
+    await db.analyses.bulkAdd(ids.map((id) => analysis(id, [0, -500, -500, -500])));
+    const read = vi.spyOn(db.Table.prototype, 'bulkGet');
+    // Each game's position keys, and then its analysis.
+    const asked = () => [...new Set(read.mock.calls.splice(0).flatMap(([keys]) => keys))];
+    await loadGameFacts();
+    expect(asked()).toEqual(ids);
+    await loadGameFacts();
+    expect(asked()).toEqual([]);
+
+    await tagTactics(['n1']);
+    expect((await loadGameFacts()).games.map((g) => g.tagged)).toEqual([true, false]);
+    expect(asked()).toEqual(['n1']);
+    await db.analyses.put(analysis('n2', [0, 0, 0, 0], 2));
+    expect((await loadGameFacts()).games.map((g) => g.moves[0]!.error)).toEqual([true, false]);
+    expect(asked()).toEqual(['n2']);
+    read.mockRestore();
+  });
 });
 
 describe('tagTactics (D-250)', () => {
@@ -78,12 +100,12 @@ describe('tagTactics (D-250)', () => {
   });
 
   it('names them again when they were saved by older rules (D-500)', async () => {
-    await db.games.add(game('g0'));
-    await db.gameKeys.bulkAdd(replayKeys([game('g0')]));
-    await db.analyses.add(analysis('g0', [0, -500, -500, -500]));
-    await db.gameKeys.update('g0', { tactics: { analyzedAt: 1, byPly: { 0: ['pin'] } } });
-    expect((await loadGameFacts()).untagged).toEqual(['g0']);
-    await tagTactics(['g0']);
+    await db.games.add(game('old'));
+    await db.gameKeys.bulkAdd(replayKeys([game('old')]));
+    await db.analyses.add(analysis('old', [0, -500, -500, -500]));
+    await db.gameKeys.update('old', { tactics: { analyzedAt: 1, byPly: { 0: ['pin'] } } });
+    expect((await loadGameFacts()).untagged).toEqual(['old']);
+    await tagTactics(['old']);
     const after = await loadGameFacts();
     expect(after.untagged).toEqual([]);
     // e4 took nothing, so its label did not have to be found again.

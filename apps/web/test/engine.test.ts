@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { pliesFromPgn, type Game } from '@movetrace/core';
 import { db } from '../src/db';
 import { analyzeGames } from '../src/engine/analyze';
-import { gamesToRecheck } from '../src/stats';
+import { loadGameRows } from '../src/stats';
 import { Engine, EngineError, type WorkerLike } from '../src/engine/engine';
 
 type Mode = 'ok' | 'silent' | 'hang-on-go' | 'crash-on-go' | 'junk';
@@ -329,10 +329,12 @@ describe('games that repeat a position (D-274)', () => {
     await db.games.bulkPut([repeated, other]);
     const createEngine = () => new Engine({ ...fast, createWorker: () => new FakeWorker('ok') });
     await analyzeGames([repeated, other], { poolSize: 1, createEngine });
-    expect(await gamesToRecheck()).toEqual([]);
+    const again = async () => (await loadGameRows()).filter((r) => r.recheck).map((r) => r.game.id);
+    expect(await again()).toEqual([]);
     await db.analyses.toCollection().modify((a) => {
       delete a.history;
+      a.analyzedAt = 1;
     });
-    expect((await gamesToRecheck()).map((g) => g.id)).toEqual([repeated.id]);
+    expect(await again()).toEqual([repeated.id]);
   });
 });

@@ -4,7 +4,7 @@ Updated at the end of every session. A new session starts by reading CLAUDE.md, 
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Everything up to PR 50 is live since Dec 25. Plan v2 is done. Plan v3 (docs/plan-v3.md) is built and waits for Haseeb's go, see the end of this file. The Dec 17 audit is live (see below). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
+**Live at https://movetrace-54w.pages.dev** (API on Vercel, D-031). Everything up to PR 51 is live since Dec 25. Plan v2 and plan v3 (docs/plan-v3.md) are done. A test with Haseeb's own 4,881 games came after that. What it found is fixed and waits for his go, see the end of this file. The Dec 17 audit is live (see below). On Dec 16 Haseeb tested the live app and asked for a usability pass; that is done too (see below and docs/usability-review.md).
 
 ## Phase gates
 
@@ -687,4 +687,19 @@ Haseeb asked what else to improve, for a plan, and to start building it. Branch 
 - After an import by hand the app asks once whether new games should come by themselves (D-527). The home page keeps its headline while they are analyzed, and a tab that stays open starts over after an hour (D-528).
 - Learn notes 100 to 105. No change to the API. The browser's database gets version 11, with one new table that can always be made again. Saved games, analyses, puzzles and progress stay as they are.
 - Checked: 619 tests in core, 414 in the web app, 120 in the API, 59 browser tests. A browser that the live version had filled with 120 games kept every row after the update.
-- Open: Haseeb's go to put it live, and a test with his own games. Chess.com can't be reached from where Claude works, unless he allows it.
+- Live since Dec 25, 15:24 UTC (PR 51).
+
+## Tested with Haseeb's own games (Dec 25)
+
+He allowed api.chess.com, so his 4,881 games went into a test browser: import, the check of repeated positions, 100 games analyzed, and then every page. All pages work. Four faults showed up that no test with a few games could show.
+
+- One wrong move counted in many entries of Deja vu. Now each position has one usual mistake (D-529).
+- Deja vu stood still for 1.5 seconds when it opened and at every filter. The worker makes the lists now (D-530).
+- The list jumped to the top when you opened an entry, and the filter box closed by itself (D-531).
+- A long analysis got in the way of the other pages, and more so the more games were analyzed. Deja vu didn't open at all meanwhile. Pages now read only new analyses (D-532), and reports rest between two runs (D-533).
+- Added: Deja vu says when your results disagree with Stockfish (D-534).
+- "Win it back" works with his games: 15 of his 65 winning games in the newest 100 were not won.
+- His 20 most expensive repeated mistakes were searched again to depth 18. 18 lose 10 points of win chance or more, the other two lose 9.
+- Learn note 106. No change to the API. The browser's database gets version 12, with two indexes. No saved row changes.
+- Checked: 622 tests in core, 425 in the web app, 120 in the API, 60 browser tests.
+- Open: Haseeb's go to put it live. How long the first check of repeated positions takes on his laptop: 7 minutes here, so about 20 there.

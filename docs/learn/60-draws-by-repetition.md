@@ -24,7 +24,7 @@ The engine got one position at a time, as a FEN. A FEN has no memory. It doesn't
 2. `packages/core/test/repetition.test.ts`
 3. `apps/web/src/engine/engine.ts`: `analyze`
 4. `apps/web/src/engine/analyze.ts`: `analyzeGame`
-5. `apps/web/src/stats.ts`: `gamesToRecheck`
+5. `apps/web/src/stats.ts`: `recheck` in `withScores`
 
 ## Behind the scenes
 

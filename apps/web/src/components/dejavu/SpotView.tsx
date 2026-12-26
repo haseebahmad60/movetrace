@@ -22,7 +22,7 @@ import { EngineBoard, EngineLine, useLiveEngine } from '../EngineView';
 import { BoardStatus } from '../puzzle-parts';
 import { ScoreBar } from '../ScoreBar';
 import { Switcher } from '../Switcher';
-import { moveNo, plural, points, statusSentence, visitText } from './text';
+import { moveNo, plural, points, resultsNote, statusSentence, visitText } from './text';
 import { drillPositions } from './useDrill';
 
 /** At most this many past games as dots; the newest are kept. */
@@ -55,15 +55,21 @@ export function SpotView({
   onPractice: () => void;
   onOpen: (s: Spot) => void;
 }) {
-  const [at, setAt] = useState(0);
-  const [allMoves, setAllMoves] = useState(false);
+  // Another entry starts at its first position. The page doesn't build this view anew for it
+  // (no key), because the list beside it would jump to the top at every click (D-531).
+  const fresh = { key: spot.key, at: 0, allMoves: false };
+  const [chosen, setChosen] = useState(fresh);
+  const { at, allMoves } = chosen.key === spot.key ? chosen : fresh;
   const many = spot.positions.length;
   const here = spot.positions[Math.min(at, many - 1)]!;
   const fen = here.fen;
   const engine = useLiveEngine(fen);
-  const drill = useLiveQuery(() => loadDrills().then((all) => drillOf(all, spot)), [spot]);
+  const drills = useLiveQuery(loadDrills);
+  const drill = drills && drillOf(drills, spot);
   const best = here.bestUci ? (lineSteps(fen, [here.bestUci])[0] ?? null) : null;
   const habit = spot.habit;
+  /** Games where another move went wrong here. They are part of what the position cost. */
+  const others = habit ? spot.slips - habit.slips : 0;
   // The move that went wrong in the position on the board.
   const wrong = here.worst ? uciOf(fen, here.worst.san) : null;
   const replyLine = useReplyLine(here.worst);
@@ -128,16 +134,23 @@ export function SpotView({
         <div className="spot-panel" data-testid="spot" data-status={spot.status}>
           {roomBeside && status}
           {many > 1 && (
-            <Switcher what="position" at={at} of={many} onPick={setAt} testId="spot-switch">
+            <Switcher
+              what="position"
+              at={at}
+              of={many}
+              onPick={(at) => setChosen({ key: spot.key, at, allMoves })}
+              testId="spot-switch"
+            >
               Position {at + 1} of {many}
             </Switcher>
           )}
           <p data-testid="spot-summary">
             {habit
               ? many > 1
-                ? `It went wrong in ${plural(habit.slips, 'game')}, in nearly the same position each time. That has cost you about ${points(spot.cost)}.`
+                ? `It went wrong in ${plural(habit.slips, 'game')}, in nearly the same position each time. ${others ? `With ${plural(others, 'game')} where another move went wrong, these positions have` : 'That has'} cost you about ${points(spot.cost)}.`
                 : `You played it in ${plural(habit.games, 'game')} of ${spot.games}. This position has cost you about ${points(spot.cost)}.`
-              : `You reached this position in ${plural(spot.games, 'game')}.${best ? ` Stockfish plays ${best.san}.` : ''}`}
+              : `You reached this position in ${plural(spot.games, 'game')}.${best ? ` Stockfish plays ${best.san}.` : ''}`}{' '}
+            {resultsNote(spot, best?.san)}
           </p>
 
           {here.worst && (
@@ -198,7 +211,11 @@ export function SpotView({
               </tbody>
             </table>
             {moves.length < spot.moves.length && (
-              <button type="button" className="link-button small" onClick={() => setAllMoves(true)}>
+              <button
+                type="button"
+                className="link-button small"
+                onClick={() => setChosen({ key: spot.key, at, allMoves: true })}
+              >
                 Show all {spot.moves.length} moves
               </button>
             )}
@@ -270,13 +287,16 @@ export function SpotView({
  * Bxf7+ only "takes a pawn".
  */
 function useReplyLine(worst: SpotPosition['worst']): string[] | undefined {
-  const { gameId, fen, san, ply, reply } = worst ?? {};
-  return useLiveQuery(async () => {
-    if (!gameId || !fen || !san || ply === undefined || !reply) return undefined;
+  const move = worst && `${worst.gameId} ${worst.ply} ${worst.reply}`;
+  const found = useLiveQuery(async () => {
+    if (!worst?.reply) return undefined;
+    const { gameId, fen, san, ply, reply } = worst;
     const analysis = await db.analyses.get(gameId);
     const next = analysis?.positions[ply + 1] ?? (await db.positionEvals.get(keyAfter(fen, san)));
-    return next?.pv?.[0] === reply ? next.pv : undefined;
-  }, [gameId, fen, san, ply, reply]);
+    return next?.pv?.[0] === reply ? { move, line: next.pv } : undefined;
+  }, [move]);
+  // For a moment after a change this is still the answer for the last position.
+  return found?.move === move ? found?.line : undefined;
 }
 
 /** The position key after a move. */

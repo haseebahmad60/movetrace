@@ -6,11 +6,12 @@ import { loadClockReport, loadPlayChanges } from '../src/reports';
 import { loadGameFacts } from '../src/facts';
 import { loadPlan, loadWeek } from '../src/priority';
 import { loadPlayed } from '../src/rating';
-import { loadHomeStart, loadOverview, loadGameStats } from '../src/stats';
+import { loadGameRows, loadGameStats, loadHomeStart } from '../src/stats';
 import { loadPuzzleQueue, sessionChoices, themeCounts } from '../src/puzzle-queue';
-import { dejaVuLines, loadDejaVu, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
+import { loadDejaVu, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
+import { dejaVuLines } from '../src/dejavu-lists';
 import { replayKeys } from '../src/keys';
-import { JOBS } from '../src/heavy-jobs';
+import { JOBS, runJob, type Job } from '../src/heavy-jobs';
 
 /** Deja vu replays games in a worker; here it runs in-process. */
 setKeysWorkerFactory(() => {
@@ -127,9 +128,9 @@ async function timed<T>(label: string, f: () => Promise<T>): Promise<T> {
 describe(`with ${GAMES} analyzed games`, () => {
   it('loads the games overview', async () => {
     await timed('loadHomeStart', () => loadHomeStart());
-    const o = await timed('loadOverview', () => loadOverview());
-    expect(o.games).toBe(GAMES);
-    expect(o.analyzed).toBe(GAMES);
+    const rows = await timed('loadGameRows (first)', () => loadGameRows());
+    expect(rows.filter((r) => r.analyzed)).toHaveLength(GAMES);
+    await timed('loadGameRows (again)', () => loadGameRows());
   }, 60_000);
 
   it('loads trend stats', async () => {
@@ -156,7 +157,7 @@ describe(`with ${GAMES} analyzed games`, () => {
 
   it('finds and ranks the deja vu page', async () => {
     const data = await timed('loadDejaVu', () => loadDejaVu());
-    const lines = await timed('dejaVuLines', async () => dejaVuLines(data, {}));
+    const lines = await timed('dejaVuLines', () => dejaVuLines(data, {}));
     expect(lines.analyzed).toBe(GAMES);
     // Every game is the same one here, so each color is one line.
     expect(lines.all.positions).toHaveLength(2);
@@ -200,8 +201,9 @@ describe(`with ${GAMES} analyzed games`, () => {
   }, 60_000);
 
   it('every job of the worker gives something that can be copied to the page (D-320)', async () => {
-    for (const [name, job] of Object.entries(JOBS)) {
-      const result = await timed<unknown>(`job ${name}`, job);
+    for (const name of Object.keys(JOBS) as Job[]) {
+      const input = name === 'dejaVu' ? [{ filter: {}, minGames: 3 }] : [];
+      const result = await timed(`job ${name}`, () => runJob(name, input));
       expect(structuredClone(result), name).toEqual(result);
     }
   }, 120_000);

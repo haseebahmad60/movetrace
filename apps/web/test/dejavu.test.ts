@@ -5,14 +5,13 @@ import { db, type StoredMistake } from '../src/db';
 import { drillOf, loadDrills, saveDrillRound } from '../src/drills';
 import { saveLatestImport } from '../src/latest-import';
 import {
-  dejaVuLines,
   loadDejaVu,
-  loadImportNews,
   resetDejaVuCache,
   setKeysBatchTimeout,
   setKeysWorkerFactory,
   type KeysWorker,
 } from '../src/dejavu';
+import { dejaVuLines, loadDejaVuLists, loadImportNews } from '../src/dejavu-lists';
 import { dejaVuForPage } from '../src/dejavu-load';
 import { dataGeneration } from '../src/generation';
 import { replayKeys } from '../src/keys';
@@ -109,25 +108,44 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("the Deja vu page's own copy (D-477)", () => {
+describe('the lists of the Deja vu page (D-477, D-530)', () => {
+  const ASK = { filter: {}, minGames: 3 };
+
   it('reads new games first, and asks again only when something changed', async () => {
     restore = workers().restore;
     // There is no Worker here, so the sums run on the page and say so.
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const progress: [number, number][] = [];
-    const load = () =>
+    const load = (ask = ASK) =>
       dejaVuForPage(
+        ask,
         (done, total) => progress.push([done, total]),
         () => true,
       );
     await db.games.put(game('1'));
     const first = await load();
-    expect(first.games.map((g) => g.id)).toEqual(['chesscom:1']);
+    expect(first.games).toBe(1);
     expect(await load()).toBe(first);
     expect(progress).toEqual([[1, 1]]);
+    // Another filter, and an answer of the engine (D-241).
+    const second = await load({ ...ASK, minGames: 5 });
+    expect(second).not.toBe(first);
+    await db.settings.put({ key: 'moveTests', value: { 'some position|e2e4': true } });
+    expect(await load({ ...ASK, minGames: 5 })).not.toBe(second);
+    expect(progress).toHaveLength(1);
     await db.games.put(game('2', PGN_B));
-    expect((await load()).games).toHaveLength(2);
+    expect((await load()).games).toBe(2);
     expect(progress).toHaveLength(2);
+  });
+
+  it('counts the games of the filter, and knows the opening of every game', async () => {
+    restore = workers().restore;
+    const blitz = { ...game('2', PGN_B), timeClass: 'blitz' as const };
+    await db.games.bulkPut([game('1'), blitz]);
+    const lists = await loadDejaVuLists({ filter: { timeClass: 'blitz' }, minGames: 3 });
+    expect(lists.games).toBe(1);
+    expect([...lists.openingOf.keys()]).toEqual(['chesscom:1', 'chesscom:2']);
+    expect(lists).toMatchObject({ skippedGames: 0, linked: null, news: null });
   });
 });
 
@@ -265,7 +283,7 @@ describe('what positions cost, and news after an import (D-130, D-133)', () => {
     for (const id of ['1', '2']) await add(id, TRAP);
     await add('3', GOOD);
     await db.games.put(game('4', TRAP));
-    const { all, games, analyzed } = dejaVuLines(await loadDejaVu(), {});
+    const { all, games, analyzed } = await dejaVuLines(await loadDejaVu(), {});
     expect([games, analyzed]).toEqual([4, 3]);
     const { lead } = all.positions[0]!;
     expect(lead).toMatchObject({ ply: 6, games: 4, analyzed: 3, slips: 2, bestUci: 'f3d4' });
@@ -273,10 +291,11 @@ describe('what positions cost, and news after an import (D-130, D-133)', () => {
     // Two slips from 55.5% to 32.4%.
     expect(lead.cost).toBeCloseTo(0.46, 1);
     // Move 4 is the opening, so the other phases have nothing.
-    const { opening, middlegame, endgame } = dejaVuLines(await loadDejaVu(), {});
+    const { opening, middlegame, endgame } = await dejaVuLines(await loadDejaVu(), {});
     expect(opening.positions).toEqual(all.positions);
     expect([...middlegame.positions, ...endgame.positions]).toEqual([]);
-    expect(dejaVuLines(await loadDejaVu(), { color: 'black' }).all.positions).toEqual([]);
+    const black = await dejaVuLines(await loadDejaVu(), { color: 'black' });
+    expect(black.all.positions).toEqual([]);
   });
 
   it('says whether a new game repeated the mistake, and nothing on the first import', async () => {

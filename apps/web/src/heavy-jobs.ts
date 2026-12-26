@@ -8,6 +8,7 @@ import {
 } from '@movetrace/core';
 import { db } from './db';
 import { fillKeyCache, loadDejaVu } from './dejavu';
+import { loadDejaVuLists } from './dejavu-lists';
 import { loadMoveTests } from './move-tests';
 import { loadOpeningGames } from './openings';
 import { isWeakness, type Plan, type Week } from './plan';
@@ -18,7 +19,7 @@ import { findRepeated } from './repeated';
 import { loadPlayChanges } from './reports';
 import { homeStamp, savedPlan, savePlan } from './saved-plan';
 import { loadSlippedGames } from './slipped-wins';
-import { loadGameStats, loadOverview, type GameRow, type HomeNumbers } from './stats';
+import { listStats, loadGameRows, loadGameStats, type GameRow, type HomeNumbers } from './stats';
 
 /*
  * The sums that read every analysis. They run in heavy.worker.ts, see heavy.ts. What a job
@@ -36,7 +37,8 @@ export interface Numbers extends HomeNumbers {
 const LATEST = 5;
 
 async function loadNumbers(): Promise<Numbers> {
-  const { accuracy, blundersPerGame, conversion, rows } = await loadOverview();
+  const rows = await loadGameRows();
+  const { accuracy, blundersPerGame, conversion } = listStats(rows);
   const games = rows.map((r) => r.game);
   const analyzed = new Set(rows.filter((r) => r.accuracy !== null).map((r) => r.game.id));
   const top = playedClasses(games, (id) => analyzed.has(id))[0];
@@ -109,7 +111,7 @@ export const JOBS = {
   repeated: findRepeated,
   sessions: sessionsJob,
   themes: themeCounts,
-  dejaVu: () => loadDejaVu(),
+  dejaVu: loadDejaVuLists,
   openRepeats: openRepeatsJob,
   openings: openingsJob,
   openingMistakes: openingMistakesJob,
@@ -117,4 +119,9 @@ export const JOBS = {
 };
 
 export type Job = keyof typeof JOBS;
+export type JobInput<J extends Job> = Parameters<(typeof JOBS)[J]>;
 export type JobResult<J extends Job> = Awaited<ReturnType<(typeof JOBS)[J]>>;
+
+/** Runs a job by its name. */
+export const runJob = (job: Job, input: unknown[]): Promise<unknown> =>
+  (JOBS[job] as (...input: unknown[]) => Promise<unknown>)(...input);

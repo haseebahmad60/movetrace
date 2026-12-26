@@ -1,3 +1,4 @@
+import { repeatedPositions, repeatedStructures } from '@movetrace/core';
 import { db } from './db';
 import { loadDejaVu, mistakeKey } from './dejavu';
 import { scopeAccount, scopedMistakes } from './scope';
@@ -19,11 +20,9 @@ interface Saved {
 /** Finds them and keeps the answer for the next queue. */
 export async function findRepeated(): Promise<string[]> {
   const account = scopeAccount();
-  const [{ positions, structures, colorOf }, mistakes] = await Promise.all([
-    loadDejaVu(),
-    scopedMistakes(),
-  ]);
-  const repeated = new Set([...positions, ...structures].map((p) => p.key));
+  const [{ games, colorOf }, mistakes] = await Promise.all([loadDejaVu(), scopedMistakes()]);
+  const patterns = [...repeatedPositions(games, []), ...repeatedStructures(games, [])];
+  const repeated = new Set(patterns.map((p) => p.key));
   const ids = mistakes
     .filter((m) =>
       (['positions', 'structures'] as const).some((kind) =>

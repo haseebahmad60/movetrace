@@ -1,5 +1,5 @@
 import type { Spot, SpotNews } from '@movetrace/core';
-import type { ImportNews as News } from '../../dejavu';
+import type { ImportNews as News } from '../../dejavu-lists';
 import { go } from '../../nav';
 import { plural } from './text';
 

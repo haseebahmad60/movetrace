@@ -1,4 +1,3 @@
-import { useLiveQuery } from 'dexie-react-hooks';
 import {
   CLOCK_BUCKETS,
   filterToParams,
@@ -9,6 +8,7 @@ import {
 import { NothingYet } from '../components/NothingYet';
 import { Loading } from '../components/Slow';
 import { hrefFor } from '../nav';
+import { useReport } from '../report';
 import { loadClockReport } from '../reports';
 
 const TIME_CLASSES: readonly TimeClass[] = ['bullet', 'blitz', 'rapid', 'daily'];
@@ -51,7 +51,7 @@ function Rate({ c, filter, max }: { c: ClockCell; filter: MistakeFilter; max?: n
  * left. It shows what happens together, not what causes what.
  */
 export function ClockPage() {
-  const r = useLiveQuery(() => loadClockReport(), []);
+  const r = useReport(loadClockReport, 'Clock report');
   if (!r) return <Loading what="The clock report" title="Clock report" />;
 
   const classes = TIME_CLASSES.filter((t) =>

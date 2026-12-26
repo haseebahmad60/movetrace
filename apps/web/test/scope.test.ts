@@ -12,7 +12,7 @@ import {
   setScopeAccount,
   showImported,
 } from '../src/scope';
-import { loadOverview } from '../src/stats';
+import { loadGameRows } from '../src/stats';
 
 const game = (id: string, account: string, playedAt: number): Game => ({
   id,
@@ -57,9 +57,8 @@ describe('account filter (D-078)', () => {
     expect((await scopedGames()).map((g) => g.id)).toEqual(['chesscom:2']);
     // A mistake whose game is not here (restored from the server) has no known account.
     expect((await scopedMistakes()).map((m) => m.gameId)).toEqual(['chesscom:2']);
-    const o = await loadOverview();
-    expect(o.games).toBe(1);
-    expect(o.mistakesTotal).toBe(1);
+    const rows = await loadGameRows();
+    expect(rows.map((r) => [r.game.id, r.blunders + r.mistakes])).toEqual([['chesscom:2', 1]]);
   });
 
   it('counts a mistake without its game when the server said whose it is (D-361)', async () => {

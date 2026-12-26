@@ -1,6 +1,6 @@
 import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
-import { db } from '../src/db';
+import { db, eachOf } from '../src/db';
 
 /** The tables as they were at version 5, before the clock fix (D-072). */
 const V5 = {
@@ -124,5 +124,56 @@ describe('database upgrade to version 10 (D-500, D-502)', () => {
       { gameId: 'chesscom:1' },
       { gameId: 'chesscom:2' },
     ]);
+  });
+});
+
+describe('database upgrade to version 12 (D-532)', () => {
+  it('leaves analyses and position keys as they are, and finds the new ones by index', async () => {
+    db.close();
+    await Dexie.delete('movetrace');
+    const old = new Dexie('movetrace');
+    old.version(11).stores({ ...V5, gameReviews: 'gameId, deep.depth', positionEvals: 'key' });
+    await old.open();
+    const analysis = (analyzedAt: number) => ({
+      gameId: `chesscom:${10 - analyzedAt}`,
+      depth: 14,
+      positions: [{ eval: { cp: 20 }, bestUci: 'e2e4', pv: ['e2e4'] }],
+      analyzedAt,
+      ms: 1,
+    });
+    const keys = [
+      { gameId: 'chesscom:7', keys: ['a', 'b'] },
+      // Named by the rules before D-500, which kept no version.
+      { gameId: 'chesscom:8', keys: ['a'], tactics: { analyzedAt: 2, byPly: {} } },
+      { gameId: 'chesscom:9', keys: ['a'], tactics: { analyzedAt: 1, byPly: {}, rules: 2 } },
+    ];
+    await old.table('analyses').bulkPut([analysis(3), analysis(1), analysis(2)]);
+    await old.table('gameKeys').bulkPut(keys);
+    old.close();
+
+    await db.open();
+    expect(await db.analyses.orderBy('analyzedAt').toArray()).toEqual([1, 2, 3].map(analysis));
+    expect(await db.gameKeys.toArray()).toEqual(keys);
+    const named = db.gameKeys.orderBy('[tactics.analyzedAt+tactics.rules]');
+    expect(await named.primaryKeys()).toEqual(['chesscom:9']);
+    // Nothing changed that the account needs to hear about.
+    expect(await db.syncQueue.count()).toBe(0);
+  });
+});
+
+describe('eachOf', () => {
+  it('gives each row that was asked for once, also when there are many', async () => {
+    const id = (i: number) => `chesscom:${i}`;
+    await db.gameKeys.clear();
+    await db.gameKeys.bulkPut(Array.from({ length: 450 }, (_, i) => ({ gameId: id(i), keys: [] })));
+    const read = async (ids: string[]) => {
+      const got: string[] = [];
+      await eachOf('gameKeys', ids, (row) => got.push(row.gameId));
+      return got;
+    };
+    expect(await read([id(7), 'chesscom:none', id(3)])).toEqual([id(7), id(3)]);
+    const most = Array.from({ length: 440 }, (_, i) => id(i));
+    expect((await read([...most, 'chesscom:none'])).sort()).toEqual(most.sort());
+    expect(await read([])).toEqual([]);
   });
 });

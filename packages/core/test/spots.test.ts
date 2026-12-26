@@ -121,6 +121,14 @@ describe('findSpots', () => {
     expect(top.moves[1]).toMatchObject({ avgDrop: 0, slips: 0 });
   });
 
+  it('names the mistake that comes back, not one expensive accident (D-529)', () => {
+    const accident = game(3, `${LINE} 6. Nxe5 dxe5 7. O-O h6 *`, { 10: 45 });
+    const [spot] = findSpots([wrong(1, 15), wrong(2, 12), accident], opts);
+    expect(spot).toMatchObject({ slips: 3, cost: 0.72, habit: { san: 'Ng5', slips: 2 } });
+    // The arrow and the reason are about that move too, and about its costliest game.
+    expect(spot!.positions[0]!.worst).toMatchObject({ san: 'Ng5', drop: 15 });
+  });
+
   it('lists only positions with the player to move, and early ones only if they cost', () => {
     const spots = findSpots([right(1), right(2), right(3)], opts);
     expect(spots.every((s) => s.exampleFen.split(' ')[1] === 'w' && s.ply >= 10)).toBe(true);
@@ -337,6 +345,49 @@ describe('the same mistake in nearly the same position (D-230)', () => {
     expect(findSpots(answers('d8g5', 'd8g5'), two)).toHaveLength(1);
   });
 
+  it('wants the same answer or the same better move for the same mistake (D-529)', () => {
+    const pair = [near(1, ['Nf6', 'd6']), near(2, ['Nf6', 'a6'])];
+    const engine = (better: string[], answers: string[]) =>
+      pair.map((g, i) => ({
+        ...g,
+        best: g.best!.map((b, ply) => (ply === 10 ? better[i]! : ply === 11 ? answers[i]! : b)),
+      }));
+    const found = (better: string[], answers: string[]) =>
+      findSpots(engine(better, answers), { ...opts, minGames: 2 }).length;
+    expect(found(['e1g1', 'e1g1'], ['h7h6', 'd7d5'])).toBe(1);
+    expect(found(['e1g1', 'd1b3'], ['h7h6', 'h7h6'])).toBe(1);
+    expect(found(['e1g1', 'd1b3'], ['h7h6', 'd7d5'])).toBe(0);
+  });
+
+  it('puts what goes wrong in a position into one entry (D-529)', () => {
+    // 2. Nf3 against the Scandinavian three times. 2. Nh3 once there, and once after 1... e5.
+    const scandinavian = (id: number, move: string) =>
+      game(id, `1. e4 d5 2. ${move} dxe4 3. Ng5 Nf6 *`, { 2: 14 });
+    const games = [
+      scandinavian(1, 'Nf3'),
+      scandinavian(2, 'Nf3'),
+      scandinavian(3, 'Nf3'),
+      scandinavian(4, 'Nh3'),
+      game(5, '1. e4 e5 2. Nh3 d5 *', { 2: 14 }),
+    ];
+    const spots = findSpots(games, SPOT_DEFAULTS);
+    expect(spots).toHaveLength(1);
+    expect(spots[0]).toMatchObject({ games: 4, slips: 4, cost: 0.56, habit: { san: 'Nf3' } });
+
+    // Also when the rare mistake is made in two positions that are really close.
+    const later = [
+      ...[1, 2, 3].map((n) => near(n, ['Nf6', 'd6'], '6. O-O')),
+      near(4, ['Nf6', 'd6']),
+      near(5, ['Nf6', 'a6']),
+      near(6, ['Nf6', 'a6']),
+    ];
+    const both = findSpots(later, SPOT_DEFAULTS).filter((s) => s.slips);
+    expect(both.map((s) => [s.habit!.san, s.games, s.slips])).toEqual([
+      ['O-O', 4, 4],
+      ['Ng5', 2, 2],
+    ]);
+  });
+
   it('knows a move by its squares, not by its notation (D-242)', () => {
     // The knight from b1 goes to d2: "Nbd2" with the other knight on f3, "Nd2" without.
     const both = game(1, '1. d4 d5 2. Nf3 Nf6 3. e3 e6 4. Nbd2 c5 *', { 6: 20 });
@@ -377,11 +428,14 @@ describe('the same mistake in nearly the same position (D-230)', () => {
   });
 
   it('measures how far apart two boards are', () => {
-    const a = boardSquares(START);
-    expect(a).toHaveLength(64);
-    const b = boardSquares('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
-    expect(squaresApart(a, b, 8)).toBe(2);
-    expect(squaresApart(a, b, 1)).toBe(2);
+    const after = (moves: string) => boardSquares(pliesFromPgn(`${moves} *`).at(-1)!.fenAfter);
+    expect(boardSquares(START)).toHaveLength(64);
+    const italian = after('1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5');
+    expect(squaresApart(italian, italian, 0)).toBe(0);
+    expect(squaresApart(italian, after('1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6'), 4)).toBe(4);
+    expect(squaresApart(italian, after('1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6'), 3)).toBeNull();
+    // Four squares as well, but half of the two games so far is different (D-529).
+    expect(squaresApart(after('1. e4 d5'), after('1. e4 e5'), 8)).toBeNull();
   });
 });
 

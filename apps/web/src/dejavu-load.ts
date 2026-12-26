@@ -1,30 +1,35 @@
-import { fillKeyCache, type DejaVuData } from './dejavu';
+import { fillKeyCache } from './dejavu';
+import type { DejaVuAsk, DejaVuLists } from './dejavu-lists';
 import { dataGeneration } from './generation';
 import { heavy } from './heavy';
+import { loadMoveTests } from './move-tests';
 import { scopeAccount } from './scope';
 
-/** The page's own copy, kept until the games, the mistakes or the chosen account change. */
-let kept: { stamp: number; account: string; data: Promise<DejaVuData> } | null = null;
+/** The last lists, kept until the question, the data or the engine's answers change. */
+let kept: { key: string; lists: Promise<DejaVuLists> } | null = null;
 
 /**
- * Deja vu for its page. The worker for the big sums works it out (D-477): the page stays
- * usable meanwhile, and after the home page's advice the worker has it ready.
+ * The lists for the Deja vu page. The worker for the big sums works them out (D-477, D-530):
+ * the page stays usable meanwhile, and after the home page's advice the worker has the games
+ * ready.
  */
 export async function dejaVuForPage(
+  ask: DejaVuAsk,
   onProgress: (done: number, total: number) => void,
   stillWanted: () => boolean,
-): Promise<DejaVuData> {
+): Promise<DejaVuLists> {
   // New games are read first and from here, so the page can say how far it is.
   await fillKeyCache(onProgress, stillWanted);
-  const stamp = dataGeneration();
-  const account = scopeAccount();
-  if (kept?.stamp !== stamp || kept.account !== account) {
-    const mine = { stamp, account, data: heavy.dejaVu() };
+  // The newest answer about a nearby position (D-241). Every answer can change the lists.
+  const newest = [...(await loadMoveTests()).keys()].at(-1);
+  const key = JSON.stringify([dataGeneration(), scopeAccount(), ask, newest]);
+  if (kept?.key !== key) {
+    const mine = { key, lists: heavy.dejaVu(ask) };
     kept = mine;
     // A failed run must not stay for good.
-    mine.data.catch(() => {
+    mine.lists.catch(() => {
       if (kept === mine) kept = null;
     });
   }
-  return kept.data;
+  return kept.lists;
 }

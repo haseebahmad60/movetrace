@@ -59,16 +59,17 @@ function materialFor(fen: string, color: Color): number {
  * exactly what deja vu is for.
  *
  * `evals` are the engine's scores per ply. A game that isn't analyzed has none, so the
- * material count decides instead.
+ * material count decides instead. `phases` saves working them out again.
  */
 export function lostEndgamePlies(
   fens: readonly string[],
   color: Color,
   evals?: readonly (Eval | undefined)[],
+  phases?: readonly Phase[],
 ): Set<number> {
   const lost = new Set<number>();
   fens.forEach((fen, ply) => {
-    if (gamePhase(fen, ply) !== 'endgame') return;
+    if ((phases?.[ply] ?? gamePhase(fen, ply)) !== 'endgame') return;
     const e = evals?.[ply];
     // Mate 0 means the game is over here; it has no side, so use the material.
     const isLost =

@@ -1,23 +1,20 @@
 import {
   carryOver,
   compareWeaknesses,
-  findSpots,
   mistakeInsights,
   openRepeats,
   pickPriority,
-  SPOT_DEFAULTS,
   weaknessTrend,
   WEAKNESSES,
   weekSummary,
   type CarryOver,
   type GameFacts,
-  type Spot,
 } from '@movetrace/core';
 import { db } from './db';
 import { loadDejaVu, type DejaVuData } from './dejavu';
+import { repeatedSpots } from './dejavu-lists';
 import { drillOf, loadDrills, resting } from './drills';
 import { loadGameFacts, tagTactics } from './facts';
-import { loadMoveTests } from './move-tests';
 import { loadPractice, type Plan, type Week } from './plan';
 import { scopedAttempts, scopedMistakes } from './scope';
 
@@ -25,23 +22,6 @@ import { scopedAttempts, scopedMistakes } from './scope';
  * The training priority (D-251), "Your week" (D-252) and whether practice carries over
  * (D-253): the browser side of priority.ts and week.ts in core.
  */
-
-/**
- * Spots from two games on: a mistake made twice is already a repeated one. The home page asks
- * twice (advice and week), and finding them takes a second with thousands of games, so the
- * answer is kept for as long as deja vu keeps the same games and the engine has answered
- * nothing new about nearby positions (D-241). New answers are saved last.
- */
-const spotCache = new WeakMap<DejaVuData['games'], { newest: string | undefined; spots: Spot[] }>();
-async function spotsOf({ games }: Pick<DejaVuData, 'games'>): Promise<Spot[]> {
-  const tests = await loadMoveTests();
-  const newest = [...tests.keys()].at(-1);
-  const kept = spotCache.get(games);
-  if (kept && kept.newest === newest) return kept.spots;
-  const spots = findSpots(games, { ...SPOT_DEFAULTS, minGames: 2 }, tests);
-  spotCache.set(games, { newest, spots });
-  return spots;
-}
 
 /** The games' facts, kept as long as deja vu keeps the same games: advice and week both ask. */
 const factsCache = new WeakMap<DejaVuData['games'], Promise<GameFacts[]>>();
@@ -79,7 +59,7 @@ export async function loadPlan(now = Date.now()): Promise<Plan | null> {
     .map((g) => g.id);
   const priority = pickPriority(
     mistakeInsights(mistakes, facts),
-    await spotsOf(dejaVu),
+    await repeatedSpots(dejaVu.games),
     newest,
     (spot) => resting(drills, spot),
   );
@@ -112,7 +92,7 @@ export async function loadWeek(now = Date.now()): Promise<Week> {
       analyzed: !!g.analyzed,
     })),
     attempts,
-    spots: await spotsOf(dejaVu),
+    spots: await repeatedSpots(dejaVu.games),
     now,
   });
   const middle = middleOf(facts);
@@ -136,7 +116,7 @@ export async function loadCarryOver(): Promise<CarryOver> {
   const firstTry = new Map<string, number>();
   for (const a of attempts)
     firstTry.set(a.puzzleId, Math.min(a.attemptedAt, firstTry.get(a.puzzleId) ?? Infinity));
-  return carryOver(await spotsOf(dejaVu), (spot) => {
+  return carryOver(await repeatedSpots(dejaVu.games), (spot) => {
     const drill = drillOf(drills, spot);
     const at = Math.min(
       drill ? (drill.firstAt ?? drill.lastAt) : Infinity,

@@ -12,7 +12,7 @@ import {
   type TimeClass,
 } from '@movetrace/core';
 import { db } from './db';
-import { loadDejaVu } from './dejavu';
+import { fillKeyCache } from './dejavu';
 import { loadGameFacts } from './facts';
 import { scopedGames, scopedMistakes } from './scope';
 
@@ -57,8 +57,8 @@ export interface ClassChanges {
 
 /** What changed in your play, for all time controls and ranges, so a click needs no wait. */
 export async function loadPlayChanges(): Promise<Partial<Record<TimeClass, ClassChanges>>> {
-  // Saves the missing position keys, which the facts need.
-  await loadDejaVu();
+  // The facts need the position keys of every game.
+  await fillKeyCache();
   const [facts, mistakes] = await Promise.all([loadGameFacts(), scopedMistakes()]);
   const motifs = new Map<string, Motif[]>();
   for (const m of mistakes) {

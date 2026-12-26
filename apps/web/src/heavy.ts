@@ -1,6 +1,7 @@
 import { reportError } from './errors';
 import { dataGeneration } from './generation';
-import type { Job, JobResult } from './heavy-jobs';
+import type { DejaVuAsk } from './dejavu-lists';
+import type { Job, JobInput, JobResult } from './heavy-jobs';
 import { scopeAccount } from './scope';
 
 /*
@@ -12,6 +13,8 @@ import { scopeAccount } from './scope';
 export interface ToWorker {
   id: number;
   job: Job;
+  /** What the job is called with, most often nothing. */
+  input: unknown[];
   account: string;
   generation: number;
 }
@@ -36,6 +39,7 @@ const IDLE_MS = 60_000;
 
 interface Waiting {
   job: Job;
+  input: unknown[];
   resolve: (result: unknown) => void;
   reject: (err: Error) => void;
 }
@@ -50,31 +54,59 @@ export class HeavyJobs {
   private readonly waiting = new Map<number, Waiting>();
   private readyTimer: ReturnType<typeof setTimeout> | undefined;
   private idleTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Pages that will ask again, see hold. */
+  private holders = 0;
 
   constructor(
     private readonly create: () => HeavyWorker = newWorker,
-    private readonly onPage = (job: Job): Promise<unknown> =>
-      import('./heavy-jobs').then((m): Promise<unknown> => m.JOBS[job]()),
+    private readonly onPage = (job: Job, input: unknown[]): Promise<unknown> =>
+      import('./heavy-jobs').then((m) => m.runJob(job, input)),
   ) {}
 
-  run<J extends Job>(job: J): Promise<JobResult<J>> {
-    return this.ask(job) as Promise<JobResult<J>>;
+  run<J extends Job>(job: J, ...input: JobInput<J>): Promise<JobResult<J>> {
+    return this.ask(job, input) as Promise<JobResult<J>>;
   }
 
-  private ask(job: Job): Promise<unknown> {
-    if (this.broken) return this.onPage(job);
+  /**
+   * Keeps the worker, and the games it has read, for as long as a page with filters is open.
+   * Gives back the function that lets it go.
+   */
+  hold(): () => void {
+    this.holders++;
+    clearTimeout(this.idleTimer);
+    return () => {
+      this.holders--;
+      this.rest();
+    };
+  }
+
+  /** Stops the worker after a quiet while, when nobody waits for it or holds it. */
+  private rest() {
+    clearTimeout(this.idleTimer);
+    if (!this.waiting.size && !this.holders)
+      this.idleTimer = setTimeout(() => this.stop(), IDLE_MS);
+  }
+
+  private ask(job: Job, input: unknown[]): Promise<unknown> {
+    if (this.broken) return this.onPage(job, input);
     clearTimeout(this.idleTimer);
     try {
       this.worker ??= this.start();
     } catch (err) {
       this.giveUp(err);
-      return this.onPage(job);
+      return this.onPage(job, input);
     }
     const id = ++this.lastId;
     const worker = this.worker;
     return new Promise((resolve, reject) => {
-      this.waiting.set(id, { job, resolve, reject });
-      worker.postMessage({ id, job, account: scopeAccount(), generation: dataGeneration() });
+      this.waiting.set(id, { job, input, resolve, reject });
+      worker.postMessage({
+        id,
+        job,
+        input,
+        account: scopeAccount(),
+        generation: dataGeneration(),
+      });
     });
   }
 
@@ -94,7 +126,7 @@ export class HeavyJobs {
         this.waiting.delete(data.id);
         if (data.type === 'done') w?.resolve(data.result);
         else w?.reject(new Error(data.message));
-        if (!this.waiting.size) this.idleTimer = setTimeout(() => this.stop(), IDLE_MS);
+        this.rest();
       }
     };
     worker.onerror = (e) =>
@@ -113,7 +145,7 @@ export class HeavyJobs {
     this.broken = true;
     this.stop();
     reportError(err, 'Big sums in the worker');
-    for (const w of this.waiting.values()) this.onPage(w.job).then(w.resolve, w.reject);
+    for (const w of this.waiting.values()) this.onPage(w.job, w.input).then(w.resolve, w.reject);
     this.waiting.clear();
   }
 }
@@ -132,9 +164,11 @@ export const heavy = {
   repeated: () => jobs.run('repeated'),
   sessions: () => jobs.run('sessions'),
   themes: () => jobs.run('themes'),
-  dejaVu: () => jobs.run('dejaVu'),
+  dejaVu: (ask: DejaVuAsk) => jobs.run('dejaVu', ask),
   openRepeats: () => jobs.run('openRepeats'),
   openings: () => jobs.run('openings'),
   openingMistakes: () => jobs.run('openingMistakes'),
   slippedGames: () => jobs.run('slippedGames'),
 };
+
+export const holdWorker = () => jobs.hold();

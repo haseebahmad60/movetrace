@@ -1,6 +1,6 @@
 # 44. Deja vu that fixes mistakes
 
-Decisions D-130 to D-133 and D-160. Note 55 adds mistakes in nearly the same position, and note 100 games that aren't analyzed. Read note 12 first for position keys.
+Decisions D-130 to D-133, D-160 and D-534. Note 55 adds mistakes in nearly the same position, and note 100 games that aren't analyzed. Read note 12 first for position keys.
 
 ## What it does
 
@@ -11,7 +11,7 @@ The page finds positions you reach again and again, and puts the ones that cost 
 1. **Facts per game.** `loadDejaVu` reads each stored analysis and turns every score into your win chance. `moveDrops` then says how much each of your moves lost. The engine's own first choice always costs 0.
 2. **Group by position.** `findSpots` keeps only positions where it is your move. One game counts once per position.
 3. **Find slips.** A drop of 10 or more is a slip. All slips added up and divided by 100 are the points lost.
-4. **Your habit.** Moves are grouped by name. The one whose slips cost the most is the habit (red arrow). The move the analyses chose most often is the better move (green arrow).
+4. **Your habit.** Moves are grouped by name. The one whose slips cost the most is the habit (red arrow). A move that went wrong twice comes before a single accident. The move the analyses chose most often is the better move (green arrow).
 5. **Status.** Visits are sorted by date. The page counts right moves since the last slip: 0 is "still going wrong", 1 or 2 is "getting better", 3 is "fixed".
 6. **Merge.** `mergeLines` puts positions from mostly the same games under one entry.
 7. **Drill.** `useDrill` asks for a move, checks it with `judgeMove`, and lets the engine answer with `nextStep`. These are the same functions the puzzles use.
@@ -21,7 +21,7 @@ The page finds positions you reach again and again, and puts the ones that cost 
 ## Files to read, in this order
 
 1. `packages/core/src/spots.ts`, then `packages/core/test/spots.test.ts`
-2. `apps/web/src/dejavu.ts`: `addEngineFacts`, `dejaVuLines`, `loadImportNews`
+2. `apps/web/src/dejavu.ts`: `addEngineFacts`. Then `dejavu-lists.ts`: `dejaVuLines`, `loadImportNews`
 3. `apps/web/src/components/dejavu/useDrill.ts`, then `Drill.tsx`
 4. `apps/web/src/drills.ts` and `latest-import.ts`
 5. `apps/web/src/pages/DejaVuPage.tsx`
@@ -33,7 +33,7 @@ The page finds positions you reach again and again, and puts the ones that cost 
 - **Why divide by 100:** losing 100% win chance turns a sure win into a sure loss. That is one full point.
 - **Late engine answers:** `useDrill` raises a counter for each question. An answer with an old number is dropped.
 - **Two tabs:** `saveDrillRound` reads and writes in one transaction, so no round is lost.
-
+- **A bad move with a good score:** the cost comes from Stockfish, the score from your games. A move can lose 14 points of win chance and still score 63%, because opponents miss the answer. When both moves have 20 games, `resultsNote` in `text.ts` says so (D-534).
 - **Work done once:** `compute` in `dejavu.ts` stores each game's pawn keys and phases. Four lists would otherwise read every board four times. With 2,000 games of 80 moves by either side, the three phase lists went from about 750 ms to about 80 ms.
 
 ## Common mistakes

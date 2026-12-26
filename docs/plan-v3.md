@@ -2,7 +2,7 @@
 
 Written Dec 25, 2026. Haseeb asked what else to improve, for a plan, and to start building it. He wants a few useful things and not a pile of features, so most of this makes existing parts better. Only step 1 is new.
 
-All six steps are built. The numbers here are the final ones. Some in the first version of the plan were estimates.
+All six steps are live since Dec 25. The numbers here are the final ones. Some in the first version of the plan were estimates.
 
 ## In short
 
@@ -64,6 +64,17 @@ The app could already fetch and analyze new games by itself. The switch was off 
 
 The Openings page listed mistakes you repeat, but only the expensive ones had a practice button, and its numbers were not the ones on the Deja vu page. Now both pages use one function, and every mistake has the drill.
 
+## After it went live: a test with Haseeb's games
+
+Haseeb allowed api.chess.com, so all 4,881 of his games could be tried. That is more than twice as many as in any test before. Four faults showed up, all fixed:
+
+- Deja vu counted one wrong move in many entries (D-529).
+- It froze for 1.5 seconds when it opened and at every filter (D-530).
+- Its list jumped to the top when you opened an entry (D-531).
+- During an analysis the pages got slower with every game, and Deja vu didn't open (D-532, D-533).
+
+Learn note 106 tells how they were found and measured.
+
 ## What to leave out
 
 | Idea                                           | Why not                                                                               |
@@ -79,7 +90,6 @@ The Openings page listed mistakes you repeat, but only the expensive ones had a 
 
 - Import from Lichess, or from a file with games. It would open the app to people who don't play on Chess.com. CLAUDE.md leaves it out.
 - Reset a forgotten password by email. That needs a free account at an email service.
-- A test with his own games. Chess.com can't be reached from where Claude works, unless he allows it.
 
 ## Sources
 
