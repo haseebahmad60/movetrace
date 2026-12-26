@@ -10,10 +10,12 @@ test('a new visitor can read about the puzzles and come back to the app', async 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Chess puzzles from your own games',
   );
-  // The picture and the font are there, and the security policy blocks nothing.
+  // The picture and the font arrive, and the security policy blocks nothing.
   const picture = page.getByRole('img', { name: /A chess puzzle/ });
   await expect.poll(() => picture.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1400);
-  expect(await page.evaluate(() => document.fonts.check('16px "Archivo Variable"'))).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => document.fonts.check('16px "Archivo Variable"')))
+    .toBe(true);
   await page.getByRole('link', { name: 'Open Movetrace' }).click();
   await expect(page.getByRole('button', { name: 'Import games' })).toBeVisible();
   expect(problems).toEqual([]);
