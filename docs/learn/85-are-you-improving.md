@@ -1,6 +1,6 @@
 # 85. Are you improving?
 
-Decisions D-390 to D-392. Read notes 22 (trends) and 40 (the Progress page) first. The numbers behind this note are in docs/progress-review.md.
+Decisions D-390 to D-392. Read notes 22 (trends) and 40 (the Progress page) first. The numbers behind this note are in docs/archive/progress-review.md.
 
 ## What it does
 
