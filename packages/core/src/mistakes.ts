@@ -53,6 +53,11 @@ export interface Mistake {
   refutationLine?: string[];
   /** The move ended the game in a draw by this rule (D-274). There is no reply then. */
   drawnBy?: RuleDraw;
+  /**
+   * How many moves are good enough to be a puzzle's answer, counted up to GOOD_MOVES_SEARCHED
+   * (D-550). Missing until the engine compared them. Only this browser keeps it.
+   */
+  goodMoves?: number;
 }
 
 const previousPly = (p: GamePly | undefined) => (p ? { fen: p.fenBefore, san: p.san } : null);

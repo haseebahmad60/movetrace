@@ -201,6 +201,38 @@ function ray(chess: Chess, from: string, d: readonly [number, number]) {
   return hits;
 }
 
+export type LineMotif =
+  'fork' | 'pin' | 'skewer' | 'discovered_attack' | 'removing_the_defender' | 'deflection';
+
+export interface PieceOn {
+  type: string;
+  square: string;
+}
+
+/** A tactic the line proves, with the move and the pieces it is about (D-552). */
+export interface TacticProof {
+  motif: LineMotif;
+  /** The move that plays it, and how many plies into the line it comes. */
+  san: string;
+  ply: number;
+  /**
+   * The victim's pieces, the main one first.
+   * fork: all attacked pieces. pin, skewer: the front piece and the one behind it.
+   * discovered attack: the piece that is attacked. removing the defender: the piece taken and
+   * the one it guarded. deflection: the piece that is dragged away.
+   */
+  targets: PieceOn[];
+  /** discovered attack: the attacker's piece behind the one that moved. */
+  by?: PieceOn;
+  /** deflection: the move that uses it. */
+  then?: string;
+}
+
+/** What a detector says when the line proves its tactic. */
+type Found = Pick<TacticProof, 'targets' | 'by' | 'then'> | null;
+
+const on = ({ type, square }: PieceOn): PieceOn => ({ type, square });
+
 /** A pin or skewer found after the attacker's first move. */
 interface LineTactic {
   front: { square: Square; type: string };
@@ -234,13 +266,14 @@ function lineTactics(fen: string, line: string[]): { pins: LineTactic[]; skewers
  * Pin: the first move pins a victim piece to a bigger piece or the king, and later in
  * the line the attacker captures the pinned piece.
  */
-export function isPin(fen: string, line: string[]): boolean {
-  if (!line.length) return false;
+function pinIn(fen: string, line: string[]): Found {
+  if (!line.length) return null;
   const { pins } = lineTactics(fen, line);
-  if (!pins.length) return false;
+  if (!pins.length) return null;
   const o = lineOutcome(fen, line);
   // The pinned piece itself must fall, still on its square (D-065).
-  return works(o) && pins.some((p) => capturedLater(o, p.front));
+  const pin = works(o) && pins.find((p) => capturedLater(o, p.front));
+  return pin ? { targets: [on(pin.front), on(pin.back)] } : null;
 }
 
 /** The attacker captures this very piece on its square later in the line. */
@@ -252,12 +285,13 @@ function capturedLater(o: LineOutcome, piece: { square: string; type: string }):
  * Skewer: the first move attacks a big victim piece (or the king) with a smaller piece
  * of at least a knight's value behind it, and later the attacker captures on that square.
  */
-export function isSkewer(fen: string, line: string[]): boolean {
-  if (!line.length) return false;
+function skewerIn(fen: string, line: string[]): Found {
+  if (!line.length) return null;
   const { skewers } = lineTactics(fen, line);
-  if (!skewers.length) return false;
+  if (!skewers.length) return null;
   const o = lineOutcome(fen, line);
-  return works(o) && skewers.some((s) => capturedLater(o, s.back));
+  const skewer = works(o) && skewers.find((s) => capturedLater(o, s.back));
+  return skewer ? { targets: [on(skewer.front), on(skewer.back)] } : null;
 }
 
 /**
@@ -268,14 +302,14 @@ export function isSkewer(fen: string, line: string[]): boolean {
  * - the uncovered target is the king (a discovered check) and the line wins or mates.
  * The geometry alone, with the gain coming from somewhere else, is not enough.
  */
-export function isDiscoveredAttack(fen: string, line: string[]): boolean {
-  if (!line.length) return false;
+function discoveredIn(fen: string, line: string[]): Found {
+  if (!line.length) return null;
   const { fens, moves } = replay(fen, line);
   const m = moves[0];
-  if (!m) return false;
+  if (!m) return null;
   const chess = new Chess(fens[1]);
   const { from, color: attacker } = m;
-  const targets: { square: Square; type: string }[] = [];
+  const targets: { square: Square; type: string; by: PieceOn }[] = [];
   // Look outward from the square the piece left: a slider behind it, a target in front.
   for (const d of [...ROOK_DIRS, ...BISHOP_DIRS]) {
     const back = ray(chess, from, [-d[0], -d[1]] as [number, number])[0];
@@ -283,26 +317,26 @@ export function isDiscoveredAttack(fen: string, line: string[]): boolean {
     if (!back || !front || back.color !== attacker || front.color === attacker) continue;
     if (back.square === m.to || front.square === m.to) continue;
     if (!dirsOf(back.type).some(([x, y]) => x === d[0] && y === d[1])) continue;
-    if (front.type === 'k' || VALUE[front.type]! >= 3) targets.push(front);
+    if (front.type === 'k' || VALUE[front.type]! >= 3) targets.push({ ...front, by: on(back) });
   }
-  if (!targets.length) return false;
+  if (!targets.length) return null;
   const o = lineOutcome(fen, line);
-  if (!works(o)) return false;
-  return targets.some((t) => t.type === 'k' || capturedLater(o, t));
+  const target = works(o) && targets.find((t) => t.type === 'k' || capturedLater(o, t));
+  return target ? { targets: [on(target)], by: target.by } : null;
 }
 
 /**
  * Removing the defender: the first move captures a victim piece that was the only
  * defender of another victim piece, and the attacker captures that piece later in the line.
  */
-export function isRemovingTheDefender(fen: string, line: string[]): boolean {
-  if (line.length < 3) return false;
+function removedDefenderIn(fen: string, line: string[]): Found {
+  if (line.length < 3) return null;
   const chess = new Chess(fen);
   const attacker = chess.turn();
   const victim = other(attacker);
   const target = line[0]!.slice(2, 4) as Square;
   const defender = chess.get(target);
-  if (!defender || defender.color !== victim) return false;
+  if (!defender || defender.color !== victim) return null;
   // Victim pieces (knight or better) whose only defender is the piece about to be taken.
   const guarded: string[] = [];
   for (const row of chess.board())
@@ -312,15 +346,21 @@ export function isRemovingTheDefender(fen: string, line: string[]): boolean {
       const defenders = chess.attackers(s.square, victim);
       if (defenders.length === 1 && defenders[0] === target) guarded.push(s.square);
     }
-  if (!guarded.length) return false;
+  if (!guarded.length) return null;
   const o = lineOutcome(fen, line);
   const pieceOn = new Map(guarded.map((g) => [g, chess.get(g as Square)?.type]));
-  return (
+  const fell =
     works(o) &&
-    o.captures.some(
+    o.captures.find(
       (c) => c.ply >= 2 && guarded.includes(c.square) && pieceOn.get(c.square) === c.piece,
-    )
-  );
+    );
+  if (!fell) return null;
+  return {
+    targets: [
+      { type: defender.type, square: target },
+      { type: fell.piece, square: fell.square },
+    ],
+  };
 }
 
 /**
@@ -329,28 +369,30 @@ export function isRemovingTheDefender(fen: string, line: string[]): boolean {
  * wins material or mates. The gain must come after the piece was dragged away (D-180): a
  * capture that wins a queen by itself is no deflection, whatever the reply is.
  */
-export function isDeflection(fen: string, line: string[]): boolean {
-  if (line.length < 3) return false;
+function deflectionIn(fen: string, line: string[]): Found {
+  if (line.length < 3) return null;
   const { fens, moves } = replay(fen, line);
   const [first, answer] = moves;
-  if (!first) return false;
+  if (!first) return null;
   const chess = new Chess(fens[1]);
   const victim = other(first.color);
-  if (!first.captured && !chess.inCheck()) return false;
+  if (!first.captured && !chess.inCheck()) return null;
   const reply = line[1]!;
   const third = line[2]!;
   const landing = third.slice(2, 4) as Square;
   const guardedBefore = chess.attackers(landing, victim).includes(reply.slice(0, 2) as Square);
-  if (!guardedBefore) return false;
-  if (!answer) return false;
+  if (!guardedBefore) return null;
+  if (!answer) return null;
   const later = new Chess(fens[2]);
   // Moving away, not recapturing on the landing square itself.
-  if (reply.slice(2, 4) === landing) return false;
+  if (reply.slice(2, 4) === landing) return null;
   // Forced: it takes the piece that gave the check or captured, or it answers the check.
-  if (reply.slice(2, 4) !== first.to && !first.san.endsWith('+')) return false;
+  if (reply.slice(2, 4) !== first.to && !first.san.endsWith('+')) return null;
   // It was the last guard: nothing else covers the square now.
-  if (later.attackers(landing, victim).length) return false;
-  return works(lineOutcome(fen, line)) && works(lineOutcome(fens[2]!, line.slice(2)));
+  if (later.attackers(landing, victim).length) return null;
+  if (!works(lineOutcome(fen, line)) || !works(lineOutcome(fens[2]!, line.slice(2)))) return null;
+  const then = moves[2]?.san;
+  return { targets: [{ type: answer.piece, square: answer.from }], ...(then && { then }) };
 }
 
 /**
@@ -358,15 +400,15 @@ export function isDeflection(fen: string, line: string[]): boolean {
  * each worth more than it (or the king), and later in the line the attacker captures one
  * of them on its square, winning material or mating.
  */
-export function isLineFork(fen: string, line: string[]): boolean {
-  if (line.length < 3) return false;
+function forkIn(fen: string, line: string[]): Found {
+  if (line.length < 3) return null;
   const { fens, moves } = replay(fen, line);
   const m = moves[0];
-  if (!m) return false;
+  if (!m) return null;
   const chess = new Chess(fens[1]);
   const attacker = m.color;
   const forker = chess.get(m.to);
-  if (!forker) return false;
+  if (!forker) return null;
   const targets: { square: string; type: string }[] = [];
   for (const row of chess.board())
     for (const s of row) {
@@ -374,18 +416,16 @@ export function isLineFork(fen: string, line: string[]): boolean {
       if (s.type !== 'k' && VALUE[s.type]! <= VALUE[forker.type]!) continue;
       if (chess.attackers(s.square, attacker).includes(m.to)) targets.push(s);
     }
-  if (targets.length < 2) return false;
+  if (targets.length < 2) return null;
   const o = lineOutcome(fen, line);
-  return (
+  const proven =
     works(o) &&
     o.captures.some(
       (c) => c.ply >= 2 && targets.some((t) => t.square === c.square && t.type === c.piece),
-    )
-  );
+    );
+  if (!proven) return null;
+  return { targets: targets.map(on).sort((x, y) => VALUE[y.type]! - VALUE[x.type]!) };
 }
-
-export type LineMotif =
-  'fork' | 'pin' | 'skewer' | 'discovered_attack' | 'removing_the_defender' | 'deflection';
 
 /**
  * The attacker moves a tactic may start on, counted in plies of the line: the first move,
@@ -394,39 +434,48 @@ export type LineMotif =
  */
 const START_PLIES = [0, 2, 4];
 
-/** Every line tactic found, in a fixed order. */
-export function lineMotifs(fen: string, line: string[]): LineMotif[] {
-  const found = new Set<LineMotif>();
+const DETECTORS: readonly [LineMotif, (fen: string, line: string[]) => Found][] = [
+  ['fork', forkIn],
+  ['pin', pinIn],
+  ['skewer', skewerIn],
+  ['discovered_attack', discoveredIn],
+  ['removing_the_defender', removedDefenderIn],
+  ['deflection', deflectionIn],
+];
+
+/** Every line tactic found, in a fixed order, each where it comes first in the line. */
+export function lineTacticProofs(fen: string, line: string[]): TacticProof[] {
+  const found = new Map<LineMotif, TacticProof>();
   const r = replay(fen, line);
   const whole = works(lineOutcome(fen, line));
   for (const start of START_PLIES) {
     // The line is over, or stopped at an illegal move, before this attempt starts.
-    if (start >= line.length || start > r.moves.length) break;
+    if (start >= line.length || start >= r.moves.length) break;
     const sub = replayFrom(r, line, start);
     const here = r.fens[start]!;
     // A later start counts only when the whole line wins too: the attacker must not have
     // given material away on the moves before it.
     if (start > 0 && !whole) break;
-    if (isLineFork(here, sub)) found.add('fork');
-    if (isPin(here, sub)) found.add('pin');
-    if (isSkewer(here, sub)) found.add('skewer');
-    if (isDiscoveredAttack(here, sub)) found.add('discovered_attack');
-    if (isRemovingTheDefender(here, sub)) found.add('removing_the_defender');
-    // A fork or skewer also makes a piece move away. One name for one idea is enough.
-    if (!found.size && isDeflection(here, sub)) found.add('deflection');
+    for (const [motif, find] of DETECTORS) {
+      // A fork or skewer also makes a piece move away. One name for one idea is enough.
+      if (found.has(motif) || (motif === 'deflection' && found.size)) continue;
+      const proof = find(here, sub);
+      if (proof) found.set(motif, { motif, san: r.moves[start]!.san, ply: start, ...proof });
+    }
   }
-  return order(found);
+  return DETECTORS.flatMap(([motif]) => found.get(motif) ?? []);
 }
 
-const LINE_ORDER: LineMotif[] = [
-  'fork',
-  'pin',
-  'skewer',
-  'discovered_attack',
-  'removing_the_defender',
-  'deflection',
-];
+/** The names of the line tactics found. */
+export const lineMotifs = (fen: string, line: string[]): LineMotif[] =>
+  lineTacticProofs(fen, line).map((p) => p.motif);
 
-function order(found: Set<LineMotif>): LineMotif[] {
-  return LINE_ORDER.filter((m) => found.has(m));
-}
+/** Does this tactic start on the line's first move? */
+const starts = (find: (fen: string, line: string[]) => Found) => (fen: string, line: string[]) =>
+  find(fen, line) !== null;
+export const isLineFork = starts(forkIn);
+export const isPin = starts(pinIn);
+export const isSkewer = starts(skewerIn);
+export const isDiscoveredAttack = starts(discoveredIn);
+export const isRemovingTheDefender = starts(removedDefenderIn);
+export const isDeflection = starts(deflectionIn);

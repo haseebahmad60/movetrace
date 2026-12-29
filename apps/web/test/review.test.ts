@@ -4,14 +4,13 @@ import { gameAccuracy, type Game } from '@movetrace/core';
 import { db } from '../src/db';
 import type { WorkerLike } from '../src/engine/engine';
 import { deepScannedGames, timeLeft } from '../src/engine/deep';
-import { analyzeDeep, analyzeForReview, forgetUnfinishedReviews } from '../src/engine/review';
-import { countOldReviews } from '../src/old-reviews';
+import { analyzeDeep, forgetUnfinishedReviews, loadReview } from '../src/engine/review';
 import { loadGameRows } from '../src/stats';
 import { DEEP_SCAN } from '../src/engine/settings';
 
 /**
- * A pretend Stockfish in MultiPV 2 mode: for any position it answers with the first two
- * legal moves as the best and second-best lines.
+ * A pretend Stockfish: for any position it answers with the first legal move as the best one,
+ * and with the next one as the second-best when it is asked for more than one line.
  */
 class MultiPvWorker implements WorkerLike {
   onmessage: ((e: MessageEvent) => void) | null = null;
@@ -20,6 +19,7 @@ class MultiPvWorker implements WorkerLike {
   terminated = false;
   searches = 0;
   private fen = '';
+  private lines = 1;
 
   /** 'crash' or 'hang' on search number `breakOn` (1-based); 'ok' never breaks. */
   constructor(
@@ -37,6 +37,8 @@ class MultiPvWorker implements WorkerLike {
     this.sent.push(cmd);
     if (cmd === 'uci') this.send('uciok');
     else if (cmd === 'isready') this.send('readyok');
+    else if (cmd.startsWith('setoption name MultiPV value '))
+      this.lines = Number(cmd.split(' ').at(-1));
     else if (cmd.startsWith('position fen ')) this.fen = positionOf(cmd);
     else if (cmd.startsWith('go')) {
       this.searches++;
@@ -56,7 +58,8 @@ class MultiPvWorker implements WorkerLike {
       }
       const cp = typeof this.cp === 'number' ? this.cp : this.cp(this.fen);
       this.send(`info depth 14 multipv 1 score cp ${cp} pv ${moves[0]}`);
-      if (moves[1]) this.send(`info depth 14 multipv 2 score cp -50 pv ${moves[1]}`);
+      if (moves[1] && this.lines > 1)
+        this.send(`info depth 14 multipv 2 score cp -50 pv ${moves[1]}`);
       this.send(`bestmove ${moves[0]}`);
     }
   }
@@ -105,42 +108,145 @@ const GAME: Game = {
   openingEco: null,
 };
 
-describe('analyzeForReview', () => {
+describe('loadReview (D-551)', () => {
   beforeEach(async () => {
     forgetUnfinishedReviews();
     await db.delete();
     await db.open();
+    await db.games.put(GAME);
   });
 
-  it('analyzes every position with two lines, reports progress and saves it', async () => {
-    const workers: MultiPvWorker[] = [];
-    const progress: number[] = [];
-    const r = await analyzeForReview(GAME, (p) => progress.push(p.done), {
+  /** White is fine until 2. Nf3, then Black is much better. */
+  const blunder = (fen: string) => (fen.includes('5N2') ? 600 : 0);
+  const quiet = () => {};
+  const review = (f = factory(), game = GAME) =>
+    loadReview(game, quiet, { engines: 1, createWorker: f.createWorker });
+  const searches = (w: MultiPvWorker | undefined) =>
+    w?.sent.filter((c) => c.startsWith('go')) ?? [];
+
+  it('analyzes a new game for the whole app, and shows the same numbers', async () => {
+    expect(await loadGameRows()).toMatchObject([{ accuracy: null, analyzed: false }]);
+    const r = await review(factory(['ok', 1, blunder]));
+    const saved = (await db.analyses.get(GAME.id))!;
+    expect(saved).toMatchObject({ depth: 14, history: true });
+    expect(saved.positions.some((p) => 'second' in p)).toBe(false);
+    expect(r.positions.map((p) => p.eval)).toEqual(saved.positions.map((p) => p.eval));
+    expect(await loadGameRows()).toMatchObject([
+      { accuracy: gameAccuracy(r.positions, 'white', 'white'), analyzed: true },
+    ]);
+    const [mistake] = await db.mistakes.toArray();
+    // Of the two moves the engine compared, the second loses little.
+    expect(mistake).toMatchObject({ id: `${GAME.id}:2`, goodMoves: 2 });
+    expect((await db.gameKeys.get(GAME.id))?.keys).toHaveLength(3);
+    expect(await db.syncQueue.toArray()).toMatchObject([
+      { kind: 'game', payload: { gameId: GAME.id } },
+    ]);
+  });
+
+  it('several engines share the work', async () => {
+    const f = factory();
+    const progress: string[] = [];
+    await loadReview(GAME, (p) => progress.push(`${p.step} ${p.done}/${p.total}`), {
       engines: 2,
-      createWorker: () => {
-        const w = new MultiPvWorker();
-        workers.push(w);
-        return w;
-      },
+      createWorker: f.createWorker,
     });
-    expect(workers).toHaveLength(2);
-    expect(workers[0]!.sent).toContain('setoption name MultiPV value 2');
-    expect(r.positions).toHaveLength(4);
-    expect(r.positions.every((p) => p.second && p.second.uci !== p.bestUci)).toBe(true);
-    expect(progress.at(-1)).toBe(4);
-    expect((await db.gameReviews.get(GAME.id))?.positions).toHaveLength(4);
+    expect(f.made).toHaveLength(2);
+    expect(progress).toContain('first 4/4');
+  });
+
+  it('searches nothing again for a game that was reviewed', async () => {
+    const first = await review();
+    const f = factory();
+    expect(await review(f)).toEqual(first);
+    expect(f.made).toHaveLength(0);
+  });
+
+  describe('a game that was analyzed before', () => {
+    /** White plays the engine's first move, 1. e4, and the rest are other moves. */
+    const analyzed = (over = {}) => ({
+      gameId: GAME.id,
+      depth: 14,
+      positions: ['e2e4', 'a7a6', 'a2a3', 'a7a5'].map((uci) => ({
+        eval: { cp: 25 },
+        bestUci: uci,
+        pv: [uci],
+      })),
+      analyzedAt: 5,
+      ms: 1,
+      history: true as const,
+      ...over,
+    });
+
+    it('keeps its numbers, and only looks for the second-best moves', async () => {
+      await db.analyses.put(analyzed());
+      const f = factory();
+      const r = await review(f);
+      expect(r.positions.map((p) => p.eval)).toEqual(analyzed().positions.map((p) => p.eval));
+      // One move was the engine's. The quick look shows that others are about as good.
+      expect(searches(f.made[0])).toEqual(['go depth 11']);
+      expect(r.positions.every((p) => p.second === null)).toBe(true);
+      expect(await db.analyses.toArray()).toEqual([analyzed()]);
+      expect(await db.syncQueue.count()).toBe(0);
+    });
+
+    it('finds the second-best move where the best one stands out', async () => {
+      const positions = analyzed().positions.map((p) => ({ ...p, eval: { cp: 300 } }));
+      await db.analyses.put(analyzed({ positions }));
+      const f = factory();
+      const r = await review(f);
+      expect(searches(f.made[0])).toEqual(['go depth 11', 'go depth 14']);
+      expect(r.positions.map((p) => p.second?.uci ?? null)).toEqual(['a2a3', null, null, null]);
+    });
+
+    it('asks for the second-best moves again after a new analysis', async () => {
+      await db.analyses.put(analyzed());
+      await review();
+      await db.analyses.put(analyzed({ analyzedAt: 6 }));
+      const f = factory();
+      await review(f);
+      expect(f.made).toHaveLength(1);
+      expect(await db.gameReviews.get(GAME.id)).toMatchObject({ analyzedAt: 6 });
+    });
+
+    it('replaces an analysis from before the lines were kept', async () => {
+      const positions = analyzed().positions.map(({ pv: _, ...p }) => p);
+      await db.analyses.put(analyzed({ positions }));
+      const r = await review();
+      const now = (await db.analyses.get(GAME.id))!;
+      expect(now.analyzedAt).toBeGreaterThan(5);
+      expect(now.positions.every((p) => p.pv)).toBe(true);
+      expect(r.positions[0]!.eval).toEqual(now.positions[0]!.eval);
+    });
+
+    it('takes the numbers of an analysis that finished during the review', async () => {
+      const f = factory();
+      const run = loadReview(
+        GAME,
+        (p) => void (p.step === 'first' && p.done === 1 && db.analyses.put(analyzed())),
+        { engines: 1, createWorker: f.createWorker },
+      );
+      expect((await run).positions[0]!.eval).toEqual({ cp: 25 });
+      expect(await db.analyses.toArray()).toEqual([analyzed()]);
+    });
+  });
+
+  it('saves nothing for a game that was removed meanwhile', async () => {
+    await db.games.clear();
+    expect((await review()).positions).toHaveLength(4);
+    expect(await db.analyses.count()).toBe(0);
+    expect(await db.mistakes.count()).toBe(0);
+    expect(await db.gameReviews.count()).toBe(0);
   });
 
   describe('recovery (D-064)', () => {
     it('replaces a crashed worker, retries its position and finishes', async () => {
       const f = factory(['crash', 2]);
       const restarts: number[] = [];
-      const r = await analyzeForReview(GAME, (p) => restarts.push(p.restarts), {
+      const r = await loadReview(GAME, (p) => restarts.push(p.restarts), {
         engines: 1,
         createWorker: f.createWorker,
       });
       expect(r.positions).toHaveLength(4);
-      expect(r.positions.every((p) => p !== undefined)).toBe(true);
       expect(f.made).toHaveLength(2);
       expect(f.made[0]!.terminated).toBe(true);
       expect(restarts.at(-1)).toBe(1);
@@ -148,7 +254,7 @@ describe('analyzeForReview', () => {
 
     it('replaces a hung worker after the timeout', async () => {
       const f = factory(['hang', 1]);
-      const r = await analyzeForReview(GAME, () => {}, {
+      const r = await loadReview(GAME, quiet, {
         engines: 1,
         createWorker: f.createWorker,
         moveTimeoutMs: 50,
@@ -158,29 +264,22 @@ describe('analyzeForReview', () => {
     });
 
     it('keeps finished positions when a position keeps failing, and resumes from there', async () => {
-      // Works for two positions, then every worker crashes on its first search.
+      // Every position gets one search here, whatever the depth: nothing changes in the game.
       const f = factory(['crash', 3], ['crash', 1], ['crash', 1]);
-      await expect(
-        analyzeForReview(GAME, () => {}, { engines: 1, createWorker: f.createWorker }),
-      ).rejects.toThrow(/crashed/);
-      expect(await db.gameReviews.get(GAME.id)).toBeUndefined();
+      await expect(review(f)).rejects.toThrow(/crashed/);
+      expect(await db.analyses.count()).toBe(0);
 
-      // Try again: only the two missing positions are analyzed.
+      const whole = factory();
+      await review(whole, { ...GAME, id: 'chesscom:r2' });
       const retry = factory();
-      const progress: number[] = [];
-      const r = await analyzeForReview(GAME, (p) => progress.push(p.done), {
-        engines: 1,
-        createWorker: retry.createWorker,
-      });
-      expect(progress[0]).toBe(2);
-      expect(retry.made[0]!.searches).toBe(2);
-      expect(r.positions.every((p) => p !== undefined)).toBe(true);
+      await review(retry);
+      expect(retry.made[0]!.searches).toBe(whole.made[0]!.searches - 2);
     });
 
     it('stops every worker at once when the review is cancelled', async () => {
       const f = factory(['hang', 1], ['hang', 1]);
       const controller = new AbortController();
-      const run = analyzeForReview(GAME, () => {}, {
+      const run = loadReview(GAME, quiet, {
         engines: 2,
         createWorker: f.createWorker,
         signal: controller.signal,
@@ -193,82 +292,22 @@ describe('analyzeForReview', () => {
     });
   });
 
-  describe('a reviewed game counts as analyzed (D-430)', () => {
-    /** White is fine until 2. Nf3, then Black is much better. */
-    const blunder = (fen: string) => (fen.includes('5N2') ? 600 : 0);
-    const review = () =>
-      analyzeForReview(GAME, () => {}, {
-        createWorker: factory(['ok', 1, blunder]).createWorker,
-        engines: 1,
-      });
-
-    it('gets its accuracy, mistakes and puzzles from the review', async () => {
-      await db.games.put(GAME);
-      expect(await loadGameRows()).toMatchObject([{ accuracy: null, analyzed: false }]);
-      const r = await review();
-
-      expect(await loadGameRows()).toMatchObject([
-        { accuracy: gameAccuracy(r.positions, 'white', 'white'), analyzed: true },
-      ]);
-      expect((await db.mistakes.toArray()).map((m) => m.id)).toEqual([`${GAME.id}:2`]);
-      const saved = (await db.analyses.get(GAME.id))!;
-      expect(saved).toMatchObject({ depth: 14, history: true, analyzedAt: r.createdAt });
-      expect(saved.positions.some((p) => 'second' in p)).toBe(false);
-      expect((await db.gameKeys.get(GAME.id))?.keys).toHaveLength(3);
-      expect(await db.syncQueue.toArray()).toMatchObject([
-        { kind: 'game', payload: { gameId: GAME.id } },
-      ]);
-    });
-
-    it('leaves a game alone that was analyzed before', async () => {
-      await db.games.put(GAME);
-      const before = { gameId: GAME.id, depth: 14, positions: [], analyzedAt: 5, ms: 1 };
-      await db.analyses.put(before);
-      await review();
-      expect(await db.analyses.toArray()).toEqual([before]);
-      expect(await db.mistakes.count()).toBe(0);
-      expect(await db.syncQueue.count()).toBe(0);
-    });
-
-    it('saves nothing for a game that was removed meanwhile', async () => {
-      await review();
-      expect(await db.analyses.count()).toBe(0);
-      expect(await db.mistakes.count()).toBe(0);
-    });
-
-    it('counts the reviews from before, once', async () => {
-      // A review made before the game's analysis was saved with it.
-      const old = await review();
-      await db.games.put(GAME);
-      await countOldReviews();
-      expect(await db.analyses.get(GAME.id)).toMatchObject({ analyzedAt: old.createdAt });
-      expect(await db.mistakes.count()).toBe(1);
-
-      await db.analyses.clear();
-      await countOldReviews();
-      expect(await db.analyses.count()).toBe(0);
-    });
-  });
-
   describe('deep scan (D-370)', () => {
-    const quiet = () => {};
-
     it('searches deeper with a limit, and is saved next to the normal scan', async () => {
-      const normal = await analyzeForReview(GAME, quiet, { createWorker: factory().createWorker });
+      await review();
+      const normal = (await db.gameReviews.get(GAME.id))!;
       const f = factory();
       await analyzeDeep(GAME, quiet, { engines: 1, createWorker: f.createWorker });
       const go = `go depth ${DEEP_SCAN.depth} nodes ${DEEP_SCAN.nodes}`;
       expect(f.made[0]!.sent.filter((c) => c.startsWith('go'))).toEqual([go, go, go, go]);
       const row = (await db.gameReviews.get(GAME.id))!;
-      expect(row.depth).toBe(14);
-      expect(row.positions).toEqual(normal.positions);
+      expect(row.seconds).toEqual(normal.seconds);
       expect(row.deep).toMatchObject({ depth: DEEP_SCAN.depth });
       expect(row.deep!.positions).toHaveLength(4);
     });
 
     it('never touches the analysis, the mistakes or the sync queue', async () => {
-      await db.games.put(GAME);
-      await analyzeForReview(GAME, quiet, { createWorker: factory().createWorker });
+      await review();
       const stats = () =>
         Promise.all([db.analyses, db.mistakes, db.syncQueue].map((t) => t.toArray()));
       const before = await stats();
@@ -281,29 +320,31 @@ describe('analyzeForReview', () => {
     });
 
     it('stays when the normal scan is made again', async () => {
-      await analyzeForReview(GAME, quiet, { createWorker: factory().createWorker });
+      await review();
       await analyzeDeep(GAME, quiet, { createWorker: factory().createWorker });
-      await analyzeForReview(GAME, quiet, { createWorker: factory().createWorker });
+      await db.analyses.clear();
+      await review();
       expect((await db.gameReviews.get(GAME.id))!.deep?.positions).toHaveLength(4);
     });
 
     it('makes the normal scan first for a game that was never reviewed (D-374)', async () => {
-      await db.games.put(GAME);
       expect(await deepScannedGames()).toEqual(new Set());
       await analyzeDeep(GAME, quiet, { createWorker: factory().createWorker });
       const row = (await db.gameReviews.get(GAME.id))!;
-      expect(row.depth).toBe(14);
-      expect(row.positions).toHaveLength(4);
+      expect(row.seconds).toHaveLength(4);
+      expect(await db.analyses.count()).toBe(1);
       expect(row.deep).toMatchObject({ depth: DEEP_SCAN.depth });
       expect(await deepScannedGames()).toEqual(new Set([GAME.id]));
     });
 
     it('saves nothing for a game that was removed meanwhile', async () => {
+      await db.games.clear();
       await analyzeDeep(GAME, quiet, { createWorker: factory().createWorker });
       expect(await db.gameReviews.count()).toBe(0);
     });
 
     it('goes on where it was stopped, without mixing in normal positions', async () => {
+      await review();
       const f = factory(['hang', 3]);
       const controller = new AbortController();
       const run = analyzeDeep(
@@ -313,9 +354,6 @@ describe('analyzeForReview', () => {
       );
       await expect(run).rejects.toThrow(/Stopped/);
 
-      const normal = factory();
-      await analyzeForReview(GAME, quiet, { engines: 1, createWorker: normal.createWorker });
-      expect(normal.made[0]!.searches).toBe(4);
       const again = factory();
       await analyzeDeep(GAME, quiet, { engines: 1, createWorker: again.createWorker });
       expect(again.made[0]!.searches).toBe(2);

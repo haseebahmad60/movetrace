@@ -72,7 +72,7 @@ async function add(g: Game, ply: number) {
   await db.mistakes.put(mistake(g.id, ply));
   await db.analyses.put({ gameId: g.id, depth: 14, positions: [], analyzedAt: 1, ms: 1 });
   await db.gameKeys.put({ gameId: g.id, keys: [g.account] });
-  await db.gameReviews.put({ gameId: g.id, depth: 14, positions: [], createdAt: 1 });
+  await db.gameReviews.put({ gameId: g.id, analyzedAt: 1, seconds: [] });
   await db.reviews.put(review(`${g.id}:${ply}`));
   await db.attempts.add(attempt(`${g.id}:${ply}`));
 }

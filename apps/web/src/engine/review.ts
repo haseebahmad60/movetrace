@@ -1,46 +1,65 @@
 import { useEffect, useState } from 'react';
 import {
+  BRILLIANT_GAP,
   drawAtEnd,
+  gapToSecond,
   hasRepetition,
+  needsSecond,
   pliesFromPgn,
   positionHistories,
   positionKey,
+  QUICK_DEPTH,
+  scanGame,
   type Game,
+  type GamePly,
+  type PositionAnalysis,
+  type PositionHistory,
   type ReviewPosition,
+  type RuleDraw,
 } from '@movetrace/core';
-import { db, type DeepScan, type GameReviewAnalysis } from '../db';
-import { DEEP_SCAN, DEFAULT_DEPTH, type ScanSettings } from './settings';
-import { countReview } from './analyze';
-import { Engine, EngineError, type WorkerFactory } from './engine';
-import { engineCores } from './run';
+import { db, type DeepScan, type GameAnalysis, type SavedReview } from '../db';
 import { reportError } from '../errors';
+import { mistakesOf, saveAnalysis } from './analyze';
+import { Engine, type EngineOptions, type WorkerFactory } from './engine';
+import { goodMovesFor } from './good-moves';
+import { openPool, type EnginePool } from './pool';
+import { engineCores } from './run';
+import { DEEP_SCAN, DEFAULT_DEPTH } from './settings';
 
 /**
- * The game review's own analysis (decision D-052). Like Chess.com's Game Review, the whole
- * game is analyzed first, with a progress bar, and the review only opens when it is done,
- * so nothing waits on the engine while you step through the moves.
+ * The game review (decisions D-052, D-551). It shows the game's own analysis, the one behind
+ * the Games list, the mistakes and the puzzles, so a move has the same numbers everywhere. A
+ * game without a usable analysis is analyzed first, by all allowed engines together, and is
+ * analyzed for the rest of the app too. Then the engine looks for the second-best move, only
+ * where the played move could be brilliant or great.
  *
- * It runs with MultiPV 2 (the best and the second-best move), which brilliant and great
- * moves need. That doubles the work, so only the review does it; the normal analysis of
- * all games stays fast. Several engines share the positions, one per allowed core.
+ * The review opens when this is done, so nothing waits on the engine while you step through.
  */
-export const REVIEW_DEPTH = DEFAULT_DEPTH;
+export interface GameReviewAnalysis {
+  gameId: string;
+  depth: number;
+  positions: ReviewPosition[];
+  /** The deep scan, if you asked for one (D-370). It never feeds the stats or the puzzles. */
+  deep?: DeepScan;
+}
 
 export interface ReviewProgress {
+  /**
+   * first: a look at every position. closer: a deeper look around the moves that mattered.
+   * seconds: your best moves against the second-best ones.
+   */
+  step: 'first' | 'closer' | 'seconds';
   done: number;
   total: number;
   /** How many times an engine crashed or hung and was replaced (D-064). */
   restarts: number;
 }
 
-/** Each position is tried this many times, each time on a fresh engine after a failure. */
-export const REVIEW_TRIES = 2;
-
 /**
- * Positions already analyzed for a game whose review did not finish, kept for this page
- * session. "Try again" then only analyzes what is missing (D-064).
+ * Answers for a game whose scan did not finish, kept for this page session, by position and
+ * depth. "Try again" then only asks for what is missing (D-064).
  */
-const unfinished = new Map<string, (ReviewPosition | undefined)[]>();
+const unfinished = new Map<string, Map<string, unknown>>();
 
 interface ReviewOptions {
   engines?: number;
@@ -49,164 +68,242 @@ interface ReviewOptions {
   moveTimeoutMs?: number;
 }
 
-/**
- * Analyzes every position of a game for the review, several engines sharing the work.
- *
- * Recovery (D-064), like the main analysis pool (D-039):
- * - An engine that crashes or hangs on a position is replaced by a new one, and that
- *   position is tried again. A position that fails REVIEW_TRIES times stops the review.
- * - An engine that can't start at all (no WebAssembly) stops the review at once.
- * - Finished positions are never thrown away: if the review stops, they are kept, and
- *   the next try starts from where it stopped.
- * - Cancelling (leaving the page) terminates every worker at once, mid-search too.
- */
-async function searchGame(
-  game: Game,
-  scan: ScanSettings,
-  onProgress: (p: ReviewProgress) => void,
-  opts: ReviewOptions,
-): Promise<ReviewPosition[]> {
+/** What a scan needs to know about a game. */
+function readGame(game: Game) {
   const plies = pliesFromPgn(game.pgn);
-  const fens = plies.length ? [...plies.map((p) => p.fenBefore), plies.at(-1)!.fenAfter] : [];
-  const histories = positionHistories(plies);
-  const draw = drawAtEnd(plies);
-  const key = `${game.id}@${scan.depth}`;
-  const kept = unfinished.get(key);
-  const positions: (ReviewPosition | undefined)[] =
-    kept?.length === fens.length ? kept : new Array(fens.length);
-  unfinished.set(key, positions);
-  // A draw by the rules needs no engine, and the engine would not see it (D-274).
-  if (draw)
-    positions[plies.length] = { eval: { cp: 0 }, bestUci: null, pv: [], second: null, draw };
-  const todo = fens.map((_, i) => i).filter((i) => !positions[i]);
-  const count = Math.max(1, Math.min(opts.engines ?? (await engineCores()), todo.length || 1));
-  const make = () =>
-    new Engine({
-      multiPv: 2,
-      createWorker: opts.createWorker,
-      moveTimeoutMs: opts.moveTimeoutMs ?? scan.moveTimeoutMs,
-    });
-  const engines = Array.from({ length: count }, make);
-  const aborted = () => new DOMException('Stopped', 'AbortError');
-  // Leaving the page stops every engine now, not after its current position.
-  const stopAll = () => engines.forEach((e) => e.terminate());
-  opts.signal?.addEventListener('abort', stopAll);
+  return {
+    plies,
+    fens: plies.length ? [...plies.map((p) => p.fenBefore), plies.at(-1)!.fenAfter] : [],
+    histories: positionHistories(plies),
+    // A draw by the rules needs no engine, and the engine would not see it (D-274).
+    draw: drawAtEnd(plies),
+  };
+}
 
-  let next = 0;
-  let done = fens.length - todo.length;
-  let restarts = 0;
-  const report = () => onProgress({ done, total: fens.length, restarts });
-  report();
-
-  try {
-    await Promise.all(
-      engines.map(async (_, slot) => {
-        while (next < todo.length) {
-          if (opts.signal?.aborted) throw aborted();
-          const i = todo[next++]!;
-          for (let attempt = 1; ; attempt++) {
-            try {
-              const r = await engines[slot]!.analyze(
-                fens[i]!,
-                scan.depth,
-                undefined,
-                histories[i],
-                scan.nodes,
-              );
-              positions[i] = {
-                eval: r.eval,
-                bestUci: r.bestUci,
-                pv: r.pv,
-                second: r.second ?? null,
-              };
-              break;
-            } catch (err) {
-              if (opts.signal?.aborted) throw aborted();
-              const recoverable = err instanceof EngineError && err.recoverable;
-              if (!recoverable || attempt >= REVIEW_TRIES) throw err;
-              engines[slot]!.terminate();
-              engines[slot] = make();
-              restarts++;
-              report();
-            }
-          }
-          done++;
-          report();
-        }
+/** Runs `work` with a pool of engines, and stops them whatever happens. */
+async function withEngines<T>(
+  opts: ReviewOptions & Pick<EngineOptions, 'multiPv'>,
+  onProgress: (p: ReviewProgress) => void,
+  work: (
+    pool: EnginePool,
+    /** Counts one more job of this step, and says when it is done. */
+    track: <R>(step: ReviewProgress['step'], job: Promise<R>) => Promise<R>,
+  ) => Promise<T>,
+): Promise<T> {
+  let p: ReviewProgress = { step: 'first', done: 0, total: 0, restarts: 0 };
+  const set = (change: Partial<ReviewProgress>) => onProgress((p = { ...p, ...change }));
+  const pool = openPool(
+    () =>
+      new Engine({
+        multiPv: opts.multiPv,
+        createWorker: opts.createWorker,
+        moveTimeoutMs: opts.moveTimeoutMs,
       }),
-    );
+    Math.max(1, opts.engines ?? (await engineCores())),
+    { signal: opts.signal, onRestart: () => set({ restarts: p.restarts + 1 }) },
+  );
+  try {
+    return await work(pool, async (step, job) => {
+      if (step === p.step) set({ total: p.total + 1 });
+      else set({ step, done: 0, total: 1 });
+      const answer = await job;
+      if (step === p.step) set({ done: p.done + 1 });
+      return answer;
+    });
   } finally {
-    opts.signal?.removeEventListener('abort', stopAll);
-    for (const e of engines) e.terminate();
+    pool.close();
   }
+}
 
-  unfinished.delete(key);
-  return positions as ReviewPosition[];
+/** Answers from a try that didn't finish are used again, and new ones are kept. */
+function remembering(key: string) {
+  const known = unfinished.get(key) ?? new Map<string, unknown>();
+  unfinished.set(key, known);
+  return {
+    ask: async <T>(what: string, find: () => Promise<T>): Promise<T> => {
+      if (known.has(what)) return known.get(what) as T;
+      const answer = await find();
+      known.set(what, answer);
+      return answer;
+    },
+    forget: () => unfinished.delete(key),
+  };
+}
+
+const DRAWN_END = (draw: RuleDraw): PositionAnalysis => ({
+  eval: { cp: 0 },
+  bestUci: null,
+  pv: [],
+  draw,
+});
+
+/** The game's analysis, when the review can use it as it is. */
+function usable(a: GameAnalysis | undefined, plies: GamePly[]): a is GameAnalysis {
+  return (
+    !!a &&
+    a.depth === DEFAULT_DEPTH &&
+    a.positions.length === plies.length + 1 &&
+    // Analyses from before Dec 16 have no lines to explain a mistake with.
+    a.positions.every((p) => p.pv || !p.bestUci) &&
+    // Made before the engine knew the earlier moves, in a game where they matter (D-274).
+    (!!a.history || !hasRepetition(plies.map((p) => positionKey(p.fenBefore))))
+  );
 }
 
 /**
- * The review's own scan of a game, saved. A deep scan made before stays. A game that wasn't
- * analyzed yet is after this (D-430).
+ * Everything the review shows. Only what isn't saved yet is searched: for a game that was
+ * analyzed that is a second or two, and nothing at all the next time.
  */
-export async function analyzeForReview(
+export async function loadReview(
   game: Game,
   onProgress: (p: ReviewProgress) => void,
   opts: ReviewOptions = {},
 ): Promise<GameReviewAnalysis> {
-  const positions = await searchGame(game, { depth: REVIEW_DEPTH }, onProgress, opts);
-  const deep = (await db.gameReviews.get(game.id))?.deep;
-  const result: GameReviewAnalysis = {
-    gameId: game.id,
-    depth: REVIEW_DEPTH,
-    positions,
-    createdAt: Date.now(),
-    history: true,
-    ...(deep && { deep }),
-  };
-  await db.gameReviews.put(result);
-  await count(game, result);
-  return result;
+  const read = readGame(game);
+  const { plies } = read;
+  const [found, row] = await Promise.all([db.analyses.get(game.id), db.gameReviews.get(game.id)]);
+  const deep = row?.deep && { deep: row.deep };
+  let analysis = usable(found, plies) ? found : null;
+  if (analysis && row?.seconds && row.analyzedAt === analysis.analyzedAt)
+    return result(game, analysis, row.seconds, deep);
+
+  return withEngines(opts, onProgress, async (pool, track) => {
+    const memory = remembering(`${game.id}@${DEFAULT_DEPTH}`);
+    analysis ??= await scan(game, read, found ?? null, memory.ask, pool, track);
+    const { positions, analyzedAt } = analysis;
+    const seconds = await Promise.all(
+      positions.map((before, i) => {
+        const p = plies[i];
+        if (!p || !needsSecond(p, before, plies[i - 1])) return null;
+        const look = () => pool.run((e) => secondBest(e, p.fenBefore, before, read.histories[i]));
+        return track('seconds', memory.ask(`${analyzedAt}:${i}`, look));
+      }),
+    );
+    memory.forget();
+    await db.transaction('rw', db.games, db.gameReviews, async () => {
+      // Not for a game that was removed meanwhile.
+      if (!(await db.games.get(game.id))) return;
+      // Read again: a deep scan may have finished since.
+      const deep = (await db.gameReviews.get(game.id))?.deep;
+      await db.gameReviews.put({ gameId: game.id, analyzedAt, seconds, ...(deep && { deep }) });
+    });
+    return result(game, analysis, seconds, deep);
+  });
 }
 
-/** The review is there either way, so a problem here must not hide it. */
-async function count(game: Game, review: GameReviewAnalysis) {
+const result = (
+  game: Game,
+  { depth, positions }: GameAnalysis,
+  seconds: NonNullable<SavedReview['seconds']>,
+  deep: { deep: DeepScan } | undefined,
+): GameReviewAnalysis => ({
+  gameId: game.id,
+  depth,
+  positions: positions.map((p, i) => ({ ...p, second: seconds[i] ?? null })),
+  ...deep,
+});
+
+type Read = ReturnType<typeof readGame>;
+type Ask = ReturnType<typeof remembering>['ask'];
+type Track = Parameters<Parameters<typeof withEngines>[2]>[1];
+
+/** Analyzes the game like the run over many games does, with several engines at once. */
+async function scan(
+  game: Game,
+  { plies, fens, histories, draw }: Read,
+  instead: GameAnalysis | null,
+  ask: Ask,
+  pool: EnginePool,
+  track: Track,
+): Promise<GameAnalysis> {
+  const start = performance.now();
+  const seen = new Set<number>();
+  const positions = await scanGame<PositionAnalysis>(
+    plies,
+    DEFAULT_DEPTH,
+    async (i, depth) => {
+      if (draw && i === plies.length) return DRAWN_END(draw);
+      const step = seen.has(i) ? 'closer' : 'first';
+      seen.add(i);
+      const look = () => pool.run((e) => e.analyze(fens[i]!, depth, undefined, histories[i]));
+      return track(step, ask(`${i}@${depth}`, look));
+    },
+    { parallel: true },
+  );
+  const mistakes = await mistakesOf(game, plies, positions, (m) =>
+    track(
+      'closer',
+      ask(`good:${m.ply}`, () => pool.run((e) => goodMovesFor(e, m, histories[m.ply]))),
+    ),
+  );
+  const ms = Math.round(performance.now() - start);
   try {
-    await countReview(game, review);
+    const saved = await saveAnalysis(game, plies, { positions, mistakes, ms }, instead);
+    if (saved) return saved;
+    // An analysis of all games got there first: then its numbers are the ones everywhere.
+    const other = await db.analyses.get(game.id);
+    if (usable(other, plies)) return other;
   } catch (err) {
-    reportError(err, 'Counting a reviewed game');
+    // The review is there either way, so a full disk must not hide it.
+    reportError(err, 'Saving a reviewed game');
   }
+  return { gameId: game.id, depth: DEFAULT_DEPTH, positions, ms, analyzedAt: 0, history: true };
 }
 
-/** Counts saved reviews of games without an analysis (old-reviews.ts). */
-export async function countSavedReviews(gameIds: readonly string[]): Promise<void> {
-  for (const id of gameIds) {
-    const game = await db.games.get(id);
-    const review = game && (await savedReview(game));
-    if (review) await count(game, review);
-  }
-}
+/** A gap this much smaller than the smallest that counts is not worth a deeper look. */
+const SECOND_MARGIN = 5;
 
-/** The game's saved normal scan, if there is one the review can still use. */
-async function savedReview(game: Game): Promise<GameReviewAnalysis | null> {
-  const saved = await db.gameReviews.get(game.id);
-  return saved && saved.depth === REVIEW_DEPTH && !outdated(saved, game) ? saved : null;
+/**
+ * The best other move, when it is so much worse that the played one may be brilliant or great.
+ * A quick look finds out that most are not.
+ */
+async function secondBest(
+  engine: Engine,
+  fen: string,
+  best: PositionAnalysis,
+  history?: PositionHistory,
+): Promise<NonNullable<ReviewPosition['second']> | null> {
+  for (const depth of [QUICK_DEPTH, DEFAULT_DEPTH]) {
+    const lines = await engine.lines(fen, depth, 2, history);
+    const second = lines.find((l) => l.uci !== best.bestUci);
+    if (!second || gapToSecond(fen, best.eval, second.eval) < BRILLIANT_GAP - SECOND_MARGIN)
+      return null;
+    if (depth === DEFAULT_DEPTH) return second;
+  }
+  return null;
 }
 
 /**
- * The deep scan of a game (D-370), saved next to the review's normal scan. Started from the
- * games list (D-374) there may be no normal scan yet, so that one is made first: the review
- * compares the two. If the game was removed in the meantime there is no row to update, and
- * nothing is saved.
+ * The deep scan of a game (D-370), saved next to what the review has. Started from the games
+ * list (D-374) there may be no review yet, so that one is made first: the review compares the
+ * two. If the game was removed in the meantime there is no row to update, and nothing is saved.
  */
 export async function analyzeDeep(
   game: Game,
   onProgress: (p: ReviewProgress) => void,
   opts: ReviewOptions = {},
 ): Promise<void> {
-  if (!(await savedReview(game)) && (await db.games.get(game.id)))
-    await analyzeForReview(game, () => {}, opts);
-  const positions = await searchGame(game, DEEP_SCAN, onProgress, opts);
-  const deep: DeepScan = { depth: DEEP_SCAN.depth, positions, createdAt: Date.now() };
+  if (await db.games.get(game.id)) await loadReview(game, () => {}, opts);
+  const { plies, fens, histories, draw } = readGame(game);
+  const { depth, nodes, moveTimeoutMs } = DEEP_SCAN;
+  const memory = remembering(`${game.id}@${depth}`);
+  const positions = await withEngines(
+    { moveTimeoutMs, ...opts, multiPv: 2 },
+    onProgress,
+    (pool, track) =>
+      Promise.all(
+        fens.map((fen, i): Promise<ReviewPosition> => {
+          if (draw && i === plies.length) return Promise.resolve(DRAWN_END(draw));
+          const look = async () => {
+            const r = await pool.run((e) => e.analyze(fen, depth, undefined, histories[i], nodes));
+            return { ...r, second: r.second ?? null };
+          };
+          return track('first', memory.ask(String(i), look));
+        }),
+      ),
+  );
+  memory.forget();
+  const deep: DeepScan = { depth, positions, createdAt: Date.now() };
   await db.gameReviews.update(game.id, { deep });
 }
 
@@ -214,10 +311,6 @@ export async function analyzeDeep(
 export function forgetUnfinishedReviews() {
   unfinished.clear();
 }
-
-/** Made before the engine knew the earlier moves, in a game where they matter (D-274). */
-const outdated = (saved: GameReviewAnalysis, game: Game) =>
-  !saved.history && hasRepetition(pliesFromPgn(game.pgn).map((p) => positionKey(p.fenBefore)));
 
 export type ReviewState =
   | { status: 'loading' }
@@ -228,7 +321,7 @@ export type ReviewState =
   | { status: 'failed'; message: string }
   | { status: 'ready'; game: Game; analysis: GameReviewAnalysis };
 
-/** Loads a saved review analysis, or makes one while showing progress. */
+/** Loads what the review shows, with progress while something has to be searched first. */
 export function useGameReview(gameId: string): ReviewState {
   const [state, setState] = useState<ReviewState>({ status: 'loading' });
   useEffect(() => {
@@ -237,9 +330,7 @@ export function useGameReview(gameId: string): ReviewState {
       const game = await db.games.get(gameId);
       if (!game) return setState({ status: 'missing' });
       if (!pliesFromPgn(game.pgn).length) return setState({ status: 'empty' });
-      const saved = await savedReview(game);
-      if (saved) return setState({ status: 'ready', game, analysis: saved });
-      const analysis = await analyzeForReview(
+      const analysis = await loadReview(
         game,
         (progress) =>
           !controller.signal.aborted && setState({ status: 'analyzing', game, progress }),

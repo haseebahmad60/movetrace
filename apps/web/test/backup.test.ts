@@ -375,7 +375,7 @@ describe('import', () => {
       { gameId: 'chesscom:1', keys: ['old'] },
       { gameId: 'chesscom:2', keys: ['kept'] },
     ]);
-    await db.gameReviews.put({ gameId: 'chesscom:1', depth: 14, positions: [], createdAt: 1 });
+    await db.gameReviews.put({ gameId: 'chesscom:1', analyzedAt: 1, seconds: [] });
     const b = await buildBackup();
     b.games = b.games.map((g) => (g.id === 'chesscom:1' ? { ...g, pgn: '1. d4 d5 *' } : g));
     const r = await applyImport(b, 'replace');

@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import { Chess } from 'chess.js';
 import {
+  isClearPuzzle,
   describeFilter,
   filterFromParams,
   filterToParams,
@@ -155,7 +156,7 @@ export function MistakesPage({ params }: { params: URLSearchParams }) {
         <h1>Mistakes</h1>
         {sorted.length > 0 && (
           <button type="button" onClick={() => go('puzzles', filterToParams(filter))}>
-            Practice these {sorted.length}
+            Practice these {sorted.filter(isClearPuzzle).length || sorted.length}
           </button>
         )}
       </div>

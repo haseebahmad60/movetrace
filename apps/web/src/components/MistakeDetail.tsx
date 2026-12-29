@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { explainMistake, MOTIF_LABEL, type MoveStep } from '@movetrace/core';
+import { isClearPuzzle, explainMistake, MOTIF_LABEL, type MoveStep } from '@movetrace/core';
 import type { StoredMistake } from '../db';
 import { ensureLines, hasLines } from '../explain';
 import { hrefFor } from '../nav';
@@ -258,6 +258,12 @@ export function MistakeDetail({
                       ))}
                     </ul>
                   </div>
+                )}
+                {!isClearPuzzle(m) && (
+                  <p className="muted small" data-testid="no-puzzle">
+                    Many other moves were fine here, so there is no single answer to look for and it
+                    isn&apos;t one of your puzzles.
+                  </p>
                 )}
                 {loading && <p className="muted small">Asking Stockfish for the lines...</p>}
                 {error && <p className="error small">{error}</p>}

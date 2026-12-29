@@ -139,6 +139,8 @@ export type ReviewPosition = PositionAnalysis & {
 export const EXCELLENT_DROP = 2;
 /** Great: every other move is at least this much worse than the one played. */
 export const GREAT_GAP = 20;
+/** Brilliant: a sacrifice that is at least this much better than every other move. */
+export const BRILLIANT_GAP = GREAT_GAP / 2;
 
 const PIECE_VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -175,6 +177,34 @@ export function isSacrifice(fenBefore: string, uci: string): boolean {
   return cheapest < value || !defended;
 }
 
+/**
+ * Can this move be brilliant or great? Then the review needs the engine's second choice
+ * (D-551). It must be the engine's move, in a game that isn't decided. Taking back a piece that
+ * was just taken is obvious, however much better it is, and a forced move is no choice.
+ */
+export function needsSecond(
+  p: GamePly,
+  before: PositionAnalysis,
+  previous: GamePly | undefined,
+): boolean {
+  if (p.uci !== before.bestUci) return false;
+  if (
+    previous &&
+    p.san.includes('x') &&
+    previous.san.includes('x') &&
+    previous.uci.slice(2, 4) === p.uci.slice(2, 4)
+  )
+    return false;
+  const cp = cpFor(before.eval, sideToMove(p.fenBefore), true);
+  return Math.abs(cp) < DECIDED_CP && new Chess(p.fenBefore).moves().length > 1;
+}
+
+/** The win chance (0-100) the best move keeps over the second-best, for the side to move. */
+export function gapToSecond(fen: string, best: Eval, second: Eval): number {
+  const win = (e: Eval) => winPercent(cpFor(e, sideToMove(fen), true));
+  return win(best) - win(second);
+}
+
 /** Labels one move. Error labels follow classifyMove; inaccuracy adds Lichess's 10 points. */
 function labelMove(
   p: GamePly,
@@ -202,15 +232,9 @@ function labelMove(
   if (p.uci === before.bestUci) {
     // Brilliant and great need the second-best line, which only the review analysis has.
     const second = before.second;
-    // Taking back a piece that was just taken is obvious, however much better it is.
-    const recapture =
-      !!previous &&
-      p.san.includes('x') &&
-      previous.san.includes('x') &&
-      previous.uci.slice(2, 4) === p.uci.slice(2, 4);
-    if (second && !recapture && cpBefore > -DECIDED_CP && cpBefore < DECIDED_CP) {
-      const gap = winBefore - winPercent(cpFor(second.eval, mover, true));
-      if (gap >= GREAT_GAP / 2 && winAfter >= 45 && isSacrifice(p.fenBefore, p.uci))
+    if (second && needsSecond(p, before, previous)) {
+      const gap = gapToSecond(p.fenBefore, before.eval, second.eval);
+      if (gap >= BRILLIANT_GAP && winAfter >= 45 && isSacrifice(p.fenBefore, p.uci))
         return 'brilliant';
       if (gap >= GREAT_GAP) return 'great';
     }

@@ -1,4 +1,11 @@
-import { DAILY_GOALS, DRILL_ROUNDS, MAX_PRACTICE_DONE, MOTIFS, otherViewId } from '@movetrace/core';
+import {
+  DAILY_GOALS,
+  DRILL_ROUNDS,
+  GOOD_MOVES_SEARCHED,
+  MAX_PRACTICE_DONE,
+  MOTIFS,
+  otherViewId,
+} from '@movetrace/core';
 
 /*
  * The strict check of a backup file (decision D-062). Every row of every table is checked
@@ -169,6 +176,7 @@ const FIELDS: Record<keyof typeof MAX_ROWS, Record<string, Check>> = {
     positionKey: string(100),
     structureKey: string(100),
     motifs: listOf(oneOf(MOTIFS), MOTIFS.length),
+    goodMoves: optional(number(1, GOOD_MOVES_SEARCHED, true)),
     bestLine: line,
     refutationLine: line,
   },

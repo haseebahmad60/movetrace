@@ -10,6 +10,7 @@ import {
   type PuzzleTheme,
   type Rating,
   type ReviewState,
+  isClearPuzzle,
   isEmptyFilter,
   lineSteps,
   praiseFor,
@@ -44,7 +45,7 @@ import { useAutoNext } from '../components/useAutoNext';
 import { NothingYet } from '../components/NothingYet';
 import { dueIn } from '../dates';
 import { db } from '../db';
-import { preparePuzzle } from '../explain';
+import { needsEngine, preparePuzzle } from '../explain';
 import { heavy } from '../heavy';
 import { go, hrefFor } from '../nav';
 import { loadPuzzleQueue, nextReview, type PuzzleOrder, type QueuedPuzzle } from '../puzzle-queue';
@@ -268,28 +269,38 @@ export function PuzzlesPage({
   }, [order, filter, session, first, start]);
 
   // A puzzle without its engine line gets one before it starts (preparePuzzle), so it is
-  // as long as its idea. The next puzzle is prepared while this one is being solved.
+  // as long as its idea. The next puzzle is prepared while this one is being solved. One that
+  // turns out to have too many right answers leaves the queue (D-550), unless it is the last.
   const upcoming = at(queue, index + 1);
   useEffect(() => {
     let cancelled = false;
-    const swap = (ready: Puzzle) =>
-      !cancelled && setPrepared((all) => new Map(all).set(ready.id, ready));
+    const open = (p: Puzzle | undefined) => p && needsEngine(p) && !prepared.has(p.id);
     void (async () => {
-      if (puzzle && !puzzle.line.length) {
-        const ready = await preparePuzzle(puzzle);
-        if (cancelled) return;
-        setStep(firstStep(ready));
-        started.current = Date.now();
-        swap(ready);
-      } else if (upcoming && !upcoming.line.length) swap(await preparePuzzle(upcoming));
+      const p = open(puzzle) ? puzzle : open(upcoming) ? upcoming : undefined;
+      if (!p) return;
+      const ready = await preparePuzzle(p);
+      if (cancelled) return;
+      if (!isClearPuzzle(ready) && queue!.length > 1) {
+        const rest = queue!.filter((q) => q.id !== p.id);
+        setQueue(rest);
+        if (p === puzzle) start(rest[index]?.build());
+        return;
+      }
+      setPrepared((all) => new Map(all).set(ready.id, ready));
+      if (p !== puzzle) return;
+      setStep(firstStep(ready));
+      started.current = Date.now();
     })();
     return () => {
       cancelled = true;
     };
-  }, [puzzle, upcoming]);
+  }, [puzzle, upcoming, prepared, queue, index, start]);
+
+  /** The puzzle on the board still waits for the engine. */
+  const preparing = !!puzzle && needsEngine(puzzle) && !prepared.has(puzzle.id);
 
   useEffect(() => {
-    if (!puzzle?.line.length) return;
+    if (!puzzle || preparing) return;
     let cancelled = false;
     let timer = 0;
     void db.games.get(puzzle.gameId).then((g) => {
@@ -308,7 +319,7 @@ export function PuzzlesPage({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [puzzle]);
+  }, [puzzle, preparing]);
 
   const finish = useCallback(
     async (p: Puzzle, solved: boolean, usedHelp: boolean, movesDone: number) => {
@@ -614,6 +625,7 @@ export function PuzzlesPage({
       phase={status}
       answer={sanOf(step.fen, step.bestUci)}
       praise={praise}
+      goodMoves={moveNo === 1 ? puzzle.goodMoves : undefined}
       helped={usedHelp}
       refused={refused}
       hinted={hint !== null}
@@ -684,7 +696,7 @@ export function PuzzlesPage({
             />
           ) : (
             <BoardPlaceholder>
-              {!puzzle.line.length && <p className="muted">Getting the puzzle ready...</p>}
+              {preparing && <p className="muted">Getting the puzzle ready...</p>}
             </BoardPlaceholder>
           )
         }

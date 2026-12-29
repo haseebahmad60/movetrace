@@ -19,30 +19,36 @@ type Scored = Pick<PositionAnalysis, 'eval' | 'bestUci'>;
  * change the win chance. Only the positions before and after those are searched to `depth`.
  *
  * `search` asks the engine about one position, by its number in the game: 0 is the start and
- * `plies.length` the end.
+ * `plies.length` the end. With `parallel` it is asked about many positions at once, for a
+ * caller that has several engines.
  */
 export async function scanGame<T extends Scored>(
   plies: readonly Move[],
   depth: number,
   search: (position: number, depth: number) => Promise<T>,
+  { parallel = false } = {},
 ): Promise<T[]> {
-  const positions: T[] = [];
+  const each = async (todo: readonly number[], look: (i: number) => Promise<void>) => {
+    if (parallel) await Promise.all(todo.map(look));
+    else for (const i of todo) await look(i);
+  };
+  const positions = new Array<T>(plies.length + 1);
   /** The positions that had the full depth. */
   const done = new Set<number>();
-  for (let i = 0; i <= plies.length; i++) {
+  await each([...positions.keys()], async (i) => {
     // A quick look misses plans that take many moves, and few pieces are fast to search.
     const full = fewPieces(plies[i]?.fenBefore ?? plies.at(-1)?.fenAfter ?? '');
-    positions.push(await search(i, full ? depth : QUICK_DEPTH));
+    positions[i] = await search(i, full ? depth : QUICK_DEPTH);
     if (full) done.add(i);
-  }
+  });
 
   // Asked again after each round: the new scores can show that the move next to them matters.
   const open = () => aroundChanges(plies, positions).filter((i) => !done.has(i));
   for (let todo = open(); todo.length; todo = open()) {
-    for (const i of todo) {
+    await each(todo, async (i) => {
       positions[i] = await search(i, depth);
       done.add(i);
-    }
+    });
   }
   return positions;
 }

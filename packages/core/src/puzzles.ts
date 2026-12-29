@@ -46,6 +46,8 @@ export interface Puzzle {
   dejaVu: boolean;
   /** True when the player has tried this puzzle before, so a repeat says that it is one. */
   tried?: boolean;
+  /** How many first moves count as right, up to GOOD_MOVES_SEARCHED (D-550). */
+  goodMoves?: number;
   /** What the puzzle is about: tactics, mate in N, phase, length (D-055). */
   themes: PuzzleTheme[];
   /** Estimated difficulty, on the same scale as the player's puzzle rating (D-055). */
@@ -116,6 +118,7 @@ export function puzzleFromMistake(
     gameWin: m.winAfter,
     moves: maxPuzzleMoves(m),
     dejaVu: false,
+    ...(m.goodMoves && { goodMoves: m.goodMoves }),
     themes,
     rating: estimatePuzzleRating(m, themes, gameRating, fallbackRating),
   };

@@ -5,7 +5,6 @@ import { watchDatabase } from './dbstatus';
 import { watchOpening } from './import-on-open';
 import { initAutoSync } from './sync';
 import { finishLichessLogin } from './lichess';
-import { countOldReviews } from './old-reviews';
 import { keepForOffline } from './offline';
 import { loadPagesAhead } from './page-files';
 import { initTheme } from './theme';
@@ -31,9 +30,6 @@ rememberVisits();
 import('./game-views')
   .then((m) => m.settleOldGames())
   .catch((err: unknown) => reportError(err, 'Settling old games'))
-  // So do games reviewed before a review counted as an analysis (D-430).
-  .then(countOldReviews)
-  .catch((err: unknown) => reportError(err, 'Counting old reviews'))
   .finally(() => {
     void initAutoSync();
     // The player's own choice; until they make it, this does nothing.
@@ -44,6 +40,13 @@ import('./game-views')
 import('./puzzles')
   .then((m) => m.migratePuzzleRating())
   .catch((err: unknown) => reportError(err, 'Rating migration'));
+
+// Once the page is there: which old mistakes make clear puzzles (D-550).
+window.setTimeout(() => {
+  import('./engine/puzzle-check')
+    .then((m) => m.checkOldPuzzles())
+    .catch((err: unknown) => reportError(err, 'Check of old puzzles'));
+}, 5_000);
 
 createRoot(root).render(
   <StrictMode>

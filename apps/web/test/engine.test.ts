@@ -286,7 +286,8 @@ describe('the two steps of an analysis (D-524)', () => {
     });
     expect(searched.slice(0, 7)).toEqual([0, 1, 2, 3, 4, 5, 6].map((i) => `${i}@11`));
     // The score fell further, so 3... a6 seems to change something too.
-    expect(searched.slice(7)).toEqual(['4@14', '5@14', '6@14']);
+    // At the end, the mistake's position once more, for its number of good moves (D-550).
+    expect(searched.slice(7)).toEqual(['4@14', '5@14', '6@14', '4@14']);
     const { depth, positions } = (await db.analyses.get('chesscom:1'))!;
     expect(depth).toBe(14);
     expect(positions[5]!.eval).toEqual({ cp: -400 });

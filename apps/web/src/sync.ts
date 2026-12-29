@@ -440,6 +440,7 @@ function fromServer(m: ServerMistake, gameId: string, before?: StoredMistake): S
     motifs: fairMotifs(m),
     // Null when the other device ran an older version: the clock here is right.
     clockBefore: m.clockBefore ?? (same ? before.clockBefore : null) ?? null,
+    ...(same && before.goodMoves && { goodMoves: before.goodMoves }),
     ...(same && !m.drawnBy && before.drawnBy && { drawnBy: before.drawnBy }),
     ...(same && !m.bestLine && before.bestLine && { bestLine: before.bestLine }),
     ...(same &&

@@ -6,7 +6,16 @@ import { positionKey } from './position-key';
 import type { Mistake } from './mistakes';
 import type { RuleDraw } from './repetition';
 import { MOTIF_LABEL, type Motif } from './motifs';
-import { lineMotifs, lineOutcome, playUci, toC, VALUE, type LineOutcome } from './tactics';
+import {
+  lineOutcome,
+  lineTacticProofs,
+  playUci,
+  toC,
+  VALUE,
+  type LineOutcome,
+  type PieceOn,
+  type TacticProof,
+} from './tactics';
 
 /*
  * Turns a stored mistake and its engine lines into a short, factual explanation
@@ -61,7 +70,8 @@ export function lineSteps(fen: string, line: string[]): MoveStep[] {
 export interface LineReport {
   steps: MoveStep[];
   outcome: LineOutcome;
-  motifs: Motif[];
+  /** The tactics the line proves, with their pieces. */
+  tactics: TacticProof[];
 }
 
 export interface Explanation {
@@ -78,14 +88,14 @@ export interface Explanation {
    */
   sentences: string[];
   /**
-   * Pattern names (fork, pin, back rank...) and what they mean. These are Movetrace's
+   * Pattern names (fork, pin, back rank...) and the pieces they are about (D-552). These are Movetrace's
    * reading of the engine line: each needs the line as proof (D-065), but naming a
    * pattern is still an interpretation, so it is shown apart from the facts.
    */
   patterns: string[];
 }
 
-/** One-line definitions, shown next to a motif the position actually shows. */
+/** One-line definitions, for a label whose pieces can't be named: its line isn't stored. */
 export const MOTIF_MEANING: Record<Motif, string> = {
   hanging_piece: 'a piece is left where it can be taken for free or for less.',
   free_piece: 'a piece could be taken for free or for less, and it was not taken.',
@@ -104,7 +114,58 @@ function report(fen: string, line: string[] | undefined): LineReport | null {
   const steps = lineSteps(fen, line);
   if (!steps.length) return null;
   const legal = steps.map((s) => s.uci);
-  return { steps, outcome: lineOutcome(fen, legal), motifs: lineMotifs(fen, legal) };
+  return { steps, outcome: lineOutcome(fen, legal), tactics: lineTacticProofs(fen, legal) };
+}
+
+/** "your rooks on d8 and f8", "the king on e8 and the rook on a8" */
+function piecesText(list: readonly PieceOn[], whose: 'your' | 'the'): string {
+  const [a, b] = list;
+  if (list.length === 2 && a!.type === b!.type)
+    return `${whose} ${PIECE_NAME[a!.type]}s on ${a!.square} and ${b!.square}`;
+  const named = list.map((p) => `${whose} ${PIECE_NAME[p.type]} on ${p.square}`);
+  return named.length < 2 ? named.join() : `${named.slice(0, -1).join(', ')} and ${named.at(-1)}`;
+}
+
+/**
+ * A tactic told with the move and the pieces on this board (D-552): "Bxe7 attacks your rooks on
+ * d8 and f8 at once." `whose` says how to call the pieces it hits.
+ */
+export function tacticText(t: TacticProof, whose: 'your' | 'the'): string {
+  const [a, b] = t.targets;
+  const one = (p: PieceOn) => piecesText([p], whose);
+  const move = t.ply ? `later in the line, ${t.san}` : t.san;
+  switch (t.motif) {
+    case 'fork':
+      return `${move} attacks ${piecesText(t.targets, whose)} at once.`;
+    case 'pin':
+      return `${move} pins ${one(a!)} to the ${PIECE_NAME[b!.type]} on ${b!.square}.`;
+    case 'skewer':
+      return `${move} attacks ${one(a!)}, and the ${PIECE_NAME[b!.type]} on ${b!.square} stands behind it.`;
+    case 'discovered_attack':
+      return `${move} opens the line from the ${PIECE_NAME[t.by!.type]} on ${t.by!.square} to ${one(a!)}.`;
+    case 'removing_the_defender':
+      return `${move} takes ${one(a!)}, the only guard of the ${PIECE_NAME[b!.type]} on ${b!.square}.`;
+    case 'deflection':
+      return `${move} drags ${one(a!)} away${t.then ? `, and then comes ${t.then}` : ''}.`;
+  }
+}
+
+/** The piece a line's first move takes, or null. */
+function firstTaken(fen: string, line: LineReport | null): PieceOn | null {
+  const uci = line?.steps[0]?.uci;
+  const type = uci && capturedBy(fen, uci);
+  return type ? { type, square: uci.slice(2, 4) } : null;
+}
+
+/** "Re1# is mate: your king on g1 is shut in by its own pieces." Null when the line doesn't show it. */
+function backRankText(line: LineReport | null, mover: Color): string | null {
+  const last = line?.steps.at(-1);
+  if (!line?.outcome.mate || !last) return null;
+  const king = new Chess(last.fen)
+    .board()
+    .flat()
+    .find((p) => p?.type === 'k' && p.color === toC(mover));
+  return `${last.san} is mate: your king on ${king!.square} is shut in by its own pieces.`;
 }
 
 function points(n: number): string {
@@ -404,12 +465,13 @@ export function explainMistake(
     // A big drop with nothing to show for it lies deeper than these moves. Then no reason is
     // given: the better line below says more than "there is no clear reason" did.
     // Motifs found on the reply (hanging piece, fork) and on the whole line.
-    const shown = [
-      ...m.motifs.filter((x) => x === 'hanging_piece' || x === 'fork'),
-      ...refutation.motifs,
-    ];
-    for (const motif of new Set(shown))
-      patterns.push(`${MOTIF_LABEL[motif]}: ${MOTIF_MEANING[motif]}`);
+    const say = (motif: Motif, text: string) => patterns.push(`${MOTIF_LABEL[motif]}: ${text}`);
+    const hung = firstTaken(played.fen, refutation);
+    if (m.motifs.includes('hanging_piece'))
+      say('hanging_piece', hung ? `${piecesText([hung], 'your')}.` : MOTIF_MEANING.hanging_piece);
+    if (m.motifs.includes('fork') && !refutation.tactics.some((t) => t.motif === 'fork'))
+      say('fork', MOTIF_MEANING.fork);
+    for (const t of refutation.tactics) say(t.motif, tacticText(t, 'your'));
   } else if (played) {
     sentences.push(
       'The engine line for this mistake is not stored yet. Open it in a moment to see how it is punished.',
@@ -433,23 +495,28 @@ export function explainMistake(
         parts.push('It leads to a forced checkmate.');
       else if (bestGain)
         parts.push(`Its own line wins ${exchangeText(bestBalance.won, bestBalance.lost)}.`);
-      for (const motif of bestLine.motifs)
-        if (!refutation?.motifs.includes(motif))
-          patterns.push(
-            `In the better line, ${motif === 'removing_the_defender' ? '' : 'a '}${MOTIF_LABEL[motif].toLowerCase()}: ${MOTIF_MEANING[motif]}`,
-          );
+      for (const t of bestLine.tactics)
+        patterns.push(
+          `In the better line, ${t.motif === 'removing_the_defender' ? '' : 'a '}${MOTIF_LABEL[t.motif].toLowerCase()}: ${tacticText(t, 'the')}`,
+        );
     }
     sentences.push(parts.join(' '));
   }
 
-  if (m.motifs.includes('free_piece'))
-    patterns.push(`${MOTIF_LABEL.free_piece}: ${MOTIF_MEANING.free_piece}`);
+  if (m.motifs.includes('free_piece')) {
+    const free = firstTaken(m.fenBefore, bestLine);
+    patterns.push(
+      `${MOTIF_LABEL.free_piece}: ${free ? `${best!.san} takes ${piecesText([free], 'the')}.` : MOTIF_MEANING.free_piece}`,
+    );
+  }
 
   // A missed mate is an engine fact (it reported a forced mate), not an interpretation.
   if (m.motifs.includes('missed_mate') && !bestLine?.outcome.mate && !missedMate)
     sentences.push(`${MOTIF_LABEL.missed_mate}: ${MOTIF_MEANING.missed_mate}`);
-  if (m.motifs.includes('back_rank') && !refutation?.motifs.length)
-    patterns.push(`${MOTIF_LABEL.back_rank}: ${MOTIF_MEANING.back_rank}`);
+  if (m.motifs.includes('back_rank') && !refutation?.tactics.length)
+    patterns.push(
+      `${MOTIF_LABEL.back_rank}: ${backRankText(refutation, mover) ?? MOTIF_MEANING.back_rank}`,
+    );
   if (m.clockBefore != null && m.clockBefore < 60)
     sentences.push(`You had ${Math.round(m.clockBefore)} seconds on your clock for this move.`);
 

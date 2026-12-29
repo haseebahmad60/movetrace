@@ -1,3 +1,4 @@
+import { isClearPuzzle } from './good-moves';
 /**
  * Spaced repetition for puzzles, a simplified SM-2 (the algorithm behind Anki).
  *
@@ -109,10 +110,16 @@ export function puzzleStage(
  * with the same board, and to the player that is the same puzzle twice. Of each group this
  * keeps the one already practiced (the furthest along, if several), so its schedule counts
  * for all of them; else the one that cost the most.
+ *
+ * A mistake where many moves are right is no puzzle (D-550), unless `unclearToo`. One already
+ * retired stays: the player has learned it.
  */
-export function onePerPosition<T extends { id: string; positionKey: string; drop: number }>(
+export function onePerPosition<
+  T extends { id: string; positionKey: string; drop: number; goodMoves?: number },
+>(
   mistakes: readonly T[],
   reviews: ReadonlyMap<string, Pick<ReviewState, 'retired' | 'dueAt'>>,
+  unclearToo = false,
 ): T[] {
   const progress = (m: T) => {
     const r = reviews.get(m.id);
@@ -120,6 +127,7 @@ export function onePerPosition<T extends { id: string; positionKey: string; drop
   };
   const kept = new Map<string, T>();
   for (const m of mistakes) {
+    if (!unclearToo && !isClearPuzzle(m) && !reviews.get(m.id)?.retired) continue;
     const other = kept.get(m.positionKey);
     const further = other && progress(m) - progress(other);
     // Infinity - Infinity is NaN: both retired, so the first one stays.
