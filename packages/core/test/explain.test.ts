@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { explainMistake, lineSteps, explainWrongMove } from '../src/explain';
+import { explainMistake, lineSteps, explainWrongMove, tacticText } from '../src/explain';
 
 describe('lineSteps', () => {
   it('gives SAN, the position after, and move labels', () => {
@@ -108,6 +108,118 @@ describe('explainMistake', () => {
     });
     expect(e.sentences).toContain('The best answer is the check Re1#.');
     expect(e.sentences.join(' ')).toMatch(/ends in checkmate after 1 move\./);
+  });
+});
+
+describe('patterns name the pieces (D-552)', () => {
+  const patterns = (m: Partial<Parameters<typeof explainMistake>[0]> & { fenBefore: string }) =>
+    explainMistake({
+      playedUci: '',
+      bestUci: '',
+      winBefore: 60,
+      winAfter: 20,
+      kind: 'blunder',
+      motifs: [],
+      clockBefore: null,
+      ...m,
+    }).patterns;
+
+  it('a fork, a skewer and a discovered attack against you', () => {
+    expect(
+      patterns({
+        fenBefore: '8/8/2r4k/p3np1p/5N1P/1P4P1/P4P2/R5K1 w - - 0 32',
+        playedUci: 'a1e1',
+        bestUci: 'g1g2',
+        refutationLine: ['e5f3', 'g1f1', 'f3e1', 'f1e1'],
+      }),
+    ).toEqual(['Fork: Nf3+ attacks your king on g1 and your rook on e1 at once.']);
+    expect(
+      patterns({
+        fenBefore: 'rn1qkb1r/pp3ppp/5n2/3p4/4pQ2/1B3b1P/PPPP1P2/RNB1K1NR w KQkq - 1 9',
+        playedUci: 'h1h2',
+        bestUci: 'g1f3',
+        refutationLine: ['f8d6', 'f4g5', 'd6h2'],
+      }),
+    ).toEqual(['Skewer: Bd6 attacks your queen on f4, and the rook on h2 stands behind it.']);
+    expect(
+      patterns({
+        fenBefore: 'r1bqk1nr/pppp1ppp/2n5/8/1bB1P3/2p2N2/PP3PPP/RNBQK2R w KQkq - 0 6',
+        playedUci: 'a2a3',
+        bestUci: 'e1g1',
+        refutationLine: ['c3b2', 'a3b4', 'b2a1q'],
+      }),
+    ).toContain(
+      'Discovered attack: cxb2+ opens the line from the bishop on b4 to your king on e1.',
+    );
+  });
+
+  it('two pieces of a kind are named together', () => {
+    expect(
+      patterns({
+        fenBefore: '3rkr2/8/8/2B5/8/8/8/6K1 b - - 0 1',
+        playedUci: 'e8f7',
+        bestUci: 'f8f7',
+        refutationLine: ['c5e7', 'f7e7'],
+      }),
+    ).toEqual([]);
+    expect(
+      tacticText(
+        {
+          motif: 'fork',
+          san: 'Bxe7',
+          ply: 0,
+          targets: [
+            { type: 'r', square: 'd8' },
+            { type: 'r', square: 'f8' },
+          ],
+        },
+        'your',
+      ),
+    ).toBe('Bxe7 attacks your rooks on d8 and f8 at once.');
+  });
+
+  it('what the better line had, and a tactic that comes later in it', () => {
+    expect(
+      patterns({
+        fenBefore: '1r1q1rk1/p1p2pbp/5np1/2p3B1/3pPQb1/3P4/PPP1NPPP/R4RK1 w - - 0 15',
+        playedUci: 'e2g3',
+        bestUci: 'g5f6',
+        bestLine: ['g5f6', 'd8f6', 'f4g4', 'b8b2'],
+      }),
+    ).toEqual([
+      'In the better line, removing the defender: Bxf6 takes the knight on f6, the only guard of the bishop on g4.',
+    ]);
+    expect(
+      patterns({
+        fenBefore: 'r3kb1r/pp4pp/3p1n2/2pP4/2P2Nb1/1PN3P1/P2BqK1P/R4B1R w kq - 1 18',
+        playedUci: 'f2g1',
+        bestUci: 'f1e2',
+        refutationLine: ['e2d2', 'c3b5', 'd2e3', 'g1g2', 'g4f3', 'g2h3', 'f3h1', 'b5c7'],
+      }),
+    ).toEqual([
+      'Skewer: later in the line, Bf3+ attacks your king on g2, and the rook on h1 stands behind it.',
+    ]);
+  });
+
+  it('a hanging piece and a back-rank mate', () => {
+    expect(
+      patterns({
+        fenBefore: '3qk3/8/8/8/8/5N2/8/6K1 w - - 0 1',
+        playedUci: 'f3d4',
+        bestUci: 'g1g2',
+        motifs: ['hanging_piece'],
+        refutationLine: ['d8d4', 'g1f1'],
+      }),
+    ).toEqual(['Hanging piece: your knight on d4.']);
+    expect(
+      patterns({
+        fenBefore: '4r1k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1',
+        playedUci: 'd1d4',
+        bestUci: 'g1f1',
+        motifs: ['back_rank'],
+        refutationLine: ['e8e1'],
+      }),
+    ).toEqual(['Back rank: Re1# is mate: your king on g1 is shut in by its own pieces.']);
   });
 });
 

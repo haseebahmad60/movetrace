@@ -7,22 +7,28 @@
 //
 // The names never reach the file: the player is "demo player", the others "Opponent 1" and so
 // on, and nothing says which player it was. The scan is the app's own (`scanGame`). Mistakes and
-// puzzles are not in the file. The browser makes them with the rules of that day, so the file
-// has to be made again only when the engine or its depth changes.
+// puzzles are not in the file, only how many moves were good instead of each mistake (D-550).
+// The browser makes them with the rules of that day, so the file has to be made again only when
+// the engine or its depth changes.
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import {
+  countGoodMoves,
   drawAtEnd,
+  findMistakes,
+  GOOD_MOVES_SEARCHED,
   LINE_LENGTH,
   parseBestMove,
   parseInfoAnyLine,
   pliesFromPgn,
   positionHistories,
   scanGame,
+  sideToMove,
   toWhiteView,
+  type Eval,
   type PositionAnalysis,
   type PositionHistory,
 } from '@movetrace/core';
@@ -89,7 +95,7 @@ const picked = readPgn(readFileSync(from, 'utf8'))
   .filter((g) => (g.moves.match(/%clk/g)?.length ?? 0) >= MIN_PLIES)
   .slice(-GAMES);
 
-const games = picked.map(({ tags, moves }, i): Omit<DemoGame, 'positions'> => {
+const games = picked.map(({ tags, moves }, i): Omit<DemoGame, 'positions' | 'good'> => {
   const color = tags.White === player ? 'white' : 'black';
   const [white, black] = [nameOf(tags.White!), nameOf(tags.Black!)];
   const won = tags.Result === '1-0' ? 'white' : tags.Result === '0-1' ? 'black' : null;
@@ -134,9 +140,28 @@ function startEngine() {
   const send = (s: string) => child.stdin.write(`${s}\n`);
   send('uci');
   send('setoption name Hash value 16');
+  const go = (fen: string, { fen: start, moves }: PositionHistory, depth: number) => {
+    send(moves.length ? `position fen ${start} moves ${moves.join(' ')}` : `position fen ${fen}`);
+    send(`go depth ${depth}`);
+  };
   return {
     stop: () => child.kill(),
     newGame: () => send('ucinewgame'),
+    /** How many moves were good here, as goodMovesFor asks in the app. */
+    goodMoves: async (fen: string, history: PositionHistory) => {
+      const evals: Eval[] = [];
+      send(`setoption name MultiPV value ${GOOD_MOVES_SEARCHED}`);
+      await new Promise<void>((resolve) => {
+        onLine = (line) => {
+          const info = parseInfoAnyLine(line);
+          if (info) evals[info.multipv - 1] = toWhiteView(info.score, fen);
+          if (line.startsWith('bestmove')) resolve();
+        };
+        go(fen, history, DEPTH);
+      });
+      send('setoption name MultiPV value 1');
+      return Math.max(1, countGoodMoves(sideToMove(fen), evals));
+    },
     search: (fen: string, history: PositionHistory, depth: number) =>
       new Promise<PositionAnalysis>((resolve) => {
         const found: PositionAnalysis = { eval: { cp: 0 }, bestUci: null, pv: [] };
@@ -151,13 +176,7 @@ function startEngine() {
             resolve(found);
           }
         };
-        const { moves } = history;
-        send(
-          moves.length
-            ? `position fen ${history.fen} moves ${moves.join(' ')}`
-            : `position fen ${fen}`,
-        );
-        send(`go depth ${depth}`);
+        go(fen, history, depth);
       }),
   };
 }
@@ -180,7 +199,10 @@ await Promise.all(
           ? { eval: { cp: 0 }, bestUci: null, pv: [], draw }
           : engine.search(fens[k]!, histories[k]!, depth),
       );
-      done[i] = { ...g, positions: positions.map(packPosition) };
+      const good: DemoGame['good'] = {};
+      for (const { ply, fenBefore } of findMistakes('', plies, positions, g.color, '600'))
+        good[ply] = await engine.goodMoves(fenBefore, histories[ply]!);
+      done[i] = { ...g, positions: positions.map(packPosition), good };
       if (++count % 10 === 0) console.log(`${count} of ${games.length}`);
     }
     engine.stop();

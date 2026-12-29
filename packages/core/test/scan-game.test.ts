@@ -48,6 +48,23 @@ describe('scanGame (D-524)', () => {
     expect(searched).toEqual(QUICK);
   });
 
+  it('asks for a whole round at once when it may (D-551)', async () => {
+    let open = 0;
+    let most = 0;
+    const one = async (i: number) => {
+      most = Math.max(most, ++open);
+      await Promise.resolve();
+      open--;
+      return { eval: { cp: i < 4 ? 10 : 70 }, bestUci: 'a2a3' };
+    };
+    const plies = pliesFromPgn(GAME);
+    const together = await scanGame(plies, 14, one, { parallel: true });
+    expect(most).toBe(7);
+    most = 0;
+    expect(await scanGame(plies, 14, one)).toEqual(together);
+    expect(most).toBe(1);
+  });
+
   it('keeps the scores of the full depth, and goes on where they move the change', async () => {
     // The quick look thinks that 2... Nc6 loses a piece. The full depth sees that it doesn't.
     const { searched, positions } = await scan(GAME, (i, depth) =>

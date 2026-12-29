@@ -23,6 +23,8 @@ export type ExtraTheme =
   | 'crushing'
   | 'advantage'
   | 'equality'
+  | 'defense'
+  | 'onlyMove'
   | 'opening'
   | 'middlegame'
   | 'endgame'
@@ -46,6 +48,8 @@ const EXTRA_LABEL: Record<ExtraTheme, string> = {
   crushing: 'Crushing',
   advantage: 'Advantage',
   equality: 'Hold the balance',
+  defense: 'Defend a worse position',
+  onlyMove: 'Only one good move',
   opening: 'Opening',
   middlegame: 'Middlegame',
   endgame: 'Endgame',
@@ -72,6 +76,8 @@ export const PUZZLE_THEMES: readonly PuzzleTheme[] = [
   'crushing',
   'advantage',
   'equality',
+  'defense',
+  'onlyMove',
   'opening',
   'middlegame',
   'endgame',
@@ -87,7 +93,7 @@ export function isPuzzleTheme(x: string): x is PuzzleTheme {
 /** The puzzle's start: the mistake's position, with the best move as the answer. */
 type PuzzleSource = Pick<
   Mistake,
-  'fenBefore' | 'bestUci' | 'bestLine' | 'winBefore' | 'phase' | 'motifs'
+  'fenBefore' | 'bestUci' | 'bestLine' | 'winBefore' | 'phase' | 'motifs' | 'goodMoves'
 >;
 
 /**
@@ -183,6 +189,15 @@ export function maxPuzzleMoves(
  */
 export const WON_ENOUGH_CP = 600;
 
+/** Below this win chance (0-100) the player is worse even with the best move. */
+const WORSE = 45;
+
+function balanceTheme(win: number): PuzzleTheme {
+  if (win >= 85) return 'crushing';
+  if (win >= 70) return 'advantage';
+  return win >= WORSE ? 'equality' : 'defense';
+}
+
 export function puzzleThemes(m: PuzzleSource): PuzzleTheme[] {
   const themes = new Set<PuzzleTheme>();
   for (const motif of m.motifs) themes.add(motif === 'missed_mate' ? 'mate' : motif);
@@ -203,8 +218,8 @@ export function puzzleThemes(m: PuzzleSource): PuzzleTheme[] {
   const line = m.bestLine?.[0] === m.bestUci ? m.bestLine : [];
   if (line.some((uci, i) => i % 2 === 0 && uci.length === 5)) themes.add('promotion');
   if (isSacrifice(m.fenBefore, m.bestUci)) themes.add('sacrifice');
-  if (!mate)
-    themes.add(m.winBefore >= 85 ? 'crushing' : m.winBefore >= 70 ? 'advantage' : 'equality');
+  if (!mate) themes.add(balanceTheme(m.winBefore));
+  if (m.goodMoves === 1) themes.add('onlyMove');
   themes.add(m.phase);
   const moves = maxPuzzleMoves(m);
   themes.add(moves === 1 ? 'short' : moves <= 3 ? 'long' : 'veryLong');

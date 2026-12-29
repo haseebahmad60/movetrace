@@ -79,7 +79,7 @@ From the rating, not from the accuracy (`ratingReport` in packages/core/src/rati
 Accuracy comes from engine evaluations, and a deeper search finds more errors. Mixing depths would change the number without the player changing. `mainDepth` picks the most common depth and the report says how many games it left out.
 
 **Q: How do you decide a move is 'great' or 'brilliant'?**
-Both need the second-best move, so the review runs Stockfish with MultiPV 2. Great: played the best move and the second best is 20+ points of win chance worse. Brilliant: also a piece sacrifice (isSacrifice in packages/core/src/review.ts), 10+ points better than the second best, and not worse afterwards. Recaptures and decided positions never count.
+Both need the second-best move, so the review asks Stockfish for it, but only where the move could get one of these labels (`needsSecond`, D-551). Great: played the best move and the second best is 20+ points of win chance worse. Brilliant: also a piece sacrifice (isSacrifice in packages/core/src/review.ts), 10+ points better than the second best, and not worse afterwards. Recaptures and decided positions never count.
 
 **Q: How does the puzzle rating work, and why Glicko-2 instead of Elo?**
 packages/core/src/rating.ts implements Glicko-2, as Lichess does. Besides the rating it keeps a rating deviation (how unsure it is) and a volatility. A new player starts at 1500 with RD 350, so early results move the rating a lot; RD shrinks with each result so a settled rating moves slowly. Plain Elo uses one fixed K factor, so it is either too slow for new players or too jumpy for settled ones. Only the first attempt at a puzzle is rated, and a solve with a hint or a retry scores 0.5.
@@ -114,7 +114,7 @@ Tags are rows in a lookup table, linked to mistakes through `mistake_tags`. Migr
 `applyImport` in apps/web/src/backup.ts. Every table has a natural key (game id, mistake id, puzzle id, setting key; attempts use puzzle id plus time). 'Add' writes only rows whose key is not present; 'replace' overwrites same-key rows after a confirm; attempts are never written twice. `planImport` shows the counts first. Everything happens in one Dexie transaction, so a failure changes nothing.
 
 **Q: Why save the review analysis in its own table?**
-It has data the normal analysis doesn't (the second-best move) and it can always be made again, so it is a cache: a separate Dexie table, gameReviews, added in version 5, not synced and not in backups. If the game had no normal analysis yet, `countReview` in apps/web/src/engine/analyze.ts makes one from the review, without the second-best moves (D-430).
+It has the second-best moves, which the normal analysis doesn't, and the deep scan. They can always be made again, so the table is a cache: `gameReviews`, not synced and not in backups. Everything else the review shows comes from `analyses` (D-551). `analyzedAt` says which analysis the second-best moves belong to.
 
 **Q: A reanalysis finds fewer mistakes than before. What happens to the old ones on the server, and why not delete them?**
 They get `archived_at` set (`apps/api/src/routes/sync.ts`, migration 0005). Deleting would cascade to their puzzle attempts, and attempt history is the user's data. Archived rows are left out of `/sync/state` and the stats SQL, and new attempts on them are refused. The migration only adds nullable columns, so it needs no default and doesn't rewrite old rows (D-060).
@@ -342,8 +342,8 @@ Engine time is the expensive part. On a server, every user's analysis would cost
 **Q: Why server sessions instead of JWT?**
 A session row can be deleted, which logs the user out everywhere at once. A JWT stays valid until it expires. For a small app with one API, a database lookup per request is cheap. Decision D-019.
 
-**Q: Why no 'brilliant' or 'only good move' labels like Chess.com?**
-Both need to know how good the second-best move was. The analysis stores only the best line. Guessing would be dishonest; MultiPV 2 would double the analysis time. It is listed as a next step (D-051).
+**Q: When do you search more than one line per position?**
+Only where the answer needs it, because each extra line costs time. The analysis of all games keeps one line. For a serious mistake it compares four moves, to see if there is a clear answer (D-550). The review asks for the second-best move where "brilliant" or "great" is possible (D-551).
 
 **Q: With only one player, how do you rate a puzzle's difficulty?**
 Lichess rates puzzles from thousands of players' results. Movetrace has one player per browser, so estimatePuzzleRating starts from the player's rating in the game the puzzle came from and adjusts for what makes puzzles harder on Lichess: length, quiet moves, sacrifices, subtle tactics up; mate in one and plain captures down. It is an estimate, so the rating code gives puzzles a fixed uncertainty (PUZZLE_RD = 80).
@@ -854,6 +854,18 @@ Read and change that user's training data until the session ends. They can't del
 
 **Q: How do you know that a new route is protected?**
 `bots.test.ts` lists all routes from Fastify itself and calls each one without a login. A new route that forgets `requireUser` fails the test.
+
+**Q: How do you decide which mistakes become puzzles?**
+A puzzle needs a clear answer. The engine compares the four best moves, and if all four are about equally good, the mistake is no puzzle (`packages/core/src/good-moves.ts`, D-550). In a sample of 115 real mistakes that was 4 in 10. The limit is the same one that judges answers, so the title "Find the only good move" is never wrong about what is accepted.
+
+**Q: Two pages showed different numbers for the same move. How did you fix it?**
+They came from two scans. I didn't try to make the scans equal. I removed one. The review reads the saved analysis, or makes it with the same function (`loadReview` in `apps/web/src/engine/review.ts`, D-551). The review also opens faster, because it doesn't repeat the work.
+
+**Q: You added a field to saved data. What about the old rows?**
+`goodMoves` is optional. A row without it counts as clear, so nothing disappears. A background check fills it in, newest games first, and waits while the engine is needed elsewhere (`engine/puzzle-check.ts`). No database version and no API change were needed.
+
+**Q: Why do your tactic functions return objects and not true or false?**
+The caller needs the evidence to explain it: which piece, which squares (`TacticProof`, D-552). True or false can always be made from the evidence, but not the other way round.
 
 ## The demo and the menu
 

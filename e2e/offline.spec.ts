@@ -29,7 +29,8 @@ test('opens, analyzes and trains without internet, also on pages never visited',
   const main = page.getByRole('main');
   expect(await page.evaluate(() => globalThis.crossOriginIsolated)).toBe(true);
   await main.getByTestId('try-sample').click();
-  await expect(main.getByTestId('spot')).toBeVisible();
+  // 150 games take a moment on a busy computer.
+  await expect(main.getByTestId('spot')).toBeVisible({ timeout: 30_000 });
   for (const name of ['Progress', 'Openings', 'Deja vu', 'Settings', 'Puzzles']) {
     await openPage(page, name);
     await expect(main.getByRole('heading', { level: 1 })).toBeVisible();

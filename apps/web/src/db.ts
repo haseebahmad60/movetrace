@@ -98,17 +98,16 @@ export interface PuzzleAttempt {
  * 10 seconds for 2,000 games), so each game is replayed once and the keys kept here.
  */
 /**
- * A game analyzed for the review page: every position with the best and the second-best
- * move (MultiPV 2), so brilliant and great moves can be told apart (decision D-052).
- * A cache: it can always be made again, so it is not synced or backed up.
+ * What the review page knows on top of a game's analysis (D-551): the engine's second choice
+ * where the move could be brilliant or great, by position. The scores are in the analysis only,
+ * so a move has the same numbers everywhere. A cache: it can always be made again, so it is not
+ * synced or backed up. Rows from before D-551 have no `seconds`; what else is in them is not used.
  */
-export interface GameReviewAnalysis {
+export interface SavedReview {
   gameId: string;
-  depth: number;
-  positions: ReviewPosition[];
-  createdAt: number;
-  /** As in GameAnalysis (D-274). */
-  history?: true;
+  /** The analysis these belong to. After a new analysis they are asked again. */
+  analyzedAt?: number;
+  seconds?: ReviewPosition['second'][];
   /** The deep scan, if you asked for one (D-370). It never feeds the stats or the puzzles. */
   deep?: DeepScan;
 }
@@ -171,7 +170,7 @@ export const db = new Dexie('movetrace') as Dexie & {
   attempts: EntityTable<PuzzleAttempt, 'id'>;
   settings: EntityTable<Setting, 'key'>;
   gameKeys: EntityTable<GameKeys, 'gameId'>;
-  gameReviews: EntityTable<GameReviewAnalysis, 'gameId'>;
+  gameReviews: EntityTable<SavedReview, 'gameId'>;
   positionEvals: EntityTable<PositionEval, 'key'>;
 };
 

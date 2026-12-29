@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newReviewState, type Game } from '@movetrace/core';
 import { db, type StoredMistake } from '../src/db';
 import { resetDejaVuCache, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
+import type { Engine } from '../src/engine/engine';
+import { checkOldPuzzles } from '../src/engine/puzzle-check';
 import { JOBS } from '../src/heavy-jobs';
 import { replayKeys } from '../src/keys';
 import { loadPuzzleQueue, nextReview } from '../src/puzzle-queue';
@@ -365,5 +367,51 @@ describe('opening the puzzles at once (D-470)', () => {
     expect(await loadPuzzleQueue('shuffled', { timeClass: 'rapid' })).toHaveLength(2);
     expect(all).toHaveBeenCalledTimes(2);
     all.mockRestore();
+  });
+});
+
+describe('one clear answer (D-550)', () => {
+  const add = (n: number, over: Partial<StoredMistake>) =>
+    db.mistakes.add(
+      mistake({ id: `chesscom:${n}:30`, gameId: `chesscom:${n}`, positionKey: `p${n}`, ...over }),
+    );
+  const ids = async (filter = {}) =>
+    (await loadPuzzleQueue('shuffled', filter)).map((p) => p.gameId).sort();
+
+  it('leaves out mistakes where many moves are right, unless there is nothing else', async () => {
+    await add(1, { goodMoves: 1 });
+    await add(2, { goodMoves: 4 });
+    expect(await ids()).toEqual(['chesscom:1']);
+    expect(await ids({ kind: 'missed_win' })).toEqual(['chesscom:1']);
+    expect(await ids({ gameId: 'chesscom:2' })).toEqual(['chesscom:2']);
+    expect((await nextReview()).puzzles).toBe(1);
+  });
+
+  it('keeps them in the Deja vu session: there the usual move is the lesson', async () => {
+    await add(1, { goodMoves: 1 });
+    await add(2, { goodMoves: 4 });
+    const repeated = new Set(['chesscom:1:30', 'chesscom:2:30']);
+    const queue = await loadPuzzleQueue('shuffled', { dejaVu: true }, { repeated });
+    expect(queue).toHaveLength(2);
+  });
+
+  it('counts the good moves of old mistakes in the background', async () => {
+    await add(1, {});
+    await add(2, { goodMoves: 4 });
+    const asked: string[] = [];
+    const lines = (fen: string) => {
+      asked.push(fen);
+      return Promise.resolve([
+        { uci: 'a2a7', eval: { cp: 500 } },
+        { uci: 'a2a6', eval: { cp: 480 } },
+        { uci: 'a2a5', eval: { cp: 0 } },
+      ]);
+    };
+    const engine = { lines, terminate() {} } as unknown as Engine;
+    await checkOldPuzzles(() => engine);
+    expect(asked).toHaveLength(1);
+    expect((await db.mistakes.get('chesscom:1:30'))!.goodMoves).toBe(2);
+    await checkOldPuzzles(() => engine);
+    expect(asked).toHaveLength(1);
   });
 });

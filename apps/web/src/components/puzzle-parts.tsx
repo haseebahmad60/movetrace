@@ -91,6 +91,7 @@ export function PuzzleStatus({
   helped,
   refused,
   hinted,
+  goodMoves,
   children,
 }: {
   side: 'white' | 'black';
@@ -104,6 +105,8 @@ export function PuzzleStatus({
   /** The last move that wasn't it. */
   refused: { san: string; close: boolean } | null;
   hinted: boolean;
+  /** How many moves count as right here, when that is known (D-550). */
+  goodMoves?: number;
   /** Which puzzle, and in a longer one which move. */
   children: ReactNode;
 }) {
@@ -127,7 +130,7 @@ export function PuzzleStatus({
       : say('wrong', `${refused.san} isn't it`, 'Try again: one more chance.', 'try-again');
   return say(
     'ask',
-    `Find the best move for ${side === 'black' ? 'Black' : 'White'}`,
+    `Find ${goodMoves === undefined ? 'the best' : goodMoves === 1 ? 'the only good' : 'a good'} move for ${side === 'black' ? 'Black' : 'White'}`,
     hinted ? (
       'Move the ringed piece.'
     ) : phase === 'checking' ? (

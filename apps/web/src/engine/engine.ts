@@ -35,6 +35,12 @@ export interface WorkerLike {
   onmessageerror?: ((e: MessageEvent) => void) | null;
 }
 
+/** One of the best moves in a position, and the score after it (White's point of view). */
+export interface EngineLine {
+  uci: string;
+  eval: Eval;
+}
+
 export type WorkerFactory = () => WorkerLike;
 
 /**
@@ -83,9 +89,11 @@ export class Engine {
   private readonly ready: Promise<void>;
   private deadReason: EngineError | null = null;
   private readonly moveTimeoutMs: number;
+  private readonly multiPv: number;
 
   constructor(opts: EngineOptions = {}) {
     this.moveTimeoutMs = opts.moveTimeoutMs ?? MOVE_TIMEOUT_MS;
+    this.multiPv = opts.multiPv ?? 1;
     const initTimeout = opts.initTimeoutMs ?? INIT_TIMEOUT_MS;
     try {
       this.worker = (opts.createWorker ?? (() => new Worker(ENGINE_URL)))();
@@ -243,11 +251,40 @@ export class Engine {
             ...(second ? { second } : {}),
           });
         };
-        const moves = history?.moves.length ? ` moves ${history.moves.join(' ')}` : '';
-        this.worker.postMessage(`position fen ${moves ? history!.fen : fen}${moves}`);
-        this.worker.postMessage(`go depth ${depth}${nodes ? ` nodes ${nodes}` : ''}`);
+        this.search(fen, depth, history, nodes);
       }).finally(() => searching--);
     });
+  }
+
+  /** The `count` best moves of a position, best first. Fewer when there are fewer legal moves. */
+  lines(
+    fen: string,
+    depth: number,
+    count: number,
+    history?: PositionHistory,
+  ): Promise<EngineLine[]> {
+    return this.enqueue(() => {
+      searching++;
+      return this.guarded<EngineLine[]>(this.moveTimeoutMs, 'analysis', (resolve) => {
+        const lines: EngineLine[] = [];
+        this.lineHandler = (line) => {
+          const info = parseInfoAnyLine(line);
+          if (info?.pv.length)
+            lines[info.multipv - 1] = { uci: info.pv[0]!, eval: toWhiteView(info.score, fen) };
+          if (parseBestMove(line) === undefined) return;
+          this.worker.postMessage(`setoption name MultiPV value ${this.multiPv}`);
+          resolve(lines.filter(Boolean));
+        };
+        this.worker.postMessage(`setoption name MultiPV value ${count}`);
+        this.search(fen, depth, history);
+      }).finally(() => searching--);
+    });
+  }
+
+  private search(fen: string, depth: number, history?: PositionHistory, nodes?: number) {
+    const moves = history?.moves.length ? ` moves ${history.moves.join(' ')}` : '';
+    this.worker.postMessage(`position fen ${moves ? history!.fen : fen}${moves}`);
+    this.worker.postMessage(`go depth ${depth}${nodes ? ` nodes ${nodes}` : ''}`);
   }
 
   /**

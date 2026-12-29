@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 54 is live since Dec 29.
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 55 is live since Dec 29.
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. Each is being worked on, see below.
@@ -15,11 +15,11 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 | #    | Point                                                     | State                                                                             |
 | ---- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | 1    | Haseeb owns a part of the code and writes a one-page note | Haseeb's own work                                                                 |
-| 2    | Puzzles with one clear answer                             | Being built in another session                                                    |
-| 3, 4 | Deja vu in the demo, a shorter menu                       | Built, waits for Haseeb's go. See "A demo with Deja vu"                           |
-| 5, 9 | One set of engine numbers, explanations that name pieces  | Being built in another session                                                    |
+| 2    | Puzzles with one clear answer                             | Done, D-550                                                                       |
+| 3, 4 | Deja vu in the demo, a shorter menu                       | Done, D-570 to D-576. Live since Dec 29 (PR 55)                                   |
+| 5, 9 | One set of engine numbers, explanations that name pieces  | Done, D-551 and D-552                                                             |
 | 6    | A reason to come back                                     | Needs an email service. Only Haseeb can make the free account                     |
-| 7    | Split the biggest components                              | After the puzzle work                                                             |
+| 7    | Split the biggest components                              | Next, after PR 56                                                                 |
 | 8    | Migrations when you deploy                                | Done, D-590                                                                       |
 | 10   | An address people can remember                            | Haseeb's step: a free name from is-a.dev, asked for with a pull request on GitHub |
 | 11   | Fewer docs, kept current                                  | Done, D-591. Also the sync pictures (note 118) and a shorter README               |
@@ -79,11 +79,25 @@ Points 8 and 11 of the outside review. Branch `claude/project-thread-0bt48n`.
 - Sync as two pictures, with what happens when devices disagree (note 118). Sync itself is unchanged.
 - README: what is technically interesting comes near the top, decision numbers are gone, and it says who built it.
 - Learn notes 117 and 118. No new migration.
+- After it goes live: look in Vercel's build log for "Migrations applied", and check `/api/auth/me` through the site.
+
+## Clear puzzles, one set of numbers (Dec 29)
+
+Points 2, 5 and 9 of the outside review. Branch `claude/project-thread-htxppu`.
+
+- A mistake where four or more moves were good is no puzzle any more. It stays in the lists and the stats (D-550). The Deja vu session keeps the ones you repeat. In 115 real mistakes that was 4 in 10.
+- The review uses the saved analysis, so a move has the same numbers on every page. The review of an analyzed game opens in about a second (D-551).
+- Explanations name pieces and squares: "Fork: Bxe7 attacks your rooks on d8 and f8 at once." (D-552)
+- Learn notes 108 to 110. No new version of the browser's database, no change to the API.
+- Checked: 631 tests in core, 438 in the web app, 142 in the API, 62 browser tests. A real browser with the sample games: 7 serious mistakes gave 4 puzzles, and the review and the Mistakes page show the same numbers.
+- After it goes live: players see fewer puzzles waiting. Old mistakes are checked in the background, newest first.
+- Open: Haseeb's go to put it live. Then point 7.
+
 - Live since Dec 29 (PR 54). The build log said "Migrations applied", and the API answers through the site.
 
 ## A demo with Deja vu, and a shorter menu (Dec 29)
 
-Points 3 and 4 of the outside review, and its small layout remarks. Branch `claude/project-thread-wszedp`.
+Points 3 and 4 of the outside review, and its small layout remarks. Live since Dec 29 with Haseeb's go (PR 55), checked there with 48 browser tests.
 
 - "Try it with sample games" loads 150 analyzed games of one anonymous player in about 4 seconds and opens Deja vu. The first entry went wrong in 14 of 14 games (D-570).
 - The demo never goes to the server, also not when the visitor signs up (D-571).

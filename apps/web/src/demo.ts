@@ -1,7 +1,7 @@
 import { pliesFromPgn, type Game } from '@movetrace/core';
 import { db, TACTIC_RULES, type GameAnalysis, type GameKeys, type StoredMistake } from './db';
 import { DEMO_ACCOUNT, DEMO_ID, unpackPosition, type DemoFile } from './demo-file';
-import { readAnalysis } from './engine/analyze';
+import { readAnalysis, storedMistakes } from './engine/analyze';
 
 /*
  * The demo (D-570): 150 games of one player, analyzed when the app was built, so Deja vu,
@@ -45,7 +45,8 @@ export async function loadDemo(onProgress?: (done: number, total: number) => voi
       openingEco: /\[ECO "(\w+)"\]/.exec(g.pgn)?.[1] ?? null,
     };
     const positions = g.positions.map(unpackPosition);
-    const read = readAnalysis(game, pliesFromPgn(g.pgn), { depth, positions });
+    const plies = pliesFromPgn(g.pgn);
+    const read = readAnalysis(game, plies, { depth, positions });
     games.push(game);
     analyses.push({ gameId: game.id, depth, positions, analyzedAt: now, ms: 0, history: true });
     gameKeys.push({
@@ -55,7 +56,11 @@ export async function loadDemo(onProgress?: (done: number, total: number) => voi
         tactics: { analyzedAt: now, byPly: read.byPly, rules: TACTIC_RULES },
       }),
     });
-    mistakes.push(...read.mistakes);
+    for (const m of storedMistakes(game, plies, positions)) {
+      const goodMoves = g.good[m.ply];
+      // A mistake that the file doesn't know is checked later (puzzle-check.ts).
+      mistakes.push(goodMoves ? { ...m, goodMoves } : m);
+    }
     if ((i + 1) % PART === 0) {
       onProgress?.(i + 1, packed.length);
       await new Promise((resolve) => setTimeout(resolve));

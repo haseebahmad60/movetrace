@@ -41,6 +41,12 @@ export interface MistakeFilter {
   timeClass?: TimeClass;
 }
 
+/**
+ * True when the filter asks for mistakes the player repeats. Those are puzzles even where many
+ * moves are right (D-550): the lesson is to stop playing the usual move.
+ */
+export const asksForRepeated = (f: MistakeFilter): boolean => !!(f.dejaVu || f.pattern);
+
 /** Facts about a mistake that live outside it (its game's opening, its deja vu keys). */
 export interface FilterContext {
   openingOf?: (gameId: string) => string | null;

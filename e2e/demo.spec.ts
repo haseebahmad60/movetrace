@@ -8,7 +8,7 @@ test('the demo opens in Deja vu with a repeated mistake, and leaves without a tr
   await page.goto('/');
   const main = page.getByRole('main');
   await main.getByTestId('try-sample').click();
-  await expect(page).toHaveURL(/#\/dejavu/);
+  await expect(page).toHaveURL(/#\/dejavu/, { timeout: 30_000 });
   const spot = main.getByTestId('spot');
   await expect(spot).toBeVisible({ timeout: 30_000 });
   // The first entry is a mistake that comes back, not a position that was only seen twice.

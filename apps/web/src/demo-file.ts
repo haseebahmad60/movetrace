@@ -29,6 +29,8 @@ export interface DemoGame {
   opponentRating: number;
   /** Every position of the game, the last one too. */
   positions: PackedPosition[];
+  /** How many moves were good instead of each mistake, by ply (D-550). */
+  good: Record<number, number>;
 }
 
 export interface DemoFile {

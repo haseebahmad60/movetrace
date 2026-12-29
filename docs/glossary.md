@@ -364,8 +364,6 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **FSRS**: A newer spaced-repetition method used by Anki. It estimates how well you remember each card from your past reviews and the time between them.
 
-**MultiPV**: A Stockfish setting that returns the best few moves instead of only the best one.
-
 **High-water mark**: The point up to which work is known to be complete. `importedUntil` is one: every game before it is imported, so the next import starts there (D-087).
 
 **Idempotent**: Doing it twice gives the same result as doing it once. Reading a month again is safe because known game ids are skipped.
@@ -671,3 +669,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Expand and contract**: Changing a database in small steps that old and new code can both live with: first add, then move, and remove only at the end.
 
 **Sequence diagram**: A drawing of who sends what to whom, in order of time from top to bottom. See note 118.
+
+**Good move (for a puzzle)**: A move that loses less than 10 points of win chance against the best one. A mistake with one to three of them becomes a puzzle (D-550).
+
+**Engine pool**: A few engines that share one list of jobs. The next free one takes the next job (`engine/pool.ts`).
+
+**Proof (of a tactic)**: What a detector found: the piece that attacks, the pieces it attacks, and their squares. The explanation is written from it (D-552).
+
+**Single source of truth**: One place owns a piece of data, and everything else reads it there. The saved analysis is that for engine scores (D-551).

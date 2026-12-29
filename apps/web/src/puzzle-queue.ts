@@ -1,4 +1,5 @@
 import {
+  asksForRepeated,
   countWaiting,
   freshness,
   groupedByGame,
@@ -114,10 +115,10 @@ function choose(c: PuzzleContext, filter: MistakeFilter, now: number): StoredMis
       ['due', 'new'].includes(puzzleStage(c.reviews.get(m.id), now)),
     );
   const ctx = c.ctx(filter);
-  const matching = onePerPosition(
-    c.mistakes.filter((m) => matchesFilter(m, filter, ctx)),
-    c.reviews,
-  );
+  const all = c.mistakes.filter((m) => matchesFilter(m, filter, ctx));
+  const clear = onePerPosition(all, c.reviews, asksForRepeated(filter));
+  // Asked for just these (one game, one position), better a vague puzzle than none (D-550).
+  const matching = clear.length ? clear : onePerPosition(all, c.reviews, true);
   const open = matching.filter((m) => !c.reviews.get(m.id)?.retired);
   const rested = open.filter((m) => !c.practiced.has(m.positionKey));
   return rested.length ? rested : open.length ? open : matching;
@@ -285,7 +286,7 @@ export async function themeCounts(): Promise<Map<PuzzleTheme, number>> {
   let sliceStart = performance.now();
   for (const m of mistakes) {
     if (reviews.get(m.id)?.retired) continue;
-    const key = [m.fenBefore, m.bestUci, m.winBefore, m.motifs, m.bestLine].join('|');
+    const key = [m.fenBefore, m.bestUci, m.winBefore, m.motifs, m.bestLine, m.goodMoves].join('|');
     let themes = themesOf.get(key);
     if (!themes) {
       themes = puzzleThemes(m);

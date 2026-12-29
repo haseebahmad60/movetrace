@@ -44,9 +44,9 @@ import { StepButtons } from '../components/StepButtons';
 import { useLineWalk } from '../components/useLineWalk';
 import { usePlayOut } from '../components/usePlayOut';
 import '../components/review/review.css';
-import { db, type DeepScan, type GameReviewAnalysis } from '../db';
+import { db, type DeepScan } from '../db';
 import { ENGINE_NAME } from '../engine/engine';
-import { useGameReview, type ReviewProgress } from '../engine/review';
+import { useGameReview, type GameReviewAnalysis, type ReviewProgress } from '../engine/review';
 import { lineHere, type WalkLine } from '../line-walk';
 import { chessComLink } from '../links';
 import { go as goTo, hrefFor } from '../nav';
@@ -143,14 +143,22 @@ function EmptyReview() {
   );
 }
 
+const STEP_TEXT: Record<ReviewProgress['step'], string> = {
+  first: '',
+  closer: 'A closer look: ',
+  seconds: 'Your best moves: ',
+};
+
 /** While Stockfish looks at the game: how far it is, and the game going by on the board. */
 function Reviewing({ game, progress }: { game: Game; progress: ReviewProgress }) {
   const plies = useMemo(() => pliesFromPgn(game.pgn), [game.pgn]);
   const roomBeside = useRoomBesideBoard();
-  const { done, total, restarts } = progress;
-  const at = plies[Math.min(done, plies.length) - 1];
+  const { step, done, total, restarts } = progress;
+  // The game goes by once, and then its last position stays.
+  const at = plies[(step === 'first' ? Math.min(done, plies.length) : plies.length) - 1];
   const status = (
     <BoardStatus side={game.color} title="Reviewing the game">
+      {STEP_TEXT[step]}
       {done} of {total} positions
     </BoardStatus>
   );

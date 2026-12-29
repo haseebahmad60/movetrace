@@ -10,6 +10,7 @@ import {
 import { db, type StoredMistake } from './db';
 import { DEFAULT_DEPTH } from './engine/settings';
 import { Engine } from './engine/engine';
+import { goodMovesFor } from './engine/good-moves';
 import { startFromGames } from './puzzle-queue';
 import { play } from './puzzles';
 import { queueSync } from './sync';
@@ -87,16 +88,30 @@ export async function ensureLines(m: StoredMistake): Promise<StoredMistake> {
 }
 
 /**
- * A puzzle with the engine's line it needs to play out in full (D-170). Mistakes synced
+ * True while a puzzle lacks something only the engine can tell: its line, or whether it has a
+ * clear answer (D-550). Most have both since their game was analyzed.
+ */
+export const needsEngine = (p: Puzzle) => !p.line.length || p.goodMoves === undefined;
+
+async function ensureGoodMoves(m: StoredMistake): Promise<StoredMistake> {
+  if (m.goodMoves !== undefined) return m;
+  const goodMoves = await goodMovesFor(explainEngine(), m);
+  await db.mistakes.update(m.id, { goodMoves });
+  return { ...m, goodMoves };
+}
+
+/**
+ * A puzzle with the engine's line it needs to play out in full (D-170), and its number of good moves. Mistakes synced
  * from another device, or found before lines were kept, have none, so their length is only
  * a guess until this has run. The line is saved, so it is searched once per mistake.
  * If the engine fails, the puzzle still works, with that guess.
  */
 export async function preparePuzzle(p: Puzzle): Promise<Puzzle> {
-  if (p.line.length) return p;
+  if (!needsEngine(p)) return p;
   try {
-    const m = await db.mistakes.get(p.id);
-    if (m) {
+    const saved = await db.mistakes.get(p.id);
+    if (saved) {
+      const m = await ensureGoodMoves(saved);
       const [full, game, usual] = await Promise.all([
         ensureLines(m),
         db.games.get(m.gameId),
@@ -108,5 +123,5 @@ export async function preparePuzzle(p: Puzzle): Promise<Puzzle> {
   } catch (err) {
     reportError(err, 'Puzzle with lines');
   }
-  return { ...p, line: [p.solutionUci] };
+  return { ...p, line: p.line.length ? p.line : [p.solutionUci] };
 }

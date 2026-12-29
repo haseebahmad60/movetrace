@@ -30,8 +30,13 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   const main = page.getByRole('main');
   await analyzeMonth(page);
   await openPage(page, 'Puzzles');
-  // One of them is a win thrown away by repeating moves (D-274).
-  await expect(main.getByTestId('sessions')).toContainText('8 new puzzles');
+  // Not all 8 serious mistakes are puzzles: the ones with many good moves are left out (D-550).
+  await expect(main.getByTestId('sessions')).toContainText(/\d+ new puzzles/);
+  const total = Number(
+    /(\d+) new puzzles/.exec((await main.getByTestId('sessions').textContent()) ?? '')?.[1],
+  );
+  expect(total).toBeGreaterThanOrEqual(3);
+  expect(total).toBeLessThan(8);
 
   const puzzle = main.getByTestId('puzzle');
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
@@ -102,8 +107,8 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   await page.reload();
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
   await expect(puzzle).not.toHaveAttribute('data-fen', skipped);
-  // The missed one waits until tomorrow, so 7 of the 8 are left.
-  await expect(main.getByText('Puzzle 1 of 7')).toBeVisible();
+  // The missed one waits until tomorrow, so one less is left.
+  await expect(main.getByText(`Puzzle 1 of ${total - 1}`)).toBeVisible();
 
   // Auto-next: a solved puzzle moves on by itself (D-221).
   const solve = async () => {
@@ -125,7 +130,7 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   };
   await solve();
   await expect(main.getByTestId('auto-next')).toContainText('Next one in a moment');
-  await expect(main.getByText('Puzzle 2 of 7')).toBeVisible();
+  await expect(main.getByText(`Puzzle 2 of ${total - 1}`)).toBeVisible();
 
   // A key press keeps the page where it is.
   await expect(puzzle).toHaveAttribute('data-status', 'solving');

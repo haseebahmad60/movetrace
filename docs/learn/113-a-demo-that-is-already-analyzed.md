@@ -16,7 +16,7 @@ Once, on our side:
 
 1. `build-demo.ts` reads a PGN file with games of one player from the open Lichess data.
 2. It takes the last 150 games of 10 minutes and replaces the names.
-3. It runs the same scan as the app (`scanGame`) and writes the engine's numbers into `demo.json`.
+3. It runs the same scan as the app (`scanGame`) and writes the engine's numbers into `demo.json`. For each mistake it also counts the good moves (`good`, note 108).
 
 In the visitor's browser:
 
