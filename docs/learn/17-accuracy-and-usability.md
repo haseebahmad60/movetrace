@@ -4,7 +4,7 @@
 
 - Every analyzed game gets an **accuracy** from 0 to 100: how close your moves were to Stockfish's. It's the same method Lichess uses.
 - The app now guides you: an **Overview** page (today it is called Home) with the one next step, and a card after import with "Analyze now". Stats and weak spots used to stand at the top of Overview and Games. Since December 24, 2026 the list comes first on Games (note 96).
-- A review against **Nielsen's 10 usability heuristics** fixed a list of smaller problems. The full list is in docs/usability-review.md.
+- A review against **Nielsen's 10 usability heuristics** fixed a list of smaller problems. The full list is in docs/archive/usability-review.md.
 
 ## How accuracy works, step by step
 
@@ -31,7 +31,7 @@ The page computes accuracy from the stored evals (`withScores` in `apps/web/src/
 3. `apps/web/src/nav.ts`
 4. `apps/web/src/engine/run.ts`
 5. `apps/web/src/components/NextStep.tsx`, then `apps/web/src/pages/OverviewPage.tsx` and `GamesPage.tsx`
-6. docs/usability-review.md
+6. docs/archive/usability-review.md
 
 ## Behind the scenes
 
@@ -50,4 +50,4 @@ The page computes accuracy from the stored evals (`withScores` in `apps/web/src/
 
 1. Change the weighting so every move counts the same (weight 1). Analyze a game where you blundered once. How much does the accuracy change?
 2. Add a sixth stat tile: accuracy in your last 10 games compared with all games.
-3. Pick one heuristic from docs/usability-review.md and find something in the app that still breaks it. (Hint: what happens on a phone-sized screen?)
+3. Pick one heuristic from docs/archive/usability-review.md and find something in the app that still breaks it. (Hint: what happens on a phone-sized screen?)

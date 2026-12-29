@@ -25,7 +25,7 @@ Every foreign key has `ON DELETE CASCADE`: delete a user and everything of their
 1. `apps/api/src/db/schema.ts` describes the tables in TypeScript with Drizzle (`pgTable`, `uuid`, `text`, ...).
 2. `pnpm --filter @movetrace/api db:generate` makes drizzle-kit compare the schema with the last snapshot in `apps/api/drizzle/meta/` and write a new SQL file with the difference, like `0000_initial_schema.sql`. Read these files: they're plain SQL.
 3. `0001_seed_motif_tags.sql` is a "custom" migration we wrote by hand to insert the tag names.
-4. On startup, `server.ts` runs `migrate()`. Drizzle keeps a table of migrations it already ran and applies only new ones, in order. So every database (Neon, PGlite in tests, PGlite locally) ends up with the same schema.
+4. On the live site the build runs `pnpm db:migrate` (note 117). Locally and in Docker, `server.ts` runs `migrate()` at its start. Drizzle keeps a table of migrations it already ran and applies only new ones, in order. So every database (Neon, PGlite in tests, PGlite locally) ends up with the same schema.
 5. Queries use Drizzle's builder, which looks like SQL: `db.select().from(users).where(eq(users.email, email))`. Drizzle turns it into a parameterized SQL statement.
 
 ## Files to read, in this order

@@ -29,7 +29,7 @@ Puts Movetrace on the internet for free:
 2. Environment variables: `DATABASE_URL` (the Neon string), `COOKIE_SECURE=true`, `ALLOWED_ORIGINS` (the Pages address), `PROXY_SECRET` (a long random string).
 3. Deploy. Check `https://<project>.vercel.app/health`.
 
-How it works: Vercel doesn't run `server.ts` with `app.listen()`. It calls the function in `apps/api/api/index.js`, which re-exports `dist/vercel.js` (built from `src/vercel.ts`). The first request on a new instance builds the app and runs the migrations; later requests reuse it. `vercel.json` rewrites every path to that one function, so Fastify still sees `/api/auth/login` and routes it as usual.
+How it works: Vercel doesn't run `server.ts` with `app.listen()`. It calls the function in `apps/api/api/index.js`, which re-exports `dist/vercel.js` (built from `src/vercel.ts`). The first request on a new instance builds the app; later requests reuse it. The migrations are the last step of the build (note 117). `vercel.json` rewrites every path to that one function, so Fastify still sees `/api/auth/login` and routes it as usual.
 
 ### 2b. Render (API, the old way)
 
@@ -59,7 +59,7 @@ Why root directory `apps/web`: Pages looks for a `functions/` folder in the root
 3. `apps/api/vercel.json`, `apps/api/api/index.js`, `apps/api/src/vercel.ts`
 4. `render.yaml`
 5. `apps/api/src/config.ts`: every environment variable, checked at startup
-6. `apps/api/src/server.ts`: migrate, then listen
+6. `apps/api/src/server.ts`: migrate, then listen (Docker and local). `apps/api/src/db/migrate.ts`: the step of the build
 7. `apps/api/Dockerfile`, `compose.yaml`, `.dockerignore`
 
 ## Docker
@@ -74,9 +74,9 @@ Not needed to deploy, but the plan asks for it, and it's how many companies ship
 
 ## Behind the scenes
 
-- **Cold starts:** a Vercel function that hasn't run for a while needs a second or two to start (build the app, check migrations). Much faster than Render's free tier, where the service stops after about 15 minutes without traffic. The first request after that waits 30 to 60 seconds while it starts. Analysis and puzzles don't need the API, so the app still feels fast; only login and sync wait.
+- **Cold starts:** a Vercel function that hasn't run for a while needs a second or two to start (build the app, connect to the database). Much faster than Render's free tier, where the service stops after about 15 minutes without traffic. The first request after that waits 30 to 60 seconds while it starts. Analysis and puzzles don't need the API, so the app still feels fast; only login and sync wait.
 - **Secrets** live in the dashboards and in git-ignored `.env` files. `render.yaml` and `.env.example` only name them.
-- **Migrations on start:** simple and safe for one server. With many servers starting together, you would run migrations as a separate release step instead.
+- **Migrations:** on Vercel they run once per deploy, in the build. `server.ts` runs them at its start, which is simple and safe for one server, as in Docker.
 
 ## Common mistakes
 

@@ -97,4 +97,4 @@ Learn note 106 tells how they were found and measured.
 - AuditChess reads 1,000 games in under 40 seconds. In [its thread](https://www.chess.com/forum/view/game-analysis/i-got-tired-of-reviewing-one-game-at-a-time-so-i-built-something-different) users asked which games had really been analyzed, and wanted their repeated bad moves marked with engine scores.
 - Aimchess trains "advantage capitalization" for [about $15 a month](https://www.chess.com/blog/SheldonOfOsaka/aimchess-a-review), by [replaying your past games against the computer](https://www.chess.com/forum/view/general/how-to-improve-my-advantage-capitalization-besides-doing-cpu-training-on-my-past-games).
 - Coach Dalton Perrine on [playing out your own winning positions](https://chesschatter.substack.com/p/convert-winning-positions), and grandmaster Noël Studer on [why this needs training](https://nextlevelchess.com/winning-won-position/).
-- How accurate the app's own analysis is: [accuracy-check.md](accuracy-check.md).
+- How accurate the app's own analysis is: [accuracy-check.md](../accuracy-check.md).

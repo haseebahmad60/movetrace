@@ -48,7 +48,7 @@ The browser normally remembers how far you scrolled. Here it can't. The page is 
 
 - **Scrolling once and hoping.** The data comes later, and the page jumps back to the top.
 - **Fighting the player.** If you scroll while the page still grows, the code must let go. That is what the four listeners in `returnTo` are for.
-- **Hiding the menu to save space.** People use a hidden menu less. The numbers are in [ux-review.md](../ux-review.md).
+- **Hiding the menu to save space.** People use a hidden menu less. The numbers are in [ux-review.md](../archive/ux-review.md).
 
 ## Try this
 

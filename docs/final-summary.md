@@ -1,6 +1,6 @@
 # Final summary
 
-Written when the MVP was finished (December 2026). Read this first, then follow the study order at the end.
+Written when the MVP was finished (December 2026). Read this first, then [top-decisions.md](top-decisions.md), then follow the study order at the end.
 
 ## What was built
 
@@ -26,7 +26,7 @@ The full picture, with a diagram, is in the README.
 
 ## After the MVP: plan v2
 
-Haseeb then asked for a stronger core feature and gamification. docs/plan-v2.md has the plan; all three phases are done:
+Haseeb then asked for a stronger core feature and gamification. docs/archive/plan-v2.md has the plan; all three phases are done:
 
 - **E, sharper training:** puzzles from winning positions continue for 2 or 3 moves with the engine replying; mistakes in your repeated positions and structures get double weight and a Deja vu label, with a "Practice" button per pattern; the Mistakes page lists your weak spots. Learn note 15.
 - **F, gamification:** XP, levels, a daily goal, a local-time streak, 13 achievements and a Progress page, all computed from the attempts log. Learn note 16.
@@ -43,7 +43,7 @@ Four phases after plan v2 (D-038 to D-047, learn notes 20 to 23):
 
 ## Plan v3 (December 25)
 
-Haseeb asked what else to improve. The app ran with the public games of two real players first, and [plan-v3.md](plan-v3.md) ranks what came out of it. All six steps are live (D-520 to D-528, learn notes 100 to 105):
+Haseeb asked what else to improve. The app ran with the public games of two real players first, and [plan-v3.md](archive/plan-v3.md) ranks what came out of it. All six steps are live (D-520 to D-528, learn notes 100 to 105):
 
 1. **Win it back:** play on from where a won game got away, against Stockfish. Games like that cost the two players 2.4 and 4.0 points in every 20 games.
 2. **Deja vu for all games:** the engine first checks only the positions that come back, about 1 in 50. Minutes instead of hours.
@@ -84,12 +84,12 @@ Each step builds on the one before. Read the learn note, then the files it lists
 3. **Getting data**: 04 (Chess.com import), especially the rate limiter and dependency injection.
 4. **The engine**: 06 (Stockfish worker). Open dev tools and watch the workers while analysis runs.
 5. **Training**: 08 (puzzles and spaced repetition), then 12 (deja vu).
-6. **The server**: 09 (database and migrations), 10 (sessions and auth), 11 (sync).
+6. **The server**: 09 (database and migrations), 10 (sessions and auth), 11 (sync), then 118 (sync in pictures).
 7. **Plan v2**: 15 (sharper training), then 16 (gamification).
-8. **Quality and shipping**: 13 (testing), 14 (deployment).
+8. **Quality and shipping**: 13 (testing), 14 (deployment), 117 (migrations when you deploy).
 9. **The Dec 17 audit**: 29 (puzzle correctness), 30 (data safety), 31 (tactics and recovery), 32 (clock report), 33 (performance), 61 (opening without internet). Each one starts from a real bug or gap, so read the decision first (D-057 to D-070), then the test that reproduces it.
-10. **The Dec 22 improvements**: 36 (puzzle feedback and reviews), with docs/improvement-report.md for how the problems were found.
+10. **The Dec 22 improvements**: 36 (puzzle feedback and reviews), with docs/archive/improvement-report.md for how the problems were found.
 11. **The better game review**: 38 (comments from the board, counting material, learn from your mistakes).
-12. **Measuring progress**: 85 (are you improving?), with docs/progress-review.md for the numbers. A good exercise in telling a real change from luck.
-13. **Plan v3**: 100 (Deja vu for all games), 101 (one function for two pages), 102 (a quick look first), 103 (win it back), 104 (fresh mistakes first), 105 (new games by themselves), 106 (quick with thousands of games). Read docs/plan-v3.md before them. It shows how the order came from measuring.
-14. **Review**: read docs/decisions.md top to bottom, then answer docs/interview-questions.md out loud without looking, and check against the code.
+12. **Measuring progress**: 85 (are you improving?), with docs/archive/progress-review.md for the numbers. A good exercise in telling a real change from luck.
+13. **Plan v3**: 100 (Deja vu for all games), 101 (one function for two pages), 102 (a quick look first), 103 (win it back), 104 (fresh mistakes first), 105 (new games by themselves), 106 (quick with thousands of games). Read docs/archive/plan-v3.md before them. It shows how the order came from measuring.
+14. **Review**: explain each entry of docs/top-decisions.md in your own words, then answer docs/interview-questions.md out loud without looking, and check against the code.
