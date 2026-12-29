@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 55 is live since Dec 29.
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 56 is live since Dec 29.
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. Each is being worked on, see below.
@@ -91,11 +91,11 @@ Points 2, 5 and 9 of the outside review. Branch `claude/project-thread-htxppu`.
 - Learn notes 108 to 110. No new version of the browser's database, no change to the API.
 - Checked: 631 tests in core, 438 in the web app, 142 in the API, 62 browser tests. A real browser with the sample games: 7 serious mistakes gave 4 puzzles, and the review and the Mistakes page show the same numbers.
 - After it goes live: players see fewer puzzles waiting. Old mistakes are checked in the background, newest first.
-- Open: Haseeb's go to put it live (PR 56).
+- Live since Dec 29 with Haseeb's go (PR 56). 50 of 51 browser tests passed on the live site. The last one looked for the font too early, and now it waits.
 
 ## Smaller pages, folders by feature (Dec 29)
 
-Point 7 of the outside review. It comes after PR 56, as its own pull request.
+Point 7 of the outside review. Branch `claude/project-thread-htxppu`, waits for Haseeb's go.
 
 - The Puzzles page went from 901 lines and 26 states to 366 lines and one reducer (D-553). The review page went from 931 to about 240, with the rest in files of its own.
 - `apps/web/src` has a folder for each feature (D-554). The paths in the notes are updated, except in `docs/archive`.

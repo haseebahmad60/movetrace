@@ -13,7 +13,10 @@ test('a new visitor can read about the puzzles and come back to the app', async 
   // The picture and the font are there, and the security policy blocks nothing.
   const picture = page.getByRole('img', { name: /A chess puzzle/ });
   await expect.poll(() => picture.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(1400);
-  expect(await page.evaluate(() => document.fonts.check('16px "Archivo Variable"'))).toBe(true);
+  // On the live site the font can come a moment after the page.
+  await expect
+    .poll(() => page.evaluate(() => document.fonts.check('16px "Archivo Variable"')))
+    .toBe(true);
   await page.getByRole('link', { name: 'Open Movetrace' }).click();
   await expect(page.getByRole('button', { name: 'Import games' })).toBeVisible();
   expect(problems).toEqual([]);
