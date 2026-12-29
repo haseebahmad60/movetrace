@@ -703,3 +703,66 @@ He allowed api.chess.com, so his 4,881 games went into a test browser: import, t
 - Learn note 106. No change to the API. The browser's database gets version 12, with two indexes. No saved row changes.
 - Checked: 622 tests in core, 425 in the web app, 120 in the API, 60 browser tests.
 - Open: Haseeb's go to put it live. How long the first check of repeated positions takes on his laptop: 7 minutes here, so about 20 there.
+
+## Bots and AI attack tools (Dec 29)
+
+Haseeb asked for protection against AI attack tools like ARTEX, bots and other likely attacks.
+
+- The API only answers our own site, and Cloudflare forwards only real paths (D-540).
+- A pause for probing, limits for the whole site, and one report to Sentry when they are reached (D-541).
+- Leaked passwords are refused (D-542). Deleting an account needs the password or a new Google login (D-543). The Google login has PKCE and a nonce (D-544).
+- New packages wait three days, and a weekly job checks for known holes (D-545). CLAUDE.md has three new safety rules.
+- Learn note 107. No change to the databases.
+- Checked: 622 tests in core, 425 in the web app, 136 in the API, 60 browser tests. Also through Cloudflare's own local server, with the secret on.
+- Live since Dec 29 with Haseeb's go (PR 53). Checked on the live site: sign up, log in, sync, settings, deleting an account, a leaked password, the start of the Google login, and 403 for direct calls to the API.
+- `DATABASE_URL` and `PROXY_SECRET` are now set for production only at Vercel. A preview of a branch builds, but its API can't start.
+- Open: a whole Google login by Haseeb.
+- Open, only Haseeb can do it: Dependabot alerts and a rule for `main` on GitHub.
+
+## Migrations at deploy, fewer docs (Dec 29)
+
+Points 8 and 11 of the outside review. Branch `claude/project-thread-0bt48n`.
+
+- The database is changed by the build on Vercel, not by the API when it starts (D-590). A preview skips the step. A failed migration stops the deploy, and the live version stays.
+- Tried on a real Postgres: all 12 migrations, a second run that finds nothing to do, and a sign-up on the built API.
+- Plans, reviews and the diary moved to `docs/archive/` (D-591). New: [top-decisions.md](../top-decisions.md).
+- Sync as two pictures, with what happens when devices disagree (note 118). Sync itself is unchanged.
+- README: what is technically interesting comes near the top, decision numbers are gone, and it says who built it.
+- Learn notes 117 and 118. No new migration.
+- Live since Dec 29 (PR 54). The build log said "Migrations applied", and the API answers through the site.
+
+## Clear puzzles, one set of numbers (Dec 29)
+
+Points 2, 5 and 9 of the outside review. Branch `claude/project-thread-htxppu`.
+
+- A mistake where four or more moves were good is no puzzle any more. It stays in the lists and the stats (D-550). The Deja vu session keeps the ones you repeat. In 115 real mistakes that was 4 in 10.
+- The review uses the saved analysis, so a move has the same numbers on every page. The review of an analyzed game opens in about a second (D-551).
+- Explanations name pieces and squares: "Fork: Bxe7 attacks your rooks on d8 and f8 at once." (D-552)
+- Learn notes 108 to 110. No new version of the browser's database, no change to the API.
+- Checked: 631 tests in core, 438 in the web app, 142 in the API, 62 browser tests. A real browser with the sample games: 7 serious mistakes gave 4 puzzles, and the review and the Mistakes page show the same numbers.
+- After it goes live: players see fewer puzzles waiting. Old mistakes are checked in the background, newest first.
+- Live since Dec 29 with Haseeb's go (PR 56). 50 of 51 browser tests passed on the live site. The last one looked for the font too early, and now it waits.
+
+## Smaller pages, folders by feature (Dec 29)
+
+Point 7 of the outside review. Live since Dec 29 with Haseeb's go (PR 57), checked there with 49 browser tests.
+
+- The Puzzles page went from 901 lines and 26 states to 366 lines and one reducer (D-553). The review page went from 931 to about 240, with the rest in files of its own.
+- `apps/web/src` has a folder for each feature (D-554). The paths in the notes are updated, except in `docs/archive`.
+- Nothing changes for the player. Learn note 111.
+- Checked: 631 tests in core, 451 in the web app, 62 browser tests.
+- Not split yet: `sync.ts` (994 lines) and `DejaVuPage.tsx` (704).
+
+## A demo with Deja vu, and a shorter menu (Dec 29)
+
+Points 3 and 4 of the outside review, and its small layout remarks. Live since Dec 29 with Haseeb's go (PR 55), checked there with 48 browser tests.
+
+- "Try it with sample games" loads 150 analyzed games of one anonymous player in about 4 seconds and opens Deja vu. The first entry went wrong in 14 of 14 games (D-570).
+- The demo never goes to the server, also not when the visitor signs up (D-571).
+- The menu has Home, Puzzles, Deja vu, Games and More (D-572). Every page and address is still there.
+- Puzzles: three training sessions in sight (D-573), and the panel says which game the position is from (D-574).
+- Review: whole names. Boards: dark rank numbers and file letters.
+- One headline everywhere, and the first page says where games are kept (D-575).
+- Found on the way: the Deja vu session on Puzzles missed mistakes before move 6. Now it has what the Deja vu page lists (D-576).
+- Learn notes 113 and 114. No change to the API or to any database.
+- Not done: the app reviews a demo game with the engine when you open it, as with any game. The session about points 5 and 9 works on that.
