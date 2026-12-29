@@ -11,7 +11,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
 
   // A first visit lands on the Overview, which says what to do first.
   const main = page.getByRole('main');
-  await expect(main.getByTestId('next-step')).toContainText('Step 1 of 3');
+  await expect(main.getByTestId('next-step')).toContainText('brings them back on a schedule');
   await main.getByRole('button', { name: 'Import games' }).click();
 
   // Import: the fixture has 1 rapid, 2 blitz and 1 bullet game.
@@ -195,6 +195,7 @@ test('import, analyze, puzzle, sign up and sync', async ({ page }) => {
 
   // A training session: start one, end it, and get a summary with a suggestion.
   await openPage(page, 'Puzzles');
+  await main.getByText('More ways to train').click();
   await main.getByRole('button', { name: /^Blunder recovery/ }).click();
   await expect(main.getByTestId('session-banner')).toContainText('Blunder recovery');
   await main.getByRole('button', { name: 'End session' }).click();

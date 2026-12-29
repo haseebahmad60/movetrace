@@ -7,7 +7,10 @@ import { expect, test, type Page } from '@playwright/test';
  * The moves are the sample games'; the ratings and the engine's scores are made up.
  */
 const { games: sample } = JSON.parse(
-  readFileSync(new URL('../apps/web/public/sample/games.json', import.meta.url), 'utf8'),
+  readFileSync(
+    new URL('../packages/core/test/fixtures/chesscom-month.json', import.meta.url),
+    'utf8',
+  ),
 ) as { games: { pgn: string }[] };
 
 const plies = (pgn: string) =>

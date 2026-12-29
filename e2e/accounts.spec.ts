@@ -55,7 +55,7 @@ test('each account keeps its own games and stats', async ({ page }) => {
   await expect(picker).toHaveValue('haseebis');
   await expect(main.getByTestId('shown-account')).toContainText('You are looking at haseebis.');
   await expect(main.getByTestId('import-next')).toContainText('analyze your game.');
-  await openPage(page, 'All games');
+  await openPage(page, 'Games');
   await expect(main.getByText('1 game is waiting for analysis.')).toBeVisible();
   const line = main.getByTestId('games-line');
   await expect(line).toHaveText('1 game as haseebis, not analyzed yet.');

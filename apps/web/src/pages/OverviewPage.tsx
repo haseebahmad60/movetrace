@@ -81,7 +81,7 @@ function HowItWorks() {
       <h2>How Movetrace works</h2>
       <ol className="how">
         <li>
-          <strong>Import</strong> your games from Chess.com. They stay in this browser.
+          <strong>Import</strong> your games from Chess.com.
         </li>
         <li>
           <strong>Analyze</strong> them with Stockfish, on your own computer. Every move gets
@@ -95,9 +95,16 @@ function HowItWorks() {
           <a href="/chess-puzzles-from-your-games">How the puzzles work</a>
         </li>
       </ol>
-      <p className="muted">
-        Deja vu shows the positions and pawn structures you keep reaching, and how you score in
-        them. <a href="/repeated-chess-mistakes">See an example</a>
+      <p>
+        <strong>Deja vu</strong> finds the mistakes you make again and again in the same position,
+        and what they cost you. <a href="/repeated-chess-mistakes">See an example</a>
+      </p>
+      <h2>Good to know</h2>
+      <p data-testid="where-data-is">
+        Your games and their analysis stay in this browser. A free account keeps your puzzles and
+        progress on every device, but on a new device you import and analyze the games again, or
+        bring them with a backup file from Settings. The analysis runs on your own computer: a
+        laptop is a lot faster than a phone.
       </p>
     </>
   );

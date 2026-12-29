@@ -46,6 +46,23 @@ export async function analyzeGame(engine: Engine, game: Game): Promise<number> {
   return found ?? 0;
 }
 
+/** Everything that comes from a game's evals: the mistakes, the position keys, the tactics. */
+export function readAnalysis(
+  game: Game,
+  plies: GamePly[],
+  analysis: { depth: number; positions: PositionAnalysis[] },
+) {
+  const mistakes: StoredMistake[] = findMistakes(
+    game.id,
+    plies,
+    analysis.positions,
+    game.color,
+    game.timeControl,
+  ).map((m) => ({ ...m, id: `${m.gameId}:${m.ply}` }));
+  const keys = plies.map((p) => positionKey(p.fenBefore));
+  return { mistakes, keys, byPly: nameTactics(game, analysis, keys) };
+}
+
 /**
  * Saves a game's evals and everything that comes from them. Returns the number of mistakes.
  *
@@ -58,15 +75,7 @@ async function saveAnalysis(
   { depth, positions, ms }: { depth: number; positions: PositionAnalysis[]; ms: number },
   reviewedAt?: number,
 ): Promise<number | null> {
-  const mistakes: StoredMistake[] = findMistakes(
-    game.id,
-    plies,
-    positions,
-    game.color,
-    game.timeControl,
-  ).map((m) => ({ ...m, id: `${m.gameId}:${m.ply}` }));
-  const keys = plies.map((p) => positionKey(p.fenBefore));
-  const byPly = nameTactics(game, { depth, positions }, keys);
+  const { mistakes, keys, byPly } = readAnalysis(game, plies, { depth, positions });
 
   // One transaction: either the game's evals and mistakes are all saved, or none are.
   const tables = [db.games, db.analyses, db.mistakes, db.syncQueue, db.gameKeys, db.attempts];

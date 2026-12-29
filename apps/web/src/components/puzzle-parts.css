@@ -308,3 +308,15 @@ kbd {
   height: 1.15rem;
   fill: currentcolor;
 }
+
+/* Before you move: the game the puzzle is from. */
+.puzzle-origin {
+  display: grid;
+  gap: 0.35rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.puzzle-origin p {
+  margin: 0;
+}

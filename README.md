@@ -4,7 +4,7 @@
 
 A chess training web app. It imports your Chess.com games, analyzes them with Stockfish in your browser, finds your blunders, mistakes and missed wins, and trains you on the mistakes you keep repeating. Its "deja vu" view shows the positions and pawn structures you reach again and again, and how you score in them.
 
-![Movetrace: four sample games are analyzed, a puzzle from one of them is solved on the board, and the review of that game shows where it went wrong](docs/demo.gif)
+![Movetrace: the sample games open in Deja vu, a repeated mistake is drilled on the board, and a puzzle from one of the games is solved](docs/demo.gif)
 
 Status: live at https://movetrace-54w.pages.dev. No Chess.com account needed to try it: press **Try it with sample games** on the first page. See [docs/progress.md](docs/progress.md) for what's done and what's next.
 
@@ -67,7 +67,7 @@ Every design choice and the alternatives are in [docs/decisions.md](docs/decisio
 
 Live: https://movetrace-54w.pages.dev
 
-The quick way is the one in the picture above: press **Try it with sample games** on the first page. The four games are analyzed in less than a minute. Then press **Train on them**.
+The quick way is the one in the picture above: press **Try it with sample games** on the first page. It loads 150 games of one player that are already analyzed, and opens Deja vu with the mistakes this player repeats. The names are changed. The games are from the [open Lichess database](https://database.lichess.org) (CC0).
 
 With games of your own:
 

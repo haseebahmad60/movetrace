@@ -848,3 +848,20 @@ Read and change that user's training data until the session ends. They can't del
 
 **Q: How do you know that a new route is protected?**
 `bots.test.ts` lists all routes from Fastify itself and calls each one without a login. A new route that forgets `requireUser` fails the test.
+
+## The demo and the menu
+
+**Q: Your best feature needs a hundred games. How do you show it to someone who has none?**
+With 150 games of a real player that are already analyzed. The engine ran once, when I made the file, and the browser only reads the result (`loadDemo` in `demo.ts`, D-570). The visitor is in Deja vu after a few seconds.
+
+**Q: Why does the file hold engine numbers and not the finished mistakes?**
+The engine is the slow part, and its numbers don't change when our rules change. Mistakes, tactics and position keys come from our own code and take milliseconds a game. If I shipped them, every change of a rule would leave the demo wrong. `readAnalysis` is the same function that a normal analysis uses.
+
+**Q: How did you make the games anonymous?**
+Names, links and dates are replaced, and the ratings and moves stay. Someone could still search for the moves in the public database, so I don't call it impossible to find out. The data is CC0, and nothing private is in it. A test checks that no name got through (`demo.test.ts`).
+
+**Q: Someone tries the demo and then signs up. What happens to the demo games?**
+They stay in that browser. `dropDemo` removes them from the queue before each sync (D-571). It sits at the one door to the server, so new code that queues something can't forget it.
+
+**Q: You made the menu shorter. What did you give up?**
+One click for people who use Openings or Progress every day. Everyone else sees four pages and not ten. The addresses are the same, so old links and bookmarks work (D-572).

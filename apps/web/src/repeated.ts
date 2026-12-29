@@ -1,6 +1,7 @@
 import { repeatedPositions, repeatedStructures } from '@movetrace/core';
 import { db } from './db';
 import { loadDejaVu, mistakeKey } from './dejavu';
+import { repeatedSpots } from './dejavu-lists';
 import { scopeAccount, scopedMistakes } from './scope';
 
 /*
@@ -23,11 +24,20 @@ export async function findRepeated(): Promise<string[]> {
   const [{ games, colorOf }, mistakes] = await Promise.all([loadDejaVu(), scopedMistakes()]);
   const patterns = [...repeatedPositions(games, []), ...repeatedStructures(games, [])];
   const repeated = new Set(patterns.map((p) => p.key));
+  // And every mistake the Deja vu page lists, also at move 4 or in nearly the same position
+  // (D-576).
+  const listed = new Set(
+    (await repeatedSpots(games))
+      .filter((s) => s.slips > 1)
+      .flatMap((s) => s.visits.filter((v) => v.slip).map((v) => `${v.gameId}:${v.ply}`)),
+  );
   const ids = mistakes
-    .filter((m) =>
-      (['positions', 'structures'] as const).some((kind) =>
-        repeated.has(mistakeKey(m, kind, colorOf) ?? ''),
-      ),
+    .filter(
+      (m) =>
+        listed.has(m.id) ||
+        (['positions', 'structures'] as const).some((kind) =>
+          repeated.has(mistakeKey(m, kind, colorOf) ?? ''),
+        ),
     )
     .map((m) => m.id);
   await db.settings.put({ key: KEY, value: { account, ids } satisfies Saved });

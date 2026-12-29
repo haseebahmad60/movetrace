@@ -9,7 +9,7 @@ test('every page opens with an empty database', async ({ page }) => {
   for (const name of [
     'Home',
     'Import',
-    'All games',
+    'Games',
     'Mistakes',
     'Puzzles',
     'Deja vu',
@@ -22,7 +22,7 @@ test('every page opens with an empty database', async ({ page }) => {
     await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
   }
   // Each says what will be there, and has the step that brings it (D-478).
-  for (const name of ['All games', 'Mistakes', 'Puzzles', 'Deja vu', 'Openings', 'Progress']) {
+  for (const name of ['Games', 'Mistakes', 'Puzzles', 'Deja vu', 'Openings', 'Progress']) {
     await openPage(page, name);
     await expect(main.getByTestId('nothing-yet')).toContainText('Start with your games');
   }
@@ -57,7 +57,7 @@ test('after a moment every page opens without asking for its file', async ({ pag
   // As after an update of the site: the files of this version are gone.
   await page.route('**/assets/*Page-*.js', (route) => route.fulfill({ status: 404, body: '' }));
   const main = page.getByRole('main');
-  for (const name of ['Puzzles', 'Deja vu', 'All games', 'Import', 'Progress', 'Clock']) {
+  for (const name of ['Puzzles', 'Deja vu', 'Games', 'Import', 'Progress', 'Clock']) {
     await openPage(page, name);
     await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
   }

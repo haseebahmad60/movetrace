@@ -1132,6 +1132,13 @@ label.check {
   grid-column: 1 / -1;
 }
 
+/* The list above it already ends in a line. */
+.more-sessions {
+  margin: 0.75rem 0 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .session-count {
   font-variant-numeric: tabular-nums;
 }

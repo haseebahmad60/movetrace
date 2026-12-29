@@ -1,12 +1,4 @@
-import {
-  fromChessCom,
-  importChessCom,
-  plainId,
-  PoliteFetcher,
-  type ChessComGame,
-  type Game,
-  type TimeClass,
-} from '@movetrace/core';
+import { importChessCom, plainId, PoliteFetcher, type Game, type TimeClass } from '@movetrace/core';
 import { db, type Account } from './db';
 import { scheduleSync } from './sync';
 
@@ -117,39 +109,10 @@ export async function importNewest(
   return importAccount({ username, timeClasses: [], from }, onProgress);
 }
 
-/** The player's own accounts, last used first. The sample games' account is not one. */
+/** The player's own accounts, last used first. The demo's account is not one. */
 export async function ownAccounts(): Promise<Account[]> {
   const all = await db.accounts.toArray();
   return all
     .filter((a) => !a.sample)
     .sort((a, b) => (b.lastImportedAt ?? 0) - (a.lastImportedAt ?? 0));
-}
-
-/** The account the sample games belong to: a month of the developer's own games. */
-export const SAMPLE_ACCOUNT = 'haseebatchess';
-
-/**
- * Loads a month of real games (opponents anonymized) that ship with the app, so anyone can
- * see the whole flow without a Chess.com username. They are saved like imported games of
- * SAMPLE_ACCOUNT, and can be removed on Settings like any other data. Returns the games.
- */
-export async function importSample(): Promise<Game[]> {
-  const res = await fetch('/sample/games.json');
-  if (!res.ok) throw new Error(`The sample games could not be loaded (${res.status}).`);
-  const month = (await res.json()) as { games: ChessComGame[] };
-  const games = month.games
-    .map((g) => fromChessCom(g, SAMPLE_ACCOUNT))
-    .filter((g): g is Game => g !== null);
-  await saveGames(games);
-  // Never over a real import of the same account.
-  const id = `chesscom:${SAMPLE_ACCOUNT}`;
-  if (!(await db.accounts.get(id)))
-    await db.accounts.put({
-      id,
-      platform: 'chesscom',
-      username: SAMPLE_ACCOUNT,
-      lastImportedAt: Date.now(),
-      sample: true,
-    });
-  return games.sort((a, b) => b.playedAt - a.playedAt);
 }
