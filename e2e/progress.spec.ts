@@ -98,6 +98,10 @@ async function load(page: Page, data: object) {
 test('the rating answers, and the moves say what changed', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // These games have no blunders. A chart with one value everywhere must still be drawn.
+  page.on('console', (m) => {
+    if (m.text().includes('NaN')) errors.push(m.text());
+  });
   await load(page, backup());
   const main = page.getByRole('main');
   // The same answer on the home page.

@@ -52,9 +52,10 @@ const BOTTOM = 24;
 /** Room for one date under the chart. */
 const DATE_WIDTH = 100;
 
-/** About four round values that cover lo..hi. */
-function ticks(lo: number, hi: number): number[] {
-  const raw = Math.max(hi - lo, 1) / 4;
+/** About four round values that cover lo..hi. At least two, also when every game has one value. */
+function ticks(lo: number, highest: number): number[] {
+  const hi = Math.max(highest, lo + 1);
+  const raw = (hi - lo) / 4;
   const step = [1, 2, 5, 10, 20, 25, 50, 100, 200].find((s) => s >= raw) ?? 500;
   const out: number[] = [];
   for (let t = Math.floor(lo / step) * step; t < hi + step; t += step) out.push(t);
