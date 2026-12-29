@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { MORE_PAGES } from '../apps/web/src/nav';
+import { MORE_PAGES } from '../apps/web/src/ui/nav';
 
 /** Opens a page from the menu, by its name there. Under "More", if it is one of those. */
 export async function openPage(page: Page, name: string) {

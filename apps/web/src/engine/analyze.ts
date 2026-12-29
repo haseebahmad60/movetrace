@@ -13,9 +13,9 @@ import {
   type Mistake,
   type PositionAnalysis,
 } from '@movetrace/core';
-import { db, TACTIC_RULES, type GameAnalysis, type StoredMistake } from '../db';
-import { stampAttempts } from '../attempt-stamps';
-import { queueSync } from '../sync';
+import { db, TACTIC_RULES, type GameAnalysis, type StoredMistake } from '../data/db';
+import { stampAttempts } from '../account/attempt-stamps';
+import { queueSync } from '../account/sync';
 import { Engine, EngineError } from './engine';
 import { goodMovesFor } from './good-moves';
 import { DEFAULT_DEPTH, defaultPoolSize } from './settings';

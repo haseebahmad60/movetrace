@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Game } from '@movetrace/core';
-import { MAX_ENGINES } from '../backup-schema';
-import { db } from '../db';
+import { MAX_ENGINES } from '../settings/backup-schema';
+import { db } from '../data/db';
 import type { AnalysisProgress } from './analyze';
 import { deepScanDone } from './deep';
 import { defaultPoolSize } from './settings';

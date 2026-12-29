@@ -21,12 +21,12 @@ The switch existed, but it was off and nobody finds a switch that is deep in Set
 
 ## Files to read, in this order
 
-1. `apps/web/src/import-on-open.ts`, all of it
-2. `apps/web/src/components/OfferOnOpen.tsx`
-3. `apps/web/src/prefs.ts`: `isChosen`
-4. `apps/web/src/import-run.ts`: `run`
+1. `apps/web/src/games/import-on-open.ts`, all of it
+2. `apps/web/src/games/OfferOnOpen.tsx`
+3. `apps/web/src/settings/prefs.ts`: `isChosen`
+4. `apps/web/src/games/import-run.ts`: `run`
 5. `apps/web/src/opening.ts`, then its two uses in `App.tsx`
-6. `apps/web/src/components/useSteadyAdvice.ts`
+6. `apps/web/src/home/useSteadyAdvice.ts`
 7. `apps/web/test/import-on-open.test.ts`, then `e2e/import.spec.ts` and `e2e/win.spec.ts`
 
 ## Behind the scenes

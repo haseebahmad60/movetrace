@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HeavyJobs, type FromWorker, type HeavyWorker, type ToWorker } from '../src/heavy';
+import { HeavyJobs, type FromWorker, type HeavyWorker, type ToWorker } from '../src/data/heavy';
 
 /** A worker that answers when the test says so. */
 function fake() {

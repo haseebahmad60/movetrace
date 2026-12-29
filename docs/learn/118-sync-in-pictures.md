@@ -107,7 +107,7 @@ So we kept what works.
 
 ## Files to read, in this order
 
-1. `apps/web/src/sync.ts`: `runSync`, then `sendGames`, `sendProgress` and `readChanges`
+1. `apps/web/src/account/sync.ts`: `runSync`, then `sendGames`, `sendProgress` and `readChanges`
 2. `apps/api/src/routes/sync.ts`: `nextRevision`, `settleReview`, then the routes in the order of the picture
 3. `packages/core/src/scheduler.ts`: `mergeReviews`
 4. `apps/api/test/sync-changes.test.ts` and `e2e/sync.spec.ts`

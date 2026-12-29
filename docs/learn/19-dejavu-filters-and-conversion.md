@@ -7,7 +7,7 @@
 
 ## How the filters work, step by step
 
-1. `loadDejaVu` (apps/web/src/dejavu.ts) loads every game once, with its cached position keys, time class, date and opening family. It keeps each mistake's game id and keys.
+1. `loadDejaVu` (apps/web/src/dejavu/dejavu.ts) loads every game once, with its cached position keys, time class, date and opening family. It keeps each mistake's game id and keys.
 2. When a filter changes, the page asks a worker for new lists (`dejaVuForPage`, see note 106). There, `dejaVuLines` calls `filterGames` (core) to keep only the matching games.
 3. Then `findSpots` and `findStructures` run on the smaller list. They make a few passes over the positions.
 4. "Practice 3 puzzles from here" counts only mistakes from the games of that entry. Otherwise the number would include games you filtered out.
@@ -23,8 +23,8 @@ The opening family comes from the link Chess.com puts in every PGN, like `.../op
 
 1. packages/core/src/opening.ts and its test
 2. packages/core/src/deja-vu.ts (`filterGames`) and the new test at the bottom of deja-vu.test.ts
-3. apps/web/src/dejavu-lists.ts (`loadDejaVuLists`, `dejaVuLines`)
-4. apps/web/src/pages/DejaVuPage.tsx (filters, `useMemo`)
+3. apps/web/src/dejavu/dejavu-lists.ts (`loadDejaVuLists`, `dejaVuLines`)
+4. apps/web/src/dejavu/DejaVuPage.tsx (filters, `useMemo`)
 5. packages/core/src/conversion.ts, then StatTiles.tsx
 6. docs/archive/competitor-review.md: why these two features
 

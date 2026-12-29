@@ -58,13 +58,13 @@ Before, step 1 built all 300, and it read every game to find the repeated positi
 
 ## Files to read, in this order
 
-1. `apps/web/src/puzzle-queue.ts`: `QueuedPuzzle`, then `loadPuzzleQueue`
-2. `apps/web/src/pages/PuzzlesPage.tsx`: search for `build()` and `preparePuzzle`
-3. `apps/web/src/repeated.ts`
-4. `apps/web/src/saved-plan.ts`: `savedPlan`
-5. `apps/web/src/components/useSteadyAdvice.ts`
-6. `apps/web/src/dejavu-load.ts`, then `onmessage` in `heavy.worker.ts`
-7. `apps/web/src/page-files.tsx`, then `components/loadable.tsx`
+1. `apps/web/src/puzzles/puzzle-queue.ts`: `QueuedPuzzle`, then `loadPuzzleQueue`
+2. `apps/web/src/puzzles/PuzzlesPage.tsx`: search for `build()` and `preparePuzzle`
+3. `apps/web/src/dejavu/repeated.ts`
+4. `apps/web/src/home/saved-plan.ts`: `savedPlan`
+5. `apps/web/src/home/useSteadyAdvice.ts`
+6. `apps/web/src/dejavu/dejavu-load.ts`, then `onmessage` in `heavy.worker.ts`
+7. `apps/web/src/page-files.tsx`, then `ui/loadable.tsx`
 
 ## Behind the scenes
 

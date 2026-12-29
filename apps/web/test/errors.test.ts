@@ -1,9 +1,9 @@
 import * as Sentry from '@sentry/browser';
 import { HttpError } from '@movetrace/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../src/api';
+import { ApiError } from '../src/account/api';
 import { fromExtension, isExpected, sentryOptions } from '../src/errors';
-import { LichessError } from '../src/lichess';
+import { LichessError } from '../src/openings/lichess';
 
 afterEach(() => vi.unstubAllGlobals());
 

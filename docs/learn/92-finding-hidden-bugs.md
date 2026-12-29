@@ -33,11 +33,11 @@ Always ask what else changed between two groups before you believe a difference.
 
 ## Files to read, in this order
 
-1. `apps/web/src/pages/PuzzlesPage.tsx`: `turn`, `saved`, `finish`, `onMove`
+1. `apps/web/src/puzzles/PuzzlesPage.tsx`: `turn`, `saved`, `finish`, `onMove`
 2. `packages/core/src/insights.ts`: `trendClass`, `weaknessTrend`
 3. `apps/web/src/engine/deep.ts`: `deepScanDone`, and `startAnalysis` in `engine/run.ts`
 4. `apps/web/src/update.ts`: when a new version may reload the page
-5. `apps/web/src/game-filter.ts` and `components/GameFilters.tsx`
+5. `apps/web/src/games/game-filter.ts` and `games/GameFilters.tsx`
 6. `e2e/one-answer.spec.ts`
 
 ## Behind the scenes

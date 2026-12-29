@@ -11,7 +11,7 @@ Decisions D-086, D-087 and D-400.
 
 ## How it works, step by step
 
-**1. Newest games (`importNewest` in apps/web/src/importer.ts)**
+**1. Newest games (`importNewest` in apps/web/src/games/importer.ts)**
 
 1. `stored` reads the account's games once. It collects the ids and the newest game per time control.
 2. `importedUntil` on the account wins over those dates. It is written only when an import finishes.
@@ -23,7 +23,7 @@ Decisions D-086, D-087 and D-400.
 
 Say you imported until October and come back in January. The import saves January first, then December fails. Now the newest stored game is from January. If that were the start, November and December would never be fetched. So the old date is saved before the first new game, and moves only at the end.
 
-**3. One import at a time (apps/web/src/import-run.ts)**
+**3. One import at a time (apps/web/src/games/import-run.ts)**
 
 The state is in the module, not in a component. `useSyncExternalStore` lets any page read it. If you leave the page, the import goes on and no second one can start.
 
@@ -36,10 +36,10 @@ The state is in the module, not in a component. `useSyncExternalStore` lets any 
 
 ## Files to read, in order
 
-1. `apps/web/src/importer.ts`, then `apps/web/test/importer.test.ts`.
-2. `apps/web/src/import-run.ts`, then `components/ImportNewest.tsx`.
+1. `apps/web/src/games/importer.ts`, then `apps/web/test/importer.test.ts`.
+2. `apps/web/src/games/import-run.ts`, then `games/ImportNewest.tsx`.
 3. `lostEndgamePlies` and `findRepeated` in `packages/core/src/deja-vu.ts`.
-4. `markLostEndgames` in `apps/web/src/dejavu.ts`: it reads analyses 200 at a time to save memory.
+4. `markLostEndgames` in `apps/web/src/dejavu/dejavu.ts`: it reads analyses 200 at a time to save memory.
 5. `e2e/import.spec.ts` for the whole flow.
 
 ## Common mistakes

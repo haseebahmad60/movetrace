@@ -27,7 +27,7 @@ Decisions D-210 and D-211.
 ## What to read, in this order
 
 1. `styles.css`: the first 90 lines
-2. `components/NextStep.tsx`, then `HomeBoard.tsx` and `Trace.tsx`
+2. `home/NextStep.tsx`, then `HomeBoard.tsx` and `Trace.tsx`
 3. `stats.ts`: `nextPuzzle`
 4. `puzzles.ts`: `first` in `QueueOptions`
 5. `test/puzzles.test.ts`: the two tests about `first` and `next`

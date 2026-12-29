@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { db } from '../src/db';
-import { loadGameFacts, tagTactics } from '../src/facts';
-import { replayKeys } from '../src/keys';
+import { db } from '../src/data/db';
+import { loadGameFacts, tagTactics } from '../src/progress/facts';
+import { replayKeys } from '../src/data/keys';
 
 const PGN = '1. e4 e5 2. Nf3 *';
 const game = (id: string): Game => ({

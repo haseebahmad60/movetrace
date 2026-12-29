@@ -33,7 +33,7 @@ The Progress page has four views.
 2. Work out each row for you and for them, then compare as above.
 3. The sentence at the top names the clearest gaps.
 
-**4. Loading (`loadGameFacts` in apps/web/src/facts.ts)**
+**4. Loading (`loadGameFacts` in apps/web/src/progress/facts.ts)**
 
 The facts of a game stay in memory. When one more game is analyzed, only that game is read.
 
@@ -42,7 +42,7 @@ The facts of a game stay in memory. When one more game is analyzed, only that ga
 1. `packages/core/src/trends.ts`: `windowFor`, then `improvementReport`.
 2. `packages/core/src/game-facts.ts`, then `game-facts.test.ts`.
 3. `compareRatios`, `insight` and `peerReport` in `chess-insights.ts`, then its test.
-4. `apps/web/src/facts.ts`, then `ProgressPage.tsx`.
+4. `apps/web/src/progress/facts.ts`, then `ProgressPage.tsx`.
 5. `TutorReport.tsx`, `InsightExplorer.tsx`, `TrendChart.tsx`.
 
 ## Common mistakes

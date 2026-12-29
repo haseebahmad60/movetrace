@@ -22,9 +22,9 @@ You have a weak spot, for example forks, but only four fork mistakes of your own
 1. `packages/core/src/practice.ts`: all the rules, no browser needed
 2. `packages/core/test/practice.test.ts`: the simulation in "finds the real level"
 3. `apps/web/scripts/build-lichess-puzzles.ts`
-4. `apps/web/src/practice.ts`: files, saving, and `judgePractice`
-5. `apps/web/src/components/usePractice.ts`: the steps of one set
-6. `apps/web/src/pages/PracticePage.tsx`
+4. `apps/web/src/puzzles/practice.ts`: files, saving, and `judgePractice`
+5. `apps/web/src/puzzles/usePractice.ts`: the steps of one set
+6. `apps/web/src/puzzles/PracticePage.tsx`
 
 ## Behind the scenes
 

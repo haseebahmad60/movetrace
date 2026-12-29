@@ -15,7 +15,7 @@ Haseeb asked for two things: show the number of moves on the Games list instead 
 
 1. `pgnSans(pgn)` in `packages/core/src/opening.ts` reads the moves straight from the PGN text. It removes the headers, the `{clock comments}`, the `(variations)`, the move numbers and the result, and what's left are the SAN moves. This is far faster than replaying hundreds of games with chess.js. `moveCount` is half the number of moves, rounded up.
 2. `openingVariation(pgn)` reads the full name from Chess.com's `ECOUrl`, for example "Sicilian Defense Najdorf Variation".
-3. `loadGameStats` in `apps/web/src/stats.ts` now also stores the first 24 moves (`sans`), the ratings, the variation, and `firstErrorPly` (the earliest mistake in the game).
+3. `loadGameStats` in `apps/web/src/progress/stats.ts` now also stores the first 24 moves (`sans`), the ratings, the variation, and `firstErrorPly` (the earliest mistake in the game).
 4. `packages/core/src/opening-insights.ts`:
    - `openingTree(games, color, path)` keeps the games whose moves start with `path` and groups them by the next move.
    - `performanceRating` = average opponent rating + 400 × (wins − losses) / games. This is the usual linear estimate.
@@ -28,7 +28,7 @@ Haseeb asked for two things: show the number of moves on the Games list instead 
 1. `packages/core/src/opening.ts` (`pgnSans`, `moveCount`, `openingVariation`)
 2. `packages/core/src/opening-insights.ts`
 3. `packages/core/test/opening-insights.test.ts`
-4. `apps/web/src/stats.ts`, then `apps/web/src/pages/OpeningsPage.tsx`
+4. `apps/web/src/progress/stats.ts`, then `apps/web/src/openings/OpeningsPage.tsx`
 
 ## Common mistakes
 

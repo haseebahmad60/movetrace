@@ -1,6 +1,6 @@
 import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
-import { db, eachOf } from '../src/db';
+import { db, eachOf } from '../src/data/db';
 
 /** The tables as they were at version 5, before the clock fix (D-072). */
 const V5 = {

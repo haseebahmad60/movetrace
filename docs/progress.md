@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 55 is live since Dec 29.
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 56 is live since Dec 29.
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. Each is being worked on, see below.
@@ -19,7 +19,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 | 3, 4 | Deja vu in the demo, a shorter menu                       | Done, D-570 to D-576. Live since Dec 29 (PR 55)                                   |
 | 5, 9 | One set of engine numbers, explanations that name pieces  | Done, D-551 and D-552                                                             |
 | 6    | A reason to come back                                     | Needs an email service. Only Haseeb can make the free account                     |
-| 7    | Split the biggest components                              | Next, after PR 56                                                                 |
+| 7    | Split the biggest components                              | Done, D-553 and D-554                                                             |
 | 8    | Migrations when you deploy                                | Done, D-590                                                                       |
 | 10   | An address people can remember                            | Haseeb's step: a free name from is-a.dev, asked for with a pull request on GitHub |
 | 11   | Fewer docs, kept current                                  | Done, D-591. Also the sync pictures (note 118) and a shorter README               |
@@ -32,7 +32,7 @@ Checked against the code: the decision log has 237 entries, not 534, because the
 2. On GitHub: turn on Dependabot alerts and add a rule for `main`.
 3. One real Chess.com import and one "Connect Lichess" login.
 4. A look at Deja vu, the Games page and "Win it back" with your own games.
-5. The address of a Buy me a coffee page, if there is one (`apps/web/src/links.ts`).
+5. The address of a Buy me a coffee page, if there is one (`apps/web/src/ui/links.ts`).
 6. Put links to the site where chess players are.
 
 ## Ideas, none started
@@ -91,7 +91,17 @@ Points 2, 5 and 9 of the outside review. Branch `claude/project-thread-htxppu`.
 - Learn notes 108 to 110. No new version of the browser's database, no change to the API.
 - Checked: 631 tests in core, 438 in the web app, 142 in the API, 62 browser tests. A real browser with the sample games: 7 serious mistakes gave 4 puzzles, and the review and the Mistakes page show the same numbers.
 - After it goes live: players see fewer puzzles waiting. Old mistakes are checked in the background, newest first.
-- Open: Haseeb's go to put it live. Then point 7.
+- Live since Dec 29 with Haseeb's go (PR 56). 50 of 51 browser tests passed on the live site. The last one looked for the font too early, and now it waits.
+
+## Smaller pages, folders by feature (Dec 29)
+
+Point 7 of the outside review. Branch `claude/project-thread-htxppu`, waits for Haseeb's go.
+
+- The Puzzles page went from 901 lines and 26 states to 366 lines and one reducer (D-553). The review page went from 931 to about 240, with the rest in files of its own.
+- `apps/web/src` has a folder for each feature (D-554). The paths in the notes are updated, except in `docs/archive`.
+- Nothing changes for the player. Learn note 111.
+- Checked: 631 tests in core, 451 in the web app, 62 browser tests.
+- Not split yet: `sync.ts` (994 lines) and `DejaVuPage.tsx` (704).
 
 - Live since Dec 29 (PR 54). The build log said "Migrations applied", and the API answers through the site.
 

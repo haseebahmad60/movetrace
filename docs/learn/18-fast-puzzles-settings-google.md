@@ -6,7 +6,7 @@ Haseeb tried the live app with his 2,154 games and reported three things: puzzle
 
 ### What happened
 
-Opening Puzzles ran `loadPuzzleQueue` (today in `apps/web/src/puzzle-queue.ts`). It did three slow things:
+Opening Puzzles ran `loadPuzzleQueue` (today in `apps/web/src/puzzles/puzzle-queue.ts`). It did three slow things:
 
 1. **Deja vu first.** It waited for `loadDejaVu`, which replayed every game's PGN with chess.js to get its positions. About 5 ms a game, so 10 seconds for 2,000 games, on the main thread, every time the counts changed.
 2. **A cubic shuffle.** `shuffledOrder` (core) picks puzzles so no two from one game come within 10 of each other. For each pick it filtered all remaining puzzles, and for each of those it counted the puzzles left in its game. That's n × n × n steps. With 3,500 due puzzles: about 40 billion. It never finished.
@@ -16,7 +16,7 @@ Opening Puzzles ran `loadPuzzleQueue` (today in `apps/web/src/puzzle-queue.ts`).
 
 1. `shuffledOrder` keeps a map of "puzzles left per game" and "where each game was last used", updated after each pick. Now each pick is one pass: n × n in total.
 2. `sampleWeighted` (core) picks at most 300 due puzzles first, heavier (worse) mistakes more likely. It gives each puzzle the key `random ^ (1 / weight)` and keeps the 300 largest. That's a known trick (Efraimidis and Spirakis) that does a weighted sample in one pass and a sort.
-3. Position keys are cached per game in IndexedDB (`gameKeys` table, Dexie version 4). Analysis saves them for free, since it replays the game anyway. Games that were never analyzed get replayed once in a Web Worker (`apps/web/src/keys.worker.ts`), 100 at a time, so the page never freezes.
+3. Position keys are cached per game in IndexedDB (`gameKeys` table, Dexie version 4). Analysis saves them for free, since it replays the game anyway. Games that were never analyzed get replayed once in a Web Worker (`apps/web/src/data/keys.worker.ts`), 100 at a time, so the page never freezes.
 4. Puzzles waited at most half a second for deja vu. Since D-470 they don't wait at all: the worker finds the repeated positions, and the queue uses its last answer (note 94).
 
 Result, measured in a Playwright test with 2,000 games and 3,500 mistakes: over 2 minutes with nothing on screen before; under 1 second after.
@@ -29,7 +29,7 @@ Code that's fine with 4 test games can be hopeless with 2,000 real ones. Test wi
 
 The page was rebuilt on Dec 24 with more settings. Note 75 describes it as it is now. This part is how it started.
 
-The old Account page held only login and the daily goal, and its name didn't say "settings". It's now **Settings** in the nav (`apps/web/src/pages/SettingsPage.tsx`), with sections in the order people look for them:
+The old Account page held only login and the daily goal, and its name didn't say "settings". It's now **Settings** in the nav (`apps/web/src/settings/SettingsPage.tsx`), with sections in the order people look for them:
 
 - **Account**: Continue with Google, or email and password; Sync now, Log out.
 - **Password**: change it (needs the current one), or set one on a Google-only account.
@@ -66,7 +66,7 @@ Read `apps/api/src/routes/google.ts` with this list:
 
 1. `apps/api/src/routes/google.ts` and `apps/api/test/google.test.ts`
 2. `apps/api/src/routes/auth.ts` (password change, account deletion, `/me`)
-3. `apps/web/src/pages/SettingsPage.tsx`
+3. `apps/web/src/settings/SettingsPage.tsx`
 4. `apps/web/functions/api/[[path]].ts`
 
 ## Common mistakes

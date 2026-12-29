@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { db, type StoredMistake } from '../src/db';
+import { db, type StoredMistake } from '../src/data/db';
 import {
   accountDeleted,
   dataOfOtherLogin,
@@ -15,7 +15,7 @@ import {
   resetSyncForTests,
   setSignedIn,
   syncNow,
-} from '../src/sync';
+} from '../src/account/sync';
 
 /**
  * A pretend API with the same rules as apps/api/src/routes/sync.ts: progress for a puzzle

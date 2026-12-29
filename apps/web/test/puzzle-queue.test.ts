@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newReviewState, type Game } from '@movetrace/core';
-import { db, type StoredMistake } from '../src/db';
-import { resetDejaVuCache, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
+import { db, type StoredMistake } from '../src/data/db';
+import { resetDejaVuCache, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu/dejavu';
 import type { Engine } from '../src/engine/engine';
 import { checkOldPuzzles } from '../src/engine/puzzle-check';
-import { JOBS } from '../src/heavy-jobs';
-import { replayKeys } from '../src/keys';
-import { loadPuzzleQueue, nextReview } from '../src/puzzle-queue';
-import { recordAttempt } from '../src/puzzles';
-import { findRepeated, lastRepeated } from '../src/repeated';
-import { forgetScopeAccount, setScopeAccount } from '../src/scope';
-import { skipPuzzle } from '../src/skips';
-import { loadHomeStart } from '../src/stats';
-import { resetSyncForTests } from '../src/sync';
+import { JOBS } from '../src/data/heavy-jobs';
+import { replayKeys } from '../src/data/keys';
+import { loadPuzzleQueue, nextReview } from '../src/puzzles/puzzle-queue';
+import { recordAttempt } from '../src/puzzles/puzzles';
+import { findRepeated, lastRepeated } from '../src/dejavu/repeated';
+import { forgetScopeAccount, setScopeAccount } from '../src/data/scope';
+import { skipPuzzle } from '../src/puzzles/skips';
+import { loadHomeStart } from '../src/progress/stats';
+import { resetSyncForTests } from '../src/account/sync';
 
 const START = '4k3/8/8/8/8/8/R7/1R2K3 w - - 0 1';
 

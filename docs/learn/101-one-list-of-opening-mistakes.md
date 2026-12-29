@@ -26,9 +26,9 @@ Most entries on the Openings page also had nothing to press. You could read abou
 
 1. `packages/core/src/opening-mistakes.ts` and its test
 2. `packages/core/src/spots.ts`: `SpotVisit.slip`, `visitsByKey`, `makeSpot`
-3. `apps/web/src/heavy-jobs.ts`: `openingMistakesJob`
-4. `apps/web/src/components/OpeningInsights.tsx`: `RepeatedMistake`
-5. `apps/web/src/pages/DejaVuPage.tsx`: `linked`
+3. `apps/web/src/data/heavy-jobs.ts`: `openingMistakesJob`
+4. `apps/web/src/openings/OpeningInsights.tsx`: `RepeatedMistake`
+5. `apps/web/src/dejavu/DejaVuPage.tsx`: `linked`
 
 ## Behind the scenes
 

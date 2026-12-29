@@ -36,7 +36,7 @@ Decisions D-064 and D-065.
 1. `packages/core/src/tactics.ts` (`works`, `capturedLater`)
 2. `packages/core/src/motifs.ts`
 3. `packages/core/test/tactics-precision.test.ts`
-4. `packages/core/src/explain.ts`, `apps/web/src/components/MistakeDetail.tsx`
+4. `packages/core/src/explain.ts`, `apps/web/src/mistakes/MistakeDetail.tsx`
 5. `apps/web/src/engine/review.ts`, `apps/web/test/review.test.ts`
 
 ## Try this

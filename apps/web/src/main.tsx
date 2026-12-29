@@ -1,15 +1,15 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { watchDatabase } from './dbstatus';
-import { watchOpening } from './import-on-open';
-import { initAutoSync } from './sync';
-import { finishLichessLogin } from './lichess';
+import { watchDatabase } from './data/dbstatus';
+import { watchOpening } from './games/import-on-open';
+import { initAutoSync } from './account/sync';
+import { finishLichessLogin } from './openings/lichess';
 import { keepForOffline } from './offline';
 import { loadPagesAhead } from './page-files';
-import { initTheme } from './theme';
+import { initTheme } from './settings/theme';
 import { watchForUpdates } from './update';
-import { rememberVisits } from './visits';
+import { rememberVisits } from './ui/visits';
 import '@fontsource-variable/archivo/wdth.css';
 import './styles.css';
 import { reportError, watchErrors } from './errors';
@@ -27,7 +27,7 @@ void finishLichessLogin();
 // Before the router listens, so a page finds its visit when it is drawn.
 rememberVisits();
 // Games from older versions are put in order once (D-272), before the first sync sends them.
-import('./game-views')
+import('./games/game-views')
   .then((m) => m.settleOldGames())
   .catch((err: unknown) => reportError(err, 'Settling old games'))
   .finally(() => {
@@ -37,7 +37,7 @@ import('./game-views')
   });
 // A puzzle rating from before D-058 moves to the current scale once (D-075).
 // Loaded on its own, so the puzzle code stays out of the main bundle (D-068).
-import('./puzzles')
+import('./puzzles/puzzles')
   .then((m) => m.migratePuzzleRating())
   .catch((err: unknown) => reportError(err, 'Rating migration'));
 

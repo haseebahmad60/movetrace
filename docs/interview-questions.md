@@ -55,7 +55,7 @@ One pass over all positions with a hash map from key to games (`findRepeated` in
 `keepsResult` in `packages/core/src/puzzles.ts`: the engine evaluates the player's move. It's accepted if it loses less than 10 points of win chance (`goodAnswer`, D-190). A move that keeps the result (`keepsResult`: same win, draw or loss, less than 20 points) but loses more is "playable": the piece goes back and nothing is counted. The move from the game is always wrong.
 
 **Q: How do multi-move puzzles decide when a move is right?**
-The length comes from the engine's stored line (`maxPuzzleMoves`, D-170): to the mate, or to the move that wins material the line never gives back. While the player follows the line, the opponent's replies come from it. At each step the engine's move is accepted at once. Any other move is analyzed at depth 16 and accepted if it loses less than 10 points (`goodAnswer`, D-190), measured against that step's own baseline (D-057). After such a move Stockfish plays the replies. `nextStep` in `apps/web/src/puzzles.ts`.
+The length comes from the engine's stored line (`maxPuzzleMoves`, D-170): to the mate, or to the move that wins material the line never gives back. While the player follows the line, the opponent's replies come from it. At each step the engine's move is accepted at once. Any other move is analyzed at depth 16 and accepted if it loses less than 10 points (`goodAnswer`, D-190), measured against that step's own baseline (D-057). After such a move Stockfish plays the replies. `nextStep` in `apps/web/src/puzzles/puzzles.ts`.
 
 **Q: Users said long puzzles stopped after one move. How did you find the cause?**
 I measured before changing the rule: 202 real mistakes, replayed with the old code. 22 of 86 longer puzzles ended after the first move because the position already counted as won, and 39 puzzles ended after one move although their line needed more. So the fix was to read the length from the line, not to raise a limit. D-170.
@@ -111,7 +111,7 @@ PGlite, which is real Postgres compiled to WASM. Each test file gets a fresh in-
 Tags are rows in a lookup table, linked to mistakes through `mistake_tags`. Migration 0004 only inserts five new rows with `ON CONFLICT (name) DO NOTHING`. Old rows and old clients are untouched, and an API test checks the seeded list matches `MOTIFS` in core.
 
 **Q: How does import avoid overwriting or duplicating data?**
-`applyImport` in apps/web/src/backup.ts. Every table has a natural key (game id, mistake id, puzzle id, setting key; attempts use puzzle id plus time). 'Add' writes only rows whose key is not present; 'replace' overwrites same-key rows after a confirm; attempts are never written twice. `planImport` shows the counts first. Everything happens in one Dexie transaction, so a failure changes nothing.
+`applyImport` in apps/web/src/settings/backup.ts. Every table has a natural key (game id, mistake id, puzzle id, setting key; attempts use puzzle id plus time). 'Add' writes only rows whose key is not present; 'replace' overwrites same-key rows after a confirm; attempts are never written twice. `planImport` shows the counts first. Everything happens in one Dexie transaction, so a failure changes nothing.
 
 **Q: Why save the review analysis in its own table?**
 It has the second-best moves, which the normal analysis doesn't, and the deep scan. They can always be made again, so the table is a cache: `gameReviews`, not synced and not in backups. Everything else the review shows comes from `analyses` (D-551). `analyzedAt` says which analysis the second-best moves belong to.
@@ -131,10 +131,10 @@ Environment variables, validated once at startup with a Zod schema in `apps/api/
 Zod schemas per route (`parseBody` in `apps/api/src/validate.ts`). On failure: 400 with `{ error, issues: [{ path, message }] }`. Limits on every array and string, so one request can't send a million rows.
 
 **Q: How do you make sync safe to retry?**
-Every write is an upsert on a unique key, or an insert that ignores duplicates, inside one transaction. So the same request twice leaves the database the same as once (idempotent). The client deletes queue items only after a 200. See `apps/api/src/routes/sync.ts` and `apps/web/src/sync.ts`.
+Every write is an upsert on a unique key, or an insert that ignores duplicates, inside one transaction. So the same request twice leaves the database the same as once (idempotent). The client deletes queue items only after a 200. See `apps/api/src/routes/sync.ts` and `apps/web/src/account/sync.ts`.
 
 **Q: How does the sync API handle a batch where some items can't be saved?**
-The client sends its own row id (`clientId`) with each item. The server stores what it can in one transaction and answers `savedIds` and `skippedIds`. The client deletes exactly the saved rows and keeps the rest. Before this fix the client deleted the whole batch even when items were skipped, so progress was lost. `apps/api/src/routes/sync.ts`, `apps/web/src/sync.ts` (`sendProgress`), decision D-038.
+The client sends its own row id (`clientId`) with each item. The server stores what it can in one transaction and answers `savedIds` and `skippedIds`. The client deletes exactly the saved rows and keeps the rest. Before this fix the client deleted the whole batch even when items were skipped, so progress was lost. `apps/api/src/routes/sync.ts`, `apps/web/src/account/sync.ts` (`sendProgress`), decision D-038.
 
 **Q: Two devices sync the same puzzle's review in the wrong order. Which one wins?**
 Neither wins by arriving last, and no clock is asked. Each device names the server revision its review was built on. If that is still the stored one, the change is taken. If not, both practiced it apart, and `mergeReviews` keeps the more careful state (`settleReview` in `apps/api/src/routes/sync.ts`, D-261). The first version compared the devices' clocks, so a phone with a wrong clock could win every time.
@@ -178,7 +178,7 @@ Different sites would make the session cookie third-party: Safari blocks those, 
 SameSite cookies plus `originVerdict` in `apps/api/src/app.ts`. A request with `Sec-Fetch-Site: cross-site` is refused, an `Origin` must be on the allow list, and a request with neither is refused unless it says same-origin. The first version let a missing Origin through; that failed open, so it was changed to fail closed (D-063, `apps/api/test/csrf.test.ts`).
 
 **Q: Why validate a backup file the user made themselves?**
-Because files get edited, cut off or mixed up. `checkBackupTables` in `apps/web/src/backup-schema.ts` checks every row, ids that must agree with each other, and sizes before writing, and the whole import is one transaction, so a bad file changes nothing (D-062).
+Because files get edited, cut off or mixed up. `checkBackupTables` in `apps/web/src/settings/backup-schema.ts` checks every row, ids that must agree with each other, and sizes before writing, and the whole import is one transaction, so a bad file changes nothing (D-062).
 
 ## Testing
 
@@ -233,7 +233,7 @@ All requests go through one `PoliteFetcher`: a promise-chain queue so only one r
 Every wait has a timeout (30 s to start, 60 s per position) and the worker's `onerror` rejects the waiting call. The engine then terminates its worker and rejects all later calls. The pool replaces it and retries the game once; a game that fails twice is marked failed with the reason. Finished games are already saved, so nothing is lost. `apps/web/src/engine/engine.ts`, `analyze.ts`, D-039.
 
 **Q: Why did you draw the charts by hand instead of using a chart library?**
-Three line charts. A library like Recharts adds over 100 kB to the bundle. The chart is one component (components/TrendChart.tsx) that measures its own width, so the text has the same size on a phone, and every number is also in a table.
+Three line charts. A library like Recharts adds over 100 kB to the bundle. The chart is one component (progress/TrendChart.tsx) that measures its own width, so the text has the same size on a phone, and every number is also in a table.
 
 **Q: How does the live engine keep up when the player steps quickly through moves?**
 apps/web/src/engine/live.ts keeps only the newest position wanted. A new request sends UCI `stop` to Stockfish, which answers at once; the loop then searches the newest position. Answers carry their FEN, and the view ignores ones that don't match the board.
@@ -282,7 +282,7 @@ A Vercel function has cold starts: the first request on a new instance builds th
 ## Product and usability
 
 **Q: A user said "I imported my games and nothing happened." How did you fix it?**
-The app did what was asked but didn't say what came next. I added a card right after the import with a time estimate and an "Analyze now" button, and made an Overview the home page. It always shows one next step (import, analyze or train) with a button that does it. Then I reviewed every page against Nielsen's 10 heuristics: the analysis status now shows in the header on every page, Back works, errors are in plain words. `apps/web/src/components/NextStep.tsx`, docs/archive/usability-review.md, decision D-034.
+The app did what was asked but didn't say what came next. I added a card right after the import with a time estimate and an "Analyze now" button, and made an Overview the home page. It always shows one next step (import, analyze or train) with a button that does it. Then I reviewed every page against Nielsen's 10 heuristics: the analysis status now shows in the header on every page, Back works, errors are in plain words. `apps/web/src/home/NextStep.tsx`, docs/archive/usability-review.md, decision D-034.
 
 **Q: How do you compute a game's accuracy?**
 Lichess's published method. Each move's accuracy comes from the drop in the mover's win chance, through an exponential curve Lichess fitted. The game score averages a volatility-weighted mean (moves in sharp positions count more) and a harmonic mean (so one blunder shows). It's computed from the evals already stored, every time the page loads, so old games get it too and nothing goes stale. `packages/core/src/accuracy.ts`, decision D-032.
@@ -300,7 +300,7 @@ Authorization code flow on the server (`apps/api/src/routes/google.ts`). Start s
 The accounts are linked: we store the Google id on the existing user. That's safe only because Google marks the email as verified; without that check, someone could make a Google account with your email and take over yours. A Google-only user has no password hash, and login with a password checks against a dummy hash, so it fails in the same time as a wrong password.
 
 **Q: How do the deja vu filters stay fast with thousands of games?**
-The expensive part, replaying PGNs into positions, happens once and is cached in IndexedDB. The games stay in a worker, which filters them and makes the lists (`dejaVuLines` in apps/web/src/dejavu-lists.ts, D-530). Finding repeats is a few passes over the positions with a Map from key to games. The page gets the lists only and never waits with a frozen screen. The phase buttons need four lists at once, so each game's pawn keys and phases are worked out only once, when the data loads. With 4,881 games a filter answers in 0.3 to 0.7 seconds.
+The expensive part, replaying PGNs into positions, happens once and is cached in IndexedDB. The games stay in a worker, which filters them and makes the lists (`dejaVuLines` in apps/web/src/dejavu/dejavu-lists.ts, D-530). Finding repeats is a few passes over the positions with a Map from key to games. The page gets the lists only and never waits with a frozen screen. The phase buttons need four lists at once, so each game's pawn keys and phases are worked out only once, when the data loads. With 4,881 games a filter answers in 0.3 to 0.7 seconds.
 
 **Q: How did you decide which competitor features to copy?**
 I listed each feature we have, found which app does it best, and took what was cheap and clearly useful: Lichess Insights-style filters and Chessigma/Aimchess's conversion rate, both computable from data we already store. I left out what needs data we don't have (rating comparisons), or is out of scope (AI explanations). docs/archive/competitor-review.md.
@@ -318,7 +318,7 @@ The main menu is a bar at the bottom of the screen, where the thumb is. The boar
 Every color is a CSS variable; `:root[data-theme='dark']` overrides them. theme.ts sets data-theme before React renders, from localStorage, so there is no flash. 'Same as my device' follows prefers-color-scheme live.
 
 **Q: Accuracy fell from 89% to 81% and the app said 'no clear change'. Was it wrong?**
-Statistically no: ten games swing a lot, and the test didn't call it. But it read as wrong. Now the page always shows the numbers and the direction first, then says if luck can do that (`NowAndBefore` in components/PlayTrend.tsx, D-049).
+Statistically no: ten games swing a lot, and the test didn't call it. But it read as wrong. Now the page always shows the numbers and the direction first, then says if luck can do that (`NowAndBefore` in progress/PlayTrend.tsx, D-049).
 
 **Q: How do you show "time trouble causes blunders" honestly?**
 You don't claim it. The clock report (`packages/core/src/clock-report.ts`) shows errors per 100 of the player's own moves in each clock range, with sample sizes, split by time control, and says that hard positions also eat clock time. Counting only errors ("most blunders were under 10 s") has no denominator and misleads (D-066).
@@ -360,7 +360,7 @@ The cards loaded their counts after the page rendered and pushed the board down,
 chessground caches the board's screen position and clears it only on scroll or resize. On CI's Linux fonts the header wrapped after the puzzle-count badge loaded, which pushed the board down without a scroll or resize, so clicks mapped to the wrong squares. Found by downloading the Playwright trace: the clicks hit the right pixels but nothing was selected. Fix: Board.tsx clears the cache on every press, in the capture phase. A test that shifts the board 90px failed before and passes after.
 
 **Q: After a release the site 'wasn't loading' for the owner, but worked in a fresh browser. What can cause that?**
-A new IndexedDB version (Dexie version 5 added a table). An older tab still open gets a versionchange event and its database closes, so every query in that tab fails; a new tab can also be blocked until the old one lets go. apps/web/src/dbstatus.ts now reloads old tabs on versionchange, tells the user when the upgrade is blocked, and shows open errors. An ErrorBoundary per page stops one page's error from blanking the whole app.
+A new IndexedDB version (Dexie version 5 added a table). An older tab still open gets a versionchange event and its database closes, so every query in that tab fails; a new tab can also be blocked until the old one lets go. apps/web/src/data/dbstatus.ts now reloads old tabs on versionchange, tells the user when the upgrade is blocked, and shows open errors. An ErrorBoundary per page stops one page's error from blanking the whole app.
 
 **Q: A clock report gave times to the wrong moves. Why, and how did you prove the fix?**
 `parseClocks` returned only the clock comments it found. One missing comment made the list one shorter than the moves, and the report read it by ply index, so every later reading sat one move off. `readClocks` (packages/core/src/game.ts) walks the movetext and keeps a slot per move, `null` when the comment is missing, and checks move numbers so it refuses to guess. The report now reads both the move counts and the error clocks from that one list. Tests cover a missing first, middle and last comment, other comment metadata, both colours, and the 0/10/30/60 s edges (D-072).
@@ -725,7 +725,7 @@ I can say what I tested: `attacks.test.ts` has the attacks and they fail. I can'
 The queue now holds only what sorting needs, and each row has a function that builds its puzzle. It runs when the puzzle comes on the board, and the next one is prepared meanwhile. From the home page it took 2.8 seconds until you could move, now 0.6 (`loadPuzzleQueue` in `puzzle-queue.ts`, D-470).
 
 **Q: Why don't you use `React.lazy`?**
-I did. Then I timed every item of the menu twice, and every first visit took a bit over 300 ms, whatever the page. A number that is the same everywhere is not work, it is a timer. React keeps a "Loading..." of `Suspense` on the screen for at least 300 ms, against flicker. My files are there after 10 ms, so I load them with 20 lines of my own, and all of them ahead, when the browser has nothing to do. A first visit now takes 5 to 30 ms (`components/loadable.tsx`, D-481).
+I did. Then I timed every item of the menu twice, and every first visit took a bit over 300 ms, whatever the page. A number that is the same everywhere is not work, it is a timer. React keeps a "Loading..." of `Suspense` on the screen for at least 300 ms, against flicker. My files are there after 10 ms, so I load them with 20 lines of my own, and all of them ahead, when the browser has nothing to do. A first visit now takes 5 to 30 ms (`ui/loadable.tsx`, D-481).
 
 **Q: The most important thing on your home page takes seconds to work out. What do you show meanwhile?**
 The answer of the last visit, if it can still be right. After a solved puzzle it can, after a finished drill it can't, and then I show the next puzzle. The worker finds the new answer. If it is a different one and comes after 4 seconds, it waits behind a link, because a button must not change while someone moves the mouse to it (`savedPlan`, `useSteadyAdvice`, D-471).
@@ -764,7 +764,7 @@ We checked them on real games. In 439 mistakes of two public players, 23 of the 
 A one-time upgrade of the browser's database runs the same function on each saved mistake (`db.version(10)` in `db.ts`). It needs no engine, because the engine's lines are saved too. Changed games go into the sync queue. Values that are only a cache carry the number of their rules, and an old number means "work it out again".
 
 **Q: The home page and the Games page both show accuracy and blunders. How do you keep them the same?**
-Both call `listStats` in `apps/web/src/stats.ts` (D-510). The home page gives it all rows, the Games page only the rows that fit the filters. There is one place that decides what counts as analyzed and how a number is rounded.
+Both call `listStats` in `apps/web/src/progress/stats.ts` (D-510). The home page gives it all rows, the Games page only the rows that fit the filters. There is one place that decides what counts as analyzed and how a number is rounded.
 
 **Q: How do you find the move where a won game got away?**
 The engine's score for every position is saved. `slippedWin` in `conversion.ts` looks for the last time you stepped below a win chance of 80%. The last time, because in some games the advantage goes back and forth, and the last chance decided the game. From there it takes your first move that left less than 70%. My first version stopped at the 80% line. On real games that was the wrong move in 18 of 99 cases: a step from 81% to 78%, right before the real mistake.
@@ -883,3 +883,17 @@ They stay in that browser. `dropDemo` removes them from the queue before each sy
 
 **Q: You made the menu shorter. What did you give up?**
 One click for people who use Openings or Progress every day. Everyone else sees four pages and not ten. The addresses are the same, so old links and bookmarks work (D-572).
+
+## Structure of the web app
+
+**Q: You had a component with 26 states. What did you do?**
+I split it by kind of work. A pure reducer has the rules, a hook has the engine and the database, and the component draws (`apps/web/src/puzzles`, D-553). The best result was not fewer lines. A new puzzle now starts from one function, so nothing of the old one can stay.
+
+**Q: How do you handle an answer that comes too late?**
+Each puzzle on the board has a number, `turn`. The hook remembers it before it asks the engine, and compares it afterwards. If it is different, the answer is thrown away (`usePuzzleRun.ts`, D-440).
+
+**Q: Why folders by feature and not by type?**
+With `components` and `pages`, one change touched three folders. Now a feature is in one place (D-554). Shared code has its own folders, so the rule is simple: if only one feature uses it, it lives there.
+
+**Q: How did you move 176 files without breaking the app?**
+With a script that rewrote every import and every path in the notes. Then the type check found what was wrong, and the unit and browser tests ran on the result. No code changed except the imports.

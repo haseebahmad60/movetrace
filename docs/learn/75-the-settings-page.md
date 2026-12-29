@@ -52,14 +52,14 @@ For one Chess.com account:
 
 ## Files to read, in this order
 
-1. `apps/web/src/components/settings/parts.tsx`: `Row`, `useAction`, `Question`
-2. `apps/web/src/pages/SettingsPage.tsx`
-3. `apps/web/src/prefs.ts`, then `AppearanceSection.tsx` and `BoardPreview.tsx` in `components/settings`
-4. `apps/web/src/login.ts`, then `AccountSection.tsx`
-5. `apps/web/src/sync.ts`, from `lastLogin` to `accountDeleted`
-6. `apps/web/src/remove-data.ts`
+1. `apps/web/src/settings/parts.tsx`: `Row`, `useAction`, `Question`
+2. `apps/web/src/settings/SettingsPage.tsx`
+3. `apps/web/src/settings/prefs.ts`, then `AppearanceSection.tsx` and `BoardPreview.tsx` in `settings`
+4. `apps/web/src/account/login.ts`, then `AccountSection.tsx`
+5. `apps/web/src/account/sync.ts`, from `lastLogin` to `accountDeleted`
+6. `apps/web/src/settings/remove-data.ts`
 7. `apps/api/src/routes/sync.ts`, the `DELETE` route, and `apps/api/test/remove-account.test.ts`
-8. `apps/web/src/import-on-open.ts`. Note 105 explains it.
+8. `apps/web/src/games/import-on-open.ts`. Note 105 explains it.
 
 ## Behind the scenes
 

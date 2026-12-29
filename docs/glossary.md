@@ -677,3 +677,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Proof (of a tactic)**: What a detector found: the piece that attacks, the pieces it attacks, and their squares. The explanation is written from it (D-552).
 
 **Single source of truth**: One place owns a piece of data, and everything else reads it there. The saved analysis is that for engine scores (D-551).
+
+**Action**: A small object that says what happened, like `{ type: 'hinted' }`. A reducer turns it into a new state (note 111).
+
+**Pure function**: A function that only looks at its inputs and changes nothing else. The same inputs always give the same result, so it is easy to test.
+
+**Reducer**: A function that takes the state and an action and returns the next state. React's `useReducer` runs it (D-553).

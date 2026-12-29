@@ -8,7 +8,7 @@ Decision D-066. This note also had the card "Are old weaknesses coming back?" (D
 
 ## How it works, step by step
 
-1. `loadClockReport` in `apps/web/src/reports.ts` reads the analyzed games and their mistakes.
+1. `loadClockReport` in `apps/web/src/progress/reports.ts` reads the analyzed games and their mistakes.
 2. `readClocks(pgn)` gives the clock after each ply, or `null` for a move without a clock comment (D-072, see learn note 34). `clockReport` in `packages/core/src/clock-report.ts` counts the player's own moves that have a reading in each range. That is the denominator.
 3. `clocksBefore` turns "left after the move" into "there when the turn began" (D-271, note 59). Each mistake lands in the range of that value, from the same list. Rate = errors / moves × 100. A move without a reading is in neither count. A game whose readings can't be matched to its moves is left out completely.
 4. Under 100 moves or 5 errors, the cell is marked "small sample".
@@ -26,7 +26,7 @@ Why phase has no rate: only the mistake rows know their phase. To know the phase
 
 1. `packages/core/src/clock-report.ts`, `packages/core/test/clock-report.test.ts`
 2. `packages/core/src/filters.ts` (the `clock` and `timeClass` fields)
-3. `apps/web/src/reports.ts`, `apps/web/src/pages/ClockPage.tsx`
+3. `apps/web/src/progress/reports.ts`, `apps/web/src/progress/ClockPage.tsx`
 
 ## Try this
 

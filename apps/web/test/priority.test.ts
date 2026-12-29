@@ -7,12 +7,12 @@ import {
   type Game,
   type PositionAnalysis,
 } from '@movetrace/core';
-import { db } from '../src/db';
-import { setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
-import { replayKeys } from '../src/keys';
-import { loadCarryOver, loadPlan, loadWeek } from '../src/priority';
-import { doneToday, isWeakness, planHref } from '../src/plan';
-import { planText } from '../src/components/plan-text';
+import { db } from '../src/data/db';
+import { setKeysWorkerFactory, type KeysWorker } from '../src/dejavu/dejavu';
+import { replayKeys } from '../src/data/keys';
+import { loadCarryOver, loadPlan, loadWeek } from '../src/home/priority';
+import { doneToday, isWeakness, planHref } from '../src/home/plan';
+import { planText } from '../src/home/plan-text';
 
 /** Deja vu replays games in a worker; here it runs in-process. */
 setKeysWorkerFactory(() => {

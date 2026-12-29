@@ -33,10 +33,10 @@ The app already had puzzles from missed wins. But a puzzle ends after one or a f
 ## Files to read, in this order
 
 1. `packages/core/src/conversion.ts` and `packages/core/test/conversion.test.ts`
-2. `apps/web/src/slipped-wins.ts`: which games, in which order, and where results are saved
-3. `apps/web/src/win-back.ts`: `holdWin`, the judge
-4. `apps/web/src/components/win/useWinBack.ts`: one round, as a list of phases
-5. `apps/web/src/components/win/WinBack.tsx` and `apps/web/src/pages/WinPage.tsx`: what you see
+2. `apps/web/src/win/slipped-wins.ts`: which games, in which order, and where results are saved
+3. `apps/web/src/win/win-back.ts`: `holdWin`, the judge
+4. `apps/web/src/win/useWinBack.ts`: one round, as a list of phases
+5. `apps/web/src/win/WinBack.tsx` and `apps/web/src/win/WinPage.tsx`: what you see
 6. `apps/web/test/win-back.test.ts` and `e2e/win.spec.ts`
 
 ## Behind the scenes

@@ -13,7 +13,7 @@ Decisions D-190 to D-197. The review behind them is in docs/archive/critical-rev
 
 ## How it works, step by step
 
-**Judging a puzzle move** (`judgeMove` in `apps/web/src/puzzles.ts`)
+**Judging a puzzle move** (`judgeMove` in `apps/web/src/puzzles/puzzles.ts`)
 
 1. The engine's own move is right at once. The move from your game is always wrong.
 2. For any other move the engine looks at the position after it, at depth 16.
@@ -38,10 +38,10 @@ Decisions D-190 to D-197. The review behind them is in docs/archive/critical-rev
 ## What to read, in this order
 
 1. `packages/core/src/puzzles.ts`: `keepsResult`, `goodAnswer`
-2. `apps/web/src/puzzles.ts`: `judgeMove`, `nextStep`
+2. `apps/web/src/puzzles/puzzles.ts`: `judgeMove`, `nextStep`
 3. `packages/core/src/insights.ts`: `rates`, `weakPhases`, `timePressure`
 4. `apps/web/src/update.ts`, then `ErrorBoundary.tsx`
-5. `apps/web/src/progress.ts`: `loadProgress`
+5. `apps/web/src/progress/progress.ts`: `loadProgress`
 6. `apps/api/src/auth.ts`: `deleteOtherSessions`
 
 ## What happens behind the scenes

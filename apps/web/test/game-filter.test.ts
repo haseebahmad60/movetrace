@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { gameFilterFrom, gameFilterParams, isFiltered, matchesGame } from '../src/game-filter';
+import {
+  gameFilterFrom,
+  gameFilterParams,
+  isFiltered,
+  matchesGame,
+} from '../src/games/game-filter';
 
 const game = { timeClass: 'blitz', result: 'win', color: 'black', opponent: 'MagnusFan' } as Game;
 

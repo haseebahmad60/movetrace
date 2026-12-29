@@ -76,7 +76,7 @@ flowchart LR
 The heavy work (engine analysis) runs in the browser, so the server stays small and free to host. The server only stores what must follow the user between devices: mistakes, puzzle reviews and attempts.
 
 - `packages/core`: pure TypeScript chess logic with no browser or server code, used by both apps. Most unit tests live here.
-- `apps/web`: React + Vite. Stockfish runs in Web Workers. Data lives in IndexedDB first and syncs through a queue, so a dropped connection loses nothing. A service worker keeps the app's files, so it also opens without internet.
+- `apps/web`: React + Vite. Stockfish runs in Web Workers. Data lives in IndexedDB first and syncs through a queue, so a dropped connection loses nothing. A service worker keeps the app's files, so it also opens without internet. The code is in one folder per feature (`puzzles`, `review`, `dejavu` and so on).
 - `apps/api`: Fastify + Zod + Drizzle on PostgreSQL. Session cookies (httpOnly, SameSite=Lax), argon2 password hashes, an Origin check against CSRF, rate limits.
 - `apps/web/functions`: a Cloudflare Pages Function that forwards `/api/*` to the API on Vercel, so the browser only ever talks to one site and the session cookie stays first-party.
 

@@ -13,7 +13,7 @@ Decisions D-077 to D-080. Haseeb used the live site on a laptop and a phone with
 
 ## How it works, step by step
 
-**1. Fitting the height (apps/web/src/components/Board.tsx, the `fitHeight` effect)**
+**1. Fitting the height (apps/web/src/board/Board.tsx, the `fitHeight` effect)**
 
 1. CSS sets the board's width from the window's width, as before.
 2. After the board is on screen, the effect measures where its top edge is on the page, and how much sits under it in its column (the nearest parent marked `data-board-column`; without one, the typing box in its own frame).
@@ -25,7 +25,7 @@ Decisions D-077 to D-080. Haseeb used the live site on a laptop and a phone with
 
 The tables already sat in an `overflow-x: auto` box. The page still scrolled because of the screen-reader caption: it is `position: absolute`, and an absolute element is placed against its nearest _positioned_ ancestor, which was outside the scroll box. `position: relative` on the box keeps it inside. `.main` also gets `overflow-x: clip` as a safety net. `clip`, unlike `hidden`, doesn't make a scroll container, so `position: sticky` inside still works.
 
-**3. The account filter (apps/web/src/scope.ts)**
+**3. The account filter (apps/web/src/data/scope.ts)**
 
 1. `scopeAccount()` returns the chosen username or `''` for all. It is kept in `localStorage`.
 2. `scopedGames()` uses the `account` index on games. `scopedMistakes()` takes that account's game ids, then `mistakes.where('gameId').anyOf(ids)`.
@@ -40,22 +40,22 @@ The tables already sat in an `overflow-x: auto` box. The page still scrolled bec
 3. A later start counts only if the _whole_ line still wins: otherwise a line that dropped a piece first could claim the tactic that only won it back.
 4. `detectMotifs` adds the best line's tactics for every mistake. `retagMotifs` does the same for stored mistakes in database version 8, adding labels and never removing one.
 
-**5. Puzzle start (apps/web/src/pages/PuzzlesPage.tsx, `intro`)**
+**5. Puzzle start (apps/web/src/puzzles/PuzzlesPage.tsx, `intro`)**
 
 1. When a puzzle comes up, its game is read from IndexedDB, and `openingMove(pgn, puzzle)` replays the PGN to find the move before the puzzle (ply - 1). It checks that this move really leads to the puzzle's position.
 2. The board is not drawn until that is known, then starts on the position _before_ the move. chessground is created with that position (`fen` in its first config), so nothing slides in from the starting position.
 3. After 500 ms the board gets the puzzle position; chessground animates the opponent's move and highlights it. Only then can you move (`data-status` is `intro` until then).
 
-**6. Typed moves (apps/web/src/promotion.ts, `parseTypedMove`)**
+**6. Typed moves (apps/web/src/board/promotion.ts, `parseTypedMove`)**
 
 It tries the text as typed, then with a capital first letter (`nf3` → `Nf3`), then upper case, then with `=Q` (a pawn to the last rank). `b4` is tried first as a pawn move, so a b-pawn is never read as a bishop. Squares like `g1f3` go straight to chess.js. The first form chess.js accepts wins.
 
 ## Files to read, in order
 
-1. `apps/web/src/scope.ts`, then `listGames` in `stats.ts`.
-2. `apps/web/src/components/Board.tsx`: the `fitHeight` effect and `MoveInput`.
+1. `apps/web/src/data/scope.ts`, then `listGames` in `stats.ts`.
+2. `apps/web/src/board/Board.tsx`: the `fitHeight` effect and `MoveInput`.
 3. `packages/core/src/tactics.ts`: `isLineFork`, `lineMotifs`. Then `linesMotifs` and `retagMotifs` in `motifs.ts`.
-4. `apps/web/src/pages/PuzzlesPage.tsx`: `intro`. `openingMove` in `puzzles.ts`.
+4. `apps/web/src/puzzles/PuzzlesPage.tsx`: `intro`. `openingMove` in `puzzles.ts`.
 5. `e2e/layout.spec.ts`: the sample games, the board fitting, no sideways scroll, typed moves.
 
 ## Common mistakes

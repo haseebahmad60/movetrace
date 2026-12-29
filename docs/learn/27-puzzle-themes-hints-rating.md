@@ -15,7 +15,7 @@ Haseeb asked for better puzzles: more themes, longer puzzles, a hint that shows 
 1. `puzzleThemes(m)` in `packages/core/src/puzzle-themes.ts` reads one mistake. It replays the engine's best line with chess.js to find mates (`mateLength`), plays the first move to see whether it checks, captures or promotes, and calls `isSacrifice` from the review code.
 2. `estimatePuzzleRating` gives each puzzle a difficulty. Lichess rates a puzzle from thousands of players' tries. We have one player, so we estimate: start from your rating in that game, then add for length, quiet moves, sacrifices and subtle tactics, and subtract for mate in one and plain captures.
 3. `puzzleFromMistake(m, gameRating)` now sets `themes`, `rating` and `moves` (from `maxPuzzleMoves`).
-4. In the browser, `nextStep` in `apps/web/src/puzzles.ts` plays the engine's reply and ends the puzzle early when the position is won enough (`WON_ENOUGH_CP`).
+4. In the browser, `nextStep` in `apps/web/src/puzzles/puzzles.ts` plays the engine's reply and ends the puzzle early when the position is won enough (`WON_ENOUGH_CP`).
 5. `PuzzlesPage.tsx` keeps `wrong` (wrong moves so far), `refused` (the last wrong move and what the engine has against it) and `hint` (the ringed square). The Board draws the hint as a chessground shape with only an `orig` square, which chessground draws as a circle.
 6. `recordAttempt(puzzle, solved, seconds, usedHelp)` saves the attempt and:
    - schedules the puzzle as a miss when help was used, so it comes back soon;
@@ -34,8 +34,8 @@ Why only first attempts count: after you have seen the answer, a repeat solve sa
 1. `packages/core/src/puzzle-themes.ts`: themes, `mateLength`, `maxPuzzleMoves`, `estimatePuzzleRating`.
 2. `packages/core/src/rating.ts`: `rate`, `expectedScore`, `puzzleScore`.
 3. `packages/core/src/filters.ts`: the new `theme` filter (in links as `?theme=mateIn2`).
-4. `apps/web/src/puzzles.ts`: `nextStep`, `recordAttempt`, `loadPuzzleRating`. Then `themeCounts` in `apps/web/src/puzzle-queue.ts`.
-5. `apps/web/src/pages/PuzzlesPage.tsx`: the hint, the retry and the rating chip.
+4. `apps/web/src/puzzles/puzzles.ts`: `nextStep`, `recordAttempt`, `loadPuzzleRating`. Then `themeCounts` in `apps/web/src/puzzles/puzzle-queue.ts`.
+5. `apps/web/src/puzzles/PuzzlesPage.tsx`: the hint, the retry and the rating chip.
 6. Tests: `packages/core/test/puzzle-themes.test.ts`, `packages/core/test/rating.test.ts`, and the promotion test in `e2e/pages.spec.ts` (wrong move, try again, hint, solve).
 
 ## Common mistakes

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Comparison } from '@movetrace/core';
-import { changeOf, playAnswer, signed } from '../src/components/play-text';
+import { changeOf, playAnswer, signed } from '../src/board/play-text';
 
 const compared = (
   recent: number,

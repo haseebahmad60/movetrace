@@ -27,8 +27,8 @@ Decisions D-180 and D-181.
 
 1. `packages/core/src/balance.ts`, then `packages/core/src/explain.ts`.
 2. The tests under "only true reasons" in `packages/core/test/explain.test.ts`. They use positions from real games.
-3. `apps/web/src/playout.ts` and `apps/web/test/playout.test.ts`.
-4. `apps/web/src/components/usePlayOut.ts`, then `PlayPanel.tsx`.
+3. `apps/web/src/board/playout.ts` and `apps/web/test/playout.test.ts`.
+4. `apps/web/src/board/usePlayOut.ts`, then `PlayPanel.tsx`.
 5. `ReviewPage.tsx` and `MistakeDetail.tsx`: the same hook used in two pages.
 
 ## Behind the scenes

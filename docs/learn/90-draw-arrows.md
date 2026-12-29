@@ -26,8 +26,8 @@ Hold the right mouse button on a board, drag, and let go: that draws an arrow. A
 
 ## Files to read, in this order
 
-1. `apps/web/src/draw.ts`: which key gives which color
-2. `apps/web/src/components/Board.tsx`: the first effect (`drawable`, `startDrawing`), then `drawn` in the second one
+1. `apps/web/src/board/draw.ts`: which key gives which color
+2. `apps/web/src/board/Board.tsx`: the first effect (`drawable`, `startDrawing`), then `drawn` in the second one
 3. `e2e/draw.ts`: how a test holds the right button
 4. `e2e/draw.spec.ts`
 

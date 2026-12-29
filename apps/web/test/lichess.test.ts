@@ -21,7 +21,7 @@ let replaced: string | null;
 const page = { origin: 'https://site.example', pathname: '/', search: '', hash: '' };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const load = () => import('../src/lichess');
+const load = () => import('../src/openings/lichess');
 const query = (play: string[] = []): ExplorerQuery => ({ db: 'masters', play });
 const never = new AbortController().signal;
 

@@ -9,7 +9,7 @@ Everything is saved in the browser first. When you're logged in, the app sends y
 ## How it works, step by step
 
 1. **Queue on write.** When a game is analyzed (`analyzeGame`) or a puzzle is tried (`recordAttempt`), the same Dexie transaction also adds an item to `syncQueue`: `{ kind: 'game' | 'review' | 'attempt', payload }`. Because it's the same transaction, the data and its queue item are saved together or not at all.
-2. **Send.** `syncNow()` in `apps/web/src/sync.ts` reads the queue:
+2. **Send.** `syncNow()` in `apps/web/src/account/sync.ts` reads the queue:
    - Games first, grouped by Chess.com account, 100 per request, each with its mistakes: `POST /api/sync/games`.
    - Then reviews and attempts, 500 per request: `POST /api/sync/progress`.
    - Items are deleted from the queue only after the server confirmed them by id. If the network fails halfway, the rest stays queued for next time. Since Dec 2026 sync also runs by itself; see note 20 for the details.
@@ -19,8 +19,8 @@ Everything is saved in the browser first. When you're logged in, the app sends y
 
 ## Files to read, in this order
 
-1. `apps/web/src/sync.ts`
-2. `apps/web/src/engine/analyze.ts` and `apps/web/src/puzzles.ts`: where items are queued
+1. `apps/web/src/account/sync.ts`
+2. `apps/web/src/engine/analyze.ts` and `apps/web/src/puzzles/puzzles.ts`: where items are queued
 3. `apps/api/src/routes/sync.ts`
 4. `apps/api/test/sync.test.ts`
 5. `apps/web/functions/api/[[path]].ts`: the production proxy

@@ -18,14 +18,14 @@ Decisions D-170 and D-171.
 
 Example: Nc7+ (a fork), Kd7, Nxa8. The gains are `[0, 5]`. The jump is at move 2, so the puzzle has 2 moves.
 
-**2. Playing the line (`nextStep` in apps/web/src/puzzles.ts)**
+**2. Playing the line (`nextStep` in apps/web/src/puzzles/puzzles.ts)**
 
 1. Each `LineStep` carries `line`, what is left of the stored line.
 2. If you played its first move, the reply is its second move. No engine search is needed for that.
 3. The engine still scores the new position, because your next move is judged against it.
 4. If you played another good move, the line is dropped and Stockfish answers.
 
-**3. A missing line (`preparePuzzle` in apps/web/src/explain.ts)**
+**3. A missing line (`preparePuzzle` in apps/web/src/puzzles/explain.ts)**
 
 Engine lines are not synced. On a new device the page finds the line first and saves it. It prepares the next puzzle while you solve this one.
 

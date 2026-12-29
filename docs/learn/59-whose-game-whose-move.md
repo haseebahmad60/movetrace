@@ -33,9 +33,9 @@ Browsers that used the older version may have a mix-up: Bob's game with Ann's mi
 1. `packages/core/src/classify.ts`: `sideToMove`, `moverOf`
 2. `packages/core/src/move-times.ts`: `clocksBefore`
 3. `packages/core/src/chesscom.ts`: `otherViewId`, `plainId`, `otherView`
-4. `apps/web/src/game-views.ts`: `saveGames`, then `settleViews`
+4. `apps/web/src/games/game-views.ts`: `saveGames`, then `settleViews`
 5. `apps/api/src/routes/sync.ts`: the route `/api/sync/games`
-6. `apps/web/src/sync.ts`: `takeNewer`, `applyMistakes`
+6. `apps/web/src/account/sync.ts`: `takeNewer`, `applyMistakes`
 7. `apps/web/test/game-views.test.ts`: each story above as a test
 
 ## Behind the scenes

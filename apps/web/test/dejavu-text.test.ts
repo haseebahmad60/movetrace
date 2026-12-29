@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isSlip, type Spot, type SpotVisit } from '@movetrace/core';
-import { resultsNote, statusSentence } from '../src/components/dejavu/text';
+import { resultsNote, statusSentence } from '../src/dejavu/text';
 
 const visit = (san: string, drop: number | null) =>
   ({ san, drop, slip: isSlip(drop), playedAt: new Date(2026, 11, 12).getTime() }) as SpotVisit;

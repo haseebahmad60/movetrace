@@ -18,11 +18,11 @@ Decisions D-048, D-049 and D-050.
 
 ## Files to read, in this order
 
-1. `apps/web/src/promotion.ts`, then the picker at the bottom of `apps/web/src/components/Board.tsx`
+1. `apps/web/src/board/promotion.ts`, then the picker at the bottom of `apps/web/src/board/Board.tsx`
 2. `packages/core/src/live-eval.ts` and its test
 3. `apps/web/src/engine/engine.ts` (`analyze` with `onInfo`, `stop`)
-4. `apps/web/src/engine/live.ts`, then `apps/web/src/components/EngineView.tsx`
-5. `compare` in `packages/core/src/trends.ts`, then `NowAndBefore` in `apps/web/src/components/PlayTrend.tsx`
+4. `apps/web/src/engine/live.ts`, then `apps/web/src/board/EngineView.tsx`
+5. `compare` in `packages/core/src/trends.ts`, then `NowAndBefore` in `apps/web/src/progress/PlayTrend.tsx`
 6. The promotion test in `e2e/pages.spec.ts`
 
 ## Behind the scenes

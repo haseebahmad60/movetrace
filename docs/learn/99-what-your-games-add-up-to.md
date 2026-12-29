@@ -23,9 +23,9 @@ The page had a small bar and one average. The average had no comparison: is 82% 
 ## Files to read, in this order
 
 1. `packages/core/src/conversion.ts`: `reachedWinning`, `slippedWin`
-2. `apps/web/src/stats.ts`: `GameRow`, `listGames`, `withScores`, `listStats`
-3. `apps/web/src/game-filter.ts`: `matchesGame`
-4. `apps/web/src/components/GamesSummary.tsx` and `apps/web/src/pages/GamesPage.tsx`
+2. `apps/web/src/progress/stats.ts`: `GameRow`, `listGames`, `withScores`, `listStats`
+3. `apps/web/src/games/game-filter.ts`: `matchesGame`
+4. `apps/web/src/games/GamesSummary.tsx` and `apps/web/src/games/GamesPage.tsx`
 5. `apps/web/test/list-stats.test.ts` and the last test in `e2e/one-answer.spec.ts`
 
 ## Behind the scenes

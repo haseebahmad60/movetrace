@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { db, type StoredMistake } from '../src/db';
-import type { RepeatPlan, WeaknessPlan } from '../src/plan';
-import { homeStamp, savedPlan, savePlan } from '../src/saved-plan';
-import { forgetScopeAccount, setScopeAccount } from '../src/scope';
-import { skipPuzzle } from '../src/skips';
+import { db, type StoredMistake } from '../src/data/db';
+import type { RepeatPlan, WeaknessPlan } from '../src/home/plan';
+import { homeStamp, savedPlan, savePlan } from '../src/home/saved-plan';
+import { forgetScopeAccount, setScopeAccount } from '../src/data/scope';
+import { skipPuzzle } from '../src/puzzles/skips';
 
 const NOW = new Date(2026, 5, 20, 12).getTime();
 const DAY = 86_400_000;

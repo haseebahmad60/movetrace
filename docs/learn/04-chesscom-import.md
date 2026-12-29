@@ -29,8 +29,8 @@ The fetch function, sleep function and clock are passed in through the construct
 2. `packages/core/test/rate-limit.test.ts`: see how the fake clock works
 3. `packages/core/src/chesscom.ts`: `archivesInRange`, `fromChessCom`
 4. `packages/core/src/import.ts`: `importChessCom`
-5. `apps/web/src/importer.ts`: saves batches with Dexie and records the account
-6. `apps/web/src/pages/ImportPage.tsx`: the form
+5. `apps/web/src/games/importer.ts`: saves batches with Dexie and records the account
+6. `apps/web/src/games/ImportPage.tsx`: the form
 
 ## Behind the scenes
 

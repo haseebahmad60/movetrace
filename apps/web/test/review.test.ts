@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import { gameAccuracy, type Game } from '@movetrace/core';
-import { db } from '../src/db';
+import { db } from '../src/data/db';
 import type { WorkerLike } from '../src/engine/engine';
 import { deepScannedGames, timeLeft } from '../src/engine/deep';
 import { analyzeDeep, forgetUnfinishedReviews, loadReview } from '../src/engine/review';
-import { loadGameRows } from '../src/stats';
+import { loadGameRows } from '../src/progress/stats';
 import { DEEP_SCAN } from '../src/engine/settings';
 
 /**

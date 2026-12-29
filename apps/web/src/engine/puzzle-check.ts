@@ -1,7 +1,7 @@
 import { isClearPuzzle } from '@movetrace/core';
-import { db } from '../db';
+import { db } from '../data/db';
 import { reportError } from '../errors';
-import { dataChanged } from '../generation';
+import { dataChanged } from '../data/generation';
 import { enginesSearching, type Engine } from './engine';
 
 /** Answers are saved in groups: every save makes the open page count again. */

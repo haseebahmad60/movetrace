@@ -39,7 +39,7 @@ The result is one standard deviation. The page calls two of them "what luck alon
 6. `z` is the change divided by the swing. From 2 on it is "Yes, you are getting better", from 1 on "Probably, yes", and in between "You are holding your level".
 7. For a shorter range it calls itself once more with all games. That gives the sentence "Over all 819 games it went up 233 points".
 
-**The words (`ratingText` in apps/web/src/components/rating-text.ts)**
+**The words (`ratingText` in apps/web/src/progress/rating-text.ts)**
 
 What happened comes first, and then if luck can do it. "No clear change" next to a drop that you can see sounds wrong.
 
@@ -61,9 +61,9 @@ The time control and the number of games are in the address: `#/progress?tc=rapi
 2. `packages/core/test/rating-trend.test.ts`: the test names read like a list of rules
 3. `packages/core/src/trends.ts`: `CHANGE_SE`, `windowFor`, `compare`
 4. `packages/core/src/play-changes.ts` and its test
-5. `apps/web/src/rating.ts`: which games go in
-6. `apps/web/src/components/rating-text.ts` and `play-text.ts`
-7. `apps/web/src/pages/ProgressPage.tsx`, then `RatingTrend.tsx`, `PlayTrend.tsx`, `TrendChart.tsx`, `Practice.tsx`
+5. `apps/web/src/progress/rating.ts`: which games go in
+6. `apps/web/src/progress/rating-text.ts` and `play-text.ts`
+7. `apps/web/src/progress/ProgressPage.tsx`, then `RatingTrend.tsx`, `PlayTrend.tsx`, `TrendChart.tsx`, `Practice.tsx`
 8. `e2e/progress.spec.ts`
 
 ## Behind the scenes

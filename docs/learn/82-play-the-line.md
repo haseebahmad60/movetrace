@@ -17,11 +17,11 @@ After a puzzle you can play the right moves on the board. You move, the other si
 
 ## Files to read, in this order
 
-1. `apps/web/src/line-walk.ts`: `fenAt`, then `lineHere`
-2. `apps/web/src/components/useLineWalk.ts`
-3. `apps/web/src/components/LinePanel.tsx`
-4. `apps/web/src/pages/PuzzlesPage.tsx`: `follow`
-5. `apps/web/src/pages/ReviewPage.tsx`: `follow`
+1. `apps/web/src/board/line-walk.ts`: `fenAt`, then `lineHere`
+2. `apps/web/src/board/useLineWalk.ts`
+3. `apps/web/src/board/LinePanel.tsx`
+4. `apps/web/src/puzzles/PuzzlesPage.tsx`: `follow`
+5. `apps/web/src/review/ReviewPage.tsx`: `follow`
 6. `apps/web/test/line-walk.test.ts`
 
 ## Behind the scenes

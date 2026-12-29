@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { play } from '../src/puzzles';
-import { isPromotion, parseTypedMove, promotionUci } from '../src/promotion';
+import { play } from '../src/puzzles/puzzles';
+import { isPromotion, parseTypedMove, promotionUci } from '../src/board/promotion';
 
 // White pawn on e7, about to promote; black king far away.
 const FEN = '8/4P3/8/8/8/8/k7/4K3 w - - 0 1';

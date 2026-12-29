@@ -36,7 +36,7 @@ A game analyzed on two devices follows another rule: the newer analysis wins (no
 
 1. `packages/core/src/scheduler.ts`: `mergeReviews`
 2. `apps/api/src/routes/sync.ts`: `nextRevision`, `settleReview`, then the route `/api/sync/changes`
-3. `apps/web/src/sync.ts`: `pullChanges`, `applyChanges`, `applySettled`
+3. `apps/web/src/account/sync.ts`: `pullChanges`, `applyChanges`, `applySettled`
 4. `apps/api/src/rate-limit.ts`: `countHit`
 5. `apps/api/test/sync-changes.test.ts` and `e2e/sync.spec.ts`
 

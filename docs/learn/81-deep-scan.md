@@ -28,8 +28,8 @@ Lichess does the same. An analysis you ask for gets 1 million nodes a position. 
 2. `apps/web/src/engine/review.ts`: `searchGame`, then `analyzeDeep`
 3. `apps/web/src/engine/deep.ts`
 4. `packages/core/src/review.ts`: `changedVerdicts`
-5. `apps/web/src/components/review/DeepScan.tsx`: the bar in every view, and the result on the summary
-6. `apps/web/src/components/DeepScanLink.tsx`: the link in the Games list, and what counts as a long game
+5. `apps/web/src/review/DeepScan.tsx`: the bar in every view, and the result on the summary
+6. `apps/web/src/review/DeepScanLink.tsx`: the link in the Games list, and what counts as a long game
 7. `apps/web/test/review.test.ts` and `e2e/deep-scan.spec.ts`
 
 ## Behind the scenes

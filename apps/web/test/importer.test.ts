@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChessComGame, TimeClass } from '@movetrace/core';
-import { db } from '../src/db';
-import { importMessage } from '../src/import-run';
-import { importAccount, importNewest, ownAccounts } from '../src/importer';
+import { db } from '../src/data/db';
+import { importMessage } from '../src/games/import-run';
+import { importAccount, importNewest, ownAccounts } from '../src/games/importer';
 
 const BASE = 'https://api.chess.com/pub/player/tester/games';
 const at = (iso: string) => Date.parse(`${iso}T12:00:00Z`);

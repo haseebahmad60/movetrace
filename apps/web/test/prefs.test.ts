@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isChosen, pref, setPref } from '../src/prefs';
+import { isChosen, pref, setPref } from '../src/settings/prefs';
 
 describe('choices of this browser (D-341)', () => {
   let saved: Map<string, string>;

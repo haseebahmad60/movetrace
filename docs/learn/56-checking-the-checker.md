@@ -35,7 +35,7 @@ Fine moves are most of a game, so we judge few of them and scale up. If 30 of 1,
 1. `packages/core/src/classify.ts`: the rule that is being checked
 2. `apps/web/scripts/check-accuracy.ts`: `analyze`, `judge`, `report`
 3. `packages/core/src/same-mistake.ts`: `readMove`, `sameReason`, then `sameMistakes`
-4. `apps/web/src/move-tests.ts`
+4. `apps/web/src/dejavu/move-tests.ts`
 5. `apps/web/test/move-tests.test.ts`
 
 ## Behind the scenes

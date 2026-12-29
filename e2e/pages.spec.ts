@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openPage } from './nav';
-import { BUY_ME_A_COFFEE_URL } from '../apps/web/src/links';
+import { BUY_ME_A_COFFEE_URL } from '../apps/web/src/ui/links';
 
 // Quick checks that need no games: every page opens, and the support link is there.
 test('every page opens with an empty database', async ({ page }) => {

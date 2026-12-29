@@ -31,7 +31,7 @@ Two reliability fixes from the Dec 2026 review: sync never drops progress, and a
 
 ## Files to read, in this order
 
-1. `apps/web/src/sync.ts`: `syncNow`, `planProgress`, `sendProgress`, `queueMissingGames`, `scheduleSync`
+1. `apps/web/src/account/sync.ts`: `syncNow`, `planProgress`, `sendProgress`, `queueMissingGames`, `scheduleSync`
 2. `apps/api/src/routes/sync.ts`: the progress route
 3. `apps/web/test/sync.test.ts`: a fake server with the same rules
 4. `apps/web/src/engine/engine.ts`: `guarded`, `kill`

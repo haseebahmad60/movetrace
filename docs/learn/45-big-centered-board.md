@@ -21,12 +21,12 @@ The game review, the analysis board, the opening explorer, Deja vu, Puzzles and 
 
 ## What to read, in order
 
-1. `apps/web/src/components/BoardStage.tsx`: the parts.
-2. `apps/web/src/components/board-stage.css`: the three layouts.
-3. The `fit` function in `apps/web/src/components/Board.tsx`.
-4. `apps/web/src/components/EngineView.tsx`: `useLiveEngine` runs the engine once. `EngineBoard` and `EngineLine` show it in two places.
-5. `apps/web/src/pages/AnalysisPage.tsx`: the shortest page that uses it all.
-6. `apps/web/src/pages/MistakesPage.tsx`, `components/MistakeDetail.tsx` and `components/MistakeList.tsx`: one page with two views.
+1. `apps/web/src/board/BoardStage.tsx`: the parts.
+2. `apps/web/src/board/board-stage.css`: the three layouts.
+3. The `fit` function in `apps/web/src/board/Board.tsx`.
+4. `apps/web/src/board/EngineView.tsx`: `useLiveEngine` runs the engine once. `EngineBoard` and `EngineLine` show it in two places.
+5. `apps/web/src/review/AnalysisPage.tsx`: the shortest page that uses it all.
+6. `apps/web/src/mistakes/MistakesPage.tsx`, `mistakes/MistakeDetail.tsx` and `mistakes/MistakeList.tsx`: one page with two views.
 7. `expectBigCenteredBoard` in `e2e/layout.spec.ts`: the test.
 
 ## Behind the scenes

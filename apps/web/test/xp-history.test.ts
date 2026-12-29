@@ -1,13 +1,13 @@
 import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { puzzleFromMistake, type Game } from '@movetrace/core';
-import { db, type StoredMistake } from '../src/db';
+import { db, type StoredMistake } from '../src/data/db';
 import { Engine, type WorkerLike } from '../src/engine/engine';
 import { analyzeGame } from '../src/engine/analyze';
-import { applyImport, buildBackup, parseBackup } from '../src/backup';
-import { loadProgress } from '../src/progress';
-import { recordAttempt } from '../src/puzzles';
-import { resetSyncForTests, syncNow } from '../src/sync';
+import { applyImport, buildBackup, parseBackup } from '../src/settings/backup';
+import { loadProgress } from '../src/progress/progress';
+import { recordAttempt } from '../src/puzzles/puzzles';
+import { resetSyncForTests, syncNow } from '../src/account/sync';
 
 /*
  * Historical XP (D-074): an attempt's XP must not change when its mistake is removed,
