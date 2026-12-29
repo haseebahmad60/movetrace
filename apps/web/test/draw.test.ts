@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { drawBrush } from '../src/draw';
+import { drawBrush } from '../src/board/draw';
 
 const none = { shiftKey: false, ctrlKey: false, altKey: false };
 

@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { db } from '../src/db';
-import { loadDejaVu, resetDejaVuCache, setKeysWorkerFactory } from '../src/dejavu';
-import { dejaVuLines } from '../src/dejavu-lists';
+import { db } from '../src/data/db';
+import { loadDejaVu, resetDejaVuCache, setKeysWorkerFactory } from '../src/dejavu/dejavu';
+import { dejaVuLines } from '../src/dejavu/dejavu-lists';
 import type { Engine } from '../src/engine/engine';
 import { startRepeatCheck, stopRepeatCheck } from '../src/engine/repeat-run';
 import { searchPositions } from '../src/engine/repeat-search';
-import { dataGeneration } from '../src/generation';
-import { JOBS } from '../src/heavy-jobs';
-import { replayKeys } from '../src/keys';
-import { loadOpeningGames } from '../src/openings';
-import { homeStamp } from '../src/saved-plan';
-import type { KeysWorker } from '../src/dejavu';
+import { dataGeneration } from '../src/data/generation';
+import { JOBS } from '../src/data/heavy-jobs';
+import { replayKeys } from '../src/data/keys';
+import { loadOpeningGames } from '../src/openings/openings';
+import { homeStamp } from '../src/home/saved-plan';
+import type { KeysWorker } from '../src/dejavu/dejavu';
 
 type Search = typeof searchPositions;
 
@@ -40,8 +40,8 @@ function fakeEngines(cp: (key: string) => number = () => 0, broken: string[] = [
 
 // The run asks the worker for its sums and starts real engines. Here both are simple stand-ins.
 const engines = vi.hoisted(() => ({ create: null as null | (() => unknown) }));
-vi.mock('../src/heavy', () => ({
-  heavy: { openRepeats: () => import('../src/heavy-jobs').then((m) => m.JOBS.openRepeats()) },
+vi.mock('../src/data/heavy', () => ({
+  heavy: { openRepeats: () => import('../src/data/heavy-jobs').then((m) => m.JOBS.openRepeats()) },
 }));
 vi.mock('../src/engine/repeat-search', async (original) => {
   const real = await original<{ searchPositions: Search }>();

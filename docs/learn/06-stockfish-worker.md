@@ -26,7 +26,7 @@ See decision D-012. Games don't depend on each other, so four engines on four co
 1. `packages/core/src/uci.ts` and its test: parsing engine output
 2. `apps/web/src/engine/engine.ts`: `Engine`
 3. `apps/web/src/engine/analyze.ts`: `analyzeGame`, `analyzeGames`
-4. `apps/web/src/pages/GamesPage.tsx`: the Analyze button and progress bar
+4. `apps/web/src/games/GamesPage.tsx`: the Analyze button and progress bar
 5. `apps/web/scripts/benchmark.mjs`: the Phase B gate test
 
 ## Behind the scenes

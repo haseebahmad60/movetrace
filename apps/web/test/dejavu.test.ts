@@ -1,21 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { applyImport, buildBackup, parseBackup } from '../src/backup';
-import { db, type StoredMistake } from '../src/db';
-import { drillOf, loadDrills, saveDrillRound } from '../src/drills';
-import { saveLatestImport } from '../src/latest-import';
+import { applyImport, buildBackup, parseBackup } from '../src/settings/backup';
+import { db, type StoredMistake } from '../src/data/db';
+import { drillOf, loadDrills, saveDrillRound } from '../src/dejavu/drills';
+import { saveLatestImport } from '../src/games/latest-import';
 import {
   loadDejaVu,
   resetDejaVuCache,
   setKeysBatchTimeout,
   setKeysWorkerFactory,
   type KeysWorker,
-} from '../src/dejavu';
-import { dejaVuLines, loadDejaVuLists, loadImportNews } from '../src/dejavu-lists';
-import { dejaVuForPage } from '../src/dejavu-load';
-import { dataGeneration } from '../src/generation';
-import { replayKeys } from '../src/keys';
-import { resetSyncForTests } from '../src/sync';
+} from '../src/dejavu/dejavu';
+import { dejaVuLines, loadDejaVuLists, loadImportNews } from '../src/dejavu/dejavu-lists';
+import { dejaVuForPage } from '../src/dejavu/dejavu-load';
+import { dataGeneration } from '../src/data/generation';
+import { replayKeys } from '../src/data/keys';
+import { resetSyncForTests } from '../src/account/sync';
 
 type Mode = 'ok' | 'crash' | 'hang' | 'garbage';
 

@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { moveTestKey, type MoveTest, type Spot } from '@movetrace/core';
-import { db } from '../src/db';
+import { db } from '../src/data/db';
 import type { Engine } from '../src/engine/engine';
-import { loadMoveTests, openTests, runMoveTests } from '../src/move-tests';
+import { loadMoveTests, openTests, runMoveTests } from '../src/dejavu/move-tests';
 
 const FEN = 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R b KQkq - 0 4';
 const test = (uci: string, win = 50): MoveTest => ({ fen: FEN, uci, win, color: 'black' });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pliesFromPgn, positionKey } from '@movetrace/core';
-import { loadOpeningNames, withoutEco } from '../src/opening-names';
+import { loadOpeningNames, withoutEco } from '../src/openings/opening-names';
 
 describe('opening names (D-093)', () => {
   it('are found by the same key a replayed game gives', async () => {

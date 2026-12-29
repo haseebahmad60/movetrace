@@ -1,19 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LINE_LENGTH, type PositionAnalysis } from '@movetrace/core';
-import { db } from '../src/db';
-import { loadDemo } from '../src/demo';
+import { db } from '../src/data/db';
+import { loadDemo } from '../src/games/demo';
 import {
   DEMO_ACCOUNT,
   DEMO_ID,
   packPosition,
   unpackPosition,
   type DemoFile,
-} from '../src/demo-file';
-import { ownAccounts } from '../src/importer';
-import { sessionChoices } from '../src/puzzle-queue';
-import { removeAccount } from '../src/remove-data';
-import { queueEverything, queueSync, resetSyncForTests, setSignedIn, syncNow } from '../src/sync';
+} from '../src/games/demo-file';
+import { ownAccounts } from '../src/games/importer';
+import { sessionChoices } from '../src/puzzles/puzzle-queue';
+import { removeAccount } from '../src/settings/remove-data';
+import {
+  queueEverything,
+  queueSync,
+  resetSyncForTests,
+  setSignedIn,
+  syncNow,
+} from '../src/account/sync';
 
 const text = readFileSync(new URL('../public/sample/demo.json', import.meta.url), 'utf8');
 const file = JSON.parse(text) as DemoFile;

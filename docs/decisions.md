@@ -205,7 +205,7 @@ One entry per technical decision: what we chose, why, and what else we looked at
 
 ## D-033: Hash routing instead of page state
 
-**Chose:** The page lives in the address (`#/games`, `#/mistakes?game=…`). `apps/web/src/nav.ts` is about 50 lines with `useSyncExternalStore` on `hashchange`.
+**Chose:** The page lives in the address (`#/games`, `#/mistakes?game=…`). `apps/web/src/ui/nav.ts` is about 50 lines with `useSyncExternalStore` on `hashchange`.
 **Why:** The usability review (heuristic 3): Back didn't work and refresh always went to Import. Hash routes need no server setup on Cloudflare Pages (the server always serves `index.html`), and links like "this game's mistakes" become real links.
 **Considered:** React Router (a dependency for 8 pages and 2 parameters); path routing with the History API (needs a Pages rewrite rule for every path).
 
@@ -229,7 +229,7 @@ One entry per technical decision: what we chose, why, and what else we looked at
 
 ## D-037: Deja vu filters and the conversion rate
 
-**Chose:** Deja vu can be narrowed by color, time control, period, opening family, result and minimum games, and sorted by most games, lowest score or most mistakes. The filtering happens on the page over the cached game list (`findDejaVu` in apps/web/src/dejavu.ts); the opening family comes from Chess.com's `ECOUrl` header (`openingFamily` in core). The Overview gets a "Converted" tile: of the analyzed games where you reached 80% win chance, how many you won.
+**Chose:** Deja vu can be narrowed by color, time control, period, opening family, result and minimum games, and sorted by most games, lowest score or most mistakes. The filtering happens on the page over the cached game list (`findDejaVu` in apps/web/src/dejavu/dejavu.ts); the opening family comes from Chess.com's `ECOUrl` header (`openingFamily` in core). The Overview gets a "Converted" tile: of the analyzed games where you reached 80% win chance, how many you won.
 **Why:** Haseeb asked for White/Black and other filters. Lichess Insights shows that slicing by color, opening and time control is how people find patterns. Conversion is in both Chessigma's and Aimchess's reports and costs nothing to compute from stored evals. Full comparison in docs/archive/competitor-review.md.
 **Considered:** Full opening names with variations (too many, most with one game); filters in the URL (nice for bookmarks, but more code than it's worth now).
 
@@ -278,7 +278,7 @@ One entry per technical decision: what we chose, why, and what else we looked at
 
 ## D-045: Backups are one versioned JSON file, checked before anything is written
 
-**Chose:** Settings can export everything in IndexedDB (accounts, games, analyses, mistakes, attempts, reviews, settings) as `movetrace-backup-<date>.json` with `format: "movetrace-backup"` and `version: 1`. Import parses the file, checks the required fields of every row, and shows a table of what is new and what is already here. "Add what's new" never touches existing rows; "Add and replace" overwrites rows with the same key after a confirmation. Attempts are matched by puzzle and time, so they are never duplicated. Nothing is ever deleted by an import. Imported games, attempts and reviews are queued for sync. The deja vu key cache and device-only settings (signed in, last sync) are left out. Code: `apps/web/src/backup.ts`, 11 unit tests.
+**Chose:** Settings can export everything in IndexedDB (accounts, games, analyses, mistakes, attempts, reviews, settings) as `movetrace-backup-<date>.json` with `format: "movetrace-backup"` and `version: 1`. Import parses the file, checks the required fields of every row, and shows a table of what is new and what is already here. "Add what's new" never touches existing rows; "Add and replace" overwrites rows with the same key after a confirmation. Attempts are matched by puzzle and time, so they are never duplicated. Nothing is ever deleted by an import. Imported games, attempts and reviews are queued for sync. The deja vu key cache and device-only settings (signed in, last sync) are left out. Code: `apps/web/src/settings/backup.ts`, 11 unit tests.
 **Why:** The brief asks for export/import with validation and no silent overwrites. Engine analysis is never synced (too big), so a backup is the only way to move it to another device without analyzing again.
 **Considered:** Zod in the web app (one more dependency for seven simple shapes); merging reviews by "newest wins" (a review has no reliable timestamp of its own on old data, so the player chooses instead); CSV (several tables, nested data; JSON is simpler and exact).
 
@@ -308,13 +308,13 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 
 ## D-050: A live engine next to the replay boards
 
-**Chose:** The mistake replay and the Deja vu board now have an eval bar on the right and, below, the score, the depth and Stockfish's best line in chess notation, updating as it searches deeper (to depth 18), like the analysis boards on Lichess and Chess.com. One extra Stockfish worker is shared by every live view; when the player steps to another move, the running search gets a UCI "stop" and the new position is searched. A "Live engine" checkbox turns it off (kept per browser). Not on the puzzle board, where it would give the answer away. Code: `engine/live.ts`, `components/EngineView.tsx`, `evalBarWhite`/`formatEval`/`lineToSan` in `packages/core/src/live-eval.ts`.
+**Chose:** The mistake replay and the Deja vu board now have an eval bar on the right and, below, the score, the depth and Stockfish's best line in chess notation, updating as it searches deeper (to depth 18), like the analysis boards on Lichess and Chess.com. One extra Stockfish worker is shared by every live view; when the player steps to another move, the running search gets a UCI "stop" and the new position is searched. A "Live engine" checkbox turns it off (kept per browser). Not on the puzzle board, where it would give the answer away. Code: `engine/live.ts`, `board/EngineView.tsx`, `evalBarWhite`/`formatEval`/`lineToSan` in `packages/core/src/live-eval.ts`.
 **Why:** Haseeb asked for it. Stepping through a line is much clearer when you can see how the evaluation moves.
 **Considered:** Reusing the analysis pool (it may be busy analyzing games, and live views need answers now); MultiPV with three lines (three times the work for a bar most people read at a glance; can come later).
 
 ## D-051: A full game review page
 
-**Chose:** Every analyzed game has a Review page (Games → Review, or "Review the whole game" under a mistake). It labels every move of both players: best, good, only legal move, inaccuracy, mistake, blunder, missed win, with counts and accuracy per player. An eval graph shows White's winning chance over the game; click it to jump. Up to five key moments (the worst errors) are buttons. The board has the live engine from D-050, and every error gets the same explanation as the Mistakes page, rewritten in the third person for the opponent's moves. Code: `reviewGame` in `packages/core/src/review.ts`, `apps/web/src/pages/ReviewPage.tsx`.
+**Chose:** Every analyzed game has a Review page (Games → Review, or "Review the whole game" under a mistake). It labels every move of both players: best, good, only legal move, inaccuracy, mistake, blunder, missed win, with counts and accuracy per player. An eval graph shows White's winning chance over the game; click it to jump. Up to five key moments (the worst errors) are buttons. The board has the live engine from D-050, and every error gets the same explanation as the Mistakes page, rewritten in the third person for the opponent's moves. Code: `reviewGame` in `packages/core/src/review.ts`, `apps/web/src/review/ReviewPage.tsx`.
 **Why:** Haseeb asked for a review like Chess.com's Game Review. It reuses what we already store, so it opens instantly and costs no new analysis. Our own names and look; no copied labels like "brilliant".
 **Rules:** Mistake, blunder and missed win come from `classifyMove`, the same rule as the Mistakes page, so the pages agree. Inaccuracy is Lichess's 10-point drop. "Only legal move" is shown only when chess.js finds exactly one legal move. "Best" means the engine's first choice.
 **Considered:** "Only good move" and "brilliant" labels like Chess.com (they need the second-best line, which we don't store; guessing would be dishonest, and MultiPV would double analysis time); a separate review analysis at higher depth (slower, and the numbers would differ from the rest of the app).
@@ -384,7 +384,7 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 
 ## D-059: One transaction per puzzle attempt
 
-**Chose:** `recordAttempt` (apps/web/src/puzzles.ts) reads "is this the first attempt?", saves the attempt, the review schedule, the rating and the sync queue rows, and works out XP inside one Dexie read-write transaction.
+**Chose:** `recordAttempt` (apps/web/src/puzzles/puzzles.ts) reads "is this the first attempt?", saves the attempt, the review schedule, the rating and the sync queue rows, and works out XP inside one Dexie read-write transaction.
 **Why:** Before, these were separate writes. A crash between them left an attempt without its schedule, and two tabs could both think they made the first attempt and rate it twice. IndexedDB runs read-write transactions on the same tables one after another, even across tabs, so one transaction fixes both.
 **Considered:** A lock with the Web Locks API (works, but a transaction is simpler and also gives all-or-nothing).
 
@@ -493,13 +493,13 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 
 ## D-077: The Buy me a coffee link is hidden until it has a page
 
-**Chose:** `BUY_ME_A_COFFEE_URL` in `apps/web/src/links.ts` is empty, and the footer and Settings show the link only when it is set. The Playwright test checks the link's address once it is set, and checks that it is absent until then.
+**Chose:** `BUY_ME_A_COFFEE_URL` in `apps/web/src/ui/links.ts` is empty, and the footer and Settings show the link only when it is set. The Playwright test checks the link's address once it is set, and checks that it is absent until then.
 **Why:** The placeholder sent people to Buy me a coffee's home page, which looks like a broken link to a visitor (found in Haseeb's live test, Dec 20).
 **Considered:** Keeping the placeholder (misleading). Guessing a page name (could point at a stranger's page).
 
 ## D-078: An account filter in the header
 
-**Chose:** With two or more Chess.com accounts imported, the header shows a select: "All accounts" or one account. The choice is kept in `localStorage` and read by `apps/web/src/scope.ts` (`scopedGames`, `scopedMistakes`). Every loader that feeds stats, weak spots, puzzles, the puzzle badge, the clock report, recurring weaknesses, openings, deja vu and "Are you improving?" uses them. Changing the account re-mounts the page (the error boundary's key includes it), so every loader runs again. XP, level, streak and the puzzle rating stay for the whole player. A mistake restored from the server without its game has no known account, so it shows only under "All accounts".
+**Chose:** With two or more Chess.com accounts imported, the header shows a select: "All accounts" or one account. The choice is kept in `localStorage` and read by `apps/web/src/data/scope.ts` (`scopedGames`, `scopedMistakes`). Every loader that feeds stats, weak spots, puzzles, the puzzle badge, the clock report, recurring weaknesses, openings, deja vu and "Are you improving?" uses them. Changing the account re-mounts the page (the error boundary's key includes it), so every loader runs again. XP, level, streak and the puzzle rating stay for the whole player. A mistake restored from the server without its game has no known account, so it shows only under "All accounts".
 **Why:** With two accounts (Haseeb's and Hikaru's in the live test), every number mixed both players, which made weak spots and trends meaningless.
 **Considered:** A filter per page (more clicks, easy to forget on one page). Passing the account through every `useLiveQuery` dependency list (many edits; re-mounting gives the same result with one).
 
@@ -866,7 +866,7 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 
 ## D-241: Deja vu asks the engine before it says "same mistake" or "played it right"
 
-**Chose:** Slips are one mistake when the boards differ in at most 4 squares, or at most 8 when the engine answers both the same way (`sameReason`). Another move in a nearby position counts as right only if the usual move would have been wrong there. The page asks the engine once per position, in the background, and keeps the answer in this browser (`apps/web/src/move-tests.ts`). Changes D-230.
+**Chose:** Slips are one mistake when the boards differ in at most 4 squares, or at most 8 when the engine answers both the same way (`sameReason`). Another move in a nearby position counts as right only if the usual move would have been wrong there. The page asks the engine once per position, in the background, and keeps the answer in this browser (`apps/web/src/dejavu/move-tests.ts`). Changes D-230.
 **Why:** Measured with 9 real players. At 7 or 8 squares the same punishment worked in about 21% of the pairs. And in 56% of the nearby positions the usual move was fine, so playing something else there proved nothing. "Fixed" was said too easily.
 **Considered:** The same answer always (loses about a third of the good pairs within 4 squares). Counting only the exact position (hardly anybody would ever reach "fixed"). Checking during the analysis (slows down every import for a page that may never be opened).
 **Trade-off:** Deja vu finds fewer points than before: 47 instead of 82 for these players. Most of what is gone was unrelated. The first visit checks for some seconds; until then those games count as "not checked". The answers are not in backups or sync, because any browser can find them again.
@@ -967,7 +967,7 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 
 ## D-272: One game, two players
 
-**Chose:** A stored game is one player's view. The first player imported keeps the id `chesscom:7`. The other gets `chesscom:7@name`. The server never sees the "@": it keeps games per account already, and a move has only one player, so `chesscom:7:12` names one mistake (`apps/web/src/view-ids.ts`). `settleOldGames` puts old mix-ups in order once, in the background.
+**Chose:** A stored game is one player's view. The first player imported keeps the id `chesscom:7`. The other gets `chesscom:7@name`. The server never sees the "@": it keeps games per account already, and a move has only one player, so `chesscom:7:12` names one mistake (`apps/web/src/account/view-ids.ts`). `settleOldGames` puts old mix-ups in order once, in the background.
 **Why:** The id was the game alone. Importing the opponent overwrote your row, and your mistakes stayed behind in the opponent's game.
 **Considered:** The account in every id (this renames every game, puzzle, review and attempt a player has, in two databases). A database upgrade in place of a background repair (if an upgrade fails, the app can't open the only copy of the games).
 **Trade-off:** Two forms of id. Which player has the plain one depends on who was imported first, so a backup translates its ids on import. Backups are version 4 now; versions 1 to 3 still import, but an older copy of the app can't read version 4.
@@ -994,7 +994,7 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 
 ## D-276: Libraries in their own file, heavy sums after the first screen
 
-**Chose:** The build puts React and Dexie in a `vendor` file (`apps/web/vite.config.ts`). The engine pool and the training priority load when they are needed (`apps/web/src/plan.ts` has the small part the home page shows, `priority.ts` the sums).
+**Chose:** The build puts React and Dexie in a `vendor` file (`apps/web/vite.config.ts`). The engine pool and the training priority load when they are needed (`apps/web/src/home/plan.ts` has the small part the home page shows, `priority.ts` the sums).
 **Why:** One file of 551 kB changed with every update, so every visitor downloaded all of it again. Now the app's own file is 218 kB (76 kB compressed), and the 316 kB of libraries stay in the browser's cache until we update them. A first visit downloads about the same as before (174 kB compressed, it was 180).
 **Considered:** Letting the bundler split by itself (29 small files for one screen). Loading chess.js later (a database upgrade needs it, and an upgrade can't wait for a download).
 **Trade-off:** `packages/core` is one entry, so parts that only later pages use still come with the first file, about 45 kB. Splitting that package would make every import longer to write.
@@ -1021,7 +1021,7 @@ The other parts of the review's training phase were there already: whether pract
 
 ## D-279: Five groups in the menu, addresses unchanged
 
-**Chose:** Home, Games, Training, Insights, Settings (`GROUPS` in `apps/web/src/nav.ts`). The pages of the group you are in follow in the same row. On a phone the menu shows all pages under their group. No address changed, so old links and bookmarks work.
+**Chose:** Home, Games, Training, Insights, Settings (`GROUPS` in `apps/web/src/ui/nav.ts`). The pages of the group you are in follow in the same row. On a phone the menu shows all pages under their group. No address changed, so old links and bookmarks work.
 **Why:** Nine equal links told a new player nothing about where to start. The clock report was not in the menu at all.
 **Considered:** A second row under the header (it takes about 45 pixels from the board on a laptop, see D-140). Menus that open on hover (hard on touch screens and with a keyboard). New addresses such as `#/training/puzzles` (they would need redirects forever and gain nothing).
 **Trade-off:** A page of another group is now two clicks away. The number of waiting puzzles shows on "Training" while you are elsewhere. With the Tab key, a group's pages come right after the group, although they are drawn at the end of the row.
@@ -1067,7 +1067,7 @@ A wrong move is checked by the engine only to say why it is wrong. If the engine
 
 ## D-320: The big sums run in a worker
 
-**Chose:** The home page shows its top part from a quick read that opens no analysis (`loadHomeStart`). Everything that reads all games runs in one Web Worker (`apps/web/src/heavy.ts`): the headline numbers, the training priority, the week, the comparison with opponents and "does practice show in later games". If the worker fails, the same code runs on the page.
+**Chose:** The home page shows its top part from a quick read that opens no analysis (`loadHomeStart`). Everything that reads all games runs in one Web Worker (`apps/web/src/data/heavy.ts`): the headline numbers, the training priority, the week, the comparison with opponents and "does practice show in later games". If the worker fails, the same code runs on the page.
 **Why:** With 2,300 real games, on a page slowed down three times, the page was empty for 3 seconds and then froze for up to 3.7 seconds at a time. Now the top shows after 0.6 seconds and nothing freezes.
 **Considered:** Saving each game's numbers in a new table (a database upgrade, and one more thing that can be out of date). Doing the sums on the page in small steps (some are one long search, and the page still gets slower).
 **Trade-off:** The worker is a file of its own that repeats part of the code (about 190 kB, loaded after the page). It stops after a quiet minute to free the memory. Deja vu and the Games page still do their own sums on the page.
@@ -1100,7 +1100,7 @@ A wrong move is checked by the engine only to say why it is wrong. If the engine
 
 ## D-340: Settings is one page with six sections
 
-**Chose:** Account, Training, Appearance, Games and analysis, Your data and About, all on one page. Every setting is a row: what it does on the left, its control on the right (`Row` in `apps/web/src/components/settings/parts.tsx`). On a laptop the links to the sections stay in view, and `#/settings?section=data` opens the page at one of them. What a button did is said in its own row. Before something is deleted the page itself asks, and says what goes and what stays. "The server doesn't answer" is a login state of its own (`login.ts`).
+**Chose:** Account, Training, Appearance, Games and analysis, Your data and About, all on one page. Every setting is a row: what it does on the left, its control on the right (`Row` in `apps/web/src/settings/parts.tsx`). On a laptop the links to the sections stay in view, and `#/settings?section=data` opens the page at one of them. What a button did is said in its own row. Before something is deleted the page itself asks, and says what goes and what stays. "The server doesn't answer" is a login state of its own (`login.ts`).
 **Why:** The old page had one line for all messages, in the Account box at the top. If you deleted your account at the bottom, the answer came out of sight. Without internet the page showed a login form to a player who was logged in. And you could not see how much is saved, or when you made the last backup.
 **Considered:** Tabs, or a page for each section (the browser's own search would then find only what is on the open tab). A "Saved" note after every change (one sentence at the top says it for all of them). The browser's own confirm box (there is no room in it for a button that exports a backup first).
 **Trade-off:** The page is longer. On a laptop, without an account, it went from about 1,870 to 2,550 pixels. That is why the links stay in view.
@@ -1357,7 +1357,7 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** Every page with a board now has the same two fixed places. One status (a square, a title, one line) says what to do and how it went. The buttons stay at the foot of the panel, or right under the board on a phone. A wrong move stays on the board for 0.7 seconds with a red cross, and then the piece goes back. The step buttons are drawn in the page.
 **Why:** The buttons moved up and down with the text above them, and on a phone they were below the screen. A wrong move jumped back at once, so you missed that it was wrong. And some systems showed the signs on the step buttons as blue pictures.
 **Considered:** A message over the board (hides the pieces you are thinking about). Leaving the wrong move on the board until a click, like some apps (one more click for each try).
-**Details:** The parts are in `components/puzzle-parts.tsx`, the places in `components/BoardStage.tsx`. A press on the board ends the 0.7 seconds, so a fast player doesn't wait.
+**Details:** The parts are in `puzzles/puzzle-parts.tsx`, the places in `board/BoardStage.tsx`. A press on the board ends the 0.7 seconds, so a fast player doesn't wait.
 **Trade-off:** The status keeps room for its text, also when it has little to say.
 
 ## D-475: The games list comes first
@@ -1646,6 +1646,20 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** "This allows a fork" makes the player search for it. The code already knew the squares and threw them away.
 **Details:** The labels follow the same rules as before, so no saved label changes. The sentences are made when they are shown, so old mistakes have them too.
 **Considered:** Texts from a language model (it costs money, and it can say things about the board that aren't true).
+
+## D-553: The Puzzles page has one reducer
+
+**Chose:** Everything the Puzzles page knows is one object, and `puzzleReducer` is the only place that changes it (`puzzle-state.ts`). The hook `usePuzzleRun` does what takes time: load the queue, ask the engine, save the result. The page only draws. In the game review, what the board shows is a pure function too (`review-board.ts`), and the panels have their own files.
+**Why:** `PuzzlesPage` had 26 states in 900 lines. Going to the next puzzle meant more than ten calls, and forgetting one left something of the old puzzle on the page. Now a new puzzle starts from `onBoard(puzzle)`, so nothing can be left over. The rules can be tested without a browser or an engine.
+**Considered:** A state library such as Zustand or XState (one page doesn't need a package). Only cutting the file into smaller ones (the 26 states would still depend on each other).
+**Trade-off:** One more step to follow: the page sends an action, and the reducer decides. The engine's answers still need a check that the puzzle is the same (`turn`, D-440), because a reducer can't wait.
+
+## D-554: Folders by feature
+
+**Chose:** `apps/web/src` has a folder for each part of the app: `puzzles`, `review`, `dejavu`, `openings`, `mistakes`, `games`, `progress`, `home`, `win`, `settings` and `account`. Four are shared: `engine`, `board`, `data` (the browser's database and the big sums) and `ui`. What starts the app stays at the top.
+**Why:** There were 73 files side by side, and one feature was spread over `pages`, `components` and the top folder. Now you open one folder to see one feature.
+**Considered:** Index files that say what a folder shows to others (they can pull a whole folder into the first download). Lint rules for who may import whom (not needed at this size).
+**Trade-off:** `git blame` needs `--follow` for older changes. The notes in `docs/archive` still have the old paths.
 
 ## D-570: The demo is one player's 150 games, analyzed before they ship
 

@@ -1,8 +1,8 @@
-import { loadingAhead } from './components/loadable';
+import { loadingAhead } from './ui/loadable';
 import { deepScanRunning } from './engine/deep';
 import { analysisRunning } from './engine/run';
 import { reportAfterReload } from './errors';
-import { importRunning } from './import-run';
+import { importRunning } from './games/import-run';
 
 /*
  * A new version of the site has new file names, and the old files go away. A tab that was

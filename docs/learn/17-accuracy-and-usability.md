@@ -15,7 +15,7 @@
 3. Weight each move by how sharp the game was around it: the standard deviation of the win chances in a small window of moves. A slip in a calm, level position matters less than one in a wild fight.
 4. Average two means of your move accuracies: the weighted mean from step 3, and the **harmonic mean**. The harmonic mean is pulled down hard by one small value, so a single blunder shows clearly.
 
-The page computes accuracy from the stored evals (`withScores` in `apps/web/src/stats.ts`) and saves nothing. So there's nothing to keep in sync, and games analyzed before this feature get an accuracy too.
+The page computes accuracy from the stored evals (`withScores` in `apps/web/src/progress/stats.ts`) and saves nothing. So there's nothing to keep in sync, and games analyzed before this feature get an accuracy too.
 
 ## How the guidance works
 
@@ -27,10 +27,10 @@ The page computes accuracy from the stored evals (`withScores` in `apps/web/src/
 ## Files to read, in this order
 
 1. `packages/core/src/accuracy.ts` and `packages/core/test/accuracy.test.ts`
-2. `apps/web/src/stats.ts`
-3. `apps/web/src/nav.ts`
+2. `apps/web/src/progress/stats.ts`
+3. `apps/web/src/ui/nav.ts`
 4. `apps/web/src/engine/run.ts`
-5. `apps/web/src/components/NextStep.tsx`, then `apps/web/src/pages/OverviewPage.tsx` and `GamesPage.tsx`
+5. `apps/web/src/home/NextStep.tsx`, then `apps/web/src/home/OverviewPage.tsx` and `GamesPage.tsx`
 6. docs/archive/usability-review.md
 
 ## Behind the scenes

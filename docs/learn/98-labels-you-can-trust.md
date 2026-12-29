@@ -32,7 +32,7 @@ If one fact is unknown, there is no label. No name is better than a wrong one.
 1. `packages/core/src/tactics.ts`: `moveGain`, `heldGains`
 2. `packages/core/src/motifs.ts`: `isHangingPiece`, `fairMotifs`, `isFreePiece`, `renewMotifs`
 3. `packages/core/src/mistakes.ts`: `renewMistakeMotifs`
-4. `apps/web/src/db.ts`: `db.version(10)`
+4. `apps/web/src/data/db.ts`: `db.version(10)`
 5. `packages/core/src/explain.ts`: `describeSacrifice`
 6. `packages/core/test/tactics-precision.test.ts`
 

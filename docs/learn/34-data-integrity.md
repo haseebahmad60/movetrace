@@ -13,7 +13,7 @@ Decisions D-071 to D-076. This note is about one idea: data that is _derived_ fr
 
 ## How it works, step by step
 
-**1. Import (apps/web/src/backup.ts, `writeImport`)**
+**1. Import (apps/web/src/settings/backup.ts, `writeImport`)**
 
 1. Compare each game in the file with the one here. Different PGN = "changed".
 2. In "replace" mode, a changed game (or any game whose analysis the file brings) is _reset_: its mistakes here are read, attempts on them are stamped (step 4 below), then the analysis and mistakes are deleted and the file's are written.
@@ -34,7 +34,7 @@ Decisions D-071 to D-076. This note is about one idea: data that is _derived_ fr
 
 `openingHighlights(games, { color, timeClass })` filters exactly like `openingReport`. The page computes both from one `opts` object.
 
-**4. XP (packages/core/src/gamification.ts, apps/web/src/attempt-stamps.ts)**
+**4. XP (packages/core/src/gamification.ts, apps/web/src/account/attempt-stamps.ts)**
 
 1. `recordAttempt` saves `kind`, `length`, `usedHelp` and `puzzleRating` on the attempt.
 2. `attemptInfo` reads those first, then the current puzzle, then the fallback (a one-move mistake).
@@ -42,7 +42,7 @@ Decisions D-071 to D-076. This note is about one idea: data that is _derived_ fr
 4. A stamped attempt is queued again. The server's insert uses `ON CONFLICT ... DO UPDATE SET kind = coalesce(kind, excluded.kind)`: it fills empty fields and never changes a filled one.
 5. The first-try bonus goes to the earliest attempt by time, so every device agrees.
 
-**5. Ratings (packages/core/src/rating.ts `migrateOldRating`, apps/web/src/puzzles.ts `migratePuzzleRating`)**
+**5. Ratings (packages/core/src/rating.ts `migrateOldRating`, apps/web/src/puzzles/puzzles.ts `migratePuzzleRating`)**
 
 1. A rating with neither `seededFrom` nor `migration` is from before D-058.
 2. Collect each puzzle's first attempt with its difficulty: the recorded `puzzleRating`, else today's estimate from its mistake, else unknown.
@@ -53,10 +53,10 @@ Decisions D-071 to D-076. This note is about one idea: data that is _derived_ fr
 
 1. `packages/core/src/game.ts` (`readClocks`) and `packages/core/test/game.test.ts`
 2. `packages/core/src/clock-report.ts` and its test
-3. `apps/web/src/backup.ts` (`writeImport`) and the "stale analysis" tests in `apps/web/test/backup.test.ts`
-4. `packages/core/src/gamification.ts` (`attemptInfo`, `progressOf`), `apps/web/src/attempt-stamps.ts`, `apps/web/test/xp-history.test.ts`
+3. `apps/web/src/settings/backup.ts` (`writeImport`) and the "stale analysis" tests in `apps/web/test/backup.test.ts`
+4. `packages/core/src/gamification.ts` (`attemptInfo`, `progressOf`), `apps/web/src/account/attempt-stamps.ts`, `apps/web/test/xp-history.test.ts`
 5. `apps/api/src/routes/sync.ts` (`stampFill`) and `apps/api/drizzle/0006_attempt_puzzle_stamps.sql`
-6. `packages/core/src/rating.ts` (`migrateOldRating`) and `apps/web/src/puzzles.ts` (`migratePuzzleRating`)
+6. `packages/core/src/rating.ts` (`migrateOldRating`) and `apps/web/src/puzzles/puzzles.ts` (`migratePuzzleRating`)
 
 ## What happens behind the scenes
 

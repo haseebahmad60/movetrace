@@ -11,16 +11,16 @@ Phase 3 of the Dec 2026 brief. Decisions D-042, D-043 and D-044. Since D-390 the
 
 ## How it works, step by step
 
-1. **One row per game.** `loadGameStats` in `apps/web/src/stats.ts` turns every game into a `GameStat`: time control, color, result, accuracy and engine depth (if analyzed), blunders, errors, the tactics of its mistakes, and the opening family.
+1. **One row per game.** `loadGameStats` in `apps/web/src/progress/stats.ts` turns every game into a `GameStat`: time control, color, result, accuracy and engine depth (if analyzed), blunders, errors, the tactics of its mistakes, and the opening family.
 2. **Trends.** `improvementReport(stats, timeClass)` in `packages/core/src/trends.ts`:
    - keeps analyzed games of that time control, then only those at the most common depth (`mainDepth`),
    - sorts newest first and takes the last games and as many before them (`windowFor` picks the size),
    - calls `compare` for each number. `compare` returns both means, both sample sizes and a verdict. It says "better" or "worse" only if the difference is more than 3 times its standard error (`CHANGE_SE`, it was 2 until D-391).
    - builds `series`: every game with its moving average, oldest first, for the charts.
-3. **Charts.** `TrendChart` in `apps/web/src/components/TrendChart.tsx` draws an SVG path by hand. "Show the numbers" opens a table with the same numbers.
+3. **Charts.** `TrendChart` in `apps/web/src/progress/TrendChart.tsx` draws an SVG path by hand. "Show the numbers" opens a table with the same numbers.
 4. **Openings.** `openingReport(stats, { color, timeClass })` groups by `color|opening` and counts results, averages over analyzed games only, and tallies tactics.
-5. **Deja vu details.** `patternMistakes(key, refs)` in `packages/core/src/deja-vu.ts` counts the mistakes and the different games with a mistake at one pattern, and finds a move played as a mistake in 2+ games. `patternDetails` in `apps/web/src/dejavu.ts` feeds it the filtered games.
-6. **Sessions.** The cards (`SessionPicker` in `components/TrainingSessions.tsx`) call `sessionChoices` in `puzzles.ts` for the counts. Clicking one goes to `#/puzzles?session=recent&recent=20` (for example). `loadPuzzleQueue` gets `limit: 15`, and for blunder recovery `worstFirst`. Each finished puzzle adds a `SessionResult`. `summarizeSession` and `recommendNext` (core, `session.ts`) build the end card.
+5. **Deja vu details.** `patternMistakes(key, refs)` in `packages/core/src/deja-vu.ts` counts the mistakes and the different games with a mistake at one pattern, and finds a move played as a mistake in 2+ games. `patternDetails` in `apps/web/src/dejavu/dejavu.ts` feeds it the filtered games.
+6. **Sessions.** The cards (`SessionPicker` in `puzzles/TrainingSessions.tsx`) call `sessionChoices` in `puzzles.ts` for the counts. Clicking one goes to `#/puzzles?session=recent&recent=20` (for example). `loadPuzzleQueue` gets `limit: 15`, and for blunder recovery `worstFirst`. Each finished puzzle adds a `SessionResult`. `summarizeSession` and `recommendNext` (core, `session.ts`) build the end card.
 7. **New filter fields.** `MistakeFilter` gained `recent` (last N analyzed games) and `dejaVu` (mistake in a repeated position or structure). The facts they need come through `FilterContext`: `recentGameIds` and `isDejaVu`.
 
 ## Files to read, in this order
@@ -28,10 +28,10 @@ Phase 3 of the Dec 2026 brief. Decisions D-042, D-043 and D-044. Since D-390 the
 1. `packages/core/src/trends.ts` and `packages/core/test/trends.test.ts` (start with the `compare` tests)
 2. `packages/core/src/opening-report.ts` and its test
 3. `packages/core/src/session.ts` and `packages/core/test/session.test.ts`
-4. `apps/web/src/stats.ts` (`loadGameStats`)
-5. `apps/web/src/components/PlayTrend.tsx`, then `apps/web/src/pages/OpeningsPage.tsx`
-6. `apps/web/src/puzzle-queue.ts` (`puzzleContext`, `choose`, `loadPuzzleQueue`, `sessionChoices`)
-7. `apps/web/src/components/TrainingSessions.tsx` and the session parts of `apps/web/src/pages/PuzzlesPage.tsx`
+4. `apps/web/src/progress/stats.ts` (`loadGameStats`)
+5. `apps/web/src/progress/PlayTrend.tsx`, then `apps/web/src/openings/OpeningsPage.tsx`
+6. `apps/web/src/puzzles/puzzle-queue.ts` (`puzzleContext`, `choose`, `loadPuzzleQueue`, `sessionChoices`)
+7. `apps/web/src/puzzles/TrainingSessions.tsx` and the session parts of `apps/web/src/puzzles/PuzzlesPage.tsx`
 
 ## Behind the scenes
 

@@ -6,10 +6,10 @@ import {
   type Game,
   type PositionAnalysis,
 } from '@movetrace/core';
-import { applyImport, buildBackup, parseBackup } from '../src/backup';
-import { db, type GameAnalysis, type StoredMistake } from '../src/db';
-import { saveGames, settleOldGames } from '../src/game-views';
-import { queueSync, resetSyncForTests } from '../src/sync';
+import { applyImport, buildBackup, parseBackup } from '../src/settings/backup';
+import { db, type GameAnalysis, type StoredMistake } from '../src/data/db';
+import { saveGames, settleOldGames } from '../src/games/game-views';
+import { queueSync, resetSyncForTests } from '../src/account/sync';
 
 /** White (ann) blunders the queen at ply 4, Black (bob) gives it back at ply 7. */
 const PGN = `[White "Ann"]

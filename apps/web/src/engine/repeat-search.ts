@@ -1,4 +1,4 @@
-import { db, type PositionEval } from '../db';
+import { db, type PositionEval } from '../data/db';
 import { reportError } from '../errors';
 import { Engine, enginesSearching } from './engine';
 import { DEFAULT_DEPTH } from './settings';

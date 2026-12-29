@@ -36,9 +36,9 @@ Lichess allows one request at a time. `fetchReference` puts requests in a queue,
 ## Files to read, in order
 
 1. `packages/core/src/opening-explorer.ts`, then its test
-2. `apps/web/src/openings.ts`
-3. `apps/web/src/components/OpeningInsights.tsx` and `OpeningExplorer.tsx`
-4. `packages/core/src/lichess-explorer.ts` and `apps/web/src/lichess.ts`
+2. `apps/web/src/openings/openings.ts`
+3. `apps/web/src/openings/OpeningInsights.tsx` and `OpeningExplorer.tsx`
+4. `packages/core/src/lichess-explorer.ts` and `apps/web/src/openings/lichess.ts`
 5. `apps/web/test/lichess.test.ts` and `e2e/explorer.spec.ts`
 
 ## Common mistakes

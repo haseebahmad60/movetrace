@@ -1,6 +1,6 @@
 import { lineSteps } from '@movetrace/core';
 import { describe, expect, it } from 'vitest';
-import { fenAt, lineHere, yourMoves, yourSide } from '../src/line-walk';
+import { fenAt, lineHere, yourMoves, yourSide } from '../src/board/line-walk';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const best = { start: START, steps: lineSteps(START, ['e2e4', 'e7e5', 'g1f3']) };

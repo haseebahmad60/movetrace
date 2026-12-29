@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { db, type StoredMistake } from '../src/db';
+import { db, type StoredMistake } from '../src/data/db';
 import {
   chooseAccount,
   forgetScopeAccount,
@@ -11,8 +11,8 @@ import {
   scopedMistakes,
   setScopeAccount,
   showImported,
-} from '../src/scope';
-import { loadGameRows } from '../src/stats';
+} from '../src/data/scope';
+import { loadGameRows } from '../src/progress/stats';
 
 const game = (id: string, account: string, playedAt: number): Game => ({
   id,

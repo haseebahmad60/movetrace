@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromChessCom, type ChessComGame, type Game } from '@movetrace/core';
-import { db, type GameAnalysis } from '../src/db';
+import { db, type GameAnalysis } from '../src/data/db';
 import { BATCH, startAnalysis } from '../src/engine/run';
-import { ASK_AGAIN_MS, importOnOpen, watchOpening } from '../src/import-on-open';
-import { importRunning } from '../src/import-run';
-import { setPref } from '../src/prefs';
+import { ASK_AGAIN_MS, importOnOpen, watchOpening } from '../src/games/import-on-open';
+import { importRunning } from '../src/games/import-run';
+import { setPref } from '../src/settings/prefs';
 
 vi.mock(import('../src/engine/run'), async (original) => ({
   ...(await original()),

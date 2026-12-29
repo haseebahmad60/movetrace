@@ -21,11 +21,11 @@ Phase 4 of the Dec 2026 brief. Decisions D-045, D-046 and D-047.
 
 ## Files to read, in this order
 
-1. `apps/web/src/backup.ts` and `apps/web/test/backup.test.ts`
+1. `apps/web/src/settings/backup.ts` and `apps/web/test/backup.test.ts`
 2. `apps/web/src/components/Backup.tsx`
-3. `apps/web/src/theme.ts`, then the top of `apps/web/src/styles.css`
+3. `apps/web/src/settings/theme.ts`, then the top of `apps/web/src/styles.css`
 4. `apps/web/src/App.tsx` (skip link)
-5. `apps/web/src/components/Board.tsx` (the `remeasure` comment)
+5. `apps/web/src/board/Board.tsx` (the `remeasure` comment)
 6. `e2e/pages.spec.ts` (the backup round trip)
 
 ## Behind the scenes

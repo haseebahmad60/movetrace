@@ -32,7 +32,7 @@ Say you play Bxf6 and the pawn takes back. The old code started counting after B
 
 It also looks at the end of the line. The engine's line stops after a fixed number of moves, sometimes right between a capture and the recapture. Those last captures are not counted.
 
-**4. Learn from your mistakes (apps/web/src/components/review/useLearn.ts)**
+**4. Learn from your mistakes (apps/web/src/review/useLearn.ts)**
 
 1. The hook holds the question number, a status (find, checking, wrong, solved, shown) and the results.
 2. Your move goes to `judgeMove` from the puzzles, with `goodAnswer` as the rule.
@@ -47,8 +47,8 @@ One `useMemo` called `board` decides it: a move of an engine line, the question,
 1. `packages/core/src/balance.ts` and its test.
 2. `packages/core/src/move-facts.ts` and its test.
 3. `packages/core/src/review-comments.ts`, then `review-story.ts`.
-4. `apps/web/src/components/review/useLearn.ts`, then `LearnPanel.tsx`.
-5. `apps/web/src/pages/ReviewPage.tsx`.
+4. `apps/web/src/review/useLearn.ts`, then `LearnPanel.tsx`.
+5. `apps/web/src/review/ReviewPage.tsx`.
 6. `e2e/review.spec.ts` for the whole flow.
 
 ## Common mistakes

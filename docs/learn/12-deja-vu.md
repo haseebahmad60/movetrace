@@ -23,7 +23,7 @@ The server has a second, SQL version for mistakes only: `GET /api/stats/repeated
 1. `packages/core/src/position-key.ts` and `structure-key.ts`
 2. `packages/core/src/deja-vu.ts`
 3. `packages/core/test/deja-vu.test.ts`: the Italian Game example
-4. `apps/web/src/pages/DejaVuPage.tsx`
+4. `apps/web/src/dejavu/DejaVuPage.tsx`
 5. `apps/api/src/routes/stats.ts`: the SQL version
 
 ## Behind the scenes

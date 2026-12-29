@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { Puzzle } from '@movetrace/core';
-import type { QueuedPuzzle } from '../src/puzzle-queue';
+import type { QueuedPuzzle } from '../src/puzzles/puzzle-queue';
 import {
   EMPTY,
   puzzleAt,
   puzzleReducer,
   type PuzzleAction,
   type PuzzleState,
-} from '../src/puzzle-state';
-import type { LineStep } from '../src/puzzles';
+} from '../src/puzzles/puzzle-state';
+import type { LineStep } from '../src/puzzles/puzzles';
 
 const puzzle = (id: string, over: Partial<Puzzle> = {}) =>
   ({ id, fen: `fen ${id}`, ply: 10, solutionUci: 'e2e4', moves: 2, ...over }) as Puzzle;

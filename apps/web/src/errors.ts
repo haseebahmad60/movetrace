@@ -1,8 +1,8 @@
 import type { BrowserOptions, ErrorEvent as SentryEvent } from '@sentry/browser';
 import { HttpError, redact, ReportLimit } from '@movetrace/core';
-import { db } from './db';
-import { LichessError } from './lichess';
-import { parseHash } from './nav';
+import { db } from './data/db';
+import { LichessError } from './openings/lichess';
+import { parseHash } from './ui/nav';
 import type * as Sentry from './sentry';
 
 /*

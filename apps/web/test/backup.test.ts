@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { db, type StoredMistake } from '../src/db';
+import { db, type StoredMistake } from '../src/data/db';
 import {
   applyImport,
   BackupError,
@@ -7,10 +7,10 @@ import {
   parseBackup,
   planImport,
   type Backup,
-} from '../src/backup';
-import { MAX_BACKUP_BYTES } from '../src/backup-schema';
-import { resetSyncForTests } from '../src/sync';
-import { loadGameRows } from '../src/stats';
+} from '../src/settings/backup';
+import { MAX_BACKUP_BYTES } from '../src/settings/backup-schema';
+import { resetSyncForTests } from '../src/account/sync';
+import { loadGameRows } from '../src/progress/stats';
 import { pliesFromPgn, positionKey, type Game } from '@movetrace/core';
 
 function game(id: string): Game {

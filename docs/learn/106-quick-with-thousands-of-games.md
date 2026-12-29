@@ -26,12 +26,12 @@ All tests passed, and they use a few games. Then we imported all of Haseeb's gam
 
 ## Files to read, in this order
 
-1. `apps/web/src/report.ts`: `restTime`, then `useReport`
-2. `apps/web/src/db.ts`: version 12, `analysisTimes`, `eachOf`
-3. `apps/web/src/stats.ts`: `listGames`, `withScores`
-4. `apps/web/src/dejavu-lists.ts`: `loadDejaVuLists`
-5. `apps/web/src/heavy.ts`: `ask`, `hold`
-6. `apps/web/src/pages/DejaVuPage.tsx`: the effect with `restTime`
+1. `apps/web/src/data/report.ts`: `restTime`, then `useReport`
+2. `apps/web/src/data/db.ts`: version 12, `analysisTimes`, `eachOf`
+3. `apps/web/src/progress/stats.ts`: `listGames`, `withScores`
+4. `apps/web/src/dejavu/dejavu-lists.ts`: `loadDejaVuLists`
+5. `apps/web/src/data/heavy.ts`: `ask`, `hold`
+6. `apps/web/src/dejavu/DejaVuPage.tsx`: the effect with `restTime`
 7. `apps/web/test/report.test.ts` and `apps/web/test/list-stats.test.ts`
 
 ## Behind the scenes

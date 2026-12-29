@@ -20,11 +20,11 @@ A newcomer doesn't know what Insights or Tutor are. Ten pages at once ask them t
 
 ## Files to read, in this order
 
-1. `apps/web/src/nav.ts`
-2. `apps/web/src/components/SiteHeader.tsx`: `SiteNav`, `MoreMenu`, `DemoChip`
-3. `apps/web/src/components/TrainingSessions.tsx`
-4. `apps/web/src/components/puzzle-parts.tsx`: `PuzzleOrigin`
-5. `apps/web/src/components/board.css`: the rank numbers
+1. `apps/web/src/ui/nav.ts`
+2. `apps/web/src/ui/SiteHeader.tsx`: `SiteNav`, `MoreMenu`, `DemoChip`
+3. `apps/web/src/puzzles/TrainingSessions.tsx`
+4. `apps/web/src/puzzles/puzzle-parts.tsx`: `PuzzleOrigin`
+5. `apps/web/src/board/board.css`: the rank numbers
 6. `e2e/demo.spec.ts`: the test for More
 
 ## Behind the scenes

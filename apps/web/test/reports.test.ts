@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { db, type StoredMistake } from '../src/db';
-import { setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
-import { replayKeys } from '../src/keys';
-import { loadClockReport, loadPlayChanges } from '../src/reports';
+import { db, type StoredMistake } from '../src/data/db';
+import { setKeysWorkerFactory, type KeysWorker } from '../src/dejavu/dejavu';
+import { replayKeys } from '../src/data/keys';
+import { loadClockReport, loadPlayChanges } from '../src/progress/reports';
 
 function game(id: string, playedAt: number, pgn: string): Game {
   return {

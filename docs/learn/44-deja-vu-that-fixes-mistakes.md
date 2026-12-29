@@ -21,10 +21,10 @@ The page finds positions you reach again and again, and puts the ones that cost 
 ## Files to read, in this order
 
 1. `packages/core/src/spots.ts`, then `packages/core/test/spots.test.ts`
-2. `apps/web/src/dejavu.ts`: `addEngineFacts`. Then `dejavu-lists.ts`: `dejaVuLines`, `loadImportNews`
-3. `apps/web/src/components/dejavu/useDrill.ts`, then `Drill.tsx`
-4. `apps/web/src/drills.ts` and `latest-import.ts`
-5. `apps/web/src/pages/DejaVuPage.tsx`
+2. `apps/web/src/dejavu/dejavu.ts`: `addEngineFacts`. Then `dejavu-lists.ts`: `dejaVuLines`, `loadImportNews`
+3. `apps/web/src/dejavu/useDrill.ts`, then `Drill.tsx`
+4. `apps/web/src/dejavu/drills.ts` and `latest-import.ts`
+5. `apps/web/src/dejavu/DejaVuPage.tsx`
 6. `e2e/dejavu.spec.ts`: the whole flow in a real browser
 
 ## Behind the scenes

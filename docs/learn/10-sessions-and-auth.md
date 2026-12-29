@@ -35,7 +35,7 @@ You can create an account with email and password. After that, the server knows 
 2. `apps/api/src/routes/auth.ts`
 3. `apps/api/src/app.ts`: the two hooks and the error handler
 4. `apps/api/test/auth.test.ts`: one test per security rule
-5. `apps/web/src/pages/AccountPage.tsx` and `apps/web/src/api.ts`
+5. `apps/web/src/pages/AccountPage.tsx` and `apps/web/src/account/api.ts`
 
 ## Behind the scenes: the security choices
 

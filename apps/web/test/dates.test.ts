@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { day, dueIn, timeAgo } from '../src/dates';
+import { day, dueIn, timeAgo } from '../src/ui/dates';
 
 const NOW = new Date(2026, 11, 24, 22, 30).getTime();
 const at = (d: number, h = 9) => new Date(2026, 11, d, h).getTime();

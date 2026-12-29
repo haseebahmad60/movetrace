@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pliesFromPgn, type Game } from '@movetrace/core';
-import { db } from '../src/db';
+import { db } from '../src/data/db';
 import { analyzeGames } from '../src/engine/analyze';
-import { loadGameRows } from '../src/stats';
+import { loadGameRows } from '../src/progress/stats';
 import { Engine, EngineError, type WorkerLike } from '../src/engine/engine';
 
 type Mode = 'ok' | 'silent' | 'hang-on-go' | 'crash-on-go' | 'junk';

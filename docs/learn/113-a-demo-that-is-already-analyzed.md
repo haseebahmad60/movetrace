@@ -26,10 +26,10 @@ In the visitor's browser:
 
 ## Files to read, in this order
 
-1. `apps/web/src/demo-file.ts`: the shape of the file, `packPosition` and `unpackPosition`
-2. `apps/web/src/demo.ts`: `loadDemo`
+1. `apps/web/src/games/demo-file.ts`: the shape of the file, `packPosition` and `unpackPosition`
+2. `apps/web/src/games/demo.ts`: `loadDemo`
 3. `apps/web/src/engine/analyze.ts`: `readAnalysis`, used by the demo and by a normal analysis
-4. `apps/web/src/sync.ts`: `dropDemo`
+4. `apps/web/src/account/sync.ts`: `dropDemo`
 5. `apps/web/scripts/build-demo.ts`
 6. `apps/web/test/demo.test.ts` and `e2e/demo.spec.ts`
 

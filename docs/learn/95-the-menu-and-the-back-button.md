@@ -33,11 +33,11 @@ The browser normally remembers how far you scrolled. Here it can't. The page is 
 
 ## Files to read, in this order
 
-1. `apps/web/src/nav.ts`: `GROUPS`, `groupOf`, `replaceParams`
-2. `apps/web/src/components/SiteHeader.tsx`: `SiteNav`
-3. `apps/web/src/components/site-header.css`
-4. `apps/web/src/visits.ts`
-5. `apps/web/src/pages/GamesPage.tsx`: `useKept`
+1. `apps/web/src/ui/nav.ts`: `GROUPS`, `groupOf`, `replaceParams`
+2. `apps/web/src/ui/SiteHeader.tsx`: `SiteNav`
+3. `apps/web/src/ui/site-header.css`
+4. `apps/web/src/ui/visits.ts`
+5. `apps/web/src/games/GamesPage.tsx`: `useKept`
 6. `e2e/moving.spec.ts`
 
 ## Behind the scenes

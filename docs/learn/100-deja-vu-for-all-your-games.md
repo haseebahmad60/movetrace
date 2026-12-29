@@ -26,7 +26,7 @@ The way out is a question: which positions does Deja vu really need? Only the on
 1. `packages/core/src/repeat-check.ts` and its test
 2. `apps/web/src/engine/repeat-search.ts`: the search
 3. `apps/web/src/engine/repeat-run.ts`: start, stop, progress, the lock
-4. `apps/web/src/dejavu.ts`: `positionEvals`, `addEngineFacts`
+4. `apps/web/src/dejavu/dejavu.ts`: `positionEvals`, `addEngineFacts`
 5. `apps/web/test/repeat-check.test.ts`
 6. `packages/core/src/same-mistake.ts`: which games count (D-521)
 

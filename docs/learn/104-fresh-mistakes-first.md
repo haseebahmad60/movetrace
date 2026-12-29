@@ -20,9 +20,9 @@ Before, only the cost of a mistake counted. That is fine with 30 games. With 500
 ## Files to read, in this order
 
 1. `packages/core/src/puzzles.ts`: `freshness`, `sampleWeighted`, `weightedPick`
-2. `apps/web/src/scope.ts`: `scopedGameIdsNewestFirst`
-3. `apps/web/src/puzzle-queue.ts`: `loadPuzzleQueue`
-4. `apps/web/src/stats.ts`: `nextPuzzle`, the puzzle on the home page
+2. `apps/web/src/data/scope.ts`: `scopedGameIdsNewestFirst`
+3. `apps/web/src/puzzles/puzzle-queue.ts`: `loadPuzzleQueue`
+4. `apps/web/src/progress/stats.ts`: `nextPuzzle`, the puzzle on the home page
 5. `apps/web/test/puzzle-queue.test.ts`: "starts with mistakes from recent games"
 
 ## Behind the scenes

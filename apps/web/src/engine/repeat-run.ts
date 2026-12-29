@@ -1,8 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { db } from '../db';
+import { db } from '../data/db';
 import { reportError } from '../errors';
-import { dataChanged } from '../generation';
-import { heavy } from '../heavy';
+import { dataChanged } from '../data/generation';
+import { heavy } from '../data/heavy';
 import { timeLeft } from './deep';
 import { engineCores } from './run';
 

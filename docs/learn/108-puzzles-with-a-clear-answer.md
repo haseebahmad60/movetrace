@@ -23,7 +23,7 @@ One exception: the Deja vu session (`asksForRepeated`). If you play the same bad
 2. `apps/web/src/engine/good-moves.ts`: the question to the engine
 3. `apps/web/src/engine/analyze.ts`: `mistakesOf`
 4. `packages/core/src/scheduler.ts`: `onePerPosition`
-5. `apps/web/src/puzzle-queue.ts`: what happens when a filter has only unclear ones
+5. `apps/web/src/puzzles/puzzle-queue.ts`: what happens when a filter has only unclear ones
 6. `apps/web/src/engine/puzzle-check.ts`: mistakes from before this change
 
 ## Behind the scenes

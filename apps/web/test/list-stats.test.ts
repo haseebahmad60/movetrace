@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { db, type GameAnalysis, type StoredMistake } from '../src/db';
-import { listGames, listStats, loadGameRows, withScores } from '../src/stats';
+import { db, type GameAnalysis, type StoredMistake } from '../src/data/db';
+import { listGames, listStats, loadGameRows, withScores } from '../src/progress/stats';
 
 const game = (id: string, over: Partial<Game> = {}): Game => ({
   id,

@@ -40,12 +40,12 @@ The Puzzles page has one more case. An empty daily queue can mean "no puzzles ye
 
 ## Files to read, in this order
 
-1. `apps/web/src/components/BoardStage.tsx` and `board-stage.css`
-2. `apps/web/src/components/puzzle-parts.tsx`: `BoardStatus`, `useRefusedMove`, `NextButton`
-3. `apps/web/src/pages/PuzzlesPage.tsx`: `onMove`, then the `return` at the end
-4. `apps/web/src/components/NothingYet.tsx`, then `NothingDue` in `PuzzlesPage.tsx`
-5. `apps/web/src/pages/GamesPage.tsx` and `apps/web/src/components/AnalyzeBar.tsx`
-6. `apps/web/src/components/WeakSpots.tsx`
+1. `apps/web/src/board/BoardStage.tsx` and `board-stage.css`
+2. `apps/web/src/puzzles/puzzle-parts.tsx`: `BoardStatus`, `useRefusedMove`, `NextButton`
+3. `apps/web/src/puzzles/PuzzlesPage.tsx`: `onMove`, then the `return` at the end
+4. `apps/web/src/ui/NothingYet.tsx`, then `NothingDue` in `PuzzlesPage.tsx`
+5. `apps/web/src/games/GamesPage.tsx` and `apps/web/src/games/AnalyzeBar.tsx`
+6. `apps/web/src/progress/WeakSpots.tsx`
 
 ## Behind the scenes
 

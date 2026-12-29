@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { restTime } from '../src/report';
+import { restTime } from '../src/data/report';
 
 describe('when a report is made again (D-533)', () => {
   it('waits a second for the next change', () => {

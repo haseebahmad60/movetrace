@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ratingReport, type Game, type RatingReport } from '@movetrace/core';
-import { ratingText } from '../src/components/rating-text';
-import { db, type StoredMistake } from '../src/db';
-import { loadLearned } from '../src/progress';
-import { loadPlayed, oneRating } from '../src/rating';
-import { setScopeAccount } from '../src/scope';
+import { ratingText } from '../src/progress/rating-text';
+import { db, type StoredMistake } from '../src/data/db';
+import { loadLearned } from '../src/progress/progress';
+import { loadPlayed, oneRating } from '../src/progress/rating';
+import { setScopeAccount } from '../src/data/scope';
 
 const game = (n: number, over: Partial<Game> = {}): Game => ({
   id: `chesscom:${n}`,

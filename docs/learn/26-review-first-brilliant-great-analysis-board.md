@@ -24,7 +24,7 @@ The first review asked Stockfish about each position while you stepped through i
 2. `apps/web/src/engine/engine.ts` (`multiPv` option, `second` in the result)
 3. `apps/web/src/engine/review.ts` and `apps/web/test/review.test.ts`
 4. `packages/core/src/review.ts` (`labelMove`, `isSacrifice`) and its test
-5. `apps/web/src/pages/ReviewPage.tsx`, then `apps/web/src/pages/AnalysisPage.tsx`
+5. `apps/web/src/review/ReviewPage.tsx`, then `apps/web/src/review/AnalysisPage.tsx`
 
 ## Behind the scenes
 

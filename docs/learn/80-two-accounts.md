@@ -25,10 +25,10 @@ After a login the puzzles come back, but the games don't. A puzzle finds its acc
 
 ## Files to read, in this order
 
-1. `apps/web/src/scope.ts`
+1. `apps/web/src/data/scope.ts`
 2. `apps/web/src/App.tsx`: `AccountPicker`, and the `key` of `ErrorBoundary`
-3. `apps/web/src/import-run.ts`: `showAfterImport`
-4. `apps/web/src/sync.ts`: `pullChanges` and `accountsUnknown`
+3. `apps/web/src/games/import-run.ts`: `showAfterImport`
+4. `apps/web/src/account/sync.ts`: `pullChanges` and `accountsUnknown`
 5. `apps/web/test/scope.test.ts` and `e2e/accounts.spec.ts`
 
 ## Behind the scenes

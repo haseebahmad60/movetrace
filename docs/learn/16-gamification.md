@@ -12,7 +12,7 @@ Rewards the habit of training on your own mistakes:
 
 ## How it works, step by step
 
-1. Nothing about XP is stored. When the header or the Progress page needs numbers, `loadProgress()` in `apps/web/src/progress.ts` reads the attempts, the mistakes, the retired reviews, the number of analyzed games and the daily goal.
+1. Nothing about XP is stored. When the header or the Progress page needs numbers, `loadProgress()` in `apps/web/src/progress/progress.ts` reads the attempts, the mistakes, the retired reviews, the number of analyzed games and the daily goal.
 2. It hands them to `progressOf()` in `packages/core/src/gamification.ts`, which walks the attempts once, oldest first:
    - XP from `attemptXp(solved, info, firstTry)`. The first time a puzzle id appears is its first try.
    - A run counter for "solved in a row", reset on a miss.
@@ -26,8 +26,8 @@ Rewards the habit of training on your own mistakes:
 
 1. `packages/core/src/gamification.ts`, top to bottom
 2. `packages/core/test/gamification.test.ts`, especially the time zone and streak tests
-3. `apps/web/src/progress.ts`
-4. `apps/web/src/pages/ProgressPage.tsx` and `apps/web/src/components/ProgressChip.tsx`
+3. `apps/web/src/progress/progress.ts`
+4. `apps/web/src/progress/ProgressPage.tsx` and `apps/web/src/progress/ProgressChip.tsx`
 5. `apps/api/src/routes/sync.ts`: attempts and `settings` in `/api/sync/state`, and `PUT /api/settings`
 6. `apps/api/drizzle/0002_user_daily_goal.sql`
 

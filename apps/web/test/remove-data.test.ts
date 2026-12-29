@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { db, type StoredMistake } from '../src/db';
-import { loadProgress } from '../src/progress';
-import { clearBrowser, removeAccount } from '../src/remove-data';
-import { loadWonBacks, saveWonBack } from '../src/slipped-wins';
-import { queueSync, resetSyncForTests, setSignedIn } from '../src/sync';
+import { db, type StoredMistake } from '../src/data/db';
+import { loadProgress } from '../src/progress/progress';
+import { clearBrowser, removeAccount } from '../src/settings/remove-data';
+import { loadWonBacks, saveWonBack } from '../src/win/slipped-wins';
+import { queueSync, resetSyncForTests, setSignedIn } from '../src/account/sync';
 
 /* Removing one Chess.com account (D-342), and clearing the browser (D-345). */
 

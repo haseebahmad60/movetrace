@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { puzzleFromMistake, type Game } from '@movetrace/core';
-import { db, type StoredMistake } from '../src/db';
+import { db, type StoredMistake } from '../src/data/db';
 import { Engine, type WorkerLike } from '../src/engine/engine';
 import {
   firstStep,
@@ -11,9 +11,9 @@ import {
   play,
   recordAttempt,
   setPuzzleEngine,
-} from '../src/puzzles';
-import { preparePuzzle, setExplainEngine } from '../src/explain';
-import { resetSyncForTests } from '../src/sync';
+} from '../src/puzzles/puzzles';
+import { preparePuzzle, setExplainEngine } from '../src/puzzles/explain';
+import { resetSyncForTests } from '../src/account/sync';
 
 /**
  * A pretend Stockfish that answers from a table: for each position (FEN without move

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { db } from '../src/db';
+import { db } from '../src/data/db';
 import {
   addOtherData,
   changePassword,
@@ -12,8 +12,8 @@ import {
   logOutOthers,
   resetLoginForTests,
   syncedText,
-} from '../src/login';
-import { dataOfOtherLogin, getSyncStatus, queueSync, resetSyncForTests } from '../src/sync';
+} from '../src/account/login';
+import { dataOfOtherLogin, getSyncStatus, queueSync, resetSyncForTests } from '../src/account/sync';
 
 /* Who is logged in, as Settings shows it (D-340). */
 

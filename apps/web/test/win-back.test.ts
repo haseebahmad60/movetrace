@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { db } from '../src/db';
+import { db } from '../src/data/db';
 import { Engine, type WorkerLike } from '../src/engine/engine';
-import { setPuzzleEngine } from '../src/puzzles';
+import { setPuzzleEngine } from '../src/puzzles/puzzles';
 import {
   gameForToday,
   gameToOpen,
@@ -12,8 +12,8 @@ import {
   saveNotWon,
   saveWonBack,
   wasWon,
-} from '../src/slipped-wins';
-import { firstTurn, holdWin, type WinTurn } from '../src/win-back';
+} from '../src/win/slipped-wins';
+import { firstTurn, holdWin, type WinTurn } from '../src/win/win-back';
 
 const NOW = new Date(2026, 5, 20, 12).getTime();
 const DAY = 86_400_000;

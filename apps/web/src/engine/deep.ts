@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Game } from '@movetrace/core';
-import { db } from '../db';
+import { db } from '../data/db';
 import { reportError } from '../errors';
 import { engineCores } from './run';
 

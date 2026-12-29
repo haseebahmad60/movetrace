@@ -28,7 +28,7 @@ Open any analyzed game from Games → Review. You get:
 ## Files to read, in this order
 
 1. `packages/core/src/review.ts` and `packages/core/test/review.test.ts`
-2. `apps/web/src/pages/ReviewPage.tsx` (`Summary`, `EvalGraph`, `MoveNote`, `MoveList`)
+2. `apps/web/src/review/ReviewPage.tsx` (`Summary`, `EvalGraph`, `MoveNote`, `MoveList`)
 3. The review steps in `e2e/train.spec.ts`
 
 ## Behind the scenes

@@ -33,12 +33,12 @@ There were three causes:
 
 ## Files to read, in this order
 
-1. `apps/web/src/pages/OverviewPage.tsx`
-2. `apps/web/src/stats.ts`: `loadHomeStart`
-3. `apps/web/src/heavy.ts`, then `heavy.worker.ts` and `heavy-jobs.ts`
-4. `apps/web/src/saved-plan.ts`
+1. `apps/web/src/home/OverviewPage.tsx`
+2. `apps/web/src/progress/stats.ts`: `loadHomeStart`
+3. `apps/web/src/data/heavy.ts`, then `heavy.worker.ts` and `heavy-jobs.ts`
+4. `apps/web/src/home/saved-plan.ts`
 5. `packages/core/src/tactics.ts`: `replay`
-6. `apps/web/src/components/Slow.tsx`
+6. `apps/web/src/ui/Slow.tsx`
 
 ## Behind the scenes
 

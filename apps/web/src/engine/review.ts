@@ -17,7 +17,7 @@ import {
   type ReviewPosition,
   type RuleDraw,
 } from '@movetrace/core';
-import { db, type DeepScan, type GameAnalysis, type SavedReview } from '../db';
+import { db, type DeepScan, type GameAnalysis, type SavedReview } from '../data/db';
 import { reportError } from '../errors';
 import { mistakesOf, saveAnalysis } from './analyze';
 import { Engine, type EngineOptions, type WorkerFactory } from './engine';

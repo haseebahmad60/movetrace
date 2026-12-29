@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pliesFromPgn, reviewGame, type PositionAnalysis } from '@movetrace/core';
-import { reviewBoard } from '../src/components/review/review-board';
+import { reviewBoard } from '../src/review/review-board';
 
 // 2. Qh5 g6 loses a pawn and the game.
 const plies = pliesFromPgn('1. e4 e5 2. Qh5 g6 3. Qxe5+ Qe7 *');

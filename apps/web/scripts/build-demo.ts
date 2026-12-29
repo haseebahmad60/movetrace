@@ -32,7 +32,7 @@ import {
   type PositionAnalysis,
   type PositionHistory,
 } from '@movetrace/core';
-import { DEMO_ACCOUNT, packPosition, type DemoFile, type DemoGame } from '../src/demo-file';
+import { DEMO_ACCOUNT, packPosition, type DemoFile, type DemoGame } from '../src/games/demo-file';
 
 const GAMES = 150;
 /** Shorter games were given up at once, and show nothing. */

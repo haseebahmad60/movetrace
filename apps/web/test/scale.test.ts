@@ -1,17 +1,17 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import { insight, peerReport, positionKey, structureKey, type Game } from '@movetrace/core';
-import { db, type GameAnalysis, type StoredMistake } from '../src/db';
-import { loadClockReport, loadPlayChanges } from '../src/reports';
-import { loadGameFacts } from '../src/facts';
-import { loadPlan, loadWeek } from '../src/priority';
-import { loadPlayed } from '../src/rating';
-import { loadGameRows, loadGameStats, loadHomeStart } from '../src/stats';
-import { loadPuzzleQueue, sessionChoices, themeCounts } from '../src/puzzle-queue';
-import { loadDejaVu, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu';
-import { dejaVuLines } from '../src/dejavu-lists';
-import { replayKeys } from '../src/keys';
-import { JOBS, runJob, type Job } from '../src/heavy-jobs';
+import { db, type GameAnalysis, type StoredMistake } from '../src/data/db';
+import { loadClockReport, loadPlayChanges } from '../src/progress/reports';
+import { loadGameFacts } from '../src/progress/facts';
+import { loadPlan, loadWeek } from '../src/home/priority';
+import { loadPlayed } from '../src/progress/rating';
+import { loadGameRows, loadGameStats, loadHomeStart } from '../src/progress/stats';
+import { loadPuzzleQueue, sessionChoices, themeCounts } from '../src/puzzles/puzzle-queue';
+import { loadDejaVu, setKeysWorkerFactory, type KeysWorker } from '../src/dejavu/dejavu';
+import { dejaVuLines } from '../src/dejavu/dejavu-lists';
+import { replayKeys } from '../src/data/keys';
+import { JOBS, runJob, type Job } from '../src/data/heavy-jobs';
 
 /** Deja vu replays games in a worker; here it runs in-process. */
 setKeysWorkerFactory(() => {

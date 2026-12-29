@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAIN_PAGES, menuPage, MORE_PAGES, PAGE_IDS, parseHash } from '../src/nav';
+import { MAIN_PAGES, menuPage, MORE_PAGES, PAGE_IDS, parseHash } from '../src/ui/nav';
 
 describe('the menu (D-572)', () => {
   const inMenu = [...MAIN_PAGES, ...MORE_PAGES].map((p) => p.id);

@@ -1,11 +1,11 @@
 import { filterFromParams, filterToParams, toSessionId } from '@movetrace/core';
 import { useEffect, useMemo } from 'react';
-import { ErrorBoundary } from './components/ErrorBoundary';
-import { SiteHeader } from './components/SiteHeader';
-import { useDbProblem } from './dbstatus';
+import { ErrorBoundary } from './ui/ErrorBoundary';
+import { SiteHeader } from './ui/SiteHeader';
+import { useDbProblem } from './data/dbstatus';
 import { useAnalysisRun } from './engine/run';
-import { BUY_ME_A_COFFEE_URL } from './links';
-import { go, useRoute, type PageId } from './nav';
+import { BUY_ME_A_COFFEE_URL } from './ui/links';
+import { go, useRoute, type PageId } from './ui/nav';
 import {
   AnalysisPage,
   ClockPage,
@@ -21,9 +21,9 @@ import {
   SettingsPage,
   WinPage,
 } from './page-files';
-import { OverviewPage } from './pages/OverviewPage';
+import { OverviewPage } from './home/OverviewPage';
 import { useReturns } from './opening';
-import { useScopeAccount } from './scope';
+import { useScopeAccount } from './data/scope';
 
 /** What the browser's tab says. The home page keeps the full title from index.html. */
 const HOME_TITLE = document.title;

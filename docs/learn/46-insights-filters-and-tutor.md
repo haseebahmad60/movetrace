@@ -36,7 +36,7 @@ A game has one result. So the score can't be filtered by moves, and `usableFilte
 1. `packages/core/src/game-facts.ts`: the `MoveFact` fields.
 2. `packages/core/src/chess-insights.ts`: `gameKey`, `moveKey`, `insight`, then `levelReport`.
 3. `packages/core/src/rating-sites.ts`.
-4. `apps/web/src/components/InsightExplorer.tsx`, then `TutorReport.tsx`.
+4. `apps/web/src/progress/InsightExplorer.tsx`, then `TutorReport.tsx`.
 5. `apps/web/scripts/build-levels.ts`.
 
 ## Common mistakes

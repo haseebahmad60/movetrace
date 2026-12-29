@@ -20,7 +20,7 @@ Phase 2 of the Dec 2026 brief. Decisions D-040 and D-041.
    - `isRemovingTheDefender`: the first move captures the only defender of another piece, which the line captures later.
    - `isDeflection`: a check or capture forces a defender to move away from a square, and the next attacking move lands there.
 4. **Explaining.** `explainMistake` builds the sentences: the win-chance drop, what the reply takes (and if it was undefended), the material result of the line, the tactics, what the better move achieves, and the clock if it was under a minute.
-5. **Old mistakes.** `ensureLines` in `apps/web/src/explain.ts` runs Stockfish on the two positions the first time you open an old mistake, saves the lines, adds any proven tactics, and queues the game for sync.
+5. **Old mistakes.** `ensureLines` in `apps/web/src/puzzles/explain.ts` runs Stockfish on the two positions the first time you open an old mistake, saves the lines, adds any proven tactics, and queues the game for sync.
 6. **Filters.** `MistakeFilter` (core, `filters.ts`) with `matchesFilter`, `filterToParams` and `filterFromParams`. The Mistakes page keeps the filter in the address; the Puzzles page reads the same parameters.
 7. **Weak spots.** `mistakeInsights` makes one insight per tactic with 3+ examples, the worst phase, time pressure, blunders and missed wins. Each has `count`, `total`, `avgDrop`, `reliability` and `filter`, sorted by `rankScore`.
 
@@ -29,8 +29,8 @@ Phase 2 of the Dec 2026 brief. Decisions D-040 and D-041.
 1. `packages/core/src/tactics.ts` and `packages/core/test/tactics.test.ts` (each test is a small position you can set up on a board)
 2. `packages/core/src/explain.ts` and its test
 3. `packages/core/src/filters.ts`, `packages/core/src/insights.ts`
-4. `apps/web/src/explain.ts`, `apps/web/src/components/MistakeDetail.tsx`
-5. `apps/web/src/pages/MistakesPage.tsx`, `apps/web/src/components/WeakSpots.tsx`, `apps/web/src/puzzle-queue.ts` (`loadPuzzleQueue`)
+4. `apps/web/src/puzzles/explain.ts`, `apps/web/src/mistakes/MistakeDetail.tsx`
+5. `apps/web/src/mistakes/MistakesPage.tsx`, `apps/web/src/progress/WeakSpots.tsx`, `apps/web/src/puzzles/puzzle-queue.ts` (`loadPuzzleQueue`)
 
 ## Behind the scenes
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FOCUS_LENGTH } from '@movetrace/core';
-import { adviceOf } from '../src/components/useSteadyAdvice';
-import type { Plan } from '../src/plan';
-import type { HomeStart } from '../src/stats';
+import { adviceOf } from '../src/home/useSteadyAdvice';
+import type { Plan } from '../src/home/plan';
+import type { HomeStart } from '../src/progress/stats';
 
 /* The headline of the home page. That it stays while the player reads is in e2e/win.spec.ts. */
 

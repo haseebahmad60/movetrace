@@ -1,0 +1,136 @@
+import {
+  carryOver,
+  compareWeaknesses,
+  mistakeInsights,
+  openRepeats,
+  pickPriority,
+  weaknessTrend,
+  WEAKNESSES,
+  weekSummary,
+  type CarryOver,
+  type GameFacts,
+} from '@movetrace/core';
+import { db } from '../data/db';
+import { loadDejaVu, type DejaVuData } from '../dejavu/dejavu';
+import { repeatedSpots } from '../dejavu/dejavu-lists';
+import { drillOf, loadDrills, resting } from '../dejavu/drills';
+import { loadGameFacts, tagTactics } from '../progress/facts';
+import { loadPractice, type Plan, type Week } from './plan';
+import { scopedAttempts, scopedMistakes } from '../data/scope';
+
+/*
+ * The training priority (D-251), "Your week" (D-252) and whether practice carries over
+ * (D-253): the browser side of priority.ts and week.ts in core.
+ */
+
+/** The games' facts, kept as long as deja vu keeps the same games: advice and week both ask. */
+const factsCache = new WeakMap<DejaVuData['games'], Promise<GameFacts[]>>();
+function factsOf({ games }: Pick<DejaVuData, 'games'>): Promise<GameFacts[]> {
+  const kept = factsCache.get(games) ?? taggedFacts();
+  factsCache.set(games, kept);
+  kept.catch(() => factsCache.delete(games));
+  return kept;
+}
+
+/** The games' facts with their tactics named. The first time this takes some seconds. */
+async function taggedFacts(): Promise<GameFacts[]> {
+  const data = await loadGameFacts();
+  if (!data.untagged.length) return data.games;
+  await tagTactics(data.untagged);
+  return (await loadGameFacts()).games;
+}
+
+/**
+ * The one thing to work on now, with everything the home page says about it. Null when
+ * nothing stands out. Reads deja vu, so the position keys are filled first.
+ */
+export async function loadPlan(now = Date.now()): Promise<Plan | null> {
+  const dejaVu = await loadDejaVu();
+  const [facts, mistakes, drills] = await Promise.all([
+    factsOf(dejaVu),
+    scopedMistakes(),
+    loadDrills(),
+  ]);
+  // The engine knows all moves of an analyzed game, and of the others the repeated ones (D-520).
+  const { games: unchecked } = openRepeats(dejaVu.games);
+  const newest = dejaVu.games
+    .filter((g) => g.analyzed || !unchecked.has(g.id))
+    .sort((a, b) => (b.playedAt ?? 0) - (a.playedAt ?? 0))
+    .map((g) => g.id);
+  const priority = pickPriority(
+    mistakeInsights(mistakes, facts),
+    await repeatedSpots(dejaVu.games),
+    newest,
+    (spot) => resting(drills, spot),
+  );
+  if (!priority) return null;
+  if (priority.kind === 'repeat') return { priority };
+  const { id, filter } = priority.insight;
+  const practice = await loadPractice(filter, now);
+  if (!practice) return null;
+  return {
+    priority,
+    ...practice,
+    trend: weaknessTrend(facts, id, practice.since ?? middleOf(facts)),
+  };
+}
+
+/** The date that splits these games into an older and a newer half. */
+function middleOf(facts: readonly GameFacts[]): number {
+  const dates = facts.map((g) => g.playedAt).sort((a, b) => a - b);
+  return dates[Math.floor((dates.length - 1) / 2)] ?? 0;
+}
+
+export async function loadWeek(now = Date.now()): Promise<Week> {
+  const dejaVu = await loadDejaVu();
+  const [facts, attempts] = await Promise.all([factsOf(dejaVu), scopedAttempts()]);
+  const summary = weekSummary({
+    games: dejaVu.games.map((g) => ({
+      id: g.id,
+      playedAt: g.playedAt ?? 0,
+      result: g.result,
+      analyzed: !!g.analyzed,
+    })),
+    attempts,
+    spots: await repeatedSpots(dejaVu.games),
+    now,
+  });
+  const middle = middleOf(facts);
+  const best = WEAKNESSES.map((w) => ({
+    label: w.label,
+    unit: w.unit,
+    trend: weaknessTrend(facts, w.id, middle),
+  }))
+    .filter((x) => x.trend.verdict === 'better')
+    .sort((a, b) => b.trend.strength - a.trend.strength)[0];
+  return { summary, improved: best ?? null };
+}
+
+/** Whether practiced mistakes go better in later games than mistakes left alone. */
+export async function loadCarryOver(): Promise<CarryOver> {
+  const [dejaVu, attempts, drills] = await Promise.all([
+    loadDejaVu(),
+    db.attempts.toArray(),
+    loadDrills(),
+  ]);
+  const firstTry = new Map<string, number>();
+  for (const a of attempts)
+    firstTry.set(a.puzzleId, Math.min(a.attemptedAt, firstTry.get(a.puzzleId) ?? Infinity));
+  return carryOver(await repeatedSpots(dejaVu.games), (spot) => {
+    const drill = drillOf(drills, spot);
+    const at = Math.min(
+      drill ? (drill.firstAt ?? drill.lastAt) : Infinity,
+      ...spot.visits.map((v) => firstTry.get(`${v.gameId}:${v.ply}`) ?? Infinity),
+    );
+    return at === Infinity ? null : at;
+  });
+}
+
+/** Both players of the compared games, for the table on the Mistakes page. */
+export async function loadComparison() {
+  const facts = await taggedFacts();
+  return {
+    rows: compareWeaknesses(facts),
+    insights: mistakeInsights(await scopedMistakes(), facts),
+  };
+}

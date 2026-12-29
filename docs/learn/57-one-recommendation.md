@@ -24,8 +24,8 @@ The home page tells you one thing to work on. It says why, how sure it is, and o
 2. `packages/core/src/priority.ts`
 3. `packages/core/src/week.ts`
 4. `packages/core/test/priority.test.ts`
-5. `apps/web/src/priority.ts`
-6. `apps/web/src/components/plan-text.ts` and `NextStep.tsx`
+5. `apps/web/src/home/priority.ts`
+6. `apps/web/src/home/plan-text.ts` and `NextStep.tsx`
 
 ## Behind the scenes
 

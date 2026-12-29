@@ -15,7 +15,7 @@ Decisions D-081 to D-085. The full analysis is in docs/archive/improvement-repor
 
 ## How it works, step by step
 
-**1. The queue (`loadPuzzleQueue` in apps/web/src/puzzle-queue.ts)**
+**1. The queue (`loadPuzzleQueue` in apps/web/src/puzzles/puzzle-queue.ts)**
 
 1. `puzzleStage` gives each puzzle a stage: new, due, early or retired.
 2. Due and new puzzles go into two lists. Each list is shuffled by `shuffledOrder`, as before.
@@ -30,7 +30,7 @@ Decisions D-081 to D-085. The full analysis is in docs/archive/improvement-repor
 3. `explainWrongMove` in packages/core/src/explain.ts replays that line on a board and counts what is taken.
 4. It never names the right move, since you may still have a second try.
 
-**3. The explanation (apps/web/src/components/PuzzleExplanation.tsx)**
+**3. The explanation (apps/web/src/puzzles/PuzzleExplanation.tsx)**
 
 1. It reads the mistake from IndexedDB. If the engine lines are missing, `ensureLines` asks Stockfish once and saves them.
 2. A click on a move calls `onShow` with a position. The page keeps it in `shown`, and `boardFen` returns it instead of the puzzle's own position.
@@ -47,9 +47,9 @@ Say you made 600 moves in the middlegame with 12 serious errors, and 100 in the 
 
 1. `packages/core/src/scheduler.ts`, then `scheduler.test.ts`.
 2. `mixReviewsAndNew` in `packages/core/src/puzzles.ts`, then `loadPuzzleQueue`.
-3. `judgeMove` in `apps/web/src/puzzles.ts`, then `explainWrongMove`.
+3. `judgeMove` in `apps/web/src/puzzles/puzzles.ts`, then `explainWrongMove`.
 4. `PuzzleExplanation.tsx`, then `shown` in `PuzzlesPage.tsx`.
-5. `weakestPhase` in `insights.ts`, and `loadPhaseMoves` in `apps/web/src/stats.ts`.
+5. `weakestPhase` in `insights.ts`, and `loadPhaseMoves` in `apps/web/src/progress/stats.ts`.
 6. `e2e/feedback.spec.ts` for the whole flow.
 
 ## Common mistakes
