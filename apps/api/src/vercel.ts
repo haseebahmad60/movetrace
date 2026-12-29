@@ -1,5 +1,4 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { fileURLToPath } from 'node:url';
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { createDb } from './db/client';
@@ -8,17 +7,13 @@ import { reportError, safeError } from './errors';
 /**
  * Entry point for Vercel (decision D-031). Vercel runs the API as a function, not a
  * long-running server, so there is no app.listen() here. The first request on a fresh
- * instance builds the app and runs the migrations; later requests reuse it.
+ * instance builds the app; later requests reuse it. The migrations ran already, as the last
+ * step of the build (src/db/migrate.ts, D-590).
  */
 async function start() {
   const config = loadConfig();
   const database = await createDb(config.DATABASE_URL);
   try {
-    // A preview of a pull request uses the live database. Its migrations are not approved
-    // yet, so it must not run them (D-201).
-    // dist/vercel.js sits one folder below apps/api, like dist/server.js.
-    if (process.env.VERCEL_ENV !== 'preview')
-      await database.migrate(fileURLToPath(new URL('../drizzle', import.meta.url)));
     const app = await buildApp({ db: database.db, config, logger: true });
     await app.ready();
     return app;
