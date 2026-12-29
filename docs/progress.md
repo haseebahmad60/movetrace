@@ -714,5 +714,7 @@ Haseeb asked for protection against AI attack tools like ARTEX, bots and other l
 - New packages wait three days, and a weekly job checks for known holes (D-545). CLAUDE.md has three new safety rules.
 - Learn note 107. No change to the databases.
 - Checked: 622 tests in core, 425 in the web app, 136 in the API, 60 browser tests. Also through Cloudflare's own local server, with the secret on.
-- Open: Haseeb's go to put it live. After that, check at once that log-in, sync and the Google login work, because a wrong `PROXY_SECRET` would now stop them. The question to "Have I Been Pwned" is only tested with a stand-in, because the test machine can't reach it.
+- Live since Dec 29 with Haseeb's go (PR 53). Checked on the live site: sign up, log in, sync, settings, deleting an account, a leaked password, the start of the Google login, and 403 for direct calls to the API.
+- `DATABASE_URL` and `PROXY_SECRET` are now set for production only at Vercel. A preview of a branch builds, but its API can't start.
+- Open: a whole Google login by Haseeb.
 - Open, only Haseeb can do it: Dependabot alerts and a rule for `main` on GitHub.
