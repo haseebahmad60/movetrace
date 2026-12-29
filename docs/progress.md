@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 53 is live since Dec 29.
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 54 is live since Dec 29.
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. Each is being worked on, see below.
@@ -79,7 +79,7 @@ Points 8 and 11 of the outside review. Branch `claude/project-thread-0bt48n`.
 - Sync as two pictures, with what happens when devices disagree (note 118). Sync itself is unchanged.
 - README: what is technically interesting comes near the top, decision numbers are gone, and it says who built it.
 - Learn notes 117 and 118. No new migration.
-- After it goes live: look in Vercel's build log for "Migrations applied", and check `/api/auth/me` through the site.
+- Live since Dec 29 (PR 54). The build log said "Migrations applied", and the API answers through the site.
 
 ## A demo with Deja vu, and a shorter menu (Dec 29)
 

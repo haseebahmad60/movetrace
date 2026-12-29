@@ -68,7 +68,8 @@ describe('the demo file (D-570)', () => {
   });
 });
 
-describe('loading the demo', () => {
+// All 150 games take a few seconds, more on a busy computer.
+describe('loading the demo', { timeout: 30_000 }, () => {
   it('has something for the Deja vu session, from early moves too (D-576)', async () => {
     vi.stubGlobal('fetch', () => Promise.resolve(new Response(text)));
     await loadDemo();
