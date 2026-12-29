@@ -27,6 +27,9 @@ export function dummyPasswordHash(): Promise<string> {
   return dummyHash;
 }
 
+/** What createSession makes. Anything else in the cookie is not worth a query. */
+const TOKEN = /^[\w-]{43}$/;
+
 /** Session ids in the database are SHA-256 hashes of the cookie token. */
 function sessionIdFromToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -71,6 +74,7 @@ export function countOtherSessions(db: Db, userId: string, thisToken: string): P
 }
 
 export async function userForToken(db: Db, token: string) {
+  if (!TOKEN.test(token)) return null;
   const rows = await db
     .select({ id: users.id, email: users.email })
     .from(sessions)
@@ -78,6 +82,17 @@ export async function userForToken(db: Db, token: string) {
     .where(and(eq(sessions.id, sessionIdFromToken(token)), gt(sessions.expiresAt, new Date())))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** Did this login start in the last few minutes? */
+export async function isNewLogin(db: Db, token: string, minutes: number): Promise<boolean> {
+  const since = new Date(Date.now() - minutes * 60_000);
+  return (
+    (await db.$count(
+      sessions,
+      and(eq(sessions.id, sessionIdFromToken(token)), gt(sessions.createdAt, since)),
+    )) > 0
+  );
 }
 
 /** Removes expired sessions. Called at every login. */
@@ -96,7 +111,7 @@ declare module 'fastify' {
   }
 }
 
-/** preHandler for routes that need a logged-in user. Sends 401 otherwise. */
+/** onRequest hook for routes that need a logged-in user. Sends 401 otherwise. */
 export async function requireUser(req: FastifyRequest, reply: FastifyReply) {
   if (!req.user) return reply.code(401).send({ error: 'Not logged in' });
 }

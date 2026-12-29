@@ -43,6 +43,11 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   GOOGLE_REDIRECT_URI: z.url().optional(),
+  /** Ask "Have I Been Pwned" about new passwords (D-542). Off in tests. */
+  CHECK_LEAKED_PASSWORDS: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   /** Where error reports go (D-200). Not set: errors are only logged. Read by errors.ts. */
   SENTRY_DSN: z.url().optional(),
 });

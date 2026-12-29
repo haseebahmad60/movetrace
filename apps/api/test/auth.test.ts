@@ -189,7 +189,9 @@ describe('account settings', () => {
 
   it('deletes the account and logs out', async () => {
     const { cookie, user } = await signUp(t.app, 'gone@example.com');
-    const res = await send('DELETE', '/api/account', cookie);
+    const res = await send('DELETE', '/api/account', cookie, {
+      password: 'correct horse 1',
+    });
     expect(res.statusCode).toBe(204);
     expect(await t.db.select().from(users).where(eq(users.id, user.id))).toHaveLength(0);
     const me = await t.app.inject({ url: '/api/auth/me', headers: { cookie } });

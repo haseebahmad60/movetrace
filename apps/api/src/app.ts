@@ -7,10 +7,12 @@ import { SESSION_COOKIE, userForToken } from './auth';
 import type { Config } from './config';
 import type { Db } from './db/client';
 import { reportError, safeError } from './errors';
+import { LIMITS, type Limits } from './limits';
+import { isRefusal, ProbeGuard } from './probes';
 import { rateLimitStore } from './rate-limit';
 import { authRoutes } from './routes/auth';
 import { statsRoutes } from './routes/stats';
-import { SYNC_LIMITS, syncRoutes, type SyncLimits } from './routes/sync';
+import { syncRoutes } from './routes/sync';
 
 /**
  * The user's IP address, for rate limiting. In production every request arrives through
@@ -19,14 +21,19 @@ import { SYNC_LIMITS, syncRoutes, type SyncLimits } from './routes/sync';
  * x-client-ip when the secret matches; anyone calling the API directly could fake it.
  */
 export function clientIp(req: FastifyRequest, proxySecret: string | undefined): string {
-  const sent = req.headers['x-proxy-secret'];
   const ip = req.headers['x-client-ip'];
-  if (!proxySecret || typeof sent !== 'string' || typeof ip !== 'string' || !ip) return req.ip;
+  return typeof ip === 'string' && ip && fromProxy(req, proxySecret) ? ip : req.ip;
+}
+
+/** Did this request come through our own site? Only its proxy knows the secret. */
+export function fromProxy(req: FastifyRequest, proxySecret: string | undefined): boolean {
+  const sent = req.headers['x-proxy-secret'];
+  if (!proxySecret || typeof sent !== 'string') return false;
   const a = Buffer.from(sent);
   const b = Buffer.from(proxySecret);
   // timingSafeEqual takes the same time however many characters match, so an attacker
   // can't guess the secret one character at a time by measuring response times.
-  return a.length === b.length && timingSafeEqual(a, b) ? ip : req.ip;
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 /**
@@ -71,7 +78,7 @@ export interface AppDeps {
   config: Config;
   logger?: boolean;
   /** Smaller in tests. */
-  limits?: SyncLimits;
+  limits?: Limits;
 }
 
 /**
@@ -81,7 +88,7 @@ export interface AppDeps {
  * which sends a fake request straight into Fastify. No port, no network.
  * The database is passed in, so tests can give it an in-memory PGlite database.
  */
-export async function buildApp({ db, config, logger = false, limits = SYNC_LIMITS }: AppDeps) {
+export async function buildApp({ db, config, logger = false, limits = LIMITS }: AppDeps) {
   const app = Fastify({
     // A failed query's message holds its values (an email, say): keep those out of the logs.
     // The address is logged without its query: Google's one-time login code comes in one.
@@ -97,12 +104,36 @@ export async function buildApp({ db, config, logger = false, limits = SYNC_LIMIT
     bodyLimit: 2 * 1024 * 1024,
   });
 
+  const visitor = (req: FastifyRequest) => rateLimitKey(clientIp(req, config.PROXY_SECRET));
+  const probes = new ProbeGuard();
+
+  /**
+   * The side doors (D-540). The API has an address of its own, and there Cloudflare's
+   * protection and the real IP address are missing. So with a secret set, it only answers our
+   * own site. Then the pause for addresses that try things out (D-541). Both come before
+   * anything that costs time.
+   */
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.routeOptions.url === '/health') return;
+    if (config.PROXY_SECRET && !fromProxy(req, config.PROXY_SECRET))
+      return reply.code(403).send({ error: 'Please use the Movetrace website' });
+    const wait = probes.secondsLeft(visitor(req));
+    if (wait)
+      return reply
+        .code(429)
+        .header('retry-after', wait)
+        .send({ error: 'Too many wrong requests. Please try again later.' });
+  });
+  app.addHook('onResponse', async (req, reply) => {
+    if (isRefusal(reply.statusCode)) probes.refused(visitor(req));
+  });
+
   await app.register(cookie);
   // Global limit is generous; signup and login set their own stricter limit.
   await app.register(rateLimit, {
     max: 300,
     timeWindow: '1 minute',
-    keyGenerator: (req) => rateLimitKey(clientIp(req, config.PROXY_SECRET)),
+    keyGenerator: visitor,
     // The routes with their own limit count in the database (D-263).
     store: rateLimitStore(db, config.PROXY_SECRET),
   });
@@ -142,8 +173,11 @@ export async function buildApp({ db, config, logger = false, limits = SYNC_LIMIT
     });
   });
 
-  /** Looks up the session cookie once per request and sets req.user. */
-  app.addHook('preHandler', async (req) => {
+  /**
+   * Looks up the session cookie once per request and sets req.user. Before the body is read, so
+   * a stranger can't make us read megabytes (D-540).
+   */
+  app.addHook('onRequest', async (req) => {
     const token = req.cookies[SESSION_COOKIE];
     req.user = token ? await userForToken(db, token) : null;
   });
@@ -163,7 +197,7 @@ export async function buildApp({ db, config, logger = false, limits = SYNC_LIMIT
   });
 
   app.get('/health', async () => ({ status: 'ok' }));
-  authRoutes(app, db, config);
+  authRoutes(app, db, config, limits);
   syncRoutes(app, db, limits);
   statsRoutes(app, db);
 

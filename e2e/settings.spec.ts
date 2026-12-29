@@ -228,17 +228,20 @@ test('an account: other devices, a new password, and deleting it', async ({ page
   await password.getByRole('button', { name: 'Save password' }).click();
   await expect(password.getByRole('status')).toHaveText('Password saved.');
 
-  // Deleting asks first, can be left with Escape, and wants the email.
+  // Deleting asks first, can be left with Escape, and wants the password (D-543).
   const row = main.getByTestId('delete-account');
   const open = row.getByRole('button', { name: 'Delete my account' });
   await open.click();
-  await expect(row.getByLabel('Type your email to confirm')).toBeFocused();
+  await expect(row.getByLabel('Type your password to confirm')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(open).toBeFocused();
   await open.click();
   const sure = row.getByRole('button', { name: 'Delete for good' });
   await expect(sure).toBeDisabled();
-  await page.keyboard.type('settings1@example.com');
+  await page.keyboard.type('not the right one');
+  await sure.click();
+  await expect(row.getByRole('status')).toContainText('Your current password is wrong');
+  await row.getByLabel('Type your password to confirm').fill('another horse battery');
   await sure.click();
   await expect(account).toContainText('Your account is deleted.');
   await expect(account.getByLabel('Email')).toHaveValue('');

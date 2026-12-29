@@ -703,3 +703,16 @@ He allowed api.chess.com, so his 4,881 games went into a test browser: import, t
 - Learn note 106. No change to the API. The browser's database gets version 12, with two indexes. No saved row changes.
 - Checked: 622 tests in core, 425 in the web app, 120 in the API, 60 browser tests.
 - Open: Haseeb's go to put it live. How long the first check of repeated positions takes on his laptop: 7 minutes here, so about 20 there.
+
+## Bots and AI attack tools (Dec 29)
+
+Haseeb asked for protection against AI attack tools like ARTEX, bots and other likely attacks.
+
+- The API only answers our own site, and Cloudflare forwards only real paths (D-540).
+- A pause for probing, limits for the whole site, and one report to Sentry when they are reached (D-541).
+- Leaked passwords are refused (D-542). Deleting an account needs the password or a new Google login (D-543). The Google login has PKCE and a nonce (D-544).
+- New packages wait three days, and a weekly job checks for known holes (D-545). CLAUDE.md has three new safety rules.
+- Learn note 107. No change to the databases.
+- Checked: 622 tests in core, 425 in the web app, 136 in the API, 60 browser tests. Also through Cloudflare's own local server, with the secret on.
+- Open: Haseeb's go to put it live. After that, check at once that log-in, sync and the Google login work, because a wrong `PROXY_SECRET` would now stop them. The question to "Have I Been Pwned" is only tested with a stand-in, because the test machine can't reach it.
+- Open, only Haseeb can do it: Dependabot alerts and a rule for `main` on GitHub.

@@ -64,7 +64,7 @@ export function AccountSection({ params }: { params: URLSearchParams }) {
           <LoggedIn email={login.user.email} />
           <Password user={login.user} />
           <OtherDevices others={login.user.otherSessions} />
-          <DeleteAccount email={login.user.email} />
+          <DeleteAccount user={login.user} />
         </>
       )}
     </Section>
@@ -432,7 +432,7 @@ function OtherDevices({ others }: { others: number | undefined }) {
   );
 }
 
-function DeleteAccount({ email }: { email: string }) {
+function DeleteAccount({ user: { email, hasPassword } }: { user: User }) {
   const [asking, setAsking] = useState(false);
   const [typed, setTyped] = useState('');
   const { busy, outcome, run } = useAction();
@@ -444,7 +444,7 @@ function DeleteAccount({ email }: { email: string }) {
   function onSubmit(e: FormEvent) {
     e.preventDefault();
     void run(async () => {
-      await deleteAccount();
+      await deleteAccount(hasPassword ? typed : undefined);
       // The rows above are gone now, so go to where it says what happened.
       document.getElementById('settings-account')?.scrollIntoView();
       focusSection('account');
@@ -475,19 +475,19 @@ function DeleteAccount({ email }: { email: string }) {
           </p>
           <form className="form" onSubmit={onSubmit}>
             <label>
-              Type your email to confirm
+              {hasPassword ? 'Type your password to confirm' : 'Type your email to confirm'}
               <input
-                type="email"
+                type={hasPassword ? 'password' : 'email'}
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
-                autoComplete="off"
+                autoComplete={hasPassword ? 'current-password' : 'off'}
               />
             </label>
             <div className="row">
               <button
                 type="submit"
                 className="secondary danger"
-                disabled={busy || typed.trim().toLowerCase() !== email}
+                disabled={busy || (hasPassword ? !typed : typed.trim().toLowerCase() !== email)}
               >
                 Delete for good
               </button>

@@ -24,11 +24,12 @@ const good = {
   email_verified: true,
   sub: 'google-123',
   email: 'Player@Gmail.com',
+  nonce: 'nonce-1',
 };
 
 describe('profileFromIdToken', () => {
   it('reads the Google id and email from a valid token', () => {
-    expect(profileFromIdToken(idToken(good), CLIENT_ID)).toEqual({
+    expect(profileFromIdToken(idToken(good), CLIENT_ID, 'nonce-1')).toEqual({
       sub: 'google-123',
       email: 'player@gmail.com',
     });
@@ -38,13 +39,14 @@ describe('profileFromIdToken', () => {
     ['another app', { aud: 'someone-else' }],
     ['another issuer', { iss: 'https://evil.example' }],
     ['an expired token', { exp: 1 }],
+    ['another login attempt', { nonce: 'nonce-2' }],
     ['an unverified email', { email_verified: false }],
   ])('rejects a token for %s', (_, change) => {
-    expect(profileFromIdToken(idToken({ ...good, ...change }), CLIENT_ID)).toBeNull();
+    expect(profileFromIdToken(idToken({ ...good, ...change }), CLIENT_ID, 'nonce-1')).toBeNull();
   });
 
   it('rejects garbage', () => {
-    expect(profileFromIdToken('not-a-jwt', CLIENT_ID)).toBeNull();
+    expect(profileFromIdToken('not-a-jwt', CLIENT_ID, 'nonce-1')).toBeNull();
   });
 });
 
@@ -68,13 +70,13 @@ describe('Google sign-in flow', () => {
   async function start() {
     const res = await t.app.inject({ url: '/api/auth/google/start' });
     const state = res.cookies.find((c) => c.name === 'mt_google_state')!;
-    return { res, state: state.value };
+    return { res, state: state.value.split('.')[0]! };
   }
 
   function callback(query: string, state?: string) {
     return t.app.inject({
       url: `/api/auth/google/callback?${query}`,
-      headers: state ? { cookie: `mt_google_state=${state}` } : {},
+      headers: state ? { cookie: `mt_google_state=${state}.verifier.nonce-1` } : {},
     });
   }
 

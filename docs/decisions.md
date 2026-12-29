@@ -1578,3 +1578,41 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** When you score at least as well with the usual mistake as with the better move, the entry says so: "Your results don't show it so far: you score 63% with Nf3 and 59% with exd5." Both moves need 20 games. The numbers are those of the table of moves below.
 **Why:** The most expensive entry on Haseeb's page said that a move "has cost you about 13.9 points". The table below it showed a better score for that move. Both are true. Stockfish expects the best answer, and opponents at his level often don't find it. Without a word about it, one of the two numbers looks wrong.
 **Considered:** Taking such entries off the list (stronger opponents will find the answer, and the player should decide). Lowering the cost by the results (then nobody could say what the number means).
+
+## D-540: The API only answers our own site
+
+**Chose:** With `PROXY_SECRET` set, the API answers 403 to every request that doesn't come through the Cloudflare proxy, except `/health`. Cloudflare forwards only the paths in `apps/web/public/_routes.json`. The login is checked before the body is read, and the routes for strangers take at most 4 KB.
+**Why:** AI attack tools read the public code and try every address by machine. The API has an address of its own at Vercel, where Cloudflare doesn't stand in front and the visitor's real address is unknown. Requests for made-up paths should not cost any of the 100,000 free function calls a day.
+**Considered:** Vercel's firewall (every visitor comes from Cloudflare's addresses, so it can't tell them apart). A captcha (Cloudflare Turnstile): one more service on the page, and it probably clashes with the headers Stockfish needs.
+**Trade-off:** A new route needs a line in `_routes.json`. `bots.test.ts` fails if it is missing. If the secret differs between Cloudflare and Vercel, accounts stop working.
+
+## D-541: Limits for the whole site, and a pause for probing
+
+**Chose:** After 30 refused requests (400, 403, 404) in 10 minutes an address is paused for 15 minutes. All visitors together can make 100 accounts with a password per hour, and none when the database is over 400 MB of its 500. These pauses, and 200 wrong passwords in an hour, send one report to Sentry.
+**Why:** A bot with a thousand addresses stays under every limit per address. Our own site almost never causes those answers, so many of them mean that someone is trying things out.
+**Considered:** Counting probes in the database (every junk request would cost a write). In memory each copy of the API counts for itself, which is weaker but free.
+**Trade-off:** People behind one shared address share the pause. They can still train, because everything but the account works without the API. A bot can use up the 100 sign-ups. Log-ins and Google still work then.
+
+## D-542: Leaked passwords are refused
+
+**Chose:** A new password is checked with "Have I Been Pwned". Only the first 5 characters of its SHA-1 hash are sent. If the service doesn't answer in 1.5 seconds, the password is allowed.
+**Why:** Bots try passwords that leaked from other sites. One login that is used twice is enough.
+**Considered:** A bigger list of our own (hundreds of millions of rows). Refusing sign-ups while the service is down (then their outage is ours).
+
+## D-543: Deleting an account needs proof
+
+**Chose:** Deleting the account asks for the password. An account with only Google needs a login from the last 15 minutes, also for setting a first password.
+**Why:** A login cookie can be stolen, and a computer can be left unlocked. What can't be undone should need more than that. The check has to be in the API, because a bot never opens the page.
+**Considered:** A confirmation email (we have no email service).
+
+## D-544: PKCE and a nonce for the Google login
+
+**Chose:** The browser that starts a Google login keeps a secret `verifier` and a `nonce` in its cookie. Google gives the login only for that verifier, and writes the nonce into its answer.
+**Why:** `state` already stops another site from starting a login. These two make a stolen code or an answer from another login useless. It is the current advice for OAuth.
+**Considered:** A login library (more code from others for 20 lines).
+
+## D-545: New packages wait three days
+
+**Chose:** pnpm refuses package versions younger than 3 days, versions with weaker proof of origin than before, and code from outside the npm registry. A weekly GitHub job looks up our packages in the list of known holes. CLAUDE.md has short safety rules for AI sessions.
+**Why:** Stolen packages are usually found within days. AI sessions read web pages and issues, and text there can try to give them orders.
+**Considered:** Dependabot pull requests (many small updates to look at).
