@@ -33,14 +33,8 @@ import {
   tags,
   users,
 } from '../db/schema';
+import type { Limits } from '../limits';
 import { parseBody } from '../validate';
-
-/**
- * The most one user may store (D-453). Far more than a lifetime of chess: they are here so one
- * account can't fill the free database for everyone.
- */
-export const SYNC_LIMITS = { accounts: 50, games: 50_000, mistakes: 100_000, attempts: 200_000 };
-export type SyncLimits = typeof SYNC_LIMITS;
 
 /** The last moment a Date can hold. A later number would crash the query, not fail the check. */
 const millis = z.number().int().positive().max(8_640_000_000_000_000);
@@ -475,7 +469,7 @@ async function storedByUser(tx: Pick<Db, '$count'>, userId: string) {
 
 const FULL = { error: 'Your account is full, so nothing more can be saved in it.' };
 
-export function syncRoutes(app: FastifyInstance, db: Db, limits: SyncLimits) {
+export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
   /**
    * Uploads games and their mistakes. Everything happens in one transaction: if any
    * row fails, nothing is saved, so the server never holds half a game.
@@ -489,7 +483,7 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: SyncLimits) {
    * An upload from an older analysis than the stored one changes nothing (D-273). `newer` in
    * the answer has the stored set, so that device can catch up.
    */
-  app.post('/api/sync/games', { preHandler: requireUser }, async (req, reply) => {
+  app.post('/api/sync/games', { onRequest: requireUser }, async (req, reply) => {
     const body = parseBody(gamesBody, req.body, reply);
     if (!body) return;
     const userId = req.user!.id;
@@ -660,7 +654,7 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: SyncLimits) {
    * gives each stored review's new revision, and the server's state when it is not the one
    * that was sent.
    */
-  app.post('/api/sync/progress', { preHandler: requireUser }, async (req, reply) => {
+  app.post('/api/sync/progress', { onRequest: requireUser }, async (req, reply) => {
     const body = parseBody(progressBody, req.body, reply);
     if (!body) return;
     const userId = req.user!.id;
@@ -816,7 +810,7 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: SyncLimits) {
    *
    * Reviews and attempts come after the last mistake: a browser needs the puzzle first.
    */
-  app.get('/api/sync/changes', { preHandler: requireUser }, async (req, reply) => {
+  app.get('/api/sync/changes', { onRequest: requireUser }, async (req, reply) => {
     const query = parseBody(changesQuery, req.query, reply);
     if (!query) return;
     const userId = req.user!.id;
@@ -871,7 +865,7 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: SyncLimits) {
    * The same in one answer, for pages opened before /sync/changes existed. Remove it once
    * those are gone.
    */
-  app.get('/api/sync/state', { preHandler: requireUser }, async (req) => {
+  app.get('/api/sync/state', { onRequest: requireUser }, async (req) => {
     const userId = req.user!.id;
     return {
       ...(await accountState(db, userId)),
@@ -891,7 +885,7 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: SyncLimits) {
    * The answer lists its games: a browser that restored only the puzzles has no games, and
    * can't tell which puzzles came from this account.
    */
-  app.delete('/api/sync/accounts/:username', { preHandler: requireUser }, async (req, reply) => {
+  app.delete('/api/sync/accounts/:username', { onRequest: requireUser }, async (req, reply) => {
     const params = parseBody(accountParams, req.params, reply);
     if (!params) return;
     const userId = req.user!.id;
@@ -949,7 +943,7 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: SyncLimits) {
   });
 
   /** Saves user settings. Only the daily goal so far. */
-  app.put('/api/settings', { preHandler: requireUser }, async (req, reply) => {
+  app.put('/api/settings', { onRequest: requireUser }, async (req, reply) => {
     const body = parseBody(settingsSchema, req.body, reply);
     if (!body) return;
     await db.update(users).set({ dailyGoal: body.dailyGoal }).where(eq(users.id, req.user!.id));

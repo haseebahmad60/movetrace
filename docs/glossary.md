@@ -637,3 +637,19 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **`key` (React)**: The name by which React recognizes a component. With a new key it throws the old one away and builds another, with its scroll position and open boxes gone (D-531).
 
 **Usual mistake**: The wrong move that costs you the most in a position, of those that went wrong again and again. Every entry of Deja vu is about one (D-529).
+
+**ARTEX**: An open-source AI tool that tests websites for security holes by itself. Criminals use it too.
+
+**Probing**: Trying many addresses and inputs to find a weak spot. It shows as many 400, 403 and 404 answers (D-541).
+
+**Credential stuffing**: Trying emails and passwords that leaked from one website on all others.
+
+**k-anonymity**: Asking in a way that fits many, so nobody can tell which one you meant. We send 5 characters of a hash (D-542).
+
+**PKCE**: A secret that the browser makes at the start of an OAuth login and shows at the end. A stolen code is useless without it (D-544).
+
+**Nonce**: A random value that is used once. The Google login gets it back in the answer and compares it.
+
+**Supply chain attack**: Hacking a package that many projects install, instead of the projects themselves.
+
+**Prompt injection**: Text in a web page or an issue that tries to give orders to an AI that reads it.

@@ -88,6 +88,11 @@ export function passwordGuesses(db: Db, secret = 'movetrace') {
   };
 }
 
+/** Counts something for the whole site, whoever does it (D-541). Gives the number this hour. */
+export async function countForAll(db: Db, what: string, secret = 'movetrace'): Promise<number> {
+  return (await countHit(db, hashKey(secret, `all|${what}`), 60 * 60_000)).current;
+}
+
 /** The store class for @fastify/rate-limit, which makes the objects itself. */
 export function rateLimitStore(
   db: Db,

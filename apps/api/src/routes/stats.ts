@@ -9,7 +9,7 @@ export function statsRoutes(app: FastifyInstance, db: Db) {
    * Written in plain SQL on purpose, so it reads exactly like the version in docs/plan.md.
    * The WHERE a.user_id = $1 is the authorization check.
    */
-  app.get('/api/stats/repeated-mistakes', { preHandler: requireUser }, async (req) => {
+  app.get('/api/stats/repeated-mistakes', { onRequest: requireUser }, async (req) => {
     const result = (await db.execute(sql`
       SELECT m.position_key,
              COUNT(*)::int AS times_wrong,

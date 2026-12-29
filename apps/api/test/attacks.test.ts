@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { buildApp, rateLimitKey } from '../src/app';
 import { loadConfig } from '../src/config';
 import { users } from '../src/db/schema';
+import { LIMITS } from '../src/limits';
 import { MAX_FAILED_LOGINS } from '../src/rate-limit';
 import { createTestApp, ORIGIN, signUp } from './helpers';
 
@@ -26,25 +27,28 @@ afterAll(() => t.close());
 afterEach(() => vi.restoreAllMocks());
 
 let lastIp = 0;
+/** What our own site adds to a request, from a new visitor each time. */
+function fromSite() {
+  lastIp++;
+  return {
+    origin: ORIGIN,
+    'x-proxy-secret': SECRET,
+    'x-client-ip': `203.0.${lastIp >> 8}.${lastIp & 255}`,
+  };
+}
 /** A request from an address of its own, like an attacker with many computers. */
 function post(url: string, payload: object, headers: Record<string, string> = {}) {
-  lastIp++;
-  return t.app.inject({
-    method: 'POST',
-    url,
-    headers: {
-      origin: ORIGIN,
-      'x-proxy-secret': SECRET,
-      'x-client-ip': `203.0.${lastIp >> 8}.${lastIp & 255}`,
-      ...headers,
-    },
-    payload,
-  });
+  return t.app.inject({ method: 'POST', url, headers: { ...fromSite(), ...headers }, payload });
 }
 
-const me = (cookie: string) => t.app.inject({ url: '/api/auth/me', headers: { cookie } });
+const me = (cookie: string) =>
+  t.app.inject({ url: '/api/auth/me', headers: { ...fromSite(), cookie } });
+const join = (email: string, password?: string) => signUp(t.app, email, password, fromSite());
 
 async function googleLogin(email: string, sub: string) {
+  const start = await t.app.inject({ url: '/api/auth/google/start', headers: fromSite() });
+  const cookie = start.cookies.find((c) => c.name === 'mt_google_state')!.value;
+  const [state, , nonce] = cookie.split('.');
   const claims = {
     iss: 'https://accounts.google.com',
     aud: 'test-client',
@@ -52,14 +56,13 @@ async function googleLogin(email: string, sub: string) {
     email_verified: true,
     sub,
     email,
+    nonce,
   };
   const token = `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x`;
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ id_token: token }));
-  const start = await t.app.inject({ url: '/api/auth/google/start' });
-  const state = start.cookies.find((c) => c.name === 'mt_google_state')!.value;
   const res = await t.app.inject({
     url: `/api/auth/google/callback?code=abc&state=${state}`,
-    headers: { cookie: `mt_google_state=${state}` },
+    headers: { ...fromSite(), cookie: `mt_google_state=${cookie}` },
   });
   const session = res.cookies.find((c) => c.name === 'mt_session')!.value;
   return { cookie: `mt_session=${session}`, location: res.headers.location };
@@ -68,7 +71,7 @@ async function googleLogin(email: string, sub: string) {
 describe('taking an email address before its owner comes', () => {
   it('locks the squatter out once the owner signs in with Google', async () => {
     const email = 'victim@example.com';
-    const squatter = await signUp(t.app, email, 'squatter password');
+    const squatter = await join(email, 'squatter password');
     const owner = await googleLogin(email, 'google-victim');
     expect(owner.location).toBe('/#/settings?signed_in=google&password=removed');
 
@@ -94,7 +97,7 @@ describe('guessing passwords from many addresses', () => {
     post('/api/auth/login', { email, password });
 
   it('stops after a number of wrong passwords for one email, also for the right one', async () => {
-    await signUp(t.app, 'target@example.com', 'the right password');
+    await join('target@example.com', 'the right password');
     for (let i = 0; i < MAX_FAILED_LOGINS; i++)
       expect((await guess('target@example.com')).statusCode).toBe(401);
     const right = await guess('target@example.com', 'the right password');
@@ -110,7 +113,7 @@ describe('guessing passwords from many addresses', () => {
   });
 
   it('forgets the wrong ones after a right one', async () => {
-    await signUp(t.app, 'clumsy@example.com', 'the right password');
+    await join('clumsy@example.com', 'the right password');
     for (let round = 0; round < 2; round++) {
       for (let i = 0; i < MAX_FAILED_LOGINS - 1; i++) await guess('clumsy@example.com');
       expect((await guess('clumsy@example.com', 'the right password')).statusCode).toBe(200);
@@ -118,7 +121,7 @@ describe('guessing passwords from many addresses', () => {
   });
 
   it('counts guesses of the current password on a stolen session too', async () => {
-    const { cookie } = await signUp(t.app, 'stolen@example.com', 'the right password');
+    const { cookie } = await join('stolen@example.com', 'the right password');
     const change = (current: string) =>
       post('/api/auth/password', { current, next: 'taken over now' }, { cookie });
     for (let i = 0; i < MAX_FAILED_LOGINS; i++)
@@ -178,7 +181,7 @@ const upload = (cookie: string, username: string, games: object[]) =>
 describe('bad data from a logged-in user', () => {
   let cookie: string;
   beforeAll(async () => {
-    cookie = (await signUp(t.app, 'mallory@example.com')).cookie;
+    cookie = (await join('mallory@example.com')).cookie;
   });
 
   it.each([
@@ -192,7 +195,7 @@ describe('bad data from a logged-in user', () => {
   });
 
   it('never touches another player, whatever id is sent', async () => {
-    const alice = await signUp(t.app, 'alice@example.com');
+    const alice = await join('alice@example.com');
     expect((await upload(alice.cookie, 'alice', [game('77')])).statusCode).toBe(200);
     const attempt = {
       clientId: 1,
@@ -210,13 +213,13 @@ describe('bad data from a logged-in user', () => {
     ).toString('base64url');
     const changes = await t.app.inject({
       url: `/api/sync/changes?cursor=${cursor}`,
-      headers: { cookie },
+      headers: { ...fromSite(), cookie },
     });
     expect(changes.json().mistakes).toEqual([]);
     const removed = await t.app.inject({
       method: 'DELETE',
       url: '/api/sync/accounts/alice',
-      headers: { cookie, origin: ORIGIN },
+      headers: { ...fromSite(), cookie },
     });
     expect(removed.json()).toEqual({ games: [] });
   });
@@ -233,9 +236,9 @@ describe('bad data from a logged-in user', () => {
     const small = await buildApp({
       db: t.db,
       config: loadConfig({ DATABASE_URL: 'unused' }),
-      limits: { accounts: 50, games: 2, mistakes: 100, attempts: 1 },
+      limits: { ...LIMITS, games: 2, attempts: 1 },
     });
-    const { cookie } = await signUp(t.app, 'hoarder@example.com');
+    const { cookie } = await join('hoarder@example.com');
     const send = (url: string, payload: object) =>
       small.inject({ method: 'POST', url, headers: { origin: ORIGIN, cookie }, payload });
     const games = (...ids: string[]) =>
@@ -259,8 +262,11 @@ describe('bad data from a logged-in user', () => {
 
 describe('what an answer allows a browser to do', () => {
   it('is never kept, shown in a frame, or read as a page', async () => {
-    const { cookie } = await signUp(t.app, 'headers@example.com');
-    for (const res of [await me(cookie), await t.app.inject({ url: '/nothing-here' })])
+    const { cookie } = await join('headers@example.com');
+    for (const res of [
+      await me(cookie),
+      await t.app.inject({ url: '/nothing-here', headers: fromSite() }),
+    ])
       expect(res.headers).toMatchObject({
         'cache-control': 'no-store',
         'x-content-type-options': 'nosniff',

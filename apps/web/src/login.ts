@@ -146,8 +146,9 @@ export async function changePassword(current: string, next: string): Promise<voi
   await checkLogin();
 }
 
-export async function deleteAccount(): Promise<void> {
-  await api('DELETE', '/account');
+/** The password proves it is the owner (D-543). An account with only Google has none. */
+export async function deleteAccount(password?: string): Promise<void> {
+  await api('DELETE', '/account', { password });
   set({ login: { state: 'out', ended: false } });
   await accountDeleted();
   set({

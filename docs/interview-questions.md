@@ -828,3 +828,23 @@ The component had `key={spot.key}`. For React another key is another component, 
 
 **Q: Stockfish says a move costs 14 points, but the player scores better with it. Who is right?**
 Both. Stockfish expects the best answer, and opponents at 1650 often miss it. The page shows both numbers and says that the results don't show the mistake so far (`resultsNote`, D-534). It needs 20 games with each move, because a score from five games is mostly luck.
+
+## Bots and AI attack tools
+
+**Q: Your API has a public address at Vercel. How do you keep people from skipping Cloudflare?**
+The Pages Function adds a secret header, and the API answers 403 without it (`fromProxy` in `app.ts`, D-540). The comparison uses `timingSafeEqual`, so the time of the answer tells nothing about the secret.
+
+**Q: Why check the login in `onRequest` and not in `preHandler`?**
+Fastify reads and parses the body between the two. With `preHandler`, a stranger could make the server read 2 MB before it said 401.
+
+**Q: How do you check a password against leaks without giving it away?**
+I send 5 characters of its SHA-1 and get all leaked hashes that start with them (`leaked.ts`, D-542). If the service is down, the password is allowed. The other limits still hold, and their outage must not be mine.
+
+**Q: A bot uses a thousand addresses. What do limits per address help?**
+Little. So there are limits per account and for the whole site too (`limits.ts`, D-541). The price is that a bot can use up the sign-ups of an hour. Log-ins and Google still work then.
+
+**Q: A user's session cookie is stolen. What can the thief do?**
+Read and change that user's training data until the session ends. They can't delete the account or change the password, because both need proof (`isOwner`, D-543).
+
+**Q: How do you know that a new route is protected?**
+`bots.test.ts` lists all routes from Fastify itself and calls each one without a login. A new route that forgets `requireUser` fails the test.

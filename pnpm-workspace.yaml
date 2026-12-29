@@ -3,6 +3,12 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: true
+# Packages from the internet run on our computers and servers (D-545). A stolen package is
+# usually found within days, so wait 3 of them. Refuse a version that is published with less
+# proof of where it comes from than earlier ones, and code from outside the npm registry.
+minimumReleaseAge: 4320
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
 minimumReleaseAgeExclude:
   - '@types/react@19.3.4'
   - '@typescript-eslint/eslint-plugin@8.76.0'

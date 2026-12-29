@@ -83,7 +83,7 @@ Not needed to deploy, but the plan asks for it, and it's how many companies ship
 - Forgetting `ALLOWED_ORIGINS`: every login returns 403 "Request from an unknown origin".
 - `COOKIE_SECURE=true` (the default, D-264) locally over plain http: Safari drops the cookie, so login seems to work but you're logged out on the next request.
 - Missing COOP/COEP headers: `crossOriginIsolated` is false and the engine can't use threads.
-- Different `PROXY_SECRET` values on Pages and Render: nothing breaks, but rate limits become shared again.
+- Different `PROXY_SECRET` values on Pages and Vercel: the API answers 403 to everything, so accounts and sync stop (D-540).
 
 ## Try this
 
