@@ -2,11 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "corepack enable && pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm build",
+  "buildCommand": "pnpm build && pnpm db:migrate",
   "outputDirectory": "public",
   "regions": ["pdx1"],
-  "functions": {
-    "api/index.js": { "includeFiles": "drizzle/**" }
-  },
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
 }

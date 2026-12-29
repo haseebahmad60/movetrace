@@ -125,7 +125,7 @@ They get `archived_at` set (`apps/api/src/routes/sync.ts`, migration 0005). Dele
 Environment variables, validated once at startup with a Zod schema in `apps/api/src/config.ts`. If something is missing or invalid, the server refuses to start with a clear error instead of failing later. Real values live in `.env` (git-ignored); only `.env.example` is committed.
 
 **Q: What are your API routes?**
-`POST /api/auth/signup|login|logout`, `GET /api/auth/me`, `POST /api/sync/games`, `POST /api/sync/progress`, `GET /api/sync/state`, `GET /api/stats/repeated-mistakes`, `GET /health`. Status codes: 201 on signup, 400 for invalid bodies with a list of issues, 401 not logged in, 403 bad origin, 409 duplicate email, 429 rate limited, 204 on logout.
+`POST /api/auth/signup|login|logout`, `GET /api/auth/me`, `POST /api/sync/games`, `POST /api/sync/progress`, `GET /api/sync/changes`, `GET /api/stats/repeated-mistakes`, `GET /health`. Status codes: 201 on signup, 400 for invalid bodies with a list of issues, 401 not logged in, 403 bad origin, 409 duplicate email, 429 rate limited, 204 on logout.
 
 **Q: How do you validate input?**
 Zod schemas per route (`parseBody` in `apps/api/src/validate.ts`). On failure: 400 with `{ error, issues: [{ path, message }] }`. Limits on every array and string, so one request can't send a million rows.
@@ -141,6 +141,9 @@ Neither wins by arriving last, and no clock is asked. Each device names the serv
 
 **Q: A request succeeded but its answer got lost. The client sends again with the old revision. Is that a conflict?**
 It would look like one, so each stored review also remembers which browser wrote it. A browser can always go on from its own version. A merged state has no writer, so a repeat can't undo the merge.
+
+**Q: Draw your sync on the whiteboard.**
+Send first, then read. Games go up before progress, because a review needs its mistake on the server. The answer names each saved row, and only those leave the queue. Then the browser asks for everything after its cursor, page by page, and writes rows and cursor in one transaction. docs/learn/118-sync-in-pictures.md has the drawing.
 
 **Q: Why cursor pagination and not page numbers?**
 With `OFFSET` the database reads and throws away all earlier rows, and rows move between pages when something is written meanwhile. The cursor says "after revision 812, id x", which an index on `(user_id, revision, id)` finds directly. It also resumes a broken restore (D-260).
@@ -259,7 +262,7 @@ It makes the install fail if `package.json` and `pnpm-lock.yaml` disagree. So CI
 Multi-threaded Stockfish uses `SharedArrayBuffer`, which browsers only allow on "cross-origin isolated" pages, to defend against Spectre-style timing attacks. Those two headers turn isolation on. They're set in `apps/web/public/_headers` for Cloudflare Pages and in `apps/web/vite.config.ts` for the dev server.
 
 **Q: How is the app deployed?**
-Three free services. Cloudflare Pages serves the static app with COOP/COEP headers and runs a Pages Function that forwards `/api/*` to the API. Vercel runs the Fastify API as one function, which runs migrations when an instance starts (D-031; it was Render until Render asked for a card). Neon hosts Postgres. See `apps/api/vercel.json`, `apps/api/src/vercel.ts`, `apps/web/functions/api/[[path]].ts` and docs/learn/14-deployment.md.
+Three free services. Cloudflare Pages serves the static app with COOP/COEP headers and runs a Pages Function that forwards `/api/*` to the API. Vercel runs the Fastify API as one function (D-031; it was Render until Render asked for a card). Its build runs the database migrations as the last step (D-590). Neon hosts Postgres. See `apps/api/vercel.json`, `apps/api/src/vercel.ts`, `apps/web/functions/api/[[path]].ts` and docs/learn/14-deployment.md.
 
 **Q: Your API sits behind a proxy. What broke, and how did you fix it?**
 Rate limits are per IP, but behind the Pages proxy every request comes from a Cloudflare address, so all users would share one limit of 10 logins a minute. The proxy now sends the real IP in `x-client-ip` with a shared secret header. The API believes `x-client-ip` only when the secret matches, compared with `timingSafeEqual` so the secret can't be guessed by timing. Plain `X-Forwarded-For` was rejected because anyone calling the API directly can forge it. `clientIp` in `apps/api/src/app.ts`, decision D-024.
@@ -268,15 +271,18 @@ Rate limits are per IP, but behind the Pages proxy every request comes from a Cl
 A shared base copies only the `package.json` files and the lockfile, so Docker can cache the install layers until dependencies change. One stage installs production dependencies, another installs everything and builds with tsup. The final stage copies production `node_modules`, the bundle and the migrations, and runs as the `node` user, not root. CI builds the image and calls `/health` on it. `apps/api/Dockerfile`, decision D-025.
 
 **Q: What happens when you deploy a database change?**
-Drizzle generates a numbered SQL file in `apps/api/drizzle`. The server applies any new files on start, and Drizzle records which ones ran in its own table, so each runs once. For one server that's enough. With several servers, I'd run migrations as a separate release step so they don't race, and write them to be backward compatible (add a column, deploy, then remove the old one later).
+Drizzle generates a numbered SQL file in `apps/api/drizzle`. The last step of the build on Vercel applies the new files (`pnpm db:migrate`), and Drizzle records which ones ran in its own table, so each runs once. If one fails, the build fails and the old version stays live. For a minute the old code runs on the new schema, so migrations only add. Decision D-590, note 117.
+
+**Q: Did you always do it that way?**
+No. The API ran them when it started. On Vercel two copies can start at once, and twice the second one failed with "column already exists". First I put a lock around it (D-201). Moving it into the build removed the lock and the wait at the start.
 
 **Q: What are the weak points of free hosting here?**
-A Vercel function has cold starts: the first request on a new instance builds the app and checks migrations, a second or two. Neon's free plan has storage and compute limits. The app is designed around that: analysis and puzzles run in the browser and don't need the server, so only login and sync feel the cold start.
+A Vercel function has cold starts: the first request on a new instance builds the app and connects to the database, a second or two. Neon's free plan has storage and compute limits. The app is designed around that: analysis and puzzles run in the browser and don't need the server, so only login and sync feel the cold start.
 
 ## Product and usability
 
 **Q: A user said "I imported my games and nothing happened." How did you fix it?**
-The app did what was asked but didn't say what came next. I added a card right after the import with a time estimate and an "Analyze now" button, and made an Overview the home page. It always shows one next step (import, analyze or train) with a button that does it. Then I reviewed every page against Nielsen's 10 heuristics: the analysis status now shows in the header on every page, Back works, errors are in plain words. `apps/web/src/components/NextStep.tsx`, docs/usability-review.md, decision D-034.
+The app did what was asked but didn't say what came next. I added a card right after the import with a time estimate and an "Analyze now" button, and made an Overview the home page. It always shows one next step (import, analyze or train) with a button that does it. Then I reviewed every page against Nielsen's 10 heuristics: the analysis status now shows in the header on every page, Back works, errors are in plain words. `apps/web/src/components/NextStep.tsx`, docs/archive/usability-review.md, decision D-034.
 
 **Q: How do you compute a game's accuracy?**
 Lichess's published method. Each move's accuracy comes from the drop in the mover's win chance, through an exponential curve Lichess fitted. The game score averages a volatility-weighted mean (moves in sharp positions count more) and a harmonic mean (so one blunder shows). It's computed from the evals already stored, every time the page loads, so old games get it too and nothing goes stale. `packages/core/src/accuracy.ts`, decision D-032.
@@ -297,7 +303,7 @@ The accounts are linked: we store the Google id on the existing user. That's saf
 The expensive part, replaying PGNs into positions, happens once and is cached in IndexedDB. The games stay in a worker, which filters them and makes the lists (`dejaVuLines` in apps/web/src/dejavu-lists.ts, D-530). Finding repeats is a few passes over the positions with a Map from key to games. The page gets the lists only and never waits with a frozen screen. The phase buttons need four lists at once, so each game's pawn keys and phases are worked out only once, when the data loads. With 4,881 games a filter answers in 0.3 to 0.7 seconds.
 
 **Q: How did you decide which competitor features to copy?**
-I listed each feature we have, found which app does it best, and took what was cheap and clearly useful: Lichess Insights-style filters and Chessigma/Aimchess's conversion rate, both computable from data we already store. I left out what needs data we don't have (rating comparisons), or is out of scope (AI explanations). docs/competitor-review.md.
+I listed each feature we have, found which app does it best, and took what was cheap and clearly useful: Lichess Insights-style filters and Chessigma/Aimchess's conversion rate, both computable from data we already store. I left out what needs data we don't have (rating comparisons), or is out of scope (AI explanations). docs/archive/competitor-review.md.
 
 **Q: How do training sessions work without new tables?**
 A session is a `MistakeFilter` plus a length, kept in the URL (`#/puzzles?session=time&time=pressure`). Attempts go through the existing `recordAttempt`, so spaced repetition, XP and sync are unchanged. The summary is computed in memory by `summarizeSession`. See packages/core/src/session.ts.
@@ -463,7 +469,7 @@ Errors go to Sentry from the browser and the API (`errors.ts` in both, D-200). E
 With a list of allowed fields, not of forbidden ones: `cleanEvent` builds a new report, so a new field in the library can't leak. The message is free text, so `redact` removes emails, names, links and positions. Tests send a real failed query with an email in it and check the outgoing bytes.
 
 **Q: Your API runs migrations when it starts. What if two copies start together?**
-That happened twice after deploys, and one user request got an error each time. Now they take turns with `pg_advisory_xact_lock` (`migrateAlone`, D-201). The lock belongs to a transaction, because Neon's connection pooler may change the connection between transactions.
+That happened twice after deploys, and one user request got an error each time. First they took turns with a lock in Postgres, `pg_advisory_xact_lock` (D-201). It belonged to a transaction, because Neon's connection pooler may change the connection between transactions. Later the migrations moved into the build, where there is only one, and the lock went away (D-590).
 
 **Q: How do you keep the design the same on 12 pages without a component library?**
 With named values and shared classes. Colors, corners and the font are CSS variables at the top of `styles.css`, and the dark theme only changes the variables. Tabs, tables and panels each have one class that every page uses (D-210). A library would save time on complex widgets, but we have few of them, and it would add code and its own look.
@@ -669,7 +675,7 @@ I took the fix out and ran them. The test "drawings stay after a flip" still pas
 ## Measuring progress
 
 **Q: Why did you replace accuracy with the rating?**
-I measured how well each one can answer. In rapid, 100 rating points are worth half a point of accuracy, but the accuracy of one game swings by five points. So 20 games against 20 only notice a jump of about 680 rating points. The rating uses every game and already knows how strong the opponents were (docs/progress-review.md).
+I measured how well each one can answer. In rapid, 100 rating points are worth half a point of accuracy, but the accuracy of one game swings by five points. So 20 games against 20 only notice a jump of about 680 rating points. The rating uses every game and already knows how strong the opponents were (docs/archive/progress-review.md).
 
 **Q: Your formula says how much of a rating change is luck. How did you check it?**
 With real games. Over 20 games nobody's strength changes much, so the changes there should be as wide as the formula says. I cut rating histories from Lichess into 142,857 pieces of 20 games, and the real spread was 0.99 times the formula. Over 200 games it was 1.23 times, because by then some players really have changed.

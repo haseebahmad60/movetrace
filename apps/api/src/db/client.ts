@@ -39,38 +39,9 @@ export async function createDb(databaseUrl: string): Promise<Database> {
   const db = drizzle(pool, { schema });
   return {
     db: db as unknown as Db,
-    migrate: (dir) => migrateAlone(pool, () => migrate(db, { migrationsFolder: dir })),
+    migrate: (dir) => migrate(db, { migrationsFolder: dir }),
     close: () => pool.end(),
   };
-}
-
-/** Any number works, as long as every copy of the API uses the same one. */
-const MIGRATION_LOCK = 20_261_223;
-
-/**
- * Runs the migrations while holding a lock in the database, so two fresh copies of the API
- * take turns. Without it both ran the same migration after a deploy, and the second one
- * failed with "column already exists" (D-201).
- *
- * The lock belongs to a transaction, not to the connection: Neon's pooler may hand the
- * connection to someone else between two transactions. It ends by itself if we crash.
- */
-async function migrateAlone(pool: pg.Pool, run: () => Promise<void>): Promise<void> {
-  const holder = await pool.connect();
-  let failed: unknown;
-  try {
-    await holder.query('BEGIN');
-    await holder.query("SET LOCAL lock_timeout = '20s'");
-    await holder.query('SELECT pg_advisory_xact_lock($1)', [MIGRATION_LOCK]);
-    await run();
-    await holder.query('COMMIT');
-  } catch (err) {
-    failed = err;
-    throw err;
-  } finally {
-    // After an error the connection may be half-way through: destroy it, don't reuse it.
-    holder.release(failed !== undefined);
-  }
 }
 
 /**

@@ -1,6 +1,8 @@
 # Decisions
 
-One entry per technical decision: what we chose, why, and what else we looked at. Newest at the bottom. Numbers never change, so other notes can point to them.
+The ten that shaped the app are in [top-decisions.md](top-decisions.md). This is the full log, to look things up in.
+
+One entry per technical decision: what we chose, why, and what else we looked at. Newest at the bottom. Numbers skip, because sessions that ran side by side each got a range. Numbers never change, so other notes can point to them.
 
 ---
 
@@ -158,7 +160,7 @@ One entry per technical decision: what we chose, why, and what else we looked at
 
 ## D-026: Gamification is added after the MVP, at Haseeb's request
 
-**Chose:** Build the plan in docs/plan-v2.md: phase E (sharper training), F (gamification), G (sync, tests, notes). CLAUDE.md listed gamification and a streak tracker as "not in the MVP"; the MVP is done and Haseeb asked for them on Dec 16, so they are now in scope. Lessons, Lichess, Maia and mobile are still out.
+**Chose:** Build the plan in docs/archive/plan-v2.md: phase E (sharper training), F (gamification), G (sync, tests, notes). CLAUDE.md listed gamification and a streak tracker as "not in the MVP"; the MVP is done and Haseeb asked for them on Dec 16, so they are now in scope. Lessons, Lichess, Maia and mobile are still out.
 **Why:** His request, with "go with the recommended option" for every choice. The MVP gate passed first, as the rules require.
 **Considered:** Gamification first (more visible, but the plan's core value is training, so that goes first).
 
@@ -193,6 +195,8 @@ One entry per technical decision: what we chose, why, and what else we looked at
 **Considered:** Adding a card on Render (Haseeb said no); rewriting the API for Cloudflare Workers (Fastify and `pg` need Node, so a big rewrite); Koyeb and Fly.io (card required too).
 **Trade-off:** No background timer in a function, so expired sessions are no longer deleted daily; they are still rejected when used, because `userForToken` checks the expiry.
 
+> Changed by D-590: the migrations are no longer part of the start.
+
 ## D-032: Game accuracy uses Lichess's published method
 
 **Chose:** `gameAccuracy` in `packages/core/src/accuracy.ts` follows lila's `AccuracyPercent.scala`: per-move accuracy from the drop in win chance (`103.1668 × e^(−0.04354 × drop) − 3.1669`, plus 1, clamped to 0..100), then the average of a volatility-weighted mean and a harmonic mean. Win chance uses the same logistic curve we already use for mistakes.
@@ -226,7 +230,7 @@ One entry per technical decision: what we chose, why, and what else we looked at
 ## D-037: Deja vu filters and the conversion rate
 
 **Chose:** Deja vu can be narrowed by color, time control, period, opening family, result and minimum games, and sorted by most games, lowest score or most mistakes. The filtering happens on the page over the cached game list (`findDejaVu` in apps/web/src/dejavu.ts); the opening family comes from Chess.com's `ECOUrl` header (`openingFamily` in core). The Overview gets a "Converted" tile: of the analyzed games where you reached 80% win chance, how many you won.
-**Why:** Haseeb asked for White/Black and other filters. Lichess Insights shows that slicing by color, opening and time control is how people find patterns. Conversion is in both Chessigma's and Aimchess's reports and costs nothing to compute from stored evals. Full comparison in docs/competitor-review.md.
+**Why:** Haseeb asked for White/Black and other filters. Lichess Insights shows that slicing by color, opening and time control is how people find patterns. Conversion is in both Chessigma's and Aimchess's reports and costs nothing to compute from stored evals. Full comparison in docs/archive/competitor-review.md.
 **Considered:** Full opening names with variations (too many, most with one game); filters in the URL (nice for bookmarks, but more code than it's worth now).
 
 ## D-038: Sync keeps every row until the server names it as saved, and runs by itself
@@ -799,6 +803,8 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Why:** Vercel's error list for the last 7 days had two failed starts, on Dec 17 and Dec 22, both right after a deploy with a database change: "column already exists". Two copies had started at once and both ran the same migration. Tried against a real Postgres with three copies at once, ten times: 20 of 30 starts failed before, none after. Previews share the live database, so opening one could have applied a change that was not approved. The third error in the list was only a warning about `sslmode`, 74 times, which hid the real ones.
 **Considered:** Running migrations in the build (then a build that fails later has already changed the live database). A lock on the connection (Neon's pooler can give the connection to someone else).
 **Trade-off:** A start needs four more short questions to the database. Previews of a pull request with a migration show errors until it is merged.
+
+> Changed by D-590: the build runs the migrations, so the lock is gone.
 
 ## D-202: The start of the app tries again too
 
@@ -1659,3 +1665,17 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** A puzzle counts as Deja vu when its mistake is in one of the page's entries: made twice or more, in the same or nearly the same position, from the first move on. Mistakes in positions and pawn structures you often reach still count, as before (D-028).
 **Why:** The demo showed it. The page listed 20 repeated mistakes, and the session beside it said "none now". The old rule skipped everything before move 6, but that is where openings repeat.
 **Considered:** Only lowering the old rule to move 1 (it still missed mistakes in nearly the same position).
+
+## D-590: The build changes the database, not the API
+
+**Chose:** The build command on Vercel is `pnpm build && pnpm db:migrate`. The API no longer runs migrations when a copy of it starts, and the lock from D-201 is removed. `migrate.ts` does nothing in a build that is not for production. `server.ts` (Docker, local) still migrates at its start.
+**Why:** Every new copy of the API asked the database about migrations before its first answer. Two copies needed a lock to take turns, and a broken migration would have stopped the live API. Now it runs once per deploy. If it fails, the build fails and the old version stays live. Vercel's free plan [runs one build at a time](https://vercel.com/docs/builds/build-queues), so two can't meet.
+**What D-201 had against it:** A build that fails later has already changed the live database. So the migration is the very last command. And our migrations only add things or loosen a rule, so the old code works on the new database.
+**Considered:** A job in GitHub Actions (the address of the live database would be a secret in a second place, and Vercel would not wait for the job). Keeping the lock as well (about 30 lines against something that can't happen now, and if it did, one build would fail and nothing else).
+**Trade-off:** Migrations may only add. Renaming or removing takes several deploys (note 117). If Neon is down during a deploy, the deploy fails and has to be started again. Going back to an older version doesn't take the database back.
+
+## D-591: Old reviews and the diary go to an archive
+
+**Chose:** `docs/archive/` holds finished plans, reviews and the December diary. `progress.md` says only what is true now. `top-decisions.md` names the ten decisions that shaped the app. Learn notes, glossary and interview questions stay where they are.
+**Why:** `progress.md` had 720 lines and still said that PR 52 was waiting, though it was live. Nobody could tell current pages from old ones.
+**Considered:** Deleting the old files (other notes point to their numbers). Shortening `decisions.md` itself (code comments and notes point to entries all over it).

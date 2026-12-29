@@ -3,7 +3,7 @@
 > Changed later: the rule for a right answer and the weak spots are now in [note 51](51-honest-numbers-and-recovery.md).
 > The order of the queue changed again in [note 54](54-no-repeats-and-auto-next.md): new puzzles lead, and every third one is a review.
 
-Decisions D-081 to D-085. The full analysis is in docs/improvement-report.md.
+Decisions D-081 to D-085. The full analysis is in docs/archive/improvement-report.md.
 
 ## What it does
 

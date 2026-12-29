@@ -26,7 +26,7 @@ The opening family comes from the link Chess.com puts in every PGN, like `.../op
 3. apps/web/src/dejavu-lists.ts (`loadDejaVuLists`, `dejaVuLines`)
 4. apps/web/src/pages/DejaVuPage.tsx (filters, `useMemo`)
 5. packages/core/src/conversion.ts, then StatTiles.tsx
-6. docs/competitor-review.md: why these two features
+6. docs/archive/competitor-review.md: why these two features
 
 ## Behind the scenes
 

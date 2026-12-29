@@ -2,7 +2,7 @@
 
 > Changed later: tactics are now compared with the opponents too, and the home page picks one. See [note 57](57-one-recommendation.md).
 
-Decisions D-190 to D-197. The review behind them is in docs/critical-review.md.
+Decisions D-190 to D-197. The review behind them is in docs/archive/critical-review.md.
 
 ## What it does
 

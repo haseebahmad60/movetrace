@@ -158,7 +158,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **MultiPV**: A UCI option that makes the engine search several best moves at once, each with its own score. MultiPV 2 gives the best and the second-best move.
 
-**Nielsen's 10 heuristics**: Jakob Nielsen's rules of thumb for usable interfaces, such as "visibility of system status" and "recognition rather than recall". See docs/usability-review.md.
+**Nielsen's 10 heuristics**: Jakob Nielsen's rules of thumb for usable interfaces, such as "visibility of system status" and "recognition rather than recall". See docs/archive/usability-review.md.
 
 **Normalization / third normal form**: Designing tables so every fact is stored once, in the table it belongs to. Avoids copies that can disagree.
 
@@ -448,9 +448,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Redact**: To remove private parts from a text before others see it.
 
-**Race condition**: A bug that depends on which of two things happens first. Our two copies running one migration was one (D-201).
+**Race condition**: A bug that depends on which of two things happens first. Two copies of our API running the same migration was one (D-201, solved for good in D-590).
 
-**Advisory lock**: A lock in Postgres that protects whatever we say it does, not a table. Only one holder at a time (D-201).
+**Advisory lock**: A lock in Postgres that protects whatever we say it does, not a table. Only one holder at a time. We used one around the migrations until D-590.
 
 **Design token**: A named design value, like `--accent` for the green. Pages use the name, so one change updates all of them.
 
@@ -665,3 +665,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Progressive disclosure**: Showing the few things most people need, and the rest one click away. The More menu does it (D-572).
 
 **CSS specificity**: The rule that decides which style wins when two fit the same element. A selector with more classes beats one with fewer.
+
+**Preview (Vercel)**: A test copy of the API that Vercel builds for each branch. Ours gets no database, so it builds but can't start (D-590).
+
+**Expand and contract**: Changing a database in small steps that old and new code can both live with: first add, then move, and remove only at the end.
+
+**Sequence diagram**: A drawing of who sends what to whom, in order of time from top to bottom. See note 118.
