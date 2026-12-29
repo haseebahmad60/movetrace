@@ -2,6 +2,8 @@
 
 Decisions D-472 and D-473. This replaces the menu part of note 23.
 
+Since D-572 the menu has four pages and More, not five groups. See note 114. What this note says about the bar on a phone and the back button still holds.
+
 ## What it does
 
 - The five groups (Home, Games, Training, Stats, Settings) are always on the screen. On a phone they are a bar at the bottom, on a laptop a row at the top. The pages of the group you are in stand beside them.

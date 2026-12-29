@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react';
-import type { MoveLabel } from '@movetrace/core';
+import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { clockText, pliesFromPgn, type Game, type MoveLabel, type Puzzle } from '@movetrace/core';
+import { day } from '../dates';
 import { usePref } from '../prefs';
 import { play } from '../puzzles';
 import { ICON } from './review/labels';
@@ -326,4 +327,51 @@ export function sanOf(fen: string, uci: string): string {
   } catch {
     return uci;
   }
+}
+
+/** How many moves before the puzzle to show: enough to see how the position came about. */
+const LEAD_UP = 6;
+
+/** Which game a puzzle is from and how it got there, to read before you move (D-574). */
+export function PuzzleOrigin({ puzzle, game }: { puzzle: Puzzle; game: Game }) {
+  const { ply } = puzzle;
+  const { moves, clock } = useMemo(() => {
+    try {
+      const plies = pliesFromPgn(game.pgn);
+      return {
+        moves: plies.slice(Math.max(0, ply - LEAD_UP), ply),
+        // Your clock when your opponent had moved: what your last move left.
+        clock: plies[ply - 2]?.clockSeconds ?? null,
+      };
+    } catch {
+      return { moves: [], clock: null };
+    }
+  }, [game.pgn, ply]);
+  const number = (p: number) => Math.floor(p / 2) + 1;
+  return (
+    <div className="puzzle-origin small" data-testid="puzzle-origin">
+      <p>
+        From your game against <strong>{game.opponent}</strong>
+        {game.opponentRating !== null && ` (${game.opponentRating})`}, {day(game.playedAt)}.
+      </p>
+      <p>
+        Move {number(ply)}
+        {clock !== null && `, with ${clockText(clock)} on your clock`}.
+      </p>
+      {moves.length > 0 && (
+        <p className="muted">
+          Before it:{' '}
+          {moves
+            .map((m, i) =>
+              m.ply % 2 === 0
+                ? `${number(m.ply)}. ${m.san}`
+                : i === 0
+                  ? `${number(m.ply)}... ${m.san}`
+                  : m.san,
+            )
+            .join(' ')}
+        </p>
+      )}
+    </div>
+  );
 }

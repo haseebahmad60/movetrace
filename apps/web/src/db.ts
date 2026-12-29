@@ -28,7 +28,7 @@ export interface Account {
    * game stands in (see coveredUntil in importer.ts).
    */
   importedUntil?: Partial<Record<TimeClass, number>>;
-  /** Only the sample games were loaded, so this is not the visitor's own account. */
+  /** The account of the demo games, or of the sample games before D-570: not the visitor's own. */
   sample?: boolean;
 }
 

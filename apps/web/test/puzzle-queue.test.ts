@@ -387,6 +387,14 @@ describe('one clear answer (D-550)', () => {
     expect((await nextReview()).puzzles).toBe(1);
   });
 
+  it('keeps them in the Deja vu session: there the usual move is the lesson', async () => {
+    await add(1, { goodMoves: 1 });
+    await add(2, { goodMoves: 4 });
+    const repeated = new Set(['chesscom:1:30', 'chesscom:2:30']);
+    const queue = await loadPuzzleQueue('shuffled', { dejaVu: true }, { repeated });
+    expect(queue).toHaveLength(2);
+  });
+
   it('counts the good moves of old mistakes in the background', async () => {
     await add(1, {});
     await add(2, { goodMoves: 4 });

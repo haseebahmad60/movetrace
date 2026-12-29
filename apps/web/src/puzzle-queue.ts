@@ -1,4 +1,5 @@
 import {
+  asksForRepeated,
   countWaiting,
   freshness,
   groupedByGame,
@@ -115,7 +116,7 @@ function choose(c: PuzzleContext, filter: MistakeFilter, now: number): StoredMis
     );
   const ctx = c.ctx(filter);
   const all = c.mistakes.filter((m) => matchesFilter(m, filter, ctx));
-  const clear = onePerPosition(all, c.reviews);
+  const clear = onePerPosition(all, c.reviews, asksForRepeated(filter));
   // Asked for just these (one game, one position), better a vague puzzle than none (D-550).
   const matching = clear.length ? clear : onePerPosition(all, c.reviews, true);
   const open = matching.filter((m) => !c.reviews.get(m.id)?.retired);

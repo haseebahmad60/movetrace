@@ -10,6 +10,7 @@ import {
   type StoredReview,
   type SyncItem,
 } from './db';
+import { DEMO_ID } from './demo-file';
 import { gameOfPuzzle, localGameIds, plyOfPuzzle, type LocalGameId } from './view-ids';
 
 /*
@@ -258,6 +259,7 @@ async function runSync(): Promise<SyncResult> {
       skipped: 0,
       restored: { mistakes: 0, reviews: 0, attempts: 0 },
     };
+    await dropDemo();
     // Two passes: if the first skipped puzzles whose game wasn't sent, those games are
     // queued, and the second pass sends them and retries the puzzles.
     for (let pass = 0; pass < 2; pass++) {
@@ -300,6 +302,16 @@ async function runSync(): Promise<SyncResult> {
     }
     throw err;
   }
+}
+
+/** The demo games are nobody's own, so they and the tries at their puzzles stay here (D-571). */
+async function dropDemo(): Promise<void> {
+  await db.syncQueue
+    .filter((i) => {
+      const { gameId, puzzleId } = i.payload as { gameId?: string; puzzleId?: string };
+      return (gameId ?? puzzleId ?? '').startsWith(DEMO_ID);
+    })
+    .delete();
 }
 
 export function percent({ done, total }: { done: number; total: number }): number {

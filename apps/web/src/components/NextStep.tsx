@@ -18,7 +18,6 @@ import {
   startAnalysis,
   useAnalysisRun,
 } from '../engine/run';
-import { importSample } from '../importer';
 import { go, hrefFor } from '../nav';
 import type { StoredMistake } from '../db';
 import { doneToday, isWeakness, planHref, type Plan } from '../plan';
@@ -64,7 +63,7 @@ export function estimateMinutes(games: number): number {
 }
 
 /** What the board shows before there are games: the start of the Fried Liver Attack. */
-const SAMPLE_FEN = 'r1bqkb1r/ppp2ppp/2n2n2/3pp1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 5';
+const EXAMPLE_FEN = 'r1bqkb1r/ppp2ppp/2n2n2/3pp1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 5';
 
 /** The squares, until the pieces are loaded. */
 function EmptyBoard() {
@@ -389,7 +388,7 @@ export function NextStep({
       <Felt
         title="Train on the mistakes you keep making"
         position={{
-          fen: SAMPLE_FEN,
+          fen: EXAMPLE_FEN,
           color: 'white',
           label: 'An example position. Your own mistakes will show up here.',
         }}
@@ -398,13 +397,14 @@ export function NextStep({
             <button type="button" className="big" onClick={() => go('import')}>
               Import games
             </button>
-            <SampleButton />
+            <DemoButton />
           </>
         }
       >
         <p>
-          Step 1 of 3: import your games from Chess.com. Then Movetrace analyzes them and turns your
-          mistakes into puzzles. Nothing to install, no account needed.
+          Movetrace finds the mistakes in your own Chess.com games, turns them into puzzles, and
+          brings them back on a schedule until you get them right. Free, with no limit on games and
+          no account needed.
         </p>
       </Felt>
     );
@@ -467,33 +467,37 @@ export function NextStep({
 }
 
 /**
- * "Try it with sample games": loads a month of real games that ship with the app and
- * starts the analysis, so nobody needs a Chess.com username to see it work.
+ * "Try it with sample games": 150 games of one player that ship with the app, already analyzed, so nobody
+ * needs a Chess.com username or minutes of analysis to see what it does (D-570).
  */
-export function SampleButton() {
-  const [state, setState] = useState<'idle' | 'loading' | string>('idle');
+export function DemoButton() {
+  const [state, setState] = useState<{ done?: string; error?: string } | null>(null);
+  const loading = !!state && !state.error;
   return (
     <>
       <button
         type="button"
         className="secondary"
         data-testid="try-sample"
-        disabled={state === 'loading'}
+        disabled={loading}
         onClick={() => {
-          setState('loading');
-          importSample()
-            .then((games) => {
-              startAnalysis(games);
-              go('games');
-            })
-            .catch((err: unknown) => setState(err instanceof Error ? err.message : String(err)));
+          setState({ done: '' });
+          // Loaded now and not with the page: only the demo needs it.
+          import('../demo')
+            .then(({ loadDemo }) =>
+              loadDemo((done, total) => setState({ done: ` ${done} of ${total}` })),
+            )
+            .then(() => go('dejavu'))
+            .catch((err: unknown) =>
+              setState({ error: err instanceof Error ? err.message : String(err) }),
+            );
         }}
       >
-        {state === 'loading' ? 'Loading sample games...' : 'Try it with sample games'}
+        {loading ? `Loading sample games...${state.done}` : 'Try it with sample games'}
       </button>
-      {state !== 'idle' && state !== 'loading' && (
+      {state?.error && (
         <p className="result-loss" role="alert">
-          {state}
+          {state.error}
         </p>
       )}
     </>

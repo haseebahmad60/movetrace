@@ -319,10 +319,19 @@
     contain: size;
   }
 
-  /* Name, rating, clock and accuracy share a narrow column here. */
+  /* The column is narrow, so the clock and the accuracy stand under the name (D-574). */
   .board-stage .player-strip {
-    gap: 0.4rem;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.4rem;
+    min-height: 3.75rem;
+    align-content: start;
     padding-left: 0;
+  }
+
+  .board-stage .player-strip > .player-numbers {
+    flex-basis: 100%;
+    margin-left: 0;
+    padding-left: 1.5rem;
   }
 
   .board-stage .player-strip > .player-you {

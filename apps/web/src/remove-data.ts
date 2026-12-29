@@ -2,6 +2,7 @@ import { otherViewId, plainId, sideToMove, type Game } from '@movetrace/core';
 import { api } from './api';
 import { stampAttempts } from './attempt-stamps';
 import { db } from './db';
+import { DEMO_ACCOUNT } from './demo-file';
 import { moveMistakes, VIEW_TABLES } from './game-views';
 import { disconnectLichess } from './lichess';
 import { forgetWonBacks } from './slipped-wins';
@@ -25,7 +26,8 @@ interface ServerGame {
  */
 export async function removeAccount(username: string): Promise<void> {
   const name = username.toLowerCase();
-  if (!getSyncStatus().signedIn) return removeHere(name, []);
+  // The server never had the demo (D-571).
+  if (!getSyncStatus().signedIn || name === DEMO_ACCOUNT) return removeHere(name, []);
   // What still waits goes first, so the last tries count on other devices too.
   await syncNow();
   // No sync in between: it would bring back what is still on the server.

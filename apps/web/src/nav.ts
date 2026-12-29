@@ -23,42 +23,22 @@ export const PAGE_IDS = [
 ] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 
-/**
- * The menu: five groups, each with its pages, in the order of the workflow (D-279). The first
- * page of a group opens with the group. Addresses don't contain the group, so old links and
- * bookmarks still work.
- */
-export const GROUPS: { label: string; pages: { id: PageId; label: string }[] }[] = [
-  { label: 'Home', pages: [{ id: 'overview', label: 'Home' }] },
-  {
-    label: 'Games',
-    pages: [
-      { id: 'games', label: 'All games' },
-      { id: 'import', label: 'Import' },
-    ],
-  },
-  {
-    label: 'Training',
-    pages: [
-      { id: 'puzzles', label: 'Puzzles' },
-      { id: 'dejavu', label: 'Deja vu' },
-      { id: 'mistakes', label: 'Mistakes' },
-    ],
-  },
-  {
-    label: 'Stats',
-    pages: [
-      { id: 'progress', label: 'Progress' },
-      { id: 'openings', label: 'Openings' },
-      { id: 'clock', label: 'Clock' },
-    ],
-  },
-  { label: 'Settings', pages: [{ id: 'settings', label: 'Settings' }] },
+/** What the menu always shows (D-572). The rest of the pages wait under "More". */
+export const MAIN_PAGES: { id: PageId; label: string }[] = [
+  { id: 'overview', label: 'Home' },
+  { id: 'puzzles', label: 'Puzzles' },
+  { id: 'dejavu', label: 'Deja vu' },
+  { id: 'games', label: 'Games' },
 ];
 
-/** The group in the menu that a page belongs to. */
-export const groupOf = (page: PageId) =>
-  GROUPS.find((g) => g.pages.some((p) => p.id === menuPage(page)))!;
+export const MORE_PAGES: { id: PageId; label: string; about: string }[] = [
+  { id: 'mistakes', label: 'Mistakes', about: 'Every blunder and missed win, to look through' },
+  { id: 'progress', label: 'Progress', about: 'Whether you get better, and where' },
+  { id: 'openings', label: 'Openings', about: 'What you play, and how it goes' },
+  { id: 'clock', label: 'Clock', about: 'How you play when time is short' },
+  { id: 'import', label: 'Import', about: 'Add games from Chess.com' },
+  { id: 'settings', label: 'Settings', about: 'Accounts, training, look and backup' },
+];
 
 /** The page to mark in the menu: a game review belongs under the games. */
 export const menuPage = (page: PageId): PageId =>

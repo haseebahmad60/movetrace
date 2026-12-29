@@ -7,6 +7,7 @@ import {
   recommendNext,
   sessionFilter,
   SESSIONS,
+  type SessionDef,
   type SessionId,
   type SessionSummary,
 } from '@movetrace/core';
@@ -22,6 +23,9 @@ export function startSession(id: SessionId, focus: MistakeFilter | null) {
   go('puzzles', { session: id, ...filterToParams(sessionFilter(id, focus) ?? {}) });
 }
 
+/** The three that are always in sight (D-573). The others are for a day with more time. */
+const FIRST: readonly SessionId[] = ['daily', 'focus', 'dejavu'];
+
 /**
  * The training sessions, each with how many puzzles it has right now. A session is a short set
  * with one purpose and a summary at the end (decision D-044). The Lichess puzzles come last:
@@ -29,57 +33,66 @@ export function startSession(id: SessionId, focus: MistakeFilter | null) {
  */
 export function SessionPicker() {
   const choices = useReport(heavy.sessions, 'Training sessions');
+  const row = (s: SessionDef) => {
+    const n = choices?.counts[s.id];
+    // The priority can also be one repeated mistake: then it opens that drill.
+    const plan = s.id === 'focus' ? choices?.plan : null;
+    const about =
+      s.id === 'daily' && n
+        ? `${describeWaiting(choices!.daily)}.`
+        : plan
+          ? `${planText(plan).title}.`
+          : s.description;
+    return (
+      <li key={s.id}>
+        <button
+          type="button"
+          className="session"
+          // The counts take a moment. Until then only the priority isn't known yet.
+          disabled={choices ? !n && !plan : s.id === 'focus'}
+          onClick={() =>
+            plan
+              ? (window.location.hash = planHref(plan))
+              : startSession(s.id, choices?.focus ?? null)
+          }
+        >
+          <strong>{s.title}</strong>
+          {n !== undefined && !plan && (
+            <span className="small session-count">
+              {n === 0 ? 'none now' : `${n} ${n === 1 ? 'puzzle' : 'puzzles'}`}
+            </span>
+          )}
+          <span className="small muted">{about}</span>
+        </button>
+      </li>
+    );
+  };
   return (
     <div className="card" data-testid="sessions">
       <h2>Training sessions</h2>
-      <ul className="sessions">
-        {SESSIONS.map((s) => {
-          const n = choices?.counts[s.id];
-          // The priority can also be one repeated mistake: then it opens that drill.
-          const plan = s.id === 'focus' ? choices?.plan : null;
-          const about =
-            s.id === 'daily' && n
-              ? `${describeWaiting(choices!.daily)}.`
-              : plan
-                ? `${planText(plan).title}.`
-                : s.description;
-          return (
-            <li key={s.id}>
-              <button
-                type="button"
-                className="session"
-                // The counts take a moment. Until then only the priority isn't known yet.
-                disabled={choices ? !n && !plan : s.id === 'focus'}
-                onClick={() =>
-                  plan
-                    ? (window.location.hash = planHref(plan))
-                    : startSession(s.id, choices?.focus ?? null)
-                }
-              >
-                <strong>{s.title}</strong>
-                {n !== undefined && !plan && (
-                  <span className="small session-count">
-                    {n === 0 ? 'none now' : `${n} ${n === 1 ? 'puzzle' : 'puzzles'}`}
-                  </span>
-                )}
-                <span className="small muted">{about}</span>
-              </button>
-            </li>
-          );
-        })}
-        <li>
-          <a className="session" href={hrefFor('win')}>
-            <strong>Win it back</strong>
-            <span className="small muted">Play on where you were winning and didn&apos;t win.</span>
-          </a>
-        </li>
-        <li>
-          <a className="session" href={hrefFor('puzzles', { lichess: 'auto' })}>
-            <strong>Lichess puzzles</strong>
-            <span className="small muted">New ones for your weak spots, when yours are done.</span>
-          </a>
-        </li>
-      </ul>
+      <ul className="sessions">{SESSIONS.filter((s) => FIRST.includes(s.id)).map(row)}</ul>
+      <details className="fold more-sessions">
+        <summary>More ways to train</summary>
+        <ul className="sessions">
+          {SESSIONS.filter((s) => !FIRST.includes(s.id)).map(row)}
+          <li>
+            <a className="session" href={hrefFor('win')}>
+              <strong>Win it back</strong>
+              <span className="small muted">
+                Play on where you were winning and didn&apos;t win.
+              </span>
+            </a>
+          </li>
+          <li>
+            <a className="session" href={hrefFor('puzzles', { lichess: 'auto' })}>
+              <strong>Lichess puzzles</strong>
+              <span className="small muted">
+                New ones for your weak spots, when yours are done.
+              </span>
+            </a>
+          </li>
+        </ul>
+      </details>
     </div>
   );
 }

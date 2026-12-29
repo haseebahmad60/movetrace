@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { analyzeMonth } from './chesscom';
 import { expectDrawing } from './draw';
 import { openPage } from './nav';
 
@@ -26,8 +27,7 @@ test('sample games, boards that fit and can be drawn on, no sideways scroll, typ
   await page.setViewportSize({ width: 1366, height: 650 });
   await page.goto('/');
   const main = page.getByRole('main');
-  await main.getByTestId('try-sample').click();
-  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
+  await analyzeMonth(page);
 
   // A mistake opens on a big board, with the other mistakes beside it. Back closes it.
   await openPage(page, 'Mistakes');
@@ -73,7 +73,7 @@ test('sample games, boards that fit and can be drawn on, no sideways scroll, typ
 
   // On a phone, no page scrolls sideways; tables scroll in their own box.
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const name of ['All games', 'Mistakes', 'Openings', 'Progress', 'Puzzles']) {
+  for (const name of ['Games', 'Mistakes', 'Openings', 'Progress', 'Puzzles']) {
     await openPage(page, name);
     await page.waitForTimeout(500);
     expect(await sideways(page), name).toBe(0);

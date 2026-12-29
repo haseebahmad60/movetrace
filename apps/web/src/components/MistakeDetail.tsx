@@ -261,8 +261,8 @@ export function MistakeDetail({
                 )}
                 {!isClearPuzzle(m) && (
                   <p className="muted small" data-testid="no-puzzle">
-                    Many other moves were fine here, so there is no single answer to look for and it
-                    isn&apos;t one of your puzzles.
+                    Many other moves were fine here, so this is only a puzzle if you keep making the
+                    same mistake.
                   </p>
                 )}
                 {loading && <p className="muted small">Asking Stockfish for the lines...</p>}

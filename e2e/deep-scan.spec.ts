@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { analyzeMonth } from './chesscom';
 
 // The deep scan of one game (D-370 to D-372), with the real engine.
 test('deep scan a game, leave the page meanwhile, and switch between both scans', async ({
@@ -6,8 +7,7 @@ test('deep scan a game, leave the page meanwhile, and switch between both scans'
 }) => {
   await page.goto('/');
   const main = page.getByRole('main');
-  await main.getByTestId('try-sample').click();
-  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
+  await analyzeMonth(page);
   const mistakes = () =>
     page.evaluate(
       () =>

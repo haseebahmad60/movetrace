@@ -15,6 +15,8 @@ Not every mistake makes a good puzzle. You may have hung a pawn in a position wh
 5. `isClearPuzzle` says yes for one, two or three. For four it says no, because four means "four or more".
 6. `onePerPosition` leaves the unclear ones out of the queue. The Mistakes page still shows them, with a line that says why they are no puzzle.
 
+One exception: the Deja vu session (`asksForRepeated`). If you play the same bad move in ten games, it is worth training, even when many other moves are fine.
+
 ## Files to read, in this order
 
 1. `packages/core/src/good-moves.ts` and its test

@@ -48,6 +48,7 @@ import { db, type DeepScan } from '../db';
 import { ENGINE_NAME } from '../engine/engine';
 import { useGameReview, type GameReviewAnalysis, type ReviewProgress } from '../engine/review';
 import { lineHere, type WalkLine } from '../line-walk';
+import { chessComLink } from '../links';
 import { go as goTo, hrefFor } from '../nav';
 import { play } from '../puzzles';
 import { loadOpeningNames, withoutEco, type OpeningNames } from '../opening-names';
@@ -423,6 +424,7 @@ function ReviewView({
       root.current?.querySelector<HTMLElement>('.board-stage')?.focus({ preventScroll: true });
   }, [view]);
 
+  const onChessCom = chessComLink(game);
   const names = {
     white: you === 'white' ? game.account : game.opponent,
     black: you === 'black' ? game.account : game.opponent,
@@ -819,9 +821,11 @@ function ReviewView({
                 <Summary review={review} times={times} names={names} you={you} onPick={open} />
                 <p className="row small">
                   {slipped && <a href={hrefFor('win', { game: game.id })}>Win this game back</a>}
-                  <a href={game.url} target="_blank" rel="noreferrer">
-                    Open on Chess.com
-                  </a>
+                  {onChessCom && (
+                    <a href={onChessCom} target="_blank" rel="noreferrer">
+                      Open on Chess.com
+                    </a>
+                  )}
                   <a href={hrefFor('analysis', { game: game.id })}>Free analysis board</a>
                 </p>
                 <p className="muted small">

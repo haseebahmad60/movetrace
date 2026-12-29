@@ -55,14 +55,34 @@ export async function mistakesOf(
   positions: PositionAnalysis[],
   countGood: (m: Mistake) => Promise<number>,
 ): Promise<StoredMistake[]> {
-  const found = findMistakes(game.id, plies, positions, game.color, game.timeControl);
   return Promise.all(
-    found.map(async (m) => ({
+    storedMistakes(game, plies, positions).map(async (m) => ({
       ...m,
-      id: `${m.gameId}:${m.ply}`,
       goodMoves: await countGood(m),
     })),
   );
+}
+
+/** The mistakes as they are saved, still without the number of good moves. */
+export function storedMistakes(
+  game: Game,
+  plies: GamePly[],
+  positions: PositionAnalysis[],
+): StoredMistake[] {
+  return findMistakes(game.id, plies, positions, game.color, game.timeControl).map((m) => ({
+    ...m,
+    id: `${m.gameId}:${m.ply}`,
+  }));
+}
+
+/** The position keys and the tactics of an analyzed game. */
+export function readAnalysis(
+  game: Game,
+  plies: GamePly[],
+  analysis: { depth: number; positions: PositionAnalysis[] },
+) {
+  const keys = plies.map((p) => positionKey(p.fenBefore));
+  return { keys, byPly: nameTactics(game, analysis, keys) };
 }
 
 /**
@@ -83,8 +103,7 @@ export async function saveAnalysis(
   instead?: GameAnalysis | null,
 ): Promise<GameAnalysis | null> {
   const depth = DEFAULT_DEPTH;
-  const keys = plies.map((p) => positionKey(p.fenBefore));
-  const byPly = nameTactics(game, { depth, positions }, keys);
+  const { keys, byPly } = readAnalysis(game, plies, { depth, positions });
 
   // One transaction: either the game's evals and mistakes are all saved, or none are.
   const tables = [db.games, db.analyses, db.mistakes, db.syncQueue, db.gameKeys, db.attempts];

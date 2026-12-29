@@ -10,6 +10,7 @@ import {
   type PuzzleTheme,
   type Rating,
   type ReviewState,
+  asksForRepeated,
   isClearPuzzle,
   isEmptyFilter,
   lineSteps,
@@ -17,6 +18,7 @@ import {
   sessionLength,
   SESSIONS,
   summarizeSession,
+  type Game,
   type MistakeFilter,
   type Puzzle,
   type SessionId,
@@ -31,6 +33,7 @@ import { PuzzleExplanation, type ShownMove } from '../components/PuzzleExplanati
 import {
   NextButton,
   PuzzleCount,
+  PuzzleOrigin,
   PuzzleStatus,
   Reasons,
   RIGHT_FILL,
@@ -47,6 +50,7 @@ import { dueIn } from '../dates';
 import { db } from '../db';
 import { needsEngine, preparePuzzle } from '../explain';
 import { heavy } from '../heavy';
+import { chessComLink } from '../links';
 import { go, hrefFor } from '../nav';
 import { loadPuzzleQueue, nextReview, type PuzzleOrder, type QueuedPuzzle } from '../puzzle-queue';
 import {
@@ -147,7 +151,8 @@ export function PuzzlesPage({
   const [played, setPlayed] = useState<string | null>(null);
   /** The last move on the board, to highlight: the player's or the engine's reply. */
   const [lastMove, setLastMove] = useState<string | null>(null);
-  const [gameUrl, setGameUrl] = useState<string | null>(null);
+  /** The game the puzzle is from. */
+  const [game, setGame] = useState<Game | null>(null);
   /**
    * The opponent's move that led to the puzzle. The board starts before it, plays it
    * (playing: true), then the player moves. Its id says which puzzle it belongs to: the
@@ -280,7 +285,7 @@ export function PuzzlesPage({
       if (!p) return;
       const ready = await preparePuzzle(p);
       if (cancelled) return;
-      if (!isClearPuzzle(ready) && queue!.length > 1) {
+      if (!isClearPuzzle(ready) && !asksForRepeated(filter) && queue!.length > 1) {
         const rest = queue!.filter((q) => q.id !== p.id);
         setQueue(rest);
         if (p === puzzle) start(rest[index]?.build());
@@ -294,7 +299,7 @@ export function PuzzlesPage({
     return () => {
       cancelled = true;
     };
-  }, [puzzle, upcoming, prepared, queue, index, start]);
+  }, [puzzle, upcoming, prepared, queue, index, start, filter]);
 
   /** The puzzle on the board still waits for the engine. */
   const preparing = !!puzzle && needsEngine(puzzle) && !prepared.has(puzzle.id);
@@ -305,7 +310,7 @@ export function PuzzlesPage({
     let timer = 0;
     void db.games.get(puzzle.gameId).then((g) => {
       if (cancelled) return;
-      setGameUrl(g?.url ?? null);
+      setGame(g ?? null);
       const move = g ? openingMove(g.pgn, puzzle) : null;
       setIntro({ id: puzzle.id, move, playing: move !== null });
       // Show the position before the opponent's move for a moment, then play it.
@@ -756,6 +761,7 @@ export function PuzzlesPage({
                     void onMove(uci);
                   }}
                 />
+                {game?.id === puzzle.gameId && <PuzzleOrigin puzzle={puzzle} game={game} />}
               </>
             )}
             {over && (
@@ -791,7 +797,7 @@ export function PuzzlesPage({
                       setShown(null);
                       walk.begin({ start: puzzle.fen, steps });
                     }}
-                    gameUrl={gameUrl}
+                    gameUrl={chessComLink(game)}
                   />
                 )}
                 {!walk.active && <PuzzleFacts puzzle={puzzle} rated={ratingChange !== null} />}
