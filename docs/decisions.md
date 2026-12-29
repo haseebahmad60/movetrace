@@ -1661,6 +1661,12 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Considered:** Index files that say what a folder shows to others (they can pull a whole folder into the first download). Lint rules for who may import whom (not needed at this size).
 **Trade-off:** `git blame` needs `--follow` for older changes. The notes in `docs/archive` still have the old paths.
 
+## D-555: The best move, one press away on every move
+
+**Chose:** A "Best move" button in the row of step buttons of the game review. It puts the engine's move on the board with a star, and says how much of the winning chance it keeps. A second press goes back. It is there for every move that wasn't the engine's first choice, also good and excellent ones, and so is the green arrow. Not for known opening moves, forced moves and moves that were the best.
+**Why:** Haseeb asked for it. The better move was only shown on errors, as an arrow that starts on a square the piece has already left, and as a small button in a list. Chess.com has a "Best" button and a [green arrow for the best move](https://support.chess.com/en/articles/17665907-what-do-the-colored-arrows-in-game-review-mean) when you didn't play it.
+**Considered:** Showing the position before the move with the arrow (then you no longer see what was played). A setting to turn the arrow off, as on Chess.com (one more switch, and nobody has asked). A button on book moves (at depth 14 the engine's favorite among good opening moves means little).
+
 ## D-570: The demo is one player's 150 games, analyzed before they ship
 
 **Chose:** "Try it with sample games" loads 150 rapid games of one player with their engine numbers in the file (`public/sample/demo.json`), and opens Deja vu. The games are from the open Lichess data (CC0). Names are replaced, dates are made new, and nothing in the project says who it was. The player was picked because the same mistakes come back clearly.

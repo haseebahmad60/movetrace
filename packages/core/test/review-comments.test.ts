@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pliesFromPgn } from '../src/game';
 import { positionKey } from '../src/position-key';
-import { commentOnMove } from '../src/review-comments';
+import { betterMove, commentOnBest, commentOnMove } from '../src/review-comments';
 import { reviewStory, spentText, terminationOf, timeUse } from '../src/review-story';
 import { reviewGame, type ReviewPosition } from '../src/review';
 import type { MoveTime } from '../src/move-times';
@@ -60,6 +60,30 @@ describe('commentOnMove (D-091)', () => {
   it("talks about the opponent's error as theirs", () => {
     expect(text(2)).toMatch(/dropped their winning chance/);
     expect(text(6)).toMatch(/^Qxf7# is checkmate\./);
+  });
+});
+
+describe('the best move instead of the one played (D-555)', () => {
+  const best = (ply: number) => commentOnBest(review.moves[ply]!, who.you);
+
+  it('is there for every move the engine would not have played', () => {
+    expect(review.moves.map(betterMove)).toEqual([null, null, 'g1f3', null, 'g1f3', 'g7g6', null]);
+    // The engine likes another opening move better, but a known one needs no correction.
+    expect(betterMove({ ...review.moves[0]!, bestUci: 'd2d4' })).toBeNull();
+  });
+
+  it('says what it would have changed', () => {
+    expect(best(2)).toMatch(/^It keeps their winning chance at 53%, not 39%\.$/);
+    expect(best(5)).toMatch(/^It keeps your winning chance at 61%, not \d+%\.$/);
+    expect(best(4)).toBe('Bc4 was about as good.');
+  });
+
+  it('names a forced checkmate, for the side that has it', () => {
+    const move = review.moves[5]!;
+    expect(commentOnBest({ ...move, evalBefore: { mate: -3 } }, 'black')).toBe(
+      'It forces checkmate in 3.',
+    );
+    expect(commentOnBest({ ...move, evalBefore: { mate: 3 } }, 'black')).not.toMatch(/checkmate/);
   });
 });
 

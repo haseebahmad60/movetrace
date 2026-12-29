@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
+  betterMove,
   changedVerdicts,
   commentOnMove,
   ERROR_LABELS,
@@ -23,7 +24,7 @@ import { BoardStatus } from '../puzzles/puzzle-parts';
 import { EvalGraph, MARKED } from './EvalGraph';
 import { LearnButtons, LearnDetails, LearnStatus } from './LearnPanel';
 import { MoveList } from './MoveList';
-import { errorLines, MoveNote, MoveStatus, type ShownLine } from './MoveNote';
+import { BestStatus, errorLines, MoveNote, MoveStatus, type ShownLine } from './MoveNote';
 import { KeyMoments } from './Summary';
 import { type Learn } from './useLearn';
 import { StepButtons } from '../board/StepButtons';
@@ -46,7 +47,7 @@ export interface Place {
   learning: boolean;
 }
 
-/** One of an error's two lines, ready to play. */
+/** One of a move's two lines, ready to play. */
 type ReviewLine = WalkLine & { id: ShownLine['line'] };
 
 /** The better line first, then what happens after the move of the game. */
@@ -174,18 +175,22 @@ export function ReviewView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [move, review, you, times],
   );
+  /** The engine had a better move than this one, so it can be put on the board (D-555). */
+  const hasBest = !!move && betterMove(move) !== null;
+  const isError = !!move && ERROR_LABELS.includes(move.label);
   const lines = useMemo(
-    () => (move && ERROR_LABELS.includes(move.label) ? errorLines(move) : null),
-    [move],
+    () => (move && (isError || hasBest) ? errorLines(move) : null),
+    [move, isError, hasBest],
   );
+  const showsBest = shown?.line === 'best';
   // While you play a line, the panel and the eval bar treat it as the line on the board.
   const onLine: ShownLine | null = walk.line ? { line: walk.line.id, index: walk.done - 1 } : shown;
   const playLines = useMemo(
-    () => (move && ERROR_LABELS.includes(move.label) ? reviewLines(move) : []),
-    [move],
+    () => (move && (isError || hasBest) ? reviewLines(move) : []),
+    [move, isError, hasBest],
   );
   /** The lines a piece on the board can go on with: the one shown, or both. */
-  const playable = playLines.filter((l) => !shown || l.id === shown.line);
+  const playable = playLines.filter((l) => (shown ? l.id === shown.line : isError));
   const step = shown && lines ? lines[shown.line][shown.index] : undefined;
   const nextStep = shown && lines ? lines[shown.line][shown.index + 1] : undefined;
 
@@ -210,6 +215,7 @@ export function ReviewView({
         playing: { fen: playFen, lastMove: playMove, showError },
         line: { fen: lineFen, lastMove: lineMove, arrow: lineArrow },
         step,
+        isBest: showsBest && shown.index === 0,
         nextStep,
         learn: { status, tried, refusedBoard },
       }),
@@ -224,6 +230,8 @@ export function ReviewView({
       lineMove,
       lineArrow,
       step,
+      showsBest,
+      shown,
       nextStep,
       status,
       tried,
@@ -313,6 +321,8 @@ export function ReviewView({
       <LineStatus walk={walk} />
     ) : view === 'learn' ? (
       <LearnStatus learn={learn} errors={errors} />
+    ) : move && showsBest ? (
+      <BestStatus move={move} you={you} />
     ) : move && comment ? (
       <MoveStatus move={move} comment={comment} />
     ) : view === 'moves' ? (
@@ -349,6 +359,23 @@ export function ReviewView({
     ) : view === 'moves' ? (
       <div className="action-row review-buttons">
         <StepButtons at={at} last={last} go={go} />
+        <button
+          type="button"
+          className="secondary"
+          aria-pressed={showsBest}
+          disabled={!hasBest}
+          title={
+            hasBest || !move
+              ? 'Put the best move on the board instead'
+              : move.label === 'book'
+                ? 'This is a known opening move'
+                : 'There was no better move'
+          }
+          onClick={() => setShown(showsBest ? null : { line: 'best', index: 0 })}
+          data-testid="show-best"
+        >
+          Best move
+        </button>
         <button
           type="button"
           onClick={() => nextKey && go(nextKey.ply)}

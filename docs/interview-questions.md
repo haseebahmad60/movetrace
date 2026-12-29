@@ -398,6 +398,9 @@ Chain the requests on one promise, drop the ones nobody waits for with an `Abort
 **Q: A player lost all 4 games in one line and scored 14% in 14 games in another. Which is the bigger problem?**
 The second. Four games can be bad luck. Movetrace adds four "usual" games to each line before comparing, then ranks by gap times games (`openingLines`, D-100).
 
+**Q: The review shows the best move for every move. Why does that need no extra engine time?**
+The analysis already saved the engine's line from every position, for the labels. The best move is the first move of the line from the position before the one played. `betterMove` in packages/core/src/review-comments.ts decides if there is something to show, and `reviewBoard` puts it on the board (D-555).
+
 **Q: How does the review explain a move without an AI model?**
 It makes the move on a board and asks questions with yes or no answers: is a piece attacked now that wasn't before, was this piece in danger, does it take back (`moveFacts` in packages/core/src/move-facts.ts). Then it adds what the engine's numbers show, such as the gap to the second-best move. Each sentence can be checked, and it runs in the browser for free. The cost is that it can't talk about plans.
 

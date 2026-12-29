@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pliesFromPgn, reviewGame, type PositionAnalysis } from '@movetrace/core';
+import { lineSteps, pliesFromPgn, reviewGame, type PositionAnalysis } from '@movetrace/core';
 import { reviewBoard } from '../src/review/review-board';
 
 // 2. Qh5 g6 loses a pawn and the game.
@@ -35,6 +35,23 @@ describe('what the board of a review shows (D-553)', () => {
     expect(board).toMatchObject({ fen: g6.fenAfter, lastMove: 'g7g6' });
     expect(board.badge?.square).toBe('g6');
     expect(board.arrows.map((a) => a.uci)).toContain('b8c6');
+  });
+
+  it('shows the best move on a good move too, and puts it on the board (D-555)', () => {
+    const good = { ...g6, label: 'excellent' as const };
+    expect(reviewBoard({ ...nothing, move: good }).arrows).toEqual([
+      { uci: 'b8c6', brush: 'green' },
+    ]);
+    const step = lineSteps(g6.fenBefore, ['b8c6'])[0]!;
+    const board = reviewBoard({ ...nothing, move: good, step, isBest: true });
+    expect(board).toMatchObject({ fen: step.fen, lastMove: 'b8c6', badge: { square: 'c6' } });
+    expect(reviewBoard({ ...nothing, move: good, step }).badge).toBeNull();
+  });
+
+  it('shows only the badge on a move that was the best', () => {
+    const board = reviewBoard({ ...nothing, move: { ...g6, label: 'best', bestUci: 'g7g6' } });
+    expect(board.arrows).toEqual([]);
+    expect(board.badge?.square).toBe('g6');
   });
 
   it('asks for a better move with the error as an arrow, and answers with the best one', () => {

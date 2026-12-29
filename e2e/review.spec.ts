@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { analyzeMonth, fakeChessCom } from './chesscom';
 
 /** Drags a piece on the board with the mouse, like a player. */
@@ -19,6 +19,13 @@ async function drag(board: Locator, uci: string, orientation: 'white' | 'black')
   await mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
   await mouse.move(to.x, to.y, { steps: 4 });
   await mouse.up();
+}
+
+/** A picture for the notes, once the pieces stand still. */
+async function shot(page: Page, name: string) {
+  if (!process.env.SHOTS) return;
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
 }
 
 // Game review (D-090 to D-095): the story, key moves, lines on the board, and finding a
@@ -58,6 +65,15 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
     return row.top >= box.top && row.bottom <= box.bottom;
   });
   expect(inList).toBe(true);
+
+  // One button swaps the game's move for the best one, and back (D-555).
+  const best = review.getByTestId('show-best');
+  await best.click();
+  await expect(best).toHaveAttribute('aria-pressed', 'true');
+  await expect(review.getByTestId('best-status')).toContainText('is the best move');
+  await shot(page, 'best-laptop');
+  await best.click();
+  await expect(title).toHaveText(error);
 
   // A line's second move shows on the board, the arrow keys go on, Escape goes back.
   const better = lines.getByRole('list', { name: 'The better line' }).getByRole('button');
@@ -126,6 +142,27 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await page.goForward();
   await expect(title).toHaveText(error);
 
+  // A move that was fine but not the best has it too, and stepping on leaves it.
+  const step = review.getByRole('button', { name: 'Next move' });
+  await review.getByRole('button', { name: 'First position' }).click();
+  await expect(best).toBeDisabled();
+  for (let i = 0; i < 60; i++) {
+    await step.click();
+    if (
+      /is excellent|is a good move/.test((await title.textContent())!) &&
+      (await best.isEnabled())
+    )
+      break;
+  }
+  await expect(title).toHaveText(/is excellent|is a good move/);
+  await shot(page, 'good-laptop');
+  await best.click();
+  await expect(review.getByTestId('best-status')).toBeVisible();
+  await expect(note).toContainText('The best line');
+  await shot(page, 'good-best');
+  await step.click();
+  await expect(review.getByTestId('best-status')).toHaveCount(0);
+
   // Learn: the game's own move is refused with a reason, the best move is accepted.
   await review.getByRole('link', { name: 'Summary' }).click();
   await review.getByTestId('start-learn').click();
@@ -167,6 +204,10 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
     const box = (await review.locator(part).first().boundingBox())!;
     expect(box.x + box.width, part).toBeLessThanOrEqual(390);
   }
+
+  await best.click();
+  await expect(review.getByTestId('best-status')).toBeInViewport();
+  await shot(page, 'best-phone');
 
   // On the Mistakes page, moving a piece on the first position starts it too.
   await page.setViewportSize({ width: 1366, height: 768 });

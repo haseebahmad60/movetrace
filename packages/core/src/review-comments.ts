@@ -1,8 +1,9 @@
-import type { Color } from './eval';
+import { forColor, type Color } from './eval';
 import type { Exchange } from './balance';
 import { DRAWN, explainMistake, lineSteps, type PreviousMove } from './explain';
 import { factsText, moveFacts } from './move-facts';
 import { clockText, type MoveTime } from './move-times';
+
 import { aboutOpponent, ERROR_LABELS, type GameReview, type ReviewedMove } from './review';
 
 /*
@@ -62,6 +63,24 @@ export function commentOnMove(
   return ERROR_LABELS.includes(move.label)
     ? onError(review, move, mine, who.names[move.color], time)
     : { sentences: onGoodMove(review, move, mine, who.names[move.color]), patterns: [] };
+}
+
+/**
+ * The engine's better move, or null when there is nothing better to show: the move played was
+ * its first choice, the only legal one, or a known opening move (D-555).
+ */
+export function betterMove(move: ReviewedMove): string | null {
+  if (!move.bestUci || move.bestUci === move.uci) return null;
+  return move.label === 'book' || move.label === 'forced' ? null : move.bestUci;
+}
+
+/** What the best move would have changed, said while it stands on the board (D-555). */
+export function commentOnBest(move: ReviewedMove, you: Color): string {
+  const mateIn = move.evalBefore.mate ? forColor(move.evalBefore.mate, move.color) : 0;
+  if (mateIn > 0) return `It forces checkmate in ${mateIn}.`;
+  const [best, played] = [Math.round(move.winBefore), Math.round(move.winAfter)];
+  if (best <= played) return `${move.san} was about as good.`;
+  return `It keeps ${move.color === you ? 'your' : 'their'} winning chance at ${best}%, not ${played}%.`;
 }
 
 function onError(
