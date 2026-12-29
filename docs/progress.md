@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 54 is live since Dec 29.
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 55 is live since Dec 29.
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. Each is being worked on, see below.
@@ -16,7 +16,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 | ---- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | 1    | Haseeb owns a part of the code and writes a one-page note | Haseeb's own work                                                                 |
 | 2    | Puzzles with one clear answer                             | Being built in another session                                                    |
-| 3, 4 | Deja vu in the demo, a shorter menu                       | Built, waits for Haseeb's go. See "A demo with Deja vu"                           |
+| 3, 4 | Deja vu in the demo, a shorter menu                       | Done, D-570 to D-576. Live since Dec 29 (PR 55)                                   |
 | 5, 9 | One set of engine numbers, explanations that name pieces  | Being built in another session                                                    |
 | 6    | A reason to come back                                     | Needs an email service. Only Haseeb can make the free account                     |
 | 7    | Split the biggest components                              | After the puzzle work                                                             |
@@ -83,7 +83,7 @@ Points 8 and 11 of the outside review. Branch `claude/project-thread-0bt48n`.
 
 ## A demo with Deja vu, and a shorter menu (Dec 29)
 
-Points 3 and 4 of the outside review, and its small layout remarks. Branch `claude/project-thread-wszedp`.
+Points 3 and 4 of the outside review, and its small layout remarks. Live since Dec 29 with Haseeb's go (PR 55), checked there with 48 browser tests.
 
 - "Try it with sample games" loads 150 analyzed games of one anonymous player in about 4 seconds and opens Deja vu. The first entry went wrong in 14 of 14 games (D-570).
 - The demo never goes to the server, also not when the visitor signs up (D-571).
