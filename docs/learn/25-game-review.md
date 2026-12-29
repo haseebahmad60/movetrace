@@ -45,5 +45,5 @@ Open any analyzed game from Games → Review. You get:
 ## Try this
 
 - Add a filter to show only one player's errors in the move list.
-- Store MultiPV 2 during analysis and add an "only good move" label.
+- Store MultiPV 2 during analysis and add an "only good move" label. (Puzzles have it since D-550, see note 108.)
 - Let the player flip the board to the opponent's side.

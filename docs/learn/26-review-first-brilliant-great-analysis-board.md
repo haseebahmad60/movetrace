@@ -2,6 +2,8 @@
 
 Decision D-052. Builds on note 25.
 
+> Steps 1 to 3 changed with D-551: the review uses the saved analysis and asks for the second-best move only where a label needs it (note 109).
+
 ## What changed and why
 
 The first review asked Stockfish about each position while you stepped through it, so it waited after every move, and the board was small. Chess.com's Game Review works the other way: it analyzes the whole game first, shows a progress bar, then opens a finished report. Movetrace now does the same.

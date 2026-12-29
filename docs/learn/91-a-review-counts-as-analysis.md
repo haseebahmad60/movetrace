@@ -1,5 +1,7 @@
 # 91. A reviewed game counts as analyzed
 
+> Since D-551 there is only one scan. The review reads the saved analysis or makes it, so `countReview` and `old-reviews.ts` are gone. Read note 109 for how it works now. This note explains the first solution.
+
 Decision D-430. Read notes 06 (the Stockfish worker) and 26 (the game review) first.
 
 ## What it does

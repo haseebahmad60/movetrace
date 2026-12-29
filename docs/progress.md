@@ -15,11 +15,11 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 | #    | Point                                                     | State                                                                             |
 | ---- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | 1    | Haseeb owns a part of the code and writes a one-page note | Haseeb's own work                                                                 |
-| 2    | Puzzles with one clear answer                             | Being built in another session                                                    |
+| 2    | Puzzles with one clear answer                             | Done, D-550                                                                       |
 | 3, 4 | Deja vu in the demo, a shorter menu                       | Being built in another session                                                    |
-| 5, 9 | One set of engine numbers, explanations that name pieces  | Being built in another session                                                    |
+| 5, 9 | One set of engine numbers, explanations that name pieces  | Done, D-551 and D-552                                                             |
 | 6    | A reason to come back                                     | Needs an email service. Only Haseeb can make the free account                     |
-| 7    | Split the biggest components                              | After the puzzle work                                                             |
+| 7    | Split the biggest components                              | Next, when the demo and menu work is merged                                       |
 | 8    | Migrations when you deploy                                | Done, D-590                                                                       |
 | 10   | An address people can remember                            | Haseeb's step: a free name from is-a.dev, asked for with a pull request on GitHub |
 | 11   | Fewer docs, kept current                                  | Done, D-591. Also the sync pictures (note 118) and a shorter README               |
@@ -80,3 +80,15 @@ Points 8 and 11 of the outside review. Branch `claude/project-thread-0bt48n`.
 - README: what is technically interesting comes near the top, decision numbers are gone, and it says who built it.
 - Learn notes 117 and 118. No new migration.
 - After it goes live: look in Vercel's build log for "Migrations applied", and check `/api/auth/me` through the site.
+
+## Clear puzzles, one set of numbers (Dec 29)
+
+Points 2, 5 and 9 of the outside review. Branch `claude/project-thread-htxppu`.
+
+- A mistake where four or more moves were good is no puzzle any more. It stays in the lists and the stats (D-550). In 115 real mistakes that was 4 in 10.
+- The review uses the saved analysis, so a move has the same numbers on every page. The review of an analyzed game opens in about a second (D-551).
+- Explanations name pieces and squares: "Fork: Bxe7 attacks your rooks on d8 and f8 at once." (D-552)
+- Learn notes 108 to 110. No new version of the browser's database, no change to the API.
+- Checked: 631 tests in core, 431 in the web app, 142 in the API, 60 browser tests. A real browser with the sample games: 7 serious mistakes gave 4 puzzles, and the review and the Mistakes page show the same numbers.
+- After it goes live: players see fewer puzzles waiting. Old mistakes are checked in the background, newest first.
+- Open: Haseeb's go to put it live. Then point 7.

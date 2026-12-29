@@ -100,6 +100,19 @@ Not built (D-460).
 
 About 50 games were compared position by position. There, every disagreement except that repetition had an engine score between 0.8 and 2.2 pawns. So in the other games we asked the tables only about scores between 0.3 and 6 pawns. A rare error outside that range could be missing from these numbers.
 
+## Is there one clear answer? (Dec 29)
+
+Every third of the 345 judged mistakes, 115 in all. The app's engine compared the best 8 moves at depth 14. A move is good if it loses less than 10 points of win chance against the best one.
+
+| Good moves   | Mistakes |
+| ------------ | -------- |
+| Exactly one  | 43 (37%) |
+| Two          | 21 (18%) |
+| Three        | 7 (6%)   |
+| Four or more | 44 (38%) |
+
+In 20 of the last group, all 8 moves were good. Comparing 4 moves instead of 8 gives the same answer to "four or more?" in 96%, in 0.5 seconds instead of 1.2. Decision D-550.
+
 ## What this does not show
 
 - The games are from Lichess. Its ratings are usually higher than Chess.com ratings for the same player.

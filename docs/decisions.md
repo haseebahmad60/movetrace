@@ -1623,6 +1623,30 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** Stolen packages are usually found within days. AI sessions read web pages and issues, and text there can try to give them orders.
 **Considered:** Dependabot pull requests (many small updates to look at).
 
+## D-550: A puzzle needs a clear answer
+
+**Chose:** For every serious mistake the engine looks at the four best moves. A move is "good" if it loses less than 10 points of win chance against the best one, the same rule that judges your answers. With one to three good moves the mistake is a puzzle. With four or more it stays a mistake in the lists and the stats, but it is no puzzle. A puzzle with one good move says "Find the only good move". Two new themes: "Only one good move" and "Defend a worse position".
+**Why:** We looked at 115 real mistakes. In 43 there was one good move. In 44 there were four or more, and in 20 of them at least eight. There you can solve the puzzle with almost any calm move, so it teaches nothing.
+**Details:** The number is `goodMoves` on a mistake, and it needs no new database version. Mistakes from before are checked in the background, newest games first, with one engine that waits while any other engine works. A puzzle that comes up before that is checked first. A puzzle you retired stays retired. If a filter has only unclear puzzles, they are shown, because an empty page helps nobody. Nothing changes in the API: a device works out the number itself.
+**Considered:** Only puzzles with exactly one good move (that drops 6 in 10, and many of those with two or three are good lessons). Comparing only the best two moves (it can't tell two good moves from twenty). Eight moves instead of four (they agree in 96%, and it takes twice as long).
+**Trade-off:** About 4 in 10 mistakes no longer become puzzles, so a player has fewer. Analysis takes about half a second more per serious mistake.
+
+## D-551: One set of engine numbers
+
+**Chose:** The game review reads the game's saved analysis. If there is none, it makes the normal one, with several engines on this one game, and saves it for the whole app. Then it looks for the second-best move only where the played move could be brilliant or great. That is all it keeps for itself (`seconds` in `gameReviews`). This replaces the scan of D-052 and the copying of D-430.
+**Why:** The review had its own scan with two lines per position. Two runs of the engine differ a little, so one move could lose 19 points in the review and 21 on the Mistakes page. And the engine did the same work twice.
+**Details:** `loadReview` can't use an analysis from before Dec 16 (no lines), with another depth, or without the earlier moves in a game that repeats positions (D-274). Such a game is analyzed again, and the new analysis replaces the old one. Old rows in `gameReviews` are ignored, except a deep scan. The deep scan is still separate and changes no stats (D-370). The code that counted old reviews at the start is gone.
+**Measured:** The review of an analyzed game opens in about 1.3 seconds the first time, and at once after that. Before, it scanned the whole game again.
+**Considered:** Two lines everywhere in the normal analysis (nearly double the time for every game, for labels only the review shows).
+**Trade-off:** A review made only by an older version is made again when you open it.
+
+## D-552: Explanations name the pieces
+
+**Chose:** A tactic is explained with its pieces and squares: "Fork: Bxe7 attacks your rooks on d8 and f8 at once." The functions that find a tactic return what they found (`TacticProof`), and `tacticText` writes the sentence.
+**Why:** "This allows a fork" makes the player search for it. The code already knew the squares and threw them away.
+**Details:** The labels follow the same rules as before, so no saved label changes. The sentences are made when they are shown, so old mistakes have them too.
+**Considered:** Texts from a language model (it costs money, and it can say things about the board that aren't true).
+
 ## D-590: The build changes the database, not the API
 
 **Chose:** The build command on Vercel is `pnpm build && pnpm db:migrate`. The API no longer runs migrations when a copy of it starts, and the lock from D-201 is removed. `migrate.ts` does nothing in a build that is not for production. `server.ts` (Docker, local) still migrates at its start.
