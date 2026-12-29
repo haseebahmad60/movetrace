@@ -7,18 +7,25 @@ const SHAPES: Record<string, React.ReactNode> = {
       <path d="M4.5 4.5H12V12H4.5zM12 12h7.5v7.5H12z" fill="currentColor" />
     </>
   ),
-  Training: (
+  Puzzles: (
     <>
       <circle cx="12" cy="12" r="8" />
       <circle cx="12" cy="12" r="3.2" fill="currentColor" />
     </>
   ),
-  Stats: <path d="M4 19.5h16M7 16v-4.5M12 16V5M17 16V8.5" />,
-  Settings: (
+  // Two boards, one behind the other: the same position again.
+  'Deja vu': (
     <>
-      <path d="M4 8h8.5M17.5 8H20M4 16h2.5M11.5 16H20" />
-      <circle cx="15" cy="8" r="2.5" />
-      <circle cx="9" cy="16" r="2.5" />
+      <path d="M8.5 8.5h11v11h-11z" />
+      <path d="M15.5 8.5v-4h-11v11h4" />
+      <circle cx="14" cy="14" r="2.2" fill="currentColor" />
+    </>
+  ),
+  More: (
+    <>
+      <circle cx="5.5" cy="12" r="1.3" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+      <circle cx="18.5" cy="12" r="1.3" fill="currentColor" />
     </>
   ),
 };

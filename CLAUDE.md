@@ -4,7 +4,7 @@ Working rules for every Claude Code session on Movetrace. Read this, then docs/p
 
 ## The project
 
-Movetrace is a chess training web app. It imports a player's Chess.com games, analyzes them with Stockfish in the browser, finds blunders, mistakes and missed wins, and trains the player on the mistakes they repeat. The headline feature is "deja vu": positions and pawn structures the player reaches again and again, with their record in them.
+Movetrace is a chess training web app. It imports a player's Chess.com games, analyzes them with Stockfish in the browser, finds blunders, mistakes and missed wins, and trains the player on the mistakes they repeat. The headline, everywhere: your own mistakes on a schedule, free, with no limit (D-575). "Deja vu" comes second and is what sets the app apart: positions and pawn structures the player reaches again and again, with their record in them.
 
 docs/plan.md is the spec. If it is unclear or wrong, write the question in docs/progress.md, make a sensible choice, record it in docs/decisions.md, and keep going.
 

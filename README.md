@@ -6,7 +6,7 @@ Movetrace finds the mistakes in your own Chess.com games, turns them into puzzle
 
 Its "Deja vu" view shows the mistakes you repeat, in the positions you reach again and again. Stockfish runs in your browser, so your games and their analysis stay there. With an account, puzzles and progress sync between devices.
 
-![Movetrace: four sample games are analyzed, a puzzle from one of them is solved on the board, and the review of that game shows where it went wrong](docs/demo.gif)
+![Movetrace: the sample games open in Deja vu, a repeated mistake is drilled on the board, and a puzzle from one of the games is solved](docs/demo.gif)
 
 Status: live at https://movetrace-54w.pages.dev. No Chess.com account needed to try it: press **Try it with sample games** on the first page. See [docs/progress.md](docs/progress.md) for what's done and what's next.
 
@@ -84,7 +84,7 @@ The heavy work (engine analysis) runs in the browser, so the server stays small 
 
 Live: https://movetrace-54w.pages.dev
 
-The quick way is the one in the picture above: press **Try it with sample games** on the first page. The four games are analyzed in less than a minute. Then press **Train on them**.
+The quick way is the one in the picture above: press **Try it with sample games** on the first page. It loads 150 games of one player that are already analyzed, and opens Deja vu with the mistakes this player repeats. The names are changed. The games are from the [open Lichess database](https://database.lichess.org) (CC0).
 
 With games of your own:
 

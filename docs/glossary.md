@@ -654,6 +654,18 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Prompt injection**: Text in a web page or an issue that tries to give orders to an AI that reads it.
 
+**Seed data**: Data that ships with an app so that it isn't empty at the first start. Our demo file is seed data (D-570).
+
+**CC0**: The author gives up all rights. Anyone may use the data for anything, without asking. The Lichess game database is CC0.
+
+**Anonymize**: Taking out what says who somebody is. Names are not enough: links and exact dates also lead back to a person.
+
+**Derived data**: Data that can be worked out from other data. Mistakes are derived from engine numbers. Ship or save the source, and the rest can be made again.
+
+**Progressive disclosure**: Showing the few things most people need, and the rest one click away. The More menu does it (D-572).
+
+**CSS specificity**: The rule that decides which style wins when two fit the same element. A selector with more classes beats one with fewer.
+
 **Preview (Vercel)**: A test copy of the API that Vercel builds for each branch. Ours gets no database, so it builds but can't start (D-590).
 
 **Expand and contract**: Changing a database in small steps that old and new code can both live with: first add, then move, and remove only at the end.

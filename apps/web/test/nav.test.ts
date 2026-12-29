@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { GROUPS, menuPage, PAGE_IDS, parseHash } from '../src/nav';
+import { MAIN_PAGES, menuPage, MORE_PAGES, PAGE_IDS, parseHash } from '../src/nav';
 
-describe('the menu (D-279)', () => {
-  const inMenu = GROUPS.flatMap((g) => g.pages.map((p) => p.id));
+describe('the menu (D-572)', () => {
+  const inMenu = [...MAIN_PAGES, ...MORE_PAGES].map((p) => p.id);
 
   it('has every page once, and a review counts as a game', () => {
     expect(new Set(inMenu).size).toBe(inMenu.length);

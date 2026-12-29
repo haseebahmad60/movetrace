@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { fakeChessCom } from './chesscom';
+import { analyzeMonth, fakeChessCom } from './chesscom';
 
 /** Drags a piece on the board with the mouse, like a player. */
 async function drag(board: Locator, uci: string, orientation: 'white' | 'black') {
@@ -29,8 +29,7 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
   const main = page.getByRole('main');
-  await main.getByTestId('try-sample').click();
-  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
+  await analyzeMonth(page);
 
   // A loss with several errors by the player, who had Black.
   await page.goto('/#/review?game=chesscom:186351176784');

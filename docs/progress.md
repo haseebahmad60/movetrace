@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 53 is live since Dec 29.
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 54 is live since Dec 29.
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. Each is being worked on, see below.
@@ -16,7 +16,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 | ---- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | 1    | Haseeb owns a part of the code and writes a one-page note | Haseeb's own work                                                                 |
 | 2    | Puzzles with one clear answer                             | Being built in another session                                                    |
-| 3, 4 | Deja vu in the demo, a shorter menu                       | Being built in another session                                                    |
+| 3, 4 | Deja vu in the demo, a shorter menu                       | Built, waits for Haseeb's go. See "A demo with Deja vu"                           |
 | 5, 9 | One set of engine numbers, explanations that name pieces  | Being built in another session                                                    |
 | 6    | A reason to come back                                     | Needs an email service. Only Haseeb can make the free account                     |
 | 7    | Split the biggest components                              | After the puzzle work                                                             |
@@ -79,4 +79,18 @@ Points 8 and 11 of the outside review. Branch `claude/project-thread-0bt48n`.
 - Sync as two pictures, with what happens when devices disagree (note 118). Sync itself is unchanged.
 - README: what is technically interesting comes near the top, decision numbers are gone, and it says who built it.
 - Learn notes 117 and 118. No new migration.
-- After it goes live: look in Vercel's build log for "Migrations applied", and check `/api/auth/me` through the site.
+- Live since Dec 29 (PR 54). The build log said "Migrations applied", and the API answers through the site.
+
+## A demo with Deja vu, and a shorter menu (Dec 29)
+
+Points 3 and 4 of the outside review, and its small layout remarks. Branch `claude/project-thread-wszedp`.
+
+- "Try it with sample games" loads 150 analyzed games of one anonymous player in about 4 seconds and opens Deja vu. The first entry went wrong in 14 of 14 games (D-570).
+- The demo never goes to the server, also not when the visitor signs up (D-571).
+- The menu has Home, Puzzles, Deja vu, Games and More (D-572). Every page and address is still there.
+- Puzzles: three training sessions in sight (D-573), and the panel says which game the position is from (D-574).
+- Review: whole names. Boards: dark rank numbers and file letters.
+- One headline everywhere, and the first page says where games are kept (D-575).
+- Found on the way: the Deja vu session on Puzzles missed mistakes before move 6. Now it has what the Deja vu page lists (D-576).
+- Learn notes 113 and 114. No change to the API or to any database.
+- Not done: the app reviews a demo game with the engine when you open it, as with any game. The session about points 5 and 9 works on that.

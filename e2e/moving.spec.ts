@@ -68,7 +68,7 @@ test('Back brings a long list back as it was left (D-473)', async ({ page }) => 
   await expect(main.getByRole('heading', { name: 'Game review' })).toBeVisible();
 });
 
-test('on a phone the five groups are at the bottom of the screen (D-472)', async ({ page }) => {
+test('on a phone the menu is at the bottom of the screen (D-472)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 });
   await addGames(page, 60);
   await page.goto('/#/games');
@@ -88,8 +88,8 @@ test('on a phone the five groups are at the bottom of the screen (D-472)', async
   await games.click();
   await expect.poll(() => top(page)).toBe(0);
 
-  // Every page is one or two taps away, and the menu says where you are.
-  for (const name of ['Import', 'Deja vu', 'Clock', 'Settings', 'Home', 'All games']) {
+  // Every page is one or two taps away (D-572), and the menu says where you are.
+  for (const name of ['Import', 'Deja vu', 'Clock', 'Settings', 'Home', 'Games']) {
     await openPage(page, name);
     await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
   }

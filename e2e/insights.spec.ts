@@ -7,7 +7,10 @@ import { expect, test } from '@playwright/test';
  * the sample games'; the engine scores are made up, so that the player slips late in the game.
  */
 const { games: sample } = JSON.parse(
-  readFileSync(new URL('../apps/web/public/sample/games.json', import.meta.url), 'utf8'),
+  readFileSync(
+    new URL('../packages/core/test/fixtures/chesscom-month.json', import.meta.url),
+    'utf8',
+  ),
 ) as { games: { pgn: string }[] };
 
 const plies = (pgn: string) =>

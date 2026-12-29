@@ -4,7 +4,7 @@ import type { TimeClass } from '@movetrace/core';
 import { startAnalysis, useAnalysisRun } from '../engine/run';
 import { go } from '../nav';
 import { loadHomeStart } from '../stats';
-import { estimateMinutes, nextBatch, SampleButton } from './NextStep';
+import { estimateMinutes, nextBatch, DemoButton } from './NextStep';
 
 /**
  * What a page says while it has nothing to show (D-478): `children` says what will be here,
@@ -35,7 +35,7 @@ export function NothingYet({
             <button type="button" onClick={() => go('import')}>
               Import games
             </button>
-            <SampleButton />
+            <DemoButton />
           </div>
         </>
       ) : run.running && run.progress ? (

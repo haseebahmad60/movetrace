@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { analyzeMonth } from './chesscom';
 import { openPage } from './nav';
 
 // Puzzle feedback (D-081 to D-084): a wrong move gets a reason, the game move is never
@@ -27,8 +28,7 @@ function mistakeAt(page: Page, fen: string) {
 test('a puzzle says why a move is wrong and explains itself at the end', async ({ page }) => {
   await page.goto('/');
   const main = page.getByRole('main');
-  await main.getByTestId('try-sample').click();
-  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
+  await analyzeMonth(page);
   await openPage(page, 'Puzzles');
   // One of them is a win thrown away by repeating moves (D-274).
   await expect(main.getByTestId('sessions')).toContainText('8 new puzzles');

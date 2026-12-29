@@ -1623,6 +1623,49 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** Stolen packages are usually found within days. AI sessions read web pages and issues, and text there can try to give them orders.
 **Considered:** Dependabot pull requests (many small updates to look at).
 
+## D-570: The demo is one player's 150 games, analyzed before they ship
+
+**Chose:** "Try it with sample games" loads 150 rapid games of one player with their engine numbers in the file (`public/sample/demo.json`), and opens Deja vu. The games are from the open Lichess data (CC0). Names are replaced, dates are made new, and nothing in the project says who it was. The player was picked because the same mistakes come back clearly.
+**Why:** The old demo had four games. It showed puzzles, but Deja vu needs many games, so a visitor never saw the one thing other apps don't have. Analyzing 150 games in the visitor's browser would take many minutes.
+**Considered:** Haseeb's own games (they would be public for good). Made-up games (nobody makes real mistakes in them). Shipping finished mistakes and lists too (they would go stale with every rule we change, so the browser works them out from the engine numbers).
+**Trade-off:** A bigger download, but only for someone who presses the button. After a change of engine or depth the file has to be made again with `scripts/build-demo.ts`.
+
+## D-571: The demo never leaves the browser
+
+**Chose:** Before each sync, everything about demo games is taken out of the queue (`dropDemo`). Removing the demo on Settings asks the server nothing.
+**Why:** A visitor may try the demo and then sign up. A stranger's mistakes must not follow them to every device.
+**Considered:** Checking at every place that queues something (there are many, and a new one would forget it).
+
+## D-572: Four pages in the menu, the rest under More
+
+**Chose:** Home, Puzzles, Deja vu and Games are in the menu. More opens a list with Mistakes, Progress, Openings, Clock, Import and Settings, each with a line that says what it is for. The review opens from a game. No page is removed and no address changed.
+**Why:** Five groups with pages inside them showed a newcomer everything at once. Home already gives the one answer to "what should I do now?", so Insights, Tutor and weak spots can wait.
+**Replaces:** The five groups of D-472. The bar at the bottom of a phone stays.
+**Considered:** Showing more pages the longer someone plays (then the menu moves, which D-472 ruled out). Deleting pages (they are useful to those who look for them).
+
+## D-573: Three training sessions first
+
+**Chose:** The Puzzles page shows Daily review, Training priority and Deja vu. The others are in "More ways to train".
+**Why:** On a laptop the list was cut off at the bottom of the window, and a list of seven is a question and not an answer.
+
+## D-574: A puzzle says where it comes from before you move
+
+**Chose:** Until the first move, the panel beside the board shows the game: opponent, date, move number, time left and the last moves. Also: the review shows whole names, and the rank numbers on the board are dark on every square.
+**Why:** The panel was empty just when the player looks at it. "This is my game from last week" is what makes these puzzles different.
+**Considered:** Tips for the tactic (that gives the answer away, and Haseeb said no to tips).
+
+## D-575: One headline, and where the data lives
+
+**Chose:** Everywhere the same sentence: "Movetrace finds the mistakes in your own Chess.com games, turns them into puzzles, and brings them back on a schedule until you get them right. Free, with no limit." The first page also says that games and analysis stay in this browser, and that an account syncs puzzles and progress only.
+**Why:** The app, the README and CLAUDE.md each promised something else. And someone who changes to a phone should not be surprised that the games are missing there.
+**Considered:** Deja vu as the headline (a newcomer has to have it explained first). Syncing the games (with their engine numbers about 100 MB for a player with 5,000 games, and the free database has 500 MB for everyone).
+
+## D-576: The Deja vu session trains what the Deja vu page lists
+
+**Chose:** A puzzle counts as Deja vu when its mistake is in one of the page's entries: made twice or more, in the same or nearly the same position, from the first move on. Mistakes in positions and pawn structures you often reach still count, as before (D-028).
+**Why:** The demo showed it. The page listed 20 repeated mistakes, and the session beside it said "none now". The old rule skipped everything before move 6, but that is where openings repeat.
+**Considered:** Only lowering the old rule to move 1 (it still missed mistakes in nearly the same position).
+
 ## D-590: The build changes the database, not the API
 
 **Chose:** The build command on Vercel is `pnpm build && pnpm db:migrate`. The API no longer runs migrations when a copy of it starts, and the lock from D-201 is removed. `migrate.ts` does nothing in a build that is not for production. `server.ts` (Docker, local) still migrates at its start.

@@ -1,12 +1,12 @@
 import { onePerPosition, countWaiting } from '@movetrace/core';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { db } from '../db';
 import { useDeepScan } from '../engine/deep';
 import { useRepeatCheck } from '../engine/repeat-run';
 import { minutesLeft, useAnalysisRun } from '../engine/run';
 import { reportError } from '../errors';
-import { groupOf, GROUPS, hrefFor, menuPage, type PageId } from '../nav';
+import { hrefFor, MAIN_PAGES, menuPage, MORE_PAGES, type PageId } from '../nav';
 import {
   chooseAccount,
   forgetScopeAccount,
@@ -20,7 +20,7 @@ import { ProgressChip } from './ProgressChip';
 import { SyncChip } from './SyncStatus';
 import './site-header.css';
 
-/** Puzzles whose review is due, for the badge on Training. New ones wait without a hurry. */
+/** Puzzles whose review is due, for the badge on Puzzles. New ones wait without a hurry. */
 async function reviewsDue(now = Date.now()) {
   const [mistakes, saved] = await Promise.all([scopedMistakes(), db.reviews.toArray()]);
   const reviews = new Map(saved.map((x) => [x.puzzleId, x]));
@@ -66,6 +66,18 @@ function AccountPicker({ account }: { account: string }) {
   );
 }
 
+/** Says that the games on the page are a stranger's, and leads to your own (D-570). */
+function DemoChip({ account, page }: { account: string; page: PageId }) {
+  const accounts = useLiveQuery(() => db.accounts.toArray(), []);
+  const shown = accounts?.filter((a) => !account || a.username === account);
+  if (page === 'import' || !shown?.length || !shown.every((a) => a.sample)) return null;
+  return (
+    <a className="chip" href={hrefFor('import')} data-testid="demo-chip">
+      <span className="demo-word">Sample games.</span> Import yours
+    </a>
+  );
+}
+
 /** A tap on the page you are on goes to its top, as in most apps. */
 function toTop() {
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -73,56 +85,96 @@ function toTop() {
 }
 
 /**
- * The five groups, and the pages of the group you are in (D-279). All links stay where they
- * are when you move around. On a phone the groups are a bar at the bottom (D-472).
+ * Four pages and "More" (D-572). They stay where they are when you move around. On a phone
+ * they are a bar at the bottom (D-472).
  */
 function SiteNav({ page, due }: { page: PageId; due: number }) {
-  const here = groupOf(page);
   const at = menuPage(page);
   return (
     <nav id="site-nav" className="site-nav" aria-label="Pages">
-      <ul className="nav-groups">
-        {GROUPS.map((g) => {
-          const first = g.pages[0]!;
-          const single = g.pages.length === 1;
-          return (
-            <li key={g.label}>
-              <a
-                href={hrefFor(first.id)}
-                className={g === here ? 'nav-item here' : 'nav-item'}
-                aria-current={g !== here ? undefined : single ? 'page' : 'true'}
-                onClick={first.id === page ? toTop : undefined}
-              >
-                <NavIcon name={g.label} />
-                <span className="nav-label">{g.label}</span>
-                {g.label === 'Training' && due > 0 && (
-                  <span className="count">
-                    {due}
-                    <span className="sr-only"> reviews due</span>
-                  </span>
-                )}
-              </a>
-            </li>
-          );
-        })}
+      <ul className="nav-main">
+        {MAIN_PAGES.map((p) => (
+          <li key={p.id}>
+            <a
+              href={hrefFor(p.id)}
+              className={p.id === at ? 'nav-item here' : 'nav-item'}
+              aria-current={p.id === at ? 'page' : undefined}
+              onClick={p.id === page ? toTop : undefined}
+            >
+              <NavIcon name={p.label} />
+              <span className="nav-label">{p.label}</span>
+              {p.id === 'puzzles' && due > 0 && (
+                <span className="count">
+                  {due}
+                  <span className="sr-only"> reviews due</span>
+                </span>
+              )}
+            </a>
+          </li>
+        ))}
+        <MoreMenu at={at} />
       </ul>
-      {here.pages.length > 1 && (
-        <ul className="nav-pages">
-          {here.pages.map((p) => (
-            <li key={p.id}>
-              <a
-                href={hrefFor(p.id)}
-                className={p.id === at ? 'nav-item here' : 'nav-item'}
-                aria-current={p.id === at ? 'page' : undefined}
-                onClick={p.id === page ? toTop : undefined}
-              >
-                {p.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
     </nav>
+  );
+}
+
+/** The other pages. Escape, a click elsewhere and leaving it with Tab close it. */
+function MoreMenu({ at }: { at: PageId }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLLIElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  const here = MORE_PAGES.some((p) => p.id === at);
+  return (
+    <li
+      ref={box}
+      className="nav-more"
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
+      <button
+        ref={button}
+        type="button"
+        className={here ? 'nav-item here' : 'nav-item'}
+        aria-expanded={open}
+        aria-controls="more-pages"
+        onClick={() => setOpen(!open)}
+      >
+        <NavIcon name="More" />
+        <span className="nav-label">More</span>
+      </button>
+      <ul id="more-pages" className="more-pages" hidden={!open}>
+        {MORE_PAGES.map((p) => (
+          <li key={p.id}>
+            <a
+              href={hrefFor(p.id)}
+              aria-current={p.id === at ? 'page' : undefined}
+              onClick={() => setOpen(false)}
+            >
+              <strong>{p.label}</strong>
+              <span>{p.about}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </li>
   );
 }
 
@@ -171,6 +223,7 @@ export function SiteHeader({ page, gameId }: { page: PageId; gameId: string | nu
             Deja vu check {Math.floor((100 * repeats.done) / repeats.total)}%
           </a>
         )}
+        <DemoChip account={account} page={page} />
         <ProgressChip />
         <SyncChip />
         <AccountPicker account={account} />

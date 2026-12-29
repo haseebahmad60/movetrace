@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { TimeClass } from '@movetrace/core';
-import { estimateMinutes, nextBatch, SampleButton } from '../components/NextStep';
+import { estimateMinutes, nextBatch, DemoButton } from '../components/NextStep';
 import { OfferOnOpen } from '../components/OfferOnOpen';
 import { RepeatCheckNote } from '../components/RepeatCheckNote';
 import { timeAgo } from '../dates';
@@ -242,17 +242,17 @@ export function ImportPage() {
         </details>
         {problem && <p className="result-loss">{problem}</p>}
         <p className="muted small">
-          Your games come straight from Chess.com into this browser. They are public there, so
-          Movetrace needs no password.
+          Your games come straight from Chess.com into this browser, and stay in it. They are public
+          there, so Movetrace needs no password.
         </p>
       </form>
 
       {accounts && !accounts.length && (
         <div className="row sample-row">
           <span className="muted">
-            No Chess.com account? Try it with the developer&apos;s games.
+            No Chess.com account? Look around with the games of a demo player.
           </span>
-          <SampleButton />
+          <DemoButton />
         </div>
       )}
     </section>

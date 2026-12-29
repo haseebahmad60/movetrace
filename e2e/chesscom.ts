@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 // Chess.com blocks headless browsers, so the tests answer its API from a saved month
@@ -20,4 +20,15 @@ export async function fakeChessCom(page: Page) {
       body,
     });
   });
+}
+
+/** Imports that month from the first page and analyzes its four games with the real engine. */
+export async function analyzeMonth(page: Page) {
+  await fakeChessCom(page);
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Import games' }).click();
+  await main.getByPlaceholder('username').fill('haseebatchess');
+  await main.getByRole('button', { name: 'Import all games' }).click();
+  await main.getByRole('button', { name: 'Analyze now' }).click();
+  await expect(main.getByTestId('games-line')).toContainText('all analyzed', { timeout: 240_000 });
 }
