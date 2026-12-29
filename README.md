@@ -2,27 +2,46 @@
 
 [![CI](https://github.com/haseebahmad60/movetrace/actions/workflows/ci.yml/badge.svg)](https://github.com/haseebahmad60/movetrace/actions/workflows/ci.yml)
 
-A chess training web app. It imports your Chess.com games, analyzes them with Stockfish in your browser, finds your blunders, mistakes and missed wins, and trains you on the mistakes you keep repeating. Its "deja vu" view shows the positions and pawn structures you reach again and again, and how you score in them.
+Movetrace finds the mistakes in your own Chess.com games, turns them into puzzles, and brings them back on a schedule until you get them right. Free, with no limit.
+
+Its "Deja vu" view shows the mistakes you repeat, in the positions you reach again and again. Stockfish runs in your browser, so your games and their analysis stay there. With an account, puzzles and progress sync between devices.
 
 ![Movetrace: four sample games are analyzed, a puzzle from one of them is solved on the board, and the review of that game shows where it went wrong](docs/demo.gif)
 
 Status: live at https://movetrace-54w.pages.dev. No Chess.com account needed to try it: press **Try it with sample games** on the first page. See [docs/progress.md](docs/progress.md) for what's done and what's next.
 
+## What's technically interesting
+
+- **The chess engine runs in your browser.** Stockfish, compiled to WebAssembly, runs in a pool of Web Workers, one game per worker. A quick search looks at every position, and a deeper one only where your win chance changes. So a full analysis costs the server nothing. [How](docs/learn/06-stockfish-worker.md)
+- **Local first, with a sync queue.** Everything is saved in IndexedDB before anything is sent, so the app also works offline. A change leaves the queue only after the server names it as saved. When two devices disagree about a puzzle, version numbers settle it, not clocks. [Sync in pictures](docs/learn/118-sync-in-pictures.md)
+- **Your own mistakes on a schedule.** A move is a mistake when your win chance drops by 20 points. It becomes a puzzle that returns after 1 day, 3 days, then later and later, until you solved it 4 times in a row. [How](docs/learn/08-puzzles-and-spaced-repetition.md)
+- **Finding what you repeat, without analyzing every game.** Positions are looked up by key, and the engine checks only those that two or more of your games share. For one player that was 1,346 of 64,286 positions. [How](docs/learn/100-deja-vu-for-all-your-games.md)
+- **Checked, not assumed.** A stronger engine judged 750 of the app's verdicts on real games: 96% of the mistakes it reports are real, and it misses about 1 in 5. [The numbers](docs/accuracy-check.md)
+- **Tests that attack the app.** Password guessing, forged requests and probing are replayed against the API on a real Postgres that runs inside Node. [How](docs/learn/93-security.md)
+
+The ten decisions behind the design, with what each one costs: [docs/top-decisions.md](docs/top-decisions.md).
+
+## Who built it
+
+The idea, the priorities and the testing on real games are by Haseeb Ahmad, a software engineering student. Nearly all of the code and these docs were written by Claude Code, an AI coding tool, working from those priorities. The commits say so.
+
 ## What it does
 
-1. **Import** games from one or more Chess.com accounts, filtered by time control and date. Requests go one at a time, so Chess.com's rate limits are respected. If you want, new games come and get analyzed by themselves each time you open the app.
-2. **Analyze** every position with Stockfish (compiled to WebAssembly) in a pool of Web Workers, on your own device: a quick look everywhere, and a close one around every move that changes your win chance. A move is a mistake when it drops your win chance by 20 points, a blunder at 30, and a missed win when you throw away a winning position. Positions that are already decided are skipped.
-3. **Explain** each mistake with the engine's own line: what the reply wins, what the better move does, replayable move by move. Tactics (hanging piece, fork, missed mate, back rank, pin, skewer, discovered attack, removing the defender, deflection, missed free piece) are named only when the line proves them, also when a quiet move sets them up. Every mistake is also tagged with the game phase and your clock time.
-   **Game review**: the story of the game, a comment on every move, opening names, accuracy per phase, time per move, both engine lines playable on the board, and "Learn from your mistakes", which asks you to find the better move. Opening names come from [chess-openings](https://github.com/lichess-org/chess-openings) (CC0).
-4. **Puzzles** are made from your own mistakes, weighted by how bad and how recent they are. Shuffled (never two from the same game within 10 puzzles) or grouped by game. Puzzles from winning positions continue with the engine replying: a forced mate runs to the mate, a crushing position goes up to 5 moves, a good one 2 (one length rule, D-057). Each move is judged against the position it was played in. Mistakes in positions you keep reaching come up twice as often. Spaced repetition brings each one back after 1 day, 3 days, then longer, and retires it after 4 solved reviews in a row. Due reviews come before new puzzles. A wrong move gets a reason, and every finished puzzle an explanation with both lines to click through. Any move that is about as good as the best one is accepted, not only the engine's first choice (D-190).
-5. **Deja vu** finds the mistakes you repeat in the same or nearly the same position and ranks them by the points they cost you. It covers all your games a few minutes after an import, because the engine first checks only the positions that come back. It shows the moves you usually play there, how each one scored, the better move and why yours is wrong. Buttons narrow positions and pawn structures down to the opening, middlegame or endgame. You can drill a position against Stockfish, and after each import it says whether you played it right this time.
-   **Openings** shows the opening mistakes you repeat, each with a drill, your results per opening, and an explorer with your own games, Lichess players and masters.
-   **Win it back** puts you back into games that you were winning and didn't win, and Stockfish defends. Stay winning for 10 moves, or give mate. The home page offers one a day.
-   **Training sessions**: daily review, your top tactical weakness, recent mistakes, time pressure, deja vu and blunder recovery, each with a summary and a suggestion at the end.
-   **Lichess puzzles** for your weak spots, when your own mistakes are too few: 20,665 puzzles by theme and level from the [Lichess open database](https://database.lichess.org/#puzzles) (CC0). They give no XP, so your own mistakes stay first.
-6. **Progress**: "Are you improving?" is answered from your rating, next to how far luck alone would move it (checked on 3.4 million Lichess games, [the numbers](docs/progress-review.md)). Below it, what changed in your moves: accuracy, blunders, opening, endgame, time trouble and tactics, per time control and at the same engine depth. **Insights** answers questions like "do I err more when low on time?", with filters. **Tutor** says what to work on, by comparing you with the players you met and with Lichess players at about your level (averages from the [Lichess open database](https://database.lichess.org), CC0). Also XP for every puzzle, levels, a daily goal with a streak, and 13 achievements. All of it is computed from your puzzle history.
-7. **Accounts** are optional. With one, your mistakes and puzzle progress sync to the server by themselves, a few seconds after each change and again when you come back online, and come back on another device. A sync item leaves the browser's queue only after the server confirms it stored it. Every puzzle attempt is logged.
-8. **Your data**: export everything as a versioned JSON backup and import it on another browser. Import shows what it would add and never overwrites without asking. Light and dark themes; works on phones.
+1. **Import** games from one or more Chess.com accounts. Requests go one at a time, to respect Chess.com's limits. If you want, new games come by themselves when you open the app.
+2. **Analyze** them on your own device. A drop of 20 points in win chance is a mistake, 30 a blunder, and throwing away a winning position is a missed win. Positions that are already decided are skipped.
+3. **Explain** each mistake with the engine's own line, which you can replay on the board. A tactic such as a fork or a pin is named only when that line proves it.
+4. **Review** a game: its story, a comment on every move, accuracy per phase, time per move, and "Learn from your mistakes", which asks you to find the better move.
+5. **Puzzles** from your own mistakes, on a schedule. Any move that is about as good as the best one counts. After a wrong move you read why, and at the end you see both lines.
+6. **Deja vu** ranks the mistakes you repeat in the same or nearly the same position by the points they cost you. You can drill each one against Stockfish, and after an import it says whether you played it right this time.
+7. **Openings** has your results, the mistakes you repeat, and an explorer with your games, Lichess players and masters.
+8. **Win it back** puts you back into games you were winning and didn't win.
+9. **Progress** answers "Are you improving?" from your rating, next to how far luck alone would move it. Insights and Tutor compare you with your opponents and with Lichess players of about your level.
+10. **Lichess puzzles** for a weak spot, when your own mistakes are too few.
+11. **An account is optional.** With one, mistakes and puzzle progress follow you to other devices. Games and engine analysis stay in the browser. A backup file moves those.
+
+It also has levels, a daily goal, a dark theme and a phone layout.
+
+Data from Lichess: [opening names](https://github.com/lichess-org/chess-openings), [20,665 puzzles](https://database.lichess.org/#puzzles) and [averages by level](https://database.lichess.org), all CC0.
 
 ## Architecture
 
@@ -57,11 +76,9 @@ flowchart LR
 The heavy work (engine analysis) runs in the browser, so the server stays small and free to host. The server only stores what must follow the user between devices: mistakes, puzzle reviews and attempts.
 
 - `packages/core`: pure TypeScript chess logic with no browser or server code, used by both apps. Most unit tests live here.
-- `apps/web`: React + Vite. Stockfish runs in Web Workers. Data lives in IndexedDB first and syncs through a queue, so a dropped connection loses nothing and a service worker keeps the app's files, so it also opens without internet (D-280).
+- `apps/web`: React + Vite. Stockfish runs in Web Workers. Data lives in IndexedDB first and syncs through a queue, so a dropped connection loses nothing. A service worker keeps the app's files, so it also opens without internet.
 - `apps/api`: Fastify + Zod + Drizzle on PostgreSQL. Session cookies (httpOnly, SameSite=Lax), argon2 password hashes, an Origin check against CSRF, rate limits.
 - `apps/web/functions`: a Cloudflare Pages Function that forwards `/api/*` to the API on Vercel, so the browser only ever talks to one site and the session cookie stays first-party.
-
-Every design choice and the alternatives are in [docs/decisions.md](docs/decisions.md).
 
 ## Try the demo
 
@@ -104,7 +121,7 @@ The end-to-end tests build the web app, start the API on an in-memory database, 
 ## Deploying
 
 - **Database**: Neon. Copy the connection string.
-- **API**: Vercel, as one function (decision D-031). Root directory `apps/api`; `apps/api/vercel.json` sets the build. Set `DATABASE_URL`, `COOKIE_SECURE=true`, `ALLOWED_ORIGINS` (the pages.dev address) and `PROXY_SECRET`, plus the three `GOOGLE_*` variables for Google sign-in and `SENTRY_DSN` for error reports (D-200). Migrations run when a new instance starts. `render.yaml` and the Dockerfile are kept for running the API as a normal server (Render, Docker), but the live API is on Vercel.
+- **API**: Vercel, as one function. Root directory `apps/api`; `apps/api/vercel.json` sets the build. Set `DATABASE_URL`, `COOKIE_SECURE=true`, `ALLOWED_ORIGINS` (the pages.dev address) and `PROXY_SECRET`, plus the three `GOOGLE_*` variables for Google sign-in and `SENTRY_DSN` for error reports. Set `DATABASE_URL` and `PROXY_SECRET` for production only. The last step of the build runs the database migrations. If one fails, the old version stays live. `render.yaml` and the Dockerfile are kept for running the API as a normal server (Render, Docker), but the live API is on Vercel.
 - **Web**: Cloudflare Pages. Root directory `apps/web`, build command `pnpm build`, output `dist`. Variables: `NODE_VERSION=24`, `API_ORIGIN` (the Vercel address) and `PROXY_SECRET` (the same value as on the API).
 
 Both deploy from GitHub: a push to `main` redeploys the web app and the API.
@@ -113,16 +130,13 @@ Step by step, with the reasons, in [docs/learn/14-deployment.md](docs/learn/14-d
 
 ## Documentation
 
-- [docs/plan.md](docs/plan.md): the original plan
-- [docs/progress.md](docs/progress.md): what's done and what's next
-- [docs/decisions.md](docs/decisions.md): every technical decision, with alternatives
-- [docs/learn/](docs/learn/): one note per feature, in study order
-- [docs/glossary.md](docs/glossary.md) and [docs/interview-questions.md](docs/interview-questions.md)
+Start with these three:
+
 - [docs/final-summary.md](docs/final-summary.md): how it all fits together
+- [docs/top-decisions.md](docs/top-decisions.md): the ten decisions that shaped it
+- [docs/learn/118-sync-in-pictures.md](docs/learn/118-sync-in-pictures.md): sync, drawn
 
-## Support
-
-If Movetrace helps you, there's a Buy me a coffee link in the app's footer.
+To look things up: [progress](docs/progress.md) (what is done and what's next), [all decisions](docs/decisions.md), [one note per feature](docs/learn/), [glossary](docs/glossary.md), [interview questions](docs/interview-questions.md), [the original plan](docs/plan.md), and [old plans and reviews](docs/archive/).
 
 ## License
 

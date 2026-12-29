@@ -22,11 +22,9 @@ When something breaks for a player, we get a report with the place in the code. 
 2. It logs the error, waits for the report (2 seconds at most), then answers "Something went wrong".
 3. Without `SENTRY_DSN` nothing is sent. Your laptop and the tests don't have it.
 
-**One migration at a time** (`migrateAlone` in `apps/api/src/db/client.ts`)
+**One migration at a time**
 
-1. After a deploy, Vercel can start two copies of the API at the same moment. Each one runs the migrations.
-2. Both saw "one migration is missing" and both ran it. The second one failed: the column was already there.
-3. Now each copy first asks Postgres for the same lock. The second one waits, looks again, and finds nothing to do.
+After a deploy, Vercel can start two copies of the API at the same moment. Both ran the migrations then, and the second one failed: the column was already there. A lock solved it first. Since D-590 the build runs them, once, and the lock is gone (note 117).
 
 **When the main file is missing** (the script in `apps/web/index.html`)
 
@@ -39,7 +37,6 @@ When something breaks for a player, we get a report with the place in the code. 
 1. `packages/core/src/redact.ts` and its test
 2. `apps/web/src/errors.ts`, then `apps/web/test/errors.test.ts`
 3. `apps/api/src/errors.ts`, and the error handler in `apps/api/src/app.ts`
-4. `apps/api/src/db/client.ts`: `migrateAlone`
 
 ## What happens behind the scenes
 
@@ -60,4 +57,3 @@ When something breaks for a player, we get a report with the place in the code. 
 
 - Remove the "params" rule in `redact.ts` and run the tests. Which ones fail, in which package?
 - Write a rule that removes long file paths. Does the test "keeps what helps to find a bug" still pass?
-- In `migrateAlone`, remove the lock. The tests still pass. Why? (They use one PGlite, not two copies.)

@@ -1,6 +1,6 @@
 # 92. Finding bugs that the tests don't see
 
-Decisions D-440 to D-443. The full list is in [weakness-review.md](../weakness-review.md). Read notes 08 (puzzles), 06 (the Stockfish worker) and 54 (auto-next) first.
+Decisions D-440 to D-443. The full list is in [weakness-review.md](../archive/weakness-review.md). Read notes 08 (puzzles), 06 (the Stockfish worker) and 54 (auto-next) first.
 
 ## What this is about
 

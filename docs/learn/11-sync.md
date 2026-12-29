@@ -1,5 +1,7 @@
 # 11. Offline-first sync
 
+Note 118 shows the whole sync as pictures.
+
 ## What it does
 
 Everything is saved in the browser first. When you're logged in, the app sends your mistakes and puzzle progress to the server. On a new browser, logging in brings them back.

@@ -82,4 +82,4 @@ The apps fall into four groups:
 - [Chess Self-Coach](https://pypi.org/project/chess-self-coach/), [blunder.clinic on Lichess](https://lichess.org/@/fruitdealer2002/blog/blunderclinic-dont-blunder/oNSyIUBb)
 - [Lichess Insights](https://lichess.org/@/lichess/blog/chess-insights/VmZbaigA), [Lichess "Learn from your mistakes"](https://lichess.org/@/lichess/blog/learn-from-your-mistakes/WFvLpiQA)
 - [The Woodpecker method, data-driven take](https://lichess.org/@/zig_zag_zug_zwang/blog/a-data-driven-approach-to-chess-improvement-part-1-srs--woodpecker-method/i2k8ZqAn), [Disco Chess](https://www.producthunt.com/products/disco-chess)
-- Chess Coach (ln-dev7) and Lichess's AccuracyPercent.scala: read in the earlier usability round (docs/usability-review.md).
+- Chess Coach (ln-dev7) and Lichess's AccuracyPercent.scala: read in the earlier usability round (docs/archive/usability-review.md).
