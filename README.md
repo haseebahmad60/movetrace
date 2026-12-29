@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/haseebahmad60/movetrace/actions/workflows/ci.yml/badge.svg)](https://github.com/haseebahmad60/movetrace/actions/workflows/ci.yml)
 
-A chess training web app. It imports your Chess.com games, analyzes them with Stockfish in your browser, finds your blunders, mistakes and missed wins, and trains you on the mistakes you keep repeating. Its "deja vu" view shows the positions and pawn structures you reach again and again, and how you score in them.
+Movetrace finds the mistakes in your own Chess.com games, turns them into puzzles, and brings them back on a schedule until you get them right. Free, with no limit.
+
+Its "Deja vu" view shows the mistakes you repeat, in the positions you reach again and again. Stockfish runs in your browser, so your games and their analysis stay there. With an account, puzzles and progress sync between devices.
 
 ![Movetrace: four sample games are analyzed, a puzzle from one of them is solved on the board, and the review of that game shows where it went wrong](docs/demo.gif)
 
