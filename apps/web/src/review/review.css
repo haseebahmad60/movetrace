@@ -31,6 +31,12 @@
   gap: 0.5rem;
 }
 
+/* The best move is on the board: press again to go back (D-555). */
+.review-buttons button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
 .move-note {
   display: flex;
   flex-direction: column;

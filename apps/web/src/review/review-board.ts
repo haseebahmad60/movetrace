@@ -1,7 +1,7 @@
-import { ERROR_LABELS, type GameReview, type MoveStep, type ReviewedMove } from '@movetrace/core';
+import { type GameReview, type MoveLabel, type MoveStep, type ReviewedMove } from '@movetrace/core';
 import { play } from '../puzzles/puzzles';
 import { BADGE_FILL, ICON } from './labels';
-import { errorArrows } from './MoveNote';
+import { moveArrows } from './MoveNote';
 import type { Learn } from './useLearn';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -21,15 +21,33 @@ interface OnBoard {
   line: { fen: string | null; lastMove: string | null; arrow: string | null };
   /** A move of an engine line, and the one after it. */
   step?: MoveStep;
+  /** This step is the engine's best move instead of the game's (D-555). */
+  isBest?: boolean;
   nextStep?: MoveStep;
   learn: Pick<Learn, 'status' | 'tried' | 'refusedBoard'>;
+}
+
+/** The label's mark on the square a move goes to. */
+function badgeOn(uci: string, label: MoveLabel) {
+  const fill = BADGE_FILL[label];
+  return fill ? { square: uci.slice(2, 4), text: ICON[label], fill } : null;
 }
 
 /**
  * What the review's board shows. Several things can be going on at once, so the order counts:
  * a move of yours comes before a line, and a line before the game.
  */
-export function reviewBoard({ view, review, move, playing, line, step, nextStep, learn }: OnBoard) {
+export function reviewBoard({
+  view,
+  review,
+  move,
+  playing,
+  line,
+  step,
+  isBest,
+  nextStep,
+  learn,
+}: OnBoard) {
   if (playing.fen && move)
     return {
       fen: playing.fen,
@@ -51,7 +69,7 @@ export function reviewBoard({ view, review, move, playing, line, step, nextStep,
       fen: step.fen,
       lastMove: step.uci,
       arrows: nextStep ? [{ uci: nextStep.uci, brush: 'yellow' as const }] : [],
-      badge: null,
+      badge: isBest ? badgeOn(step.uci, 'best') : null,
       label: `After ${step.label} ${step.san}, a move of the engine's line`,
     };
   if (view === 'learn' && move) {
@@ -73,12 +91,11 @@ export function reviewBoard({ view, review, move, playing, line, step, nextStep,
     };
   }
   if (move) {
-    const fill = BADGE_FILL[move.label];
     return {
       fen: move.fenAfter,
       lastMove: move.uci,
-      arrows: ERROR_LABELS.includes(move.label) ? errorArrows(move) : [],
-      badge: fill ? { square: move.uci.slice(2, 4), text: ICON[move.label], fill } : null,
+      arrows: moveArrows(move),
+      badge: badgeOn(move.uci, move.label),
       label: `After ${move.moveLabel} ${move.san}`,
     };
   }

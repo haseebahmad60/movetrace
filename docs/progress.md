@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 57 is live since Dec 29. The work of that day is described in the [diary](archive/progress-2026-12.md).
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 58 is live since Dec 29. The work of that day is described in the [diary](archive/progress-2026-12.md).
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. What Claude can do is done and live. The rest needs Haseeb, see below.
@@ -57,4 +57,4 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 
 ## Waiting for Haseeb's go
 
-- The charts on the Progress page stayed empty when every game had the same value, for example no blunders at all. The scale had no height. `ticks` in `TrendChart.tsx` now always gives two values, and `progress.spec.ts` checks it. Found on Dec 29 while checking the live site.
+- **The best move in the game review** (D-555, note 119). A "Best move" button beside the step buttons puts the engine's move on the board instead of the one played, for your moves and the opponent's. It works on good and excellent moves too, and a green arrow points to it. Checked with the unit tests and `review.spec.ts`. Not tried with Haseeb's own games.

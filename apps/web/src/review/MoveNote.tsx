@@ -1,17 +1,20 @@
 import {
+  betterMove,
+  commentOnBest,
   ERROR_LABELS,
   lineSteps,
   MOTIF_LABEL,
   MOVE_LABEL_TEXT,
   spentText,
   type Motif,
+  type Color,
   type MoveLabel,
   type MoveComment,
   type MoveStep,
   type MoveTime,
   type ReviewedMove,
 } from '@movetrace/core';
-import { MistakeLines } from '../board/MoveLine';
+import { MistakeLines, MoveLine } from '../board/MoveLine';
 import { BoardStatus } from '../puzzles/puzzle-parts';
 import { VERDICT } from './labels';
 
@@ -39,6 +42,21 @@ export function MoveStatus({ move, comment }: { move: ReviewedMove; comment: Mov
       testId="move-status"
     >
       {comment.sentences[0]}
+    </BoardStatus>
+  );
+}
+
+/** The engine's move, while it or its line is on the board instead of the game's move (D-555). */
+export function BestStatus({ move, you }: { move: ReviewedMove; you: Color }) {
+  const san = lineSteps(move.fenBefore, move.bestLine)[0]?.san;
+  return (
+    <BoardStatus
+      side={move.color}
+      label="best"
+      title={`${move.moveLabel} ${san} ${VERDICT.best}`}
+      testId="best-status"
+    >
+      {commentOnBest(move, you)}
     </BoardStatus>
   );
 }
@@ -81,7 +99,19 @@ export function MoveNote({
       )}
       <Sentences comment={{ ...comment, sentences: comment.sentences.slice(1) }} list={error} />
       {error && <ErrorLines move={move} shown={shown} onShow={onShow} onPlay={onPlay} />}
-      {error && !shown && <ArrowKey move={move} />}
+      {!error && shown && (
+        <>
+          <MoveLine
+            title="The best line"
+            steps={errorLines(move).best}
+            first="move-good"
+            current={shown.index}
+            onPick={(index) => onShow({ line: 'best', index })}
+          />
+          <BackToGame onClick={() => onShow(null)} />
+        </>
+      )}
+      {!shown && <ArrowKey move={move} />}
       <p className="muted small">
         Played by {name}
         {time?.spent != null && ` in ${spentText(time.spent)}`}.
@@ -136,31 +166,36 @@ export function ErrorLines({
         onShow={(line, index) => onShow({ line, index })}
         onPlay={onPlay}
       />
-      {shown && (
-        <button type="button" className="secondary small-button" onClick={() => onShow(null)}>
-          Back to the game
-        </button>
-      )}
+      {shown && <BackToGame onClick={() => onShow(null)} />}
     </>
   );
 }
 
+function BackToGame({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="secondary small-button" onClick={onClick}>
+      Back to the game
+    </button>
+  );
+}
+
 /**
- * The arrows on an error: green for the better move (from the position before it), red
- * for the opponent's best answer to the move played (from the position on the board).
+ * The arrows on a move: green for the best move, if this wasn't it (from the position before
+ * it), and on an error red for the opponent's best answer (from the position on the board).
  */
-export function errorArrows(move: ReviewedMove): { uci: string; brush: 'green' | 'red' }[] {
+export function moveArrows(move: ReviewedMove): { uci: string; brush: 'green' | 'red' }[] {
+  const best = betterMove(move);
   return [
-    ...(move.bestUci && move.bestUci !== move.uci
-      ? [{ uci: move.bestUci, brush: 'green' as const }]
+    ...(best ? [{ uci: best, brush: 'green' as const }] : []),
+    ...(ERROR_LABELS.includes(move.label) && move.replyLine[0]
+      ? [{ uci: move.replyLine[0], brush: 'red' as const }]
       : []),
-    ...(move.replyLine[0] ? [{ uci: move.replyLine[0], brush: 'red' as const }] : []),
   ];
 }
 
 /** Says which arrow is which, with the move each one shows. */
 function ArrowKey({ move }: { move: ReviewedMove }) {
-  const arrows = errorArrows(move);
+  const arrows = moveArrows(move);
   if (!arrows.length) return null;
   const san = (fen: string, uci: string) => lineSteps(fen, [uci])[0]?.san ?? uci;
   return (
@@ -169,7 +204,7 @@ function ArrowKey({ move }: { move: ReviewedMove }) {
         <span key={a.brush} className="arrow-key-item">
           <span className={`arrow-swatch ${a.brush}`} aria-hidden="true" />
           {a.brush === 'green'
-            ? `Better: ${san(move.fenBefore, a.uci)}`
+            ? `Best move: ${san(move.fenBefore, a.uci)}`
             : `Best answer: ${san(move.fenAfter, a.uci)}`}
         </span>
       ))}
