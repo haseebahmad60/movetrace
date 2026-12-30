@@ -3,7 +3,8 @@ import { replayKeys } from './keys';
 
 /**
  * Replays PGNs off the main thread and sends back each game's position keys.
- * Replaying 2,000 games takes about 10 seconds; doing that on the page froze it.
+ * With thousands of games even the quick reader needs seconds on a phone, and the page must not
+ * freeze meanwhile (D-061, D-632).
  * Anything that is not a list of games gets an empty answer rather than a crash.
  */
 self.onmessage = (e: MessageEvent<unknown>) => {

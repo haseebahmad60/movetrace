@@ -5,6 +5,7 @@ export * from './chesscom';
 export * from './rate-limit';
 export * from './import';
 export { positionKey } from './position-key';
+export { quickKeys } from './quick-keys';
 export * from './repetition';
 export * from './phase';
 export * from './motifs';
