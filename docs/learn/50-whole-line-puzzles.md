@@ -27,7 +27,7 @@ Example: Nc7+ (a fork), Kd7, Nxa8. The gains are `[0, 5]`. The jump is at move 2
 
 **3. A missing line (`preparePuzzle` in apps/web/src/puzzles/explain.ts)**
 
-Engine lines are not synced. On a new device the page finds the line first and saves it. It prepares the next puzzle while you solve this one.
+Mistakes from before December 2026 can have no engine line. Then the page finds the line first and saves it. It prepares the next puzzle while you solve this one.
 
 **4. The success moment**
 

@@ -356,7 +356,7 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 - Hint: rings the piece to move. One retry: the first wrong move is forgiven, the second fails and names the solution.
 - A solve with a hint or a retry counts as solved, but the review schedule treats it as a miss so it comes back soon.
 - Puzzle rating: Glicko-2 starting at 1500 (RD 350, provisional "?" above RD 110), as on Lichess. Score 1 clean, 0.5 with help, 0 failed. Only the first attempt at a puzzle is rated. Each puzzle's rating is estimated from the player's rating in that game, plus or minus for length, quiet moves, sacrifices, subtle tactics, mate in one and plain captures.
-- The rating lives in the browser's settings table and is not synced yet.
+- The rating lives in the browser's settings table and is not synced yet. (Since D-629 it is.)
   **Why:** Haseeb asked for themes, longer puzzles, a hint, a rating and a second chance, and pointed to Lichess. Lichess's puzzle code is open source and well tested, so we follow its ideas: themes from the solution line, Glicko-2, first attempt only.
   **Considered:** Starting at 1000 (Haseeb's suggestion; 1500 is the middle Glicko-2 is built around and corrects itself within about 15 puzzles). Rating puzzles from many players' results like Lichess (we have one player per browser, so we estimate). Ending long puzzles as soon as there is more than one good move, as Lichess does (it made almost every puzzle one move long, and we already accept every move that keeps the result). Scoring a hinted solve as 0 like Lichess (too harsh when every puzzle is the player's own mistake).
 
@@ -678,7 +678,7 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** A round is up to three moves from the position, with Stockfish answering. Each answer must lose less than 10 points (`goodAnswer`, the same limit that defines a slip), and a move that went wrong there in a game is never accepted. Three clean rounds in a row finish the drill; a miss or a hint starts the count again. Results are one settings row (`drills`), carried by backups.
 **Why:** Haseeb asked to replay a position until it is right several times.
 **Considered:** Saving rounds as puzzle attempts (three solves in one minute would inflate XP and push the puzzle toward retirement, D-082). A new database table (one small row is enough, and no database version is needed).
-**Trade-off:** Drill results are not synced to the account yet.
+**Trade-off:** Drill results are not synced to the account yet. (Since D-629 they are.)
 
 ## D-133: "Fixed" is decided by your games, not by the drill
 
@@ -1054,7 +1054,7 @@ The review also asked for sample sizes next to advice. The advice on the home pa
 **Chose:** Lichess puzzles have their own page (`#/puzzles?lichess=fork`). Links to it are next to a weak spot, after a session, above the session list, and on the home page when nothing else waits. They give no XP, don't count for the daily goal, and change neither the puzzle rating nor any review date. The theme is the weak spot that costs the most (D-250). If no weak spot is clear, it is the tactic that cost the most points in the last 100 analyzed games, and the page says that this is not a weak spot.
 **Why:** The app is about the mistakes you repeat. If other puzzles gave the same XP, the easy way to a streak would be to never look at your own mistakes.
 **Considered:** Mixing them into the daily queue (then nobody knows which are their own). XP for them (above, and every server table for attempts expects a mistake behind each puzzle).
-**Trade-off:** Practice here is not synced to the account. A backup carries it, as with the Deja vu drills.
+**Trade-off:** Practice here is not synced to the account. A backup carries it, as with the Deja vu drills. (Since D-629 the account has both.)
 
 ## D-302: A level of its own on Lichess's scale
 
@@ -1879,3 +1879,21 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** The page read the moves of all games before it drew the first line. With 4,887 games that took 0.7 seconds on a slow phone, at every visit.
 **Measured** (from the press to the first game): 344 to 217 ms on our test computer, 1,123 to 607 ms at a quarter of its speed. On a second visit 181 to 49 and 732 to 131. The longest time the page stood still went from 543 to 148 ms.
 **Considered:** Drawing only the lines in view while you scroll (a package or much code, and then the browser's own search finds only what is in view).
+
+## D-629: What you reach on one device counts on the others
+
+**Chose:** Drills, games won back, Lichess puzzles and both puzzle ratings go to the account. A device sends what is new there. The server puts it together with what the account has, and every device does the same with what it reads. Both use `mergeResults` in `packages/core`. The daily goal of the account now also reaches a device that had a goal already.
+**Why:** On a second device a finished drill came back, the home page asked for a game you had won back already, and both ratings started over from your game rating. Settings said that your progress follows you, and a part of it didn't.
+**Rules:** The outcome is the same in any order, and sending something twice changes nothing. So no device has to be the right one, and nobody has to ask the player.
+
+| What           | When two devices differ                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| Drill          | The newer round says how many clean ones there are in a row. A finished drill stays finished |
+| Game won back  | Clean on one device is clean. "It never was a win" stays, because that is about the position |
+| Lichess puzzle | The last try counts                                                                          |
+| Rating         | The one with more puzzles behind it                                                          |
+
+**Details:** The table `training_results` has one row per player and kind, with the whole list as JSON. A time from a clock that runs ahead counts as now. Games of the demo stay in the browser (D-571). In a browser where somebody else was logged in, nothing from before goes to your account until you say so (D-344). The rating there is made of both players' puzzles, so it stays there too.
+**Measured** in a real Postgres: 40 uploads at the same moment, and all 40 results were there. The longest lists the server takes (5,000 drills, 5,000 games, 3,000 Lichess puzzles) are 1.2 MB. Saving them takes 0.17 seconds and 134 KB of room, and one more puzzle after that 0.03 seconds.
+**Considered:** A row for each result (the lists are always read as a whole and have a limit, so it would only add pages, ids and a count). The last device wins (a drill on the phone would delete the one on the laptop). Working out the rating again from all attempts on each device (exact, but it starts from the ratings of your games, and a new device has no games yet).
+**Trade-off:** If you solve puzzles on two devices without a connection, the rating counts those of one device only. XP, the streak and the review dates count all of them. One new result makes the other devices read the whole list of its kind again.

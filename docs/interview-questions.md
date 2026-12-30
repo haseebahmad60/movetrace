@@ -792,7 +792,7 @@ Stockfish searches the position after the move once, to depth 16. That one searc
 Because the data said that nearly everyone makes one. In real games the two players stayed above 70% for 10 moves in only 40% and 31% of the cases. If a slip ended the round, most rounds would end in failure, and people stop doing exercises like that. So the piece goes back, you look for a better move, and the game comes up again another day.
 
 **Q: Where do you save the results, and what are the limits of that?**
-In one row of the settings table, keyed by game (`winBacks` in `slipped-wins.ts`). It is a small list, it is always read as a whole, and backups already carry settings. The write runs in a transaction, because two tabs could overwrite each other. The limit: it is not in the account sync. That would need a new table and a migration, and I wanted to see first whether the exercise gets used.
+In one row of the settings table, keyed by game (`winBacks` in `slipped-wins.ts`). It is a small list, it is always read as a whole, and backups already carry settings. The write runs in a transaction, because two tabs could overwrite each other. Since D-629 the list also goes to the account, where it is one row of JSON.
 
 **Q: How do you decide which new puzzle comes next?**
 By chance, but not an even one. Each puzzle has a weight: the win chance the mistake cost, halved for every 100 games played since then (`freshness` in `packages/core/src/puzzles.ts`, D-526). A puzzle with twice the weight is twice as likely to come next. A fixed order would always show the same worst game first, and pure chance would ignore how serious a mistake was.
@@ -983,3 +983,20 @@ I let another library decide. python-chess looked at 1,490 moves from real mista
 
 **Q: Name something you measured and then did not build.**
 Drawing only the visible rows while scrolling. After D-628 the page stands still for at most 0.15 seconds, and such a list breaks the browser's own search in the page.
+
+## The same progress on every device
+
+**Q: Two devices change the same thing while they are offline. How do you put it together?**
+It depends on the data. Attempts are a log, so I keep both. A drill is a state, so I wrote a rule for each field whose outcome doesn't depend on the order and doesn't change when it is applied twice: the bigger number, the later date. Textbooks call that a CRDT. A device can send late or twice, and no device has to be the right one (`mergeResults`, D-629).
+
+**Q: How do you test such a rule?**
+With 2,000 random sets of three. The test checks that A with B is the same as B with A, that it doesn't matter which two come first, and that adding A again changes nothing (`results.test.ts`). With hand-made examples I would only check the cases I thought of.
+
+**Q: Why is there JSON in one of your tables? Isn't that against normalization?**
+Normalization helps when you ask for single values or change them. Nobody asks the database about one drill. The list is read and written as a whole and has a limit, so one row per player and kind is enough. The attempts have real columns, because the reminder counts them with SQL. The price: one new drill rewrites the list. For the longest list allowed that takes about 26 ms.
+
+**Q: Two uploads arrive at the same moment. What stops one from deleting the other's result?**
+Read, merge, write is a race. This is the "lost update" from the databases course. The transaction first locks the player's row with `SELECT ... FOR NO KEY UPDATE`. The second upload waits, and then reads what the first one wrote. I sent 40 at once to a real Postgres, and all 40 were there.
+
+**Q: You add a route and the app that uses it in one release. What if they don't go live together?**
+Then each has to work with the old version of the other. The app asks for the new data with `results=1`, and an old server ignores that. If the answer has no `results`, the app keeps its changes in the queue and sends them after a later sync. An old app never asks, so a new server doesn't confuse it.

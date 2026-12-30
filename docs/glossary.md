@@ -128,7 +128,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **ID token**: A JWT from an OpenID Connect provider saying who the user is (an id, an email). We read `sub` and `email` from Google's.
 
-**Idempotent**: Doing an operation twice has the same effect as doing it once. Makes retries safe.
+**Idempotent**: Doing an operation twice has the same effect as doing it once. Makes retries safe. Reading a month of games again is safe, because known game ids are skipped.
 
 **IDOR (insecure direct object reference)**: The bug where a logged-in user can read or change someone else's data just by sending another id. Prevented by checking ownership in every query.
 
@@ -365,8 +365,6 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **FSRS**: A newer spaced-repetition method used by Anki. It estimates how well you remember each card from your past reviews and the time between them.
 
 **High-water mark**: The point up to which work is known to be complete. `importedUntil` is one: every game before it is imported, so the next import starts there (D-087).
-
-**Idempotent**: Doing it twice gives the same result as doing it once. Reading a month again is safe because known game ids are skipped.
 
 **Transposition**: Reaching the same position through a different order of moves (D-100).
 
@@ -731,3 +729,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **useDeferredValue**: A React function that lets a part of the page lag behind. The Games page draws 40 lines first and the rest when there is time (D-628).
 
 **Null move**: Letting one side pass, to see what the other side threatens. Chess doesn't allow it, but an engine can try it. We find threats of checkmate with it (D-627).
+
+**CRDT (conflict-free replicated data type)**: Data with a rule that makes one version out of two, where neither the order nor a repeat changes the outcome. All devices end up the same, and nobody has to ask who was first (D-629, note 128).
+
+**Commutative**: The order doesn't matter: 3 + 7 is 7 + 3. **Associative**: it doesn't matter which two come first: (1 + 2) + 3 is 1 + (2 + 3).
+
+**Delta**: Only what changed, and not the whole thing again. A finished drill puts a delta with this one drill into the sync queue.
+
+**jsonb**: The type in Postgres for a column with JSON in it. The database checks it and can change one key: `data - 'x'` takes the key `x` out.
+
+**Property test**: A test that doesn't check single examples. It makes up many random ones and checks a rule that must hold for all of them, like "the order doesn't matter".

@@ -2,21 +2,25 @@
 
 ## What it does
 
-PostgreSQL stores what has to follow you between devices: your account, linked Chess.com usernames, game details, your mistakes with their tags, and your puzzle progress. Full games and engine evals stay in the browser (IndexedDB).
+PostgreSQL stores what has to follow you between devices: your account, linked Chess.com usernames, game details, what the engine found, your mistakes with their tags, and what you reached in training. The moves of the games stay in the browser (IndexedDB).
 
 ## The tables
 
-| Table           | What a row is                           | Key points                                                                                  |
-| --------------- | --------------------------------------- | ------------------------------------------------------------------------------------------- |
-| users           | one account                             | `email` unique, `password_hash` (argon2)                                                    |
-| sessions        | one logged-in browser                   | `id` is the SHA-256 of the cookie token; `expires_at`                                       |
-| chess_accounts  | one Chess.com username linked to a user | unique (user, platform, username)                                                           |
-| games           | one game's details (no PGN)             | unique (account, platform_game_id), so re-syncing never duplicates                          |
-| mistakes        | one bad move                            | unique (game, ply); indexes on `position_key` and `structure_key`                           |
-| tags            | a motif name                            | fixed list, filled by a migration                                                           |
-| mistake_tags    | links mistakes and tags                 | composite primary key (mistake, tag): many-to-many                                          |
-| puzzle_reviews  | current schedule for one puzzle         | unique (user, mistake); index (user, due_at)                                                |
-| puzzle_attempts | one try at a puzzle                     | index (user, attempted_at); unique (user, mistake, attempted_at) so retries don't duplicate |
+| Table            | What a row is                                                                    | Key points                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| users            | one account                                                                      | `email` unique, `password_hash` (argon2)                                                    |
+| sessions         | one logged-in browser                                                            | `id` is the SHA-256 of the cookie token; `expires_at`                                       |
+| chess_accounts   | one Chess.com username linked to a user                                          | unique (user, platform, username)                                                           |
+| games            | one game's details (no PGN)                                                      | unique (account, platform_game_id), so re-syncing never duplicates                          |
+| mistakes         | one bad move                                                                     | unique (game, ply); indexes on `position_key` and `structure_key`                           |
+| tags             | a motif name                                                                     | fixed list, filled by a migration                                                           |
+| mistake_tags     | links mistakes and tags                                                          | composite primary key (mistake, tag): many-to-many                                          |
+| puzzle_reviews   | current schedule for one puzzle                                                  | unique (user, mistake); index (user, due_at)                                                |
+| puzzle_attempts  | one try at a puzzle                                                              | index (user, attempted_at); unique (user, mistake, attempted_at) so retries don't duplicate |
+| game_analyses    | the engine's results for one game                                                | one packed value, because only a whole game is ever read (note 122)                         |
+| training_results | one kind of result of one user: drills, games won back, Lichess puzzles, ratings | primary key (user, kind); the whole list as `jsonb` (note 128)                              |
+| rate_limits      | how often one address tried to log in                                            | the key is a hash, never the address itself                                                 |
+| reminders        | one browser with a daily reminder                                                | belongs to a session and goes with it (note 124)                                            |
 
 Every foreign key has `ON DELETE CASCADE`: delete a user and everything of theirs goes with it.
 

@@ -1,6 +1,6 @@
 # The site and the app, looked at again (Dec 30, 2026)
 
-Haseeb asked for no more features, and for a thorough look at the website and the installed app with real and useful improvements. This page says how we looked, what we found, what changed and what we left alone. The reasons are in decisions.md, D-620 to D-628.
+Haseeb asked for no more features, and for a thorough look at the website and the installed app with real and useful improvements. This page says how we looked, what we found, what changed and what we left alone. The reasons are in decisions.md, D-620 to D-629.
 
 ## How we looked
 
@@ -32,6 +32,7 @@ Haseeb asked for no more features, and for a thorough look at the website and th
 | 8   | On a phone the Games page showed filters and hardly a game. On a laptop the names were broken up             | First game at pixel 720 of 830  | Pixel 558. One line for each game  | D-625        |
 | 9   | The Games page needed long to show its first game                                                            | 1.1 s, frozen for 0.54          | 0.6 s, frozen for 0.15             | D-628        |
 | 10  | In a review on a phone the tools stood above the reason                                                      | The reason was off the screen   | The reason first                   | D-625        |
+| 11  | With a laptop and a phone: finished drills, games won back and the puzzle rating stayed on one of them       | The second device started over  | The same on both                   | D-629        |
 
 The times in 1 are at half the speed of our test computer, those in 9 at a quarter. The old and the new version were measured with copies of the same browser profile. Haseeb's phone will have other numbers.
 

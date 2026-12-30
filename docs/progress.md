@@ -38,10 +38,9 @@ Checked against the code: the decision log has 237 entries, not 534, because the
 ## Ideas, none started
 
 - Password reset by email (needs the same email service as point 6).
-- Sync the puzzle rating, drill results and won-back games to the account.
 - Read Lichess games and PGN files. CLAUDE.md leaves Lichess out for now.
 - "Don't show this puzzle again".
-- Split the next two big files: `sync.ts` (1,029 lines) and `DejaVuPage.tsx` (718).
+- Split the next two big files: `sync.ts` (1,057 lines) and `DejaVuPage.tsx` (718).
 - Remove `/api/sync/state`, which is only for pages opened before Dec 23.
 
 Measured and not worth building: endgame tables (D-460), and three ideas for a faster analysis (decisions.md, "Measured on Dec 25 and not built").
@@ -50,20 +49,22 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 
 - Analysis uses the lite Stockfish network and misses about 1 real mistake in 5 ([accuracy-check.md](accuracy-check.md)).
 - The moves of the games and the deep scans stay in the browser. A new device needs an import, or a backup file.
+- Puzzles solved on two devices without a connection: the puzzle rating counts those of one device only (D-629).
 - A tactic is named only when the engine's line proves it, so some mistakes have no label.
 - Puzzle difficulty is an estimate. It is not measured on many players.
 - Sign-up says when an email already has an account.
 
 ## Waiting for Haseeb's go
 
-**The site and the app, improved** (D-620 to D-628, notes 126 and 127). On Dec 30 Haseeb asked for no more features, but for a thorough look and useful improvements. What we found, with numbers and in order, is in [archive/site-and-app-review.md](archive/site-and-app-review.md). In short:
+**The site and the app, improved** (D-620 to D-629, notes 126 to 128). On Dec 30 Haseeb asked for no more features, but for a thorough look and useful improvements. What we found, with numbers and in order, is in [archive/site-and-app-review.md](archive/site-and-app-review.md). In short:
 
 - Deja vu, "This week", the training sessions and Openings show the last answer at once and the new one some seconds later. The app starts from its own copy, also on a bad connection.
 - The daily review ends at the daily goal. N or Enter opens the next puzzle with one press.
 - On a phone: the whole board when you turn it, games on the first screen of the Games page, the reason before the tools, and Back closes what is open.
 - Explanations name a checkmate that a move threatens or stops.
-- New: version 14 of the browser's database (table `answers`, only a cache). No change to the API or to the server's database, no new package.
-- Checked: 653 tests in core, 517 in the web app, 192 in the API, 78 browser tests, and 15 pages in 12 window sizes.
+- Drills, games won back, Lichess puzzles, both puzzle ratings and the daily goal are the same on every device with your account.
+- New: version 14 of the browser's database (table `answers`, only a cache), one table on the server (`training_results`, migration 0014, which only adds) and one route (`POST /api/sync/results`). No new package.
+- Checked: 662 tests in core, 530 in the web app, 201 in the API, 79 browser tests, and 15 pages in 12 window sizes.
 - After the merge the first start still gets its page from the site, because the old service worker answers it. From the second start on the app uses its own copy, and later versions are offered with "Update ready".
 
 ## Next
