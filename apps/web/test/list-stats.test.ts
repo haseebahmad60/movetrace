@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
 import { db, type GameAnalysis, type StoredMistake } from '../src/data/db';
-import { listGames, listStats, loadGameRows, withScores } from '../src/progress/stats';
+import { listStats, loadGameRows, withScores } from '../src/progress/stats';
+import { scopedGamesNewestFirst } from '../src/data/scope';
 
 const game = (id: string, over: Partial<Game> = {}): Game => ({
   id,
@@ -92,7 +93,7 @@ describe('what a list of games adds up to (D-510)', () => {
   });
 
   it('reads an analysis once, and again when it changed (D-532)', async () => {
-    const games = await listGames();
+    const games = await scopedGamesNewestFirst();
     await withScores(games);
     const read = vi.spyOn(db.Table.prototype, 'bulkGet');
     const asked = () => read.mock.calls.splice(0).flatMap(([ids]) => ids);

@@ -9,7 +9,6 @@ import {
   openingVariation,
   puzzleStage,
   slippedWin,
-  moveCount,
   type Conversion,
   type GameStat,
   type Game,
@@ -20,15 +19,6 @@ import { analysisTimes, db, eachOf, type GameAnalysis, type StoredMistake } from
 import { skippedPuzzles } from '../puzzles/skips';
 import { gameForToday, type SlippedGame } from '../win/slipped-wins';
 import { scopedGames, scopedGamesNewestFirst, scopedMistakes } from '../data/scope';
-
-/** A game with what its PGN says. */
-export interface ListedGame {
-  game: Game;
-  /** Full moves in the game (D-056). */
-  moves: number;
-  /** The opening family, like "Sicilian Defense", when Chess.com names it. */
-  opening: string | null;
-}
 
 /** What an analysis says about its game. */
 interface Scores {
@@ -47,7 +37,8 @@ interface Scores {
   recheck: boolean;
 }
 
-export interface GameRow extends ListedGame, Scores {
+export interface GameRow extends Scores {
+  game: Game;
   analyzed: boolean;
   blunders: number;
   mistakes: number;
@@ -168,15 +159,6 @@ export function listStats(rows: readonly GameRow[]): ListStats {
   };
 }
 
-/** The chosen account's games, newest first. Only an import changes this part of the list. */
-export async function listGames(): Promise<ListedGame[]> {
-  return (await scopedGamesNewestFirst()).map((game) => ({
-    game,
-    moves: moveCount(game.pgn),
-    opening: openingFamily(game.pgn),
-  }));
-}
-
 const NO_SCORES: Scores = {
   accuracy: null,
   opponentAccuracy: null,
@@ -205,7 +187,7 @@ const known = new Map<string, { analyzedAt: number | null; scores: Scores }>();
  * with thousands of them, reading every analysis again stopped it for most of a second. So
  * only the new ones are read: the index on `analyzedAt` says which (D-532).
  */
-export async function withScores(games: readonly ListedGame[]): Promise<GameRow[]> {
+export async function withScores(games: readonly Game[]): Promise<GameRow[]> {
   const [analyzedAt, mistakes, blunders] = await Promise.all([
     analysisTimes(),
     // The id of a mistake starts with its game, so no mistake is read either.
@@ -214,9 +196,9 @@ export async function withScores(games: readonly ListedGame[]): Promise<GameRow[
   ]);
   const fresh = new Map(
     games
-      .filter(({ game: { id } }) => analyzedAt.has(id))
-      .filter(({ game: { id } }) => known.get(id)?.analyzedAt !== analyzedAt.get(id))
-      .map(({ game }) => [game.id, game]),
+      .filter(({ id }) => analyzedAt.has(id))
+      .filter(({ id }) => known.get(id)?.analyzedAt !== analyzedAt.get(id))
+      .map((game) => [game.id, game]),
   );
   const old: string[] = [];
   await eachOf('analyses', [...fresh.keys()], (a) => {
@@ -243,12 +225,12 @@ export async function withScores(games: readonly ListedGame[]): Promise<GameRow[
     return n;
   };
   const [wrong, worst] = [count(mistakes), count(blunders)];
-  return games.map((g) => {
-    const { id } = g.game;
+  return games.map((game) => {
+    const { id } = game;
     const analyzed = analyzedAt.has(id);
     const n = worst.get(id) ?? 0;
     return {
-      ...g,
+      game,
       ...((analyzed && known.get(id)?.scores) || NO_SCORES),
       analyzed,
       blunders: n,
@@ -257,7 +239,8 @@ export async function withScores(games: readonly ListedGame[]): Promise<GameRow[
   });
 }
 
-export const loadGameRows = async () => withScores(await listGames());
+/** The chosen account's games with their scores, newest first. */
+export const loadGameRows = async () => withScores(await scopedGamesNewestFirst());
 
 /**
  * The puzzle on the home page: the new one that weighs most, by what it cost and how fresh it
