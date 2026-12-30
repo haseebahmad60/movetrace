@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   capturedBy,
@@ -29,7 +29,7 @@ import {
 import { PuzzleResult } from './PuzzleResult';
 import { Loading } from '../ui/Slow';
 import { SessionEnd } from './TrainingSessions';
-import { useAutoNext } from './useAutoNext';
+import { useAutoNext, useNextKey } from './useAutoNext';
 import { useLineWalk } from '../board/useLineWalk';
 import { usePuzzleGame } from './usePuzzleGame';
 import { helpUsed, usePuzzleRun } from './usePuzzleRun';
@@ -76,19 +76,7 @@ export function PuzzlesPage({
   const auto = useAutoNext(status === 'solved' ? (puzzle?.id ?? null) : null, nextPuzzle);
   const over = status === 'solved' || status === 'failed';
 
-  // Keyboard: N or Enter for the next puzzle once this one is over (Nielsen heuristic 7).
-  useEffect(() => {
-    if (!over) return;
-    const onKey = (e: KeyboardEvent) => {
-      // Enter on a button or link (a move of the explanation) presses that instead.
-      const onControl = e.target instanceof Element && e.target.closest('button, a, select');
-      // Typing a move of the line, or a letter to pick a theme, must not skip the puzzle.
-      if (e.target instanceof Element && e.target.closest('.move-input, select')) return;
-      if (e.key === 'n' || e.key === 'N' || (e.key === 'Enter' && !onControl)) nextPuzzle();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+  useNextKey(over, nextPuzzle);
 
   const title = roomBeside ? (
     <div className="stage-title title-row">

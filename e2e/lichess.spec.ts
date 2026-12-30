@@ -46,6 +46,19 @@ test.beforeEach(({ page }) =>
   page.addInitScript(() => localStorage.setItem('movetrace:auto-next', 'off')),
 );
 
+test('one press of N opens the next puzzle, also while it counts down', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('movetrace:auto-next', 'on'));
+  await page.goto('/#/puzzles?lichess=fork');
+  for (const key of ['n', 'Enter']) {
+    await solve(page);
+    await expect(main(page).getByTestId('auto-next')).toContainText('Next one in a moment');
+    const id = await board(page).getAttribute('data-id');
+    await page.keyboard.press(key);
+    // By itself it takes three seconds.
+    await expect(board(page)).not.toHaveAttribute('data-id', id!, { timeout: 1_500 });
+  }
+});
+
 test('solve, miss and skip Lichess puzzles of a theme', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
