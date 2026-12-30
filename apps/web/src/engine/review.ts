@@ -21,6 +21,7 @@ import { db, type DeepScan, type GameAnalysis, type SavedReview } from '../data/
 import { reportError } from '../errors';
 import { mistakesOf, saveAnalysis } from './analyze';
 import { Engine, type EngineOptions, type WorkerFactory } from './engine';
+import { workTime } from './work-clock';
 import { goodMovesFor } from './good-moves';
 import { openPool, type EnginePool } from './pool';
 import { engineCores } from './run';
@@ -216,7 +217,7 @@ async function scan(
   pool: EnginePool,
   track: Track,
 ): Promise<GameAnalysis> {
-  const start = performance.now();
+  const start = workTime();
   const seen = new Set<number>();
   const positions = await scanGame<PositionAnalysis>(
     plies,
@@ -236,7 +237,7 @@ async function scan(
       ask(`good:${m.ply}`, () => pool.run((e) => goodMovesFor(e, m, histories[m.ply]))),
     ),
   );
-  const ms = Math.round(performance.now() - start);
+  const ms = Math.round(workTime() - start);
   try {
     const saved = await saveAnalysis(game, plies, { positions, mistakes, ms }, instead);
     if (saved) return saved;

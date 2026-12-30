@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 59 is live since Dec 29. The work of that day is described in the [diary](archive/progress-2026-12.md).
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 60 is live since Dec 30. The work of these days is described in the [diary](archive/progress-2026-12.md).
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. What Claude can do is done and live. The rest needs Haseeb, see below.
@@ -57,8 +57,8 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 
 ## Waiting for Haseeb's go
 
-- **Movetrace as an app** (D-600 to D-602, note 120). It can be installed on Windows, Mac, Linux, Android and iPhone. More has "Install the app", Settings has the button or the steps for the browser, and an app that stays open offers a new version. Checked: a real install in Chrome that opened offline in its own window, unit tests, `install.spec.ts`. Not tried on a real phone.
+- **An analysis that survives a locked phone** (D-610, D-611, note 121). The first phase of the [plan for the app](https://claude.ai/artifact/XfjWHQpxqoenHD8cPHkqTN). The screen stays on, a lock only pauses it, and it goes on after the page was closed. Checked with unit tests and a phone-sized browser test that freezes and reloads the page. Not tried on a real phone.
 
-## Checked on Dec 30, before that work
+## Next
 
-All unit and browser tests pass, 49 browser tests pass on the live site, and Sentry and Vercel show no errors. On the live site, 37 real games of a Chess.com player were imported and 10 analyzed, and their puzzles opened.
+Phase 2 of that plan: the engine's results go to the account, so another device shows the same analyzed games. Phases 3 to 5 (share a game into its review, one reminder a day, Microsoft Store) are not chosen yet.

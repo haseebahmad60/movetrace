@@ -914,3 +914,9 @@ It asks for `/sw.js` when the player comes back, at most once an hour. That file
 
 **Q: Why does the app start empty on an iPhone?**
 Safari gives an installed site its own storage. Our games live in IndexedDB, so they don't come along. The page says so before you install, and offers a backup file or a new import.
+
+**Q: What happened to an analysis when the phone was locked?**
+The phone froze the page. When it woke up, my timeout saw that a minute had passed and killed a healthy engine. Now the timeout counts steps of an interval. A frozen page gets one step when it wakes up, not sixty minutes (`engine.ts`, D-610).
+
+**Q: And if the phone throws the page away?**
+The list of games is in localStorage with the start time. The next visit takes the games without a newer analysis. It gives up after two visits in which no game got done, so a game that crashes the page can't do so forever (`unfinished.ts`, D-611).

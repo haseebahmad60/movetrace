@@ -3,6 +3,7 @@ import type { Game } from '@movetrace/core';
 import { db } from '../data/db';
 import { reportError } from '../errors';
 import { engineCores } from './run';
+import { workTime } from './work-clock';
 
 /**
  * The deep scan that is running, kept outside any page (D-371), like the analysis run in
@@ -36,8 +37,8 @@ export async function startDeepScan(game: Game): Promise<void> {
       game,
       ({ done, total }) => {
         if (controller.signal.aborted) return;
-        first ??= { at: performance.now(), done };
-        const minutesLeft = timeLeft(performance.now() - first.at, done - first.done, total - done);
+        first ??= { at: workTime(), done };
+        const minutesLeft = timeLeft(workTime() - first.at, done - first.done, total - done);
         set({ status: 'running', game, done, total, minutesLeft });
       },
       { engines, signal: controller.signal },

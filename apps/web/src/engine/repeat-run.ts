@@ -5,6 +5,7 @@ import { dataChanged } from '../data/generation';
 import { heavy } from '../data/heavy';
 import { timeLeft } from './deep';
 import { engineCores } from './run';
+import { workTime } from './work-clock';
 
 /**
  * The check of the moves you repeat (D-520), kept outside any page like the analysis run. It
@@ -82,14 +83,14 @@ async function search(keys: string[], games: number, signal: AbortSignal): Promi
     engineCores(),
     import('./repeat-search'),
   ]);
-  const start = performance.now();
+  const start = workTime();
   let look = FIRST_LOOK;
   await searchPositions(keys, {
     engines,
     signal,
     onProgress: (done) => {
       if (signal.aborted) return;
-      const minutesLeft = timeLeft(performance.now() - start, done, total - done);
+      const minutesLeft = timeLeft(workTime() - start, done, total - done);
       set({ status: 'running', games, done, total, minutesLeft });
       if (done < look || done === total) return;
       look *= 4;

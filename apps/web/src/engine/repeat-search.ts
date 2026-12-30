@@ -1,6 +1,7 @@
 import { db, type PositionEval } from '../data/db';
 import { reportError } from '../errors';
-import { Engine, enginesSearching } from './engine';
+import { Engine } from './engine';
+import { enginesSearching } from './work-clock';
 import { DEFAULT_DEPTH } from './settings';
 
 /** Positions searched before the answers are saved and the free engines counted again. */

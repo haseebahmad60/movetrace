@@ -6,6 +6,7 @@ import {
   type Eval,
   type PositionHistory,
 } from '@movetrace/core';
+import { engineSpoke, searchEnds, searchStarts } from './work-clock';
 
 export const ENGINE_URL = '/engine/stockfish-19-lite-single.js';
 /** How the engine is named to the player, next to every accuracy number. */
@@ -15,6 +16,8 @@ export const ENGINE_NAME = 'Stockfish 19 lite';
 export const INIT_TIMEOUT_MS = 30_000;
 /** One position at depth 14 takes well under a second on a laptop; this is a hang guard. */
 export const MOVE_TIMEOUT_MS = 60_000;
+/** A timeout is counted in this many steps, see `guarded`. */
+const STEPS = 10;
 
 export interface EngineResult {
   /** White's point of view. */
@@ -56,10 +59,6 @@ export class EngineError extends Error {
     this.name = 'EngineError';
   }
 }
-
-/** How many engines of this page are searching a position right now. */
-let searching = 0;
-export const enginesSearching = () => searching;
 
 export interface EngineOptions {
   createWorker?: WorkerFactory;
@@ -103,6 +102,7 @@ export class Engine {
       this.kill(new EngineError(`The engine could not start: ${String(err)}`, false));
     }
     this.worker.onmessage = (e: MessageEvent) => {
+      engineSpoke();
       // Stockfish only posts strings. Anything else is ignored rather than crashing.
       if (typeof e.data === 'string') this.lineHandler?.(e.data);
     };
@@ -167,6 +167,9 @@ export class Engine {
   /**
    * Runs one request/response exchange with a timeout. `body` gets a resolve function;
    * the exchange also ends if kill() is called while it waits.
+   *
+   * The time is counted in steps and not read from a clock. When a phone wakes up after an
+   * hour, one step has passed and not sixty minutes, so a paused engine can go on (D-610).
    */
   private guarded<T>(
     timeoutMs: number,
@@ -175,13 +178,15 @@ export class Engine {
   ): Promise<T> {
     if (this.deadReason) return Promise.reject(this.deadReason);
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => {
+      let steps = 0;
+      const timer = setInterval(() => {
+        if (++steps < STEPS) return;
         this.kill(
           new EngineError(`The engine did not answer within ${timeoutMs / 1000} s (${what})`, true),
         );
-      }, timeoutMs);
+      }, timeoutMs / STEPS);
       const finish = () => {
-        clearTimeout(timer);
+        clearInterval(timer);
         this.lineHandler = null;
         this.failCurrent = null;
       };
@@ -219,7 +224,7 @@ export class Engine {
     nodes?: number,
   ): Promise<EngineResult> {
     return this.enqueue(() => {
-      searching++;
+      searchStarts();
       return this.guarded<EngineResult>(this.moveTimeoutMs, 'analysis', (resolve) => {
         let last: Eval | null = null;
         let pv: string[] = [];
@@ -252,7 +257,7 @@ export class Engine {
           });
         };
         this.search(fen, depth, history, nodes);
-      }).finally(() => searching--);
+      }).finally(searchEnds);
     });
   }
 
@@ -264,7 +269,7 @@ export class Engine {
     history?: PositionHistory,
   ): Promise<EngineLine[]> {
     return this.enqueue(() => {
-      searching++;
+      searchStarts();
       return this.guarded<EngineLine[]>(this.moveTimeoutMs, 'analysis', (resolve) => {
         const lines: EngineLine[] = [];
         this.lineHandler = (line) => {
@@ -277,7 +282,7 @@ export class Engine {
         };
         this.worker.postMessage(`setoption name MultiPV value ${count}`);
         this.search(fen, depth, history);
-      }).finally(() => searching--);
+      }).finally(searchEnds);
     });
   }
 

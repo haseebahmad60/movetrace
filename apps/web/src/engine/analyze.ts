@@ -19,13 +19,14 @@ import { queueSync } from '../account/sync';
 import { Engine, EngineError } from './engine';
 import { goodMovesFor } from './good-moves';
 import { DEFAULT_DEPTH, defaultPoolSize } from './settings';
+import { workTime } from './work-clock';
 import { reportError } from '../errors';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 /** Runs the engine on every position of one game and saves the evals and mistakes. */
 export async function analyzeGame(engine: Engine, game: Game): Promise<number> {
-  const start = performance.now();
+  const start = workTime();
   const plies = pliesFromPgn(game.pgn);
   // A game without moves (imported before D-196) still has one position: the start.
   const fens = [...plies.map((p) => p.fenBefore), plies.at(-1)?.fenAfter ?? START_FEN];
@@ -43,7 +44,7 @@ export async function analyzeGame(engine: Engine, game: Game): Promise<number> {
   const mistakes = await mistakesOf(game, plies, positions, (m) =>
     goodMovesFor(engine, m, histories[m.ply]),
   );
-  const ms = Math.round(performance.now() - start);
+  const ms = Math.round(workTime() - start);
   await saveAnalysis(game, plies, { positions, mistakes, ms });
   return mistakes.length;
 }
@@ -210,7 +211,7 @@ export async function analyzeGames(
 ): Promise<AnalysisProgress> {
   const size = Math.max(1, Math.min(opts.poolSize ?? defaultPoolSize(), games.length));
   const createEngine = opts.createEngine ?? (() => new Engine());
-  const start = performance.now();
+  const start = workTime();
   const progress: AnalysisProgress = {
     done: 0,
     total: games.length,
@@ -226,7 +227,7 @@ export async function analyzeGames(
   opts.signal?.addEventListener('abort', stopAll);
 
   function report() {
-    progress.elapsedMs = Math.round(performance.now() - start);
+    progress.elapsedMs = Math.round(workTime() - start);
     opts.onProgress?.({ ...progress, failures: [...progress.failures] });
   }
 

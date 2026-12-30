@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // Chess.com blocks headless browsers, so the tests answer its API from a saved month
 // of real games (the same fixture the core tests use; opponents are anonymized).
-const month = readFileSync(
+export const month = readFileSync(
   new URL('../packages/core/test/fixtures/chesscom-month.json', import.meta.url),
   'utf8',
 );

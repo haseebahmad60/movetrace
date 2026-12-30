@@ -5,6 +5,7 @@ import { db } from '../data/db';
 import type { AnalysisProgress } from './analyze';
 import { deepScanDone } from './deep';
 import { defaultPoolSize } from './settings';
+import { rememberRun, unfinishedGames } from './unfinished';
 import { reportError } from '../errors';
 
 /**
@@ -66,6 +67,9 @@ export function startAnalysis(games: Game[]) {
     },
   });
   const signal = abort.signal;
+  const forget = rememberRun(games);
+  // Tells the other tabs that a run goes on. See resumeAnalysis.
+  void navigator.locks?.request(LOCK, { mode: 'shared' }, analysisDone);
   // A deep scan already uses every engine you allow, so the games wait for it (D-442).
   void deepScanDone(signal)
     // Loaded now and not with the page: only an analysis needs it (D-276).
@@ -86,7 +90,24 @@ export function startAnalysis(games: Game[]) {
       // analyzeGames reports per-game failures itself; this is for anything unexpected.
       reportError(err, 'Analysis run');
     })
-    .finally(() => set({ running: false, progress: state.progress }));
+    .finally(() => {
+      forget();
+      set({ running: false, progress: state.progress });
+    });
+}
+
+const LOCK = 'movetrace-analysis';
+
+/**
+ * Goes on with a run that ended because the page was closed or thrown away (D-611). Not when
+ * the player pressed Stop, and not while another tab is still at it.
+ */
+export async function resumeAnalysis(): Promise<void> {
+  await navigator.locks?.request(LOCK, { ifAvailable: true }, async (lock) => {
+    if (!lock) return;
+    startAnalysis(await unfinishedGames());
+    await analysisDone();
+  });
 }
 
 export function analysisRunning(): boolean {
