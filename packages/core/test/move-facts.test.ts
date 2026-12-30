@@ -57,6 +57,25 @@ describe('moveFacts', () => {
     expect(moveFacts(trade, 'g5f6')).toEqual(['takes the knight on f6']);
   });
 
+  it('names a checkmate that the move threatens or stops (D-627)', () => {
+    const scholar = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 2 3';
+    expect(moveFacts(scholar, 'd1h5')).toEqual(['threatens checkmate with Qxf7']);
+    const attacked = 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3';
+    expect(moveFacts(attacked, 'g7g6')).toEqual([
+      'stops the threat of checkmate with Qxf7',
+      'attacks the queen on h5',
+    ]);
+    // The knight looks good on f6 and lets the checkmate happen.
+    expect(moveFacts(attacked, 'g8f6').join()).not.toMatch(/checkmate/);
+  });
+
+  it('is not impressed by a checkmate that was there before, or by a check in between', () => {
+    expect(moveFacts('6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1', 'h2h3')).toEqual([]);
+    const later = '6k1/5ppp/8/8/8/8/3n1PPP/R5K1 b - - 0 1';
+    expect(moveFacts(later, 'd2f3')).toEqual(['gives check']);
+    expect(moveFacts(later, 'h7h6')).toEqual(['stops the threat of checkmate with Ra8']);
+  });
+
   it('joins facts into one phrase', () => {
     expect(factsText(['gives check', 'attacks the rook on a8'])).toBe(
       'gives check and attacks the rook on a8',
