@@ -28,7 +28,8 @@ export interface ImportState {
   added: number | null;
   /** The accounts had been imported before, so this was about new games (D-527). */
   again?: boolean;
-  /** While one runs: how many of the months are read. */
+  /** While one runs: whose games it reads, and how many of the months are read. */
+  account?: string;
   months?: { done: number; total: number };
 }
 
@@ -118,7 +119,16 @@ async function run(
   let added = 0;
   let current = names[0]!;
   const say = (message: string, months?: ImportState['months']) =>
-    set({ running: true, message, failed: false, added: null, months });
+    set({
+      running: true,
+      message,
+      failed: false,
+      added: null,
+      account: current.trim().toLowerCase(),
+      months,
+    });
+  // Before anything is read, so a second press doesn't start a second import.
+  say(`Importing ${current}...`);
   let known: Set<string> | null = null;
   let end: ImportState;
   try {

@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { reportError } from '../errors';
+import { FetchGames } from '../games/FetchGames';
 import { ImportNewest } from '../games/ImportNewest';
-import { AnalyzeMore, NextStep } from './NextStep';
+import { AnalyzeMore, NextStep, WhatIsMissing } from './NextStep';
 import { RatingTeaser } from '../progress/RatingTrend';
 import { OfferOnOpen } from '../games/OfferOnOpen';
 import { GamesLine, StatTiles } from '../progress/StatTiles';
@@ -23,7 +24,30 @@ export function OverviewPage() {
     savedPlan().then(setSaved, (err: unknown) => reportError(err, 'Saved training priority'));
   }, []);
   if (!o) return <Loading what="The home page" className="muted home-body" />;
-  return <Home o={o} saved={saved} />;
+  return o.games ? <Home o={o} saved={saved} /> : <WithoutGames o={o} />;
+}
+
+/** Nothing to add up yet, so the big sums and their worker aren't loaded (D-630). */
+function WithoutGames({ o }: { o: HomeStart }) {
+  return (
+    <>
+      <NextStep o={o} plan={null} conversion={undefined} />
+      <div className="home-body">
+        {!o.toFetch.length ? (
+          <HowItWorks />
+        ) : (
+          // Without a puzzle to start with, the top of the page says this already.
+          o.next && (
+            <div data-testid="games-elsewhere">
+              <h2>Your games are not on this device yet</h2>
+              <WhatIsMissing />
+              <FetchGames names={o.toFetch} />
+            </div>
+          )
+        )}
+      </div>
+    </>
+  );
 }
 
 /**
@@ -41,24 +65,18 @@ function Home({ o, saved }: { o: HomeStart; saved: Plan | null | undefined }) {
     <>
       <NextStep o={o} plan={plan} conversion={numbers?.conversion} />
       <div className="home-body">
-        {o.games === 0 ? (
-          <HowItWorks />
-        ) : (
-          <>
-            <div className="title-row">
-              <div>
-                <h2>Your games so far</h2>
-                <GamesLine games={o.games} analyzed={o.analyzed} />
-              </div>
-              <div className="title-actions">
-                <AnalyzeMore o={o} plan={plan} />
-                <ImportNewest />
-              </div>
-            </div>
-            <OfferOnOpen />
-            <StatTiles scorePct={o.scorePct} numbers={numbers} />
-          </>
-        )}
+        <div className="title-row">
+          <div>
+            <h2>Your games so far</h2>
+            <GamesLine games={o.games} analyzed={o.analyzed} />
+          </div>
+          <div className="title-actions">
+            <AnalyzeMore o={o} plan={plan} />
+            <ImportNewest />
+          </div>
+        </div>
+        <OfferOnOpen />
+        <StatTiles scorePct={o.scorePct} numbers={numbers} />
         <div className="home-columns">
           {numbers && (
             <div>

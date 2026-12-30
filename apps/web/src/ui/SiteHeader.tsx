@@ -82,6 +82,23 @@ function DemoChip({ account, page }: { account: string; page: PageId }) {
   );
 }
 
+/**
+ * On a new device: the way to the puzzles of your account (D-630). Not for a player who has
+ * something here already. An account is optional, and Settings has the login too.
+ */
+function LoginChip({ page }: { page: PageId }) {
+  const nothingHere = useLiveQuery(async () => {
+    const signedIn = (await db.settings.get('syncSignedIn'))?.value === true;
+    return !signedIn && !(await db.accounts.count());
+  }, []);
+  if (!nothingHere || page === 'settings') return null;
+  return (
+    <a className="chip" href={hrefFor('settings', { section: 'account' })} data-testid="login-chip">
+      Log in
+    </a>
+  );
+}
+
 /** A tap on the page you are on goes to its top, as in most apps. */
 function toTop() {
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -251,6 +268,7 @@ export function SiteHeader({ page, gameId }: { page: PageId; gameId: string | nu
           </button>
         )}
         <DemoChip account={account} page={page} />
+        <LoginChip page={page} />
         <ProgressChip />
         <SyncChip />
         <AccountPicker account={account} />

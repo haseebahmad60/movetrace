@@ -201,7 +201,9 @@ test('two devices that practice the same puzzle end up in step', async ({ browse
   expect((await rows(phone)).attempts).toBe(2);
 });
 
-test('a game analyzed on one device needs no engine on the next (D-612)', async ({ browser }) => {
+test('the next device has the puzzles after the login, and the games after one press (D-612, D-630)', async ({
+  browser,
+}) => {
   const laptop = await (await browser.newContext()).newPage();
   await laptop.goto('/');
   await analyzeMonth(laptop);
@@ -217,14 +219,27 @@ test('a game analyzed on one device needs no engine on the next (D-612)', async 
   const there = await accuracies(laptop);
 
   const phone = await (await browser.newContext()).newPage();
+  const main = phone.getByRole('main');
+  // A game analyzed on one device needs no engine on the next.
   await phone.route('**/engine/**', (r) => r.abort());
   await fakeChessCom(phone);
+  // Nothing is here yet, so the first page also leads to the login.
+  await phone.goto('/');
+  await phone.getByRole('link', { name: 'Log in' }).click();
+  await expect(main.getByLabel('Email')).toBeInViewport();
   await logIn(phone, 'analyzed@example.com');
   await expect(phone.getByText(/Got \d+ puzzles from your account\./)).toBeVisible();
+  const get = main.getByRole('button', { name: 'Import your games' });
+  await expect(get).toBeInViewport();
+
+  // The puzzles are here: the page says what to train, not what Movetrace is.
+  await openPage(phone, 'Home');
+  await expect(main.getByRole('button', { name: 'Start training' })).toBeVisible();
+  await expect(main.getByText('How Movetrace works')).toHaveCount(0);
+  await expect(phone.getByRole('link', { name: 'Log in' })).toHaveCount(0);
+  // Where only the games are missing, the page says so, and the button fetches them.
   await openPage(phone, 'Games');
-  const main = phone.getByRole('main');
-  await main.getByRole('button', { name: 'Import games' }).click();
-  await main.getByRole('button', { name: 'Import newest games' }).click();
+  await get.click();
   await expect(main.getByText(/^Done\. 4 new games/)).toBeVisible();
   await openPage(phone, 'Games');
   await expect(phone.getByTestId('games-line')).toHaveText('4 games, all analyzed.');

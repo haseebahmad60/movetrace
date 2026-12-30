@@ -5,6 +5,7 @@ import { startAnalysis, useAnalysisRun } from '../engine/run';
 import { go } from './nav';
 import { loadHomeStart } from '../progress/stats';
 import { estimateMinutes, nextBatch, DemoButton } from '../home/NextStep';
+import { FetchGames, WhereGamesAre } from '../games/FetchGames';
 
 /**
  * What a page says while it has nothing to show (D-478): `children` says what will be here,
@@ -28,7 +29,14 @@ export function NothingYet({
   return (
     <div className="panel nothing-yet" data-testid="nothing-yet">
       <p>{children}</p>
-      {!start.games ? (
+      {start.toFetch.length ? (
+        <>
+          <p className="muted">
+            Your games are not on this device yet. <WhereGamesAre />
+          </p>
+          <FetchGames names={start.toFetch} />
+        </>
+      ) : !start.games ? (
         <>
           <p className="muted">Start with your games from Chess.com.</p>
           <div className="row">

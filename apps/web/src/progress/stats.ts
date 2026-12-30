@@ -18,7 +18,12 @@ import {
 import { analysisTimes, db, eachOf, type GameAnalysis, type StoredMistake } from '../data/db';
 import { skippedPuzzles } from '../puzzles/skips';
 import { gameForToday, type SlippedGame } from '../win/slipped-wins';
-import { scopedGames, scopedGamesNewestFirst, scopedMistakes } from '../data/scope';
+import {
+  accountsWithoutGames,
+  scopedGames,
+  scopedGamesNewestFirst,
+  scopedMistakes,
+} from '../data/scope';
 
 /** What an analysis says about its game. */
 interface Scores {
@@ -59,6 +64,8 @@ export interface HomeStart {
   nextGame: Game | null;
   /** Today's game to win back, until one is done (D-525). */
   slipped: SlippedGame | null;
+  /** Without games: the accounts that came with a login, whose games can be fetched (D-630). */
+  toFetch: string[];
 }
 
 /** The numbers that come from the engine's scores. */
@@ -101,6 +108,7 @@ async function homeStart(
     next,
     nextGame: games.find((g) => g.id === next?.gameId) ?? null,
     slipped: await gameForToday(games, analyzed, now),
+    toFetch: games.length ? [] : await accountsWithoutGames(),
   };
 }
 
