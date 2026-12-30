@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-/** Chrome's way to hear of Back on Android. TypeScript doesn't know it yet. */
+/** How a page hears of Back on Android. All browsers have it since 2026, TypeScript not yet. */
 declare global {
   interface Window {
     CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void };
@@ -9,7 +9,8 @@ declare global {
 
 /**
  * While something is open over the page, the phone's Back closes that and stays on the page
- * (D-624), as in every other app. In a browser without it, Back leaves the page as before.
+ * (D-624), as in every other app. On a computer Escape does the same. In an older browser Back
+ * leaves the page as before.
  */
 export function useBackCloses(open: boolean, close: () => void) {
   const latest = useRef(close);

@@ -28,7 +28,7 @@ All tests passed, and they use a few games. Then we imported all of Haseeb's gam
 
 1. `apps/web/src/data/report.ts`: `restTime`, then `useReport`
 2. `apps/web/src/data/db.ts`: version 12, `analysisTimes`, `eachOf`
-3. `apps/web/src/progress/stats.ts`: `listGames`, `withScores`
+3. `apps/web/src/progress/stats.ts`: `withScores`
 4. `apps/web/src/dejavu/dejavu-lists.ts`: `loadDejaVuLists`
 5. `apps/web/src/data/heavy.ts`: `ask`, `hold`
 6. `apps/web/src/dejavu/DejaVuPage.tsx`: the effect with `restTime`
@@ -41,6 +41,7 @@ All tests passed, and they use a few games. Then we imported all of Haseeb's gam
 - **Why a compound index?** Tactic names count only when they come from the newest analysis and from today's rules. The index `[tactics.analyzedAt+tactics.rules]` holds both. Rows without tactics are not in it at all.
 - **What happens to old data?** The browser builds the indexes at the first visit. No row changes, and there is a test for it.
 - **The list that jumped (D-531).** A React component with another `key` is another component, with new scroll positions and closed boxes. The entry view had `key={spot.key}` around the list. Now it has none, and it forgets by itself what belongs to the last entry.
+- **Work out what is on the screen, not what is in the list (D-628).** The Games page used to count the moves of all 4,887 games before it drew the first line. Now each line (`GameLine`) does that for itself. The page draws 40 lines, and the other 260 when it has time (`useDeferredValue`).
 - **One request for each row is slow for many rows.** Reading the position keys of 1,900 games one by one took half a second. Reading the whole table takes 0.12. So from 200 rows on, `eachOf` walks through the table.
 
 ## Common mistakes

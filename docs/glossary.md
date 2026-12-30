@@ -506,9 +506,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Vendor chunk**: A build file with only the libraries. It changes rarely, so it stays in the browser's cache (D-276).
 
-**Network first**: Ask the site, and use the saved copy only if that fails. Movetrace does this for its page, so an update shows at once (D-280).
+**Network first**: Ask the site, and use the saved copy only if that fails. Movetrace does this when you reload. Until D-622 it did it at every start.
 
-**Cache first**: Use the saved copy and don't ask the site. Safe only for files whose name changes when their content does.
+**Cache first**: Use the saved copy and don't ask the site. Always right for files whose name changes when their content does. For the page itself you must also tell the player about a new version (D-622).
+
+**Stale while revalidate**: Show the saved answer at once, get the new one meanwhile, and put it in its place. Deja vu starts like this (note 126).
 
 **Vary header**: The server's note that an answer depends on certain request headers. A browser cache then treats the same address with other headers as a miss.
 
@@ -717,3 +719,15 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Schedule (cron)**: A list of times at which a program starts by itself. `0 * * * *` means at minute 0 of every hour.
 
 **Jitter**: A small random delay. Vercel spreads the starts of all its customers over 15 minutes, so they don't all come at once.
+
+**Cold start**: A start from nothing, when the app was closed and nothing is in memory. On a phone most starts are cold.
+
+**CloseWatcher**: A browser feature that tells the page about Back on a phone or Escape on a keyboard while something is open, so that closes and not the page (note 127).
+
+**svh**: A hundredth of the window's height while the phone's address bar is in sight. `vh` counts without the bar, so things of `100vh` are cut off at first.
+
+**Breakpoint**: The window size at which a page changes its layout. In CSS it is a media query, for example `(max-height: 30rem)`.
+
+**useDeferredValue**: A React function that lets a part of the page lag behind. The Games page draws 40 lines first and the rest when there is time (D-628).
+
+**Null move**: Letting one side pass, to see what the other side threatens. Chess doesn't allow it, but an engine can try it. We find threats of checkmate with it (D-627).

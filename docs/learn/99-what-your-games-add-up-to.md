@@ -14,7 +14,7 @@ The page had a small bar and one average. The average had no comparison: is 82% 
 
 ## How it works, step by step
 
-1. `listGames` reads the games. `withScores` adds what the analyses say, and makes one `GameRow` for each game.
+1. The page reads the games. `withScores` adds what the analyses say, and makes one `GameRow` for each game.
 2. For an analyzed game, `gameAccuracy` runs twice: for you and for your opponent. The engine scored every position, so no new analysis is needed.
 3. `slippedWin` finds the move that let the win get away. It looks for the last time you stepped from a winning position (win chance of 80% or more) to one below that. Often that step is small, and the real mistake comes a move or two later. So it goes on to the first move of yours after which the win chance is under 70% (D-525).
 4. The page keeps the rows that match the filters. `listStats` adds up exactly those rows.
@@ -23,7 +23,7 @@ The page had a small bar and one average. The average had no comparison: is 82% 
 ## Files to read, in this order
 
 1. `packages/core/src/conversion.ts`: `reachedWinning`, `slippedWin`
-2. `apps/web/src/progress/stats.ts`: `GameRow`, `listGames`, `withScores`, `listStats`
+2. `apps/web/src/progress/stats.ts`: `GameRow`, `withScores`, `listStats`
 3. `apps/web/src/games/game-filter.ts`: `matchesGame`
 4. `apps/web/src/games/GamesSummary.tsx` and `apps/web/src/games/GamesPage.tsx`
 5. `apps/web/test/list-stats.test.ts` and the last test in `e2e/one-answer.spec.ts`

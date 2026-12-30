@@ -14,8 +14,8 @@ declare global {
 }
 
 /**
- * The Back of an Android phone (D-624). Chrome has it on phones only, so the test brings its own:
- * it closes what was opened last. Call it before the first page opens.
+ * The Back of an Android phone (D-624). Playwright can't press that, so the test brings its own
+ * CloseWatcher: it closes what was opened last. Call it before the first page opens.
  */
 export async function givePhoneBack(page: Page) {
   await page.addInitScript(() => {

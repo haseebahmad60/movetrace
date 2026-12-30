@@ -1,6 +1,6 @@
 # 54. No repeated puzzles, and auto-next
 
-Decisions D-220 and D-221.
+Decisions D-220, D-221 and D-626.
 
 ## What it does
 
@@ -36,7 +36,7 @@ Decisions D-220 and D-221.
 2. `mixReviewsAndNew` in `packages/core/src/puzzles.ts`.
 3. `apps/web/src/puzzles/skips.ts`.
 4. `restingPuzzles`, `choose` and `loadPuzzleQueue` in `apps/web/src/puzzles/puzzle-queue.ts`.
-5. `apps/web/src/puzzles/useAutoNext.ts`.
+5. `apps/web/src/puzzles/useAutoNext.ts`: `useAutoNext`, `useNextKey`.
 6. `apps/web/test/puzzle-queue.test.ts`, then `e2e/feedback.spec.ts`.
 
 ## Behind the scenes
@@ -44,6 +44,7 @@ Decisions D-220 and D-221.
 - The counts on the home page and in the menu use `onePerPosition` too. Otherwise the menu would say 12 and the page would have 10.
 - Skips are in a small file of their own. The home page needs them, and importing `puzzles.ts` there would load the engine code too.
 - The timer checks `document.hidden`. In a hidden tab, the next puzzle's clock would run while you are away.
+- **The key that needed two presses (D-626).** N opens the next puzzle, and any key stops the timer. Both listened to the same press. The first listener stopped the timer, React drew the page at once, and its clean-up removed the second listener. The browser doesn't call a listener that is gone. So the first N only stopped the timer. `useNextKey` puts its listener up once per puzzle and keeps the newest function in a ref.
 
 ## Common mistakes
 

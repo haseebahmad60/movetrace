@@ -568,7 +568,10 @@ The groups exist only in the menu (`GROUPS` in `nav.ts`). The address still name
 A service worker saves all files of a version after the first visit. When the request for the page fails, it answers with the saved one (`sw.ts`, D-280). The data was in IndexedDB already.
 
 **Q: Service workers are known for showing old versions. How do you avoid that?**
-The page is network first. It names the files of its version, and those names contain a hash of the content. So a new page can only ask for new files. The saved page is used only when the site can't be reached.
+The page and its files are saved as one set, and only a complete set is used, so versions never mix. The app starts from the newest set. The browser asks for a new `/sw.js` at every start. When a new version is here, the header offers it, and a reload asks the site first (`sw.ts`, `new-version.ts`, D-622).
+
+**Q: Before December 30 the page came from the site first. Why did you change that?**
+It was the safe choice, and I had no numbers. Then I measured a start with 300 ms of delay: 1.8 seconds until the first text, and 5 on a connection that doesn't answer. Every other file was on the device already. Starting from the saved set takes 0.3 seconds on any connection. The danger, an old version that stays, is covered by the offer in the header.
 
 **Q: What if a deploy happens while the files are being saved?**
 `addAll` saves all files or none. After that I check that the page names only files from this version. If not, the set is deleted and the browser tries again later.
@@ -601,20 +604,6 @@ Every puzzle has a rating from real tries on Lichess. The player has a Glicko-2 
 
 **Q: Why don't these puzzles give XP?**
 XP steers what people do. The app should steer to their own mistakes (D-301).
-
-## Offline
-
-**Q: How does the app open without internet?**
-A service worker saves all files of a version after the first visit. When the request for the page fails, it answers with the saved one (`sw.ts`, D-280). The data was in IndexedDB already.
-
-**Q: Service workers are known for showing old versions. How do you avoid that?**
-The page is network first. It names the files of its version, and those names contain a hash of the content. So a new page can only ask for new files. The saved page is used only when the site can't be reached.
-
-**Q: What if a deploy happens while the files are being saved?**
-`addAll` saves all files or none. After that I check that the page names only files from this version. If not, the set is deleted and the browser tries again later.
-
-**Q: What bug did the browser test find that unit tests did not?**
-The saved script was not found. Our test server sends `Vary: Origin`, and a script tag sends an Origin header that our download didn't. The cache treated them as different. `ignoreVary` fixes it, and it is safe here because the files are the same for everyone.
 
 ## Settings and accounts
 
@@ -965,3 +954,32 @@ The browser sends the name of its time zone, like "Asia/Karachi". The server wor
 
 **Q: Why does the server say the same number of puzzles as the app?**
 Both call the same functions from `packages/core`. One input was missing on the server, the number of good moves, so I made it sync first (D-614).
+
+## Improving what is there, December 30
+
+**Q: You were asked to improve the app without new features. How did you find out what to improve?**
+I used it like a player, with 4,887 real games, on a laptop and on a phone's screen in both directions, and wrote down every time I had to wait, press twice or scroll past something. Then I measured each of these, ranked them by how often a player meets them, and fixed the top ones. The list with all numbers is in `docs/archive/site-and-app-review.md`.
+
+**Q: Your sums were already in a worker. Why was Deja vu still slow?**
+A worker keeps the page usable, but it isn't faster. An app that was closed has to read all games again. Now the last answer is saved, the page shows it at once, and the worker's new answer replaces it (`answers.ts`, D-620). With 4,887 games, on a computer slowed down to half its speed, 8.1 seconds became 0.8.
+
+**Q: What can go wrong when you show an old answer?**
+It can have the form of an older version of the code, be about yesterday, or about another account. All three are checked before it is used. And the page must not jump when the new one comes, so the open entry stays open.
+
+**Q: One key press did nothing, the second one worked. What was it?**
+Two listeners on `window` heard the same press. The first one changed React's state. After a key press React draws right away, between the two listeners, and an effect's clean-up took the second one away. So it was never called. I put the listener up once and let it read the newest function from a ref (`useNextKey`, D-626). A test presses N once while the countdown runs.
+
+**Q: How do you support the Back button of a phone in a web app?**
+With `CloseWatcher`. While a menu or a question is open, the browser gives Back to it. The old way is an extra entry in the history, but then Forward opens the menu again (`useBackCloses`, D-624).
+
+**Q: How does the layout know that a phone is on its side?**
+It doesn't ask for that. It asks if the window is low: `(min-width: 40rem) and (max-height: 30rem)`. That also helps a small window on a laptop, and leaves a tablet alone (`board-stage.css`, D-625).
+
+**Q: The list page was slow although it showed only 40 rows. Why?**
+It worked out things for all 4,887 games before it drew the first. Now each row does its own work, and React draws 40 rows first and the rest later with `useDeferredValue`. On a slow phone the first row comes after 0.6 seconds and not after 1.1, and on the next visit after 0.13 (D-628).
+
+**Q: How do you check that a sentence about a chess move is true?**
+I let another library decide. python-chess looked at 1,490 moves from real mistakes and said where a checkmate is threatened or stopped. My code said the same in all 60 cases, and in no other (D-627).
+
+**Q: Name something you measured and then did not build.**
+Drawing only the visible rows while scrolling. After D-628 the page stands still for at most 0.15 seconds, and such a list breaks the browser's own search in the page.

@@ -274,7 +274,7 @@ One entry per technical decision: what we chose, why, and what else we looked at
 
 **Chose:** Six sessions in `packages/core/src/session.ts`: Daily review (the due queue), Tactical weakness (the top tactic in your weak spots), Recent mistakes (your last 20 analyzed games), Time pressure, Deja vu (mistakes in repeated positions or structures) and Blunder recovery (blunders, worst first). Each is a `MistakeFilter` in the address plus `session=<id>`, so it is a link. Sessions other than the daily review take at most 15 puzzles. At the end (or on "End session") `summarizeSession` gives attempted, correct, accuracy, time, and the tactics and phases of the misses; `recommendNext` suggests a tactic missed twice or more, else due puzzles, else the biggest other session. Every attempt still goes through `recordAttempt`, so spaced repetition and XP work exactly as before. The session cards sit below the board, so the puzzle stays first on the page.
 **Why:** The brief asks for structured sessions with a purpose and an end. Building them on the existing filter means no new storage and no new sync data.
-**Considered:** Storing sessions in the database (the summary is only useful right after the session; attempts are already stored); fixed-length daily review (a backlog of due puzzles is what the schedule asks for; the 300 cap still applies).
+**Considered:** Storing sessions in the database (the summary is only useful right after the session; attempts are already stored); fixed-length daily review (a backlog of due puzzles is what the schedule asks for; the 300 cap still applies). (Since D-623 the daily review ends at the daily goal.)
 
 ## D-045: Backups are one versioned JSON file, checked before anything is written
 
@@ -1031,7 +1031,7 @@ The review also asked for sample sizes next to advice. The advice on the home pa
 ## D-280: The app opens without internet, with a small service worker of our own
 
 **Chose:** `apps/web/src/sw.ts`, about 100 lines. The build writes it to `/sw.js` with the list of this version's files. After the first visit the browser saves all of them (about 3 MB, the engine is most of it). The page always comes from the site when there is a connection. The saved page is used only when the request fails. Files in `/assets` come from the saved copy first. `/api` is never touched. This replaces D-069.
-**Why:** The data was already in the browser. Only the page was missing. The fear in D-069 and D-195 was being stuck on an old version, and "network first" for the page rules that out. The worker also helps with updates: it keeps the version before, so a tab that is still open finds its old files.
+**Why:** The data was already in the browser. Only the page was missing. The fear in D-069 and D-195 was being stuck on an old version, and "network first" for the page rules that out. (Since D-622 the app starts from the saved page, and a reload asks the site first.) The worker also helps with updates: it keeps the version before, so a tab that is still open finds its old files.
 **Safe updates:** A version is saved completely or not at all. If the page and the files belong to different versions in the middle of a deploy (D-202), nothing is saved and the browser tries again later. The saved answers keep their COOP/COEP headers.
 **Considered:** vite-plugin-pwa (it does far more than we need, and the rules above would still have to be configured and tested). Saving only what the player has opened (then a page they never visited fails offline, with no warning).
 **Trade-off:** On a very slow connection that doesn't fail, the page waits for the site as before. Each update downloads the changed files once more in the background. To remove the worker one day, publish a `/sw.js` that unregisters itself; only deleting the file is not a clean way out.
@@ -1097,6 +1097,7 @@ A wrong move is checked by the engine only to say why it is wrong. If the engine
 **Why:** A few page loads hung on Dec 23. We could not make it happen again, so no cause is proven. A bad connection often gives no error, and before this change such a page waited forever.
 **Considered:** Reloading by itself (if the cause is the connection, it would interrupt a load that is nearly done).
 **Trade-off:** With a very slow connection, an update can show one visit late.
+**Since D-622:** The 5 seconds only count for a reload. A normal start doesn't wait for the site at all.
 
 ## D-340: Settings is one page with six sections
 
@@ -1794,3 +1795,87 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 
 **Considered:** The package [web-push](https://www.npmjs.com/package/web-push) (it brings 16 other packages for what is about 100 lines with Node's own `crypto`, and the example in the standard is one of our tests). Vercel's older Cron Jobs ([once a day](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing) on the free plan, so one time zone would get it at the right hour). GitHub Actions on a timer (the secret would be in a second place, and [GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) can start late, skip a run, and turns it off after 60 days without a commit).
 **Trade-off:** Schedules are in beta, so they may change. A reminder comes up to 15 minutes after the hour. On an iPhone it works only in the installed app. Looking every hour wakes the free database, which uses about 15 of its 100 hours a month.
+
+## D-620: The last answer is shown at once
+
+**Chose:** The worker for the big sums keeps its last answers in the browser's database (table `answers`, version 14). Deja vu, "This week", the numbers on the home page, the training sessions, the puzzle themes and the Openings overview show the last answer first. The new one takes its place when it is ready.
+**Why:** An app that was closed starts from nothing, and on a phone that is every time. With Haseeb's 4,887 games Deja vu then took 4 seconds on our test computer, and 8 at half its speed, which is closer to a phone. In most cases nothing had changed since the last time.
+**Measured** (second start, same games, at half the speed of our test computer):
+
+| What                      | Before | Now   |
+| ------------------------- | ------ | ----- |
+| Deja vu                   | 8.1 s  | 0.8 s |
+| "This week"               | 11.0 s | 1.1 s |
+| Sizes of the sessions     | 8.8 s  | 0.8 s |
+| Repeated opening mistakes | 10.9 s | 0.7 s |
+| Openings overview         | 3.3 s  | 0.6 s |
+| Numbers on the home page  | 1.7 s  | 1.0 s |
+
+**Rules:** Only the answer to the question a page starts with is kept, not one for every filter. An answer from another version of the app is not used, because its form may differ. "This week" from yesterday is not used either: it counts other days. When new Deja vu lists arrive, the entry that is open stays open. Removing games removes the answers.
+**Considered:** Keeping an answer and not working it out again when nothing changed (a missed change would then stay wrong for good, and here it is right after some seconds). Only making the sums faster (D-529 to D-533 did that; with 5,000 games some seconds are left). Keeping the whole list of opening games (17 MB, reading it is as slow as the sum).
+**Trade-off:** For some seconds a page can show numbers from the last visit.
+
+## D-621: The Openings overview is worked out in the worker
+
+**Chose:** The worker finds the lines that go badly or well, the repertoire and the repeated mistakes, for all games and for each time control. The page gets only the rows it shows.
+**Why:** The page got every game from the worker, 17 MB with 5,000 games. Unpacking and counting them stopped the page for most of a second on a phone.
+**Details:** The table and the explorer still get every game, because there you can look into any of them. They are other views of the page, so they load only when you open them.
+**Considered:** Asking the worker again for each filter (a filter is a click, and a click should answer at once).
+
+## D-622: The app starts from its own copy
+
+**Chose:** The service worker answers a start with the newest complete set of files it has. The browser looks for a new version in the background. When all its files are here, the header offers "Update ready". A reload still asks the site first. This changes one rule of D-280.
+**Why:** The page came from the site at every start, although every other file was here already. With 300 ms of delay, as on a weak mobile connection, the first text came after 1.8 seconds. On a connection that is there but silent it took 5. Now it takes about 0.3 seconds on any of them.
+**Rules:** Only the page at `/` starts this way. A set counts only when it is complete, and it names its own files, so the page and its files always belong together. The fear in D-280 was being stuck on an old version. Three things rule that out: the browser fetches `/sw.js` again at a start, the page asks for a newer version after a minute and then every hour it is used (D-602), and a reload goes to the site.
+**Considered:** Asking the site and using the saved page after half a second (every start on a slow connection would wait that half second, and on a good one it gains nothing). Loading the new version by itself (it could cut off a puzzle).
+**Trade-off:** After a deploy, a player sees the old version until they press "Update ready" or start the app once more.
+
+## D-623: The daily review ends at the daily goal
+
+**Chose:** The daily review is as long as what is missing to today's goal. With the goal reached it is a goal long again. The home page's "Start training" is the same session. Its end says how the goal stands.
+**Why:** The panel said "Puzzle 1 of 300", because 300 is the most the queue holds. Nobody solves 300 puzzles in a day, so the end with the summary never came. A session needs an end you can reach. This replaces a sentence of D-044.
+**Considered:** All puzzles that are due (Haseeb has hundreds, and it is the same endless list). A fixed 15 like the other sessions (the player has picked a goal in Settings, and two numbers for the same thing would confuse).
+**Details:** Every third puzzle is still a review (D-220). The open queue without a session no longer says "of 300" either.
+
+## D-624: Back closes what is open
+
+**Chose:** On a phone, Back closes the menu, a question, the promotion picker, a drill, or a line you play out in the review. Only when nothing is open it leaves the page. In the installed app, pulling the page down no longer loads it again.
+**Why:** In an app, Back is the button people press to close something. Here it left the page and the puzzle with it. Pulling down is how you scroll up, and in the app one pull too many started it from nothing, in the middle of a puzzle.
+**How:** `useBackCloses` uses [CloseWatcher](https://developer.mozilla.org/en-US/docs/Web/API/CloseWatcher), which browsers made for this. One hook, used in six places. On a computer Escape does the same.
+**Considered:** An entry in the browser's history for every open menu (the usual trick; then Forward opens menus again, and our own scroll memory from D-473 would get in the way).
+**Trade-off:** Chrome has CloseWatcher since version 126, Firefox since 149, and Safari since 27.3, which came out this month. In older ones Back works as before. In a browser tab you can still pull to reload, because people know it from there.
+
+## D-625: A small screen belongs to what you came for
+
+**Chose:** Four changes for phones.
+
+- On its side, a phone shows the whole board, with the status, the buttons and the reasons in a column beside it. The menu moves into a slim header. The same goes for any window lower than about 480 pixels.
+- Upright, the review shows why a move was bad before the row of tools.
+- The filters of a list are one row you can push sideways. "Show all games" stays in sight.
+- Typing a move and pasting a link are one press away and no longer always there. On a computer nothing changes.
+
+**Why:** In a window as low as that of a Redmi Note 10 Pro on its side, the board began at pixel 147 of 370 and was cut off. On the Games page the first game began at pixel 720 of 830, so you saw filters and hardly a game. Now it begins at 558, and two games and a part of the third are in sight.
+**Considered:** Hiding the filters behind a button (D-475: you don't find what you don't see). Locking the app upright (some people hold it on its side). A smaller board so that everything fits upright (the board is what you came for).
+**Rules:** The media query in `BoardStage.tsx` and the ones in `board-stage.css` must name the same sizes, or the panel lands in the wrong place. `e2e/small-screen.spec.ts` checks three sizes.
+**Also:** The Games table may be 70rem wide on a computer. Then an opening's name fits in one line, and 245 of 300 rows are 41 pixels high. Before, they were 131.
+
+## D-626: One listener for N and Enter
+
+**Chose:** Both puzzle pages use `useNextKey`. It listens for as long as a puzzle is over.
+**Why:** While the countdown to the next puzzle ran, the first press of N only stopped the countdown. You had to press twice, after every solved puzzle. Two listeners heard the same key. The first one stopped the countdown, React drew the page, and that took the second listener away before the browser came to it.
+**Considered:** Changing the order of the two (it works until someone adds a third).
+
+## D-627: Explanations name a threat of checkmate
+
+**Chose:** If the better move threatens checkmate in one, or stops such a threat, the explanation says so: "Instead, Nb4 was better. It threatens checkmate with Nd3."
+**Why:** We played through 12 puzzles. In 3 of them that threat was the whole point, and the text only spoke of pawns. A sentence that leaves out the reason teaches the wrong thing.
+**How:** `mateFacts` lets the other side pass and looks for a move that is checkmate. It says nothing after a check, because then the other side can't pass, and nothing when the threat was there before the move.
+**Checked:** With python-chess, a chess library by other people, on 1,490 moves from 497 real mistakes. 60 such sentences, none wrong and none missing. 37 of the 497 mistakes now name a checkmate.
+**Considered:** Threats of mate in two (needs a search, and a sentence about it is hard to follow). Threats to win a piece (often the opponent has an answer, so the sentence would be half true).
+
+## D-628: A game's moves are read when its line is on the page
+
+**Chose:** Each line of the Games page works out its own opening name and number of moves. The first 40 lines are drawn first, the other 260 right after.
+**Why:** The page read the moves of all games before it drew the first line. With 4,887 games that took 0.7 seconds on a slow phone, at every visit.
+**Measured** (from the press to the first game): 344 to 217 ms on our test computer, 1,123 to 607 ms at a quarter of its speed. On a second visit 181 to 49 and 732 to 131. The longest time the page stood still went from 543 to 148 ms.
+**Considered:** Drawing only the lines in view while you scroll (a package or much code, and then the browser's own search finds only what is in view).
