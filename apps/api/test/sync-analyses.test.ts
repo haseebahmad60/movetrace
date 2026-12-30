@@ -60,10 +60,15 @@ const changes = async (query = '') => (await get(`/api/sync/changes?analyses=1${
 describe('engine results in the account', () => {
   it('come back as they were sent', async () => {
     expect((await send([game('1'), game('2')])).statusCode).toBe(200);
-    expect((await changes()).analyses).toEqual([
-      { account: 'tester', platformGameId: '1', analyzedAt: T0 },
-      { account: 'tester', platformGameId: '2', analyzedAt: T0 },
-    ]);
+    // Games of one upload come in any order.
+    const { analyses } = await changes();
+    expect(analyses).toHaveLength(2);
+    expect(analyses).toEqual(
+      expect.arrayContaining([
+        { account: 'tester', platformGameId: '1', analyzedAt: T0 },
+        { account: 'tester', platformGameId: '2', analyzedAt: T0 },
+      ]),
+    );
     expect(await fetchThem('2,99')).toEqual([
       { account: 'tester', platformGameId: '2', analyzedAt: T0, ...analysis() },
     ]);
