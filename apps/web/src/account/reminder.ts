@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { scopeAccount, useScopeAccount } from '../data/scope';
+import { DEMO_ACCOUNT } from '../games/demo-file';
 import { pref, setPref, type PrefValue } from '../settings/prefs';
 import { go } from '../ui/nav';
 import { api } from './api';
@@ -77,12 +78,14 @@ export function Reminder() {
 async function tellServer(worker: ServiceWorkerRegistration, hour: ReminderHour, first = false) {
   const { key } = await api<{ key: string }>('GET', '/reminder');
   const { endpoint, keys } = (await subscribe(worker, key)).toJSON();
+  const account = scopeAccount();
   await api('PUT', '/reminder', {
     endpoint,
     ...keys,
     hour: Number(hour),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    account: scopeAccount() || null,
+    // Null means all. The server doesn't know the sample games.
+    account: account && account !== DEMO_ACCOUNT ? account : null,
     first,
   });
 }

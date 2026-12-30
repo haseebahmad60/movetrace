@@ -10,6 +10,7 @@ import { logOut } from '../src/account/login';
 import { loggedInAs, resetSyncForTests, setSignedIn } from '../src/account/sync';
 import { db } from '../src/data/db';
 import { setScopeAccount } from '../src/data/scope';
+import { DEMO_ACCOUNT } from '../src/games/demo-file';
 import { pref, setPref } from '../src/settings/prefs';
 
 /* The browser's side of the daily reminder (D-615). */
@@ -168,9 +169,15 @@ describe('keeping it right', () => {
   });
 
   it('tells the server again at every start, with the account that is shown now', async () => {
-    setScopeAccount('');
+    setScopeAccount('Other');
     await refreshReminder();
-    expect(sent()).toMatchObject([{ hour: 18, account: null, first: false }]);
+    expect(sent()).toMatchObject([{ hour: 18, account: 'other', first: false }]);
+    // All accounts, and the sample games: those are not on the server.
+    for (const shown of ['', DEMO_ACCOUNT]) {
+      setScopeAccount(shown);
+      await refreshReminder();
+      expect(sent().at(-1)).toMatchObject({ account: null });
+    }
   });
 
   it('gets a new address when the key of the server has changed', async () => {

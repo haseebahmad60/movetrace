@@ -63,6 +63,13 @@ Every hour:
 - **Putting the words into the service worker.** An old one can stay for days. So the server sends the words.
 - **Believing that "sent" means "seen".** The push service only says that it took the message. The phone may be off or on silent.
 
+## When no message comes
+
+- Look at the notifications of the browser in the phone's settings. They must be allowed there too.
+- Xiaomi and Redmi phones [stop apps in the background](https://help.pushwoosh.com/hc/en-us/articles/26443659354653-Why-are-push-notifications-not-being-delivered-to-my-Xiaomi-device) to save battery. Open Settings, Apps, Manage apps, Chrome. Turn on "Background autostart" ("Autostart" in older versions), and set its battery saver to "No restrictions".
+- On a computer the browser has to run. If you open it within three hours, the message still comes (`KEEP_SECONDS` in `push.ts`).
+- On an iPhone it only works in the installed app.
+
 ## Try this
 
 1. In `remind` (`reminders.ts`), take the condition on `sentAt` out of the `UPDATE`. Then run `pnpm --filter @movetrace/api exec vitest run test/reminders.test.ts`. Which test fails?
