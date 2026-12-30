@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { main, solve } from './practice';
 
 /*
  * "Win it back" (D-525): games that were winning and not won, played on against the real
@@ -196,4 +197,79 @@ test('new games are analyzed by themselves, and the headline stays (D-528)', asy
   await expect(page.locator('body')).toHaveAttribute('data-seen', 'Win this game');
   await later.getByRole('button').click();
   await expect(why).toContainText('winning here against newcomer');
+});
+
+test('what is reached on one device is there on the next (D-629)', async ({ browser }) => {
+  const [laptop, phone] = [
+    await (await browser.newContext()).newPage(),
+    await (await browser.newContext()).newPage(),
+  ];
+  const account = async (page: Page, button: 'Create account' | 'Log in') => {
+    if (button === 'Create account')
+      await main(page).getByRole('button', { name: 'New here? Create an account' }).click();
+    await main(page).getByLabel('Email').fill('results@example.com');
+    await main(page)
+      .getByLabel(/^Password/)
+      .fill('correct horse battery');
+    await main(page).getByRole('button', { name: button, exact: true }).click();
+    await expect(page.getByTestId('sync-chip')).toHaveText('Synced');
+  };
+  const goal = (page: Page) =>
+    main(page)
+      .getByRole('group', { name: 'Puzzles a day' })
+      .getByRole('button', { name: '20', exact: true });
+  const syncNow = async (page: Page) => {
+    await page.goto('/#/settings');
+    const row = page.getByTestId('sync');
+    await row.getByRole('button', { name: 'Sync now' }).click();
+    await expect(row.getByRole('status')).toContainText('Synced.');
+  };
+  /** The Lichess puzzles that were tried, and the level after them. */
+  const practice = (page: Page) =>
+    page.evaluate(
+      () =>
+        new Promise<{ rating: { games: number }; done: object }>((resolve) => {
+          const open = indexedDB.open('movetrace');
+          open.onsuccess = () => {
+            const get = open.result.transaction('settings').objectStore('settings');
+            get.get('lichessPractice').onsuccess = (e) => {
+              open.result.close();
+              resolve((e.target as IDBRequest).result?.value);
+            };
+          };
+        }),
+    );
+  // The laptop wins a game back, solves a Lichess puzzle and gets a new daily goal.
+  await load(laptop);
+  await account(laptop, 'Create account');
+  await laptop.goto('/#/win');
+  await main(laptop)
+    .getByLabel(/type a move/i)
+    .fill('Qxf7#');
+  await main(laptop)
+    .getByLabel(/type a move/i)
+    .press('Enter');
+  await expect(main(laptop).getByTestId('win-done')).toContainText('Without a single slip.');
+  await laptop.goto('/#/puzzles?lichess=fork');
+  await solve(laptop);
+  await laptop.goto('/#/settings?section=training');
+  await goal(laptop).click();
+  await syncNow(laptop);
+
+  await load(phone);
+  await account(phone, 'Log in');
+  expect(await practice(phone)).toEqual(await practice(laptop));
+  await phone.goto('/#/win');
+  await expect(main(phone).getByTestId('win-back')).toContainText('You were winning against legal');
+  await expect(main(phone).getByTestId('win-count')).toHaveText('1 of 2 won back');
+  await phone.goto('/#/settings?section=training');
+  await expect(goal(phone)).toHaveAttribute('aria-pressed', 'true');
+
+  // And back: the phone solves another one, and the laptop gets it when it is opened again.
+  await phone.goto('/#/puzzles?lichess=fork');
+  await solve(phone);
+  await syncNow(phone);
+  await laptop.reload();
+  await expect.poll(async () => (await practice(laptop)).rating.games).toBe(2);
+  expect(await practice(laptop)).toEqual(await practice(phone));
 });

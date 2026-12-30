@@ -11,7 +11,7 @@ import {
 import { MAX_BACKUP_BYTES } from '../src/settings/backup-schema';
 import { resetSyncForTests } from '../src/account/sync';
 import { loadGameRows } from '../src/progress/stats';
-import { pliesFromPgn, positionKey, type Game } from '@movetrace/core';
+import { pliesFromPgn, positionKey, type Game, type Rating } from '@movetrace/core';
 
 function game(id: string): Game {
   return {
@@ -392,6 +392,22 @@ describe('import', () => {
     await applyImport(b, 'add');
     const queued = (await db.syncQueue.toArray()).filter((i) => i.kind === 'settings');
     expect(queued.map((i) => i.payload)).toEqual([{ dailyGoal: 20 }]);
+  });
+
+  it('queues the results in a file, with the rating as it is saved here (D-629)', async () => {
+    const drills = { 'white|8/8/8/8/8/8/8/K6k w - -': { clean: 1, rounds: 1, lastAt: 5 } };
+    const b = await buildBackup();
+    b.settings = [
+      { key: 'drills', value: drills },
+      // From before D-058: the import moves it to the scale of today (D-075).
+      { key: 'puzzleRating', value: { rating: 1500, rd: 90, vol: 0.06, games: 3 } },
+      { key: 'engineCores', value: 2 },
+    ];
+    await applyImport(b, 'add');
+    const puzzles = (await db.settings.get('puzzleRating'))!.value as Rating;
+    expect(puzzles.migration).toBeDefined();
+    const queued = (await db.syncQueue.toArray()).filter((i) => i.kind === 'result');
+    expect(queued.map((i) => i.payload)).toMatchObject([{ drills, ratings: { puzzles } }]);
   });
 
   it('into an empty browser: restores everything and queues it for sync', async () => {

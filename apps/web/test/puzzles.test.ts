@@ -346,7 +346,7 @@ describe('recordAttempt (D-059)', () => {
     expect(await db.reviews.get(p.id)).toBeDefined();
     expect((await loadPuzzleRating()).games).toBe(1);
     const kinds = (await db.syncQueue.toArray()).map((i) => i.kind).sort();
-    expect(kinds).toEqual(['attempt', 'review']);
+    expect(kinds).toEqual(['attempt', 'result', 'review']);
   });
 
   it('saves nothing when a step fails midway: no attempt without its rating', async () => {
@@ -368,7 +368,8 @@ describe('recordAttempt (D-059)', () => {
     expect([a.rating, b.rating].filter((r) => r !== null)).toHaveLength(1);
     expect(await db.attempts.count()).toBe(2);
     expect((await loadPuzzleRating()).games).toBe(1);
-    expect(await db.syncQueue.count()).toBe(4);
+    const kinds = (await db.syncQueue.toArray()).map((i) => i.kind).sort();
+    expect(kinds).toEqual(['attempt', 'attempt', 'result', 'review', 'review']);
     // Only one of the two earns the first-try bonus.
     expect([a.xp, b.xp].sort((x, y) => x - y)).toEqual([1, 2 * 20]);
   });

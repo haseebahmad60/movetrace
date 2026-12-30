@@ -349,7 +349,7 @@ describe('reading from the server in pages (D-260)', () => {
       { reviews: [{ ...review('1', 2), revision: 7 }], attempts: [attempt('1', 100)] },
     );
     const res = await syncNow();
-    expect(res.restored).toEqual({ mistakes: 2, reviews: 1, attempts: 1 });
+    expect(res.restored).toEqual({ mistakes: 2, reviews: 1, attempts: 1, results: false });
     expect(await db.mistakes.get(P1)).toMatchObject({ drop: 25 });
     expect(await db.reviews.get(P1)).toMatchObject({ successStreak: 2, revision: 7 });
     server.calls.length = 0;

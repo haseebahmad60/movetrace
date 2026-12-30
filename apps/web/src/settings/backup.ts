@@ -16,7 +16,8 @@ import {
 import { stampAttempts } from '../account/attempt-stamps';
 import { migratePuzzleRating } from '../puzzles/puzzles';
 import { settleViews, VIEW_TABLES } from '../games/game-views';
-import { queueSync } from '../account/sync';
+import { resultsIn } from '../account/results';
+import { queueResults, queueSync } from '../account/sync';
 import { gameOfPuzzle, plyOfPuzzle } from '../account/view-ids';
 import {
   checkBackupTables,
@@ -273,8 +274,8 @@ export async function planImport(backup: Backup): Promise<ImportPlan> {
 /**
  * Writes the backup. "add" keeps every row that is here and adds only the new ones.
  * "replace" also overwrites rows with the same key (attempts are never duplicated).
- * Player data is never deleted. New games, attempts, reviews and the daily goal are
- * queued for sync.
+ * Player data is never deleted. New games, attempts, reviews, results and the daily goal
+ * are queued for sync.
  *
  * A game's analysis and mistakes come from one engine run on one PGN, so they are written
  * as a unit, never mixed (D-071):
@@ -377,6 +378,8 @@ async function writeImport(backup: Backup, mode: ImportMode) {
   await migratePuzzleRating();
   const goal = settings.find((s) => s.key === 'dailyGoal');
   if (goal) await queueSync('settings', { dailyGoal: goal.value });
+  const results = resultsIn(await db.settings.bulkGet(settings.map((s) => s.key)));
+  if (Object.keys(results).length) await queueResults(results);
   return {
     games: games.length,
     attempts: attempts.length,

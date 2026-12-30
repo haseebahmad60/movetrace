@@ -157,9 +157,9 @@ describe('removing a Chess.com account', () => {
       mistakes: ['chesscom:2:4'],
       reviews: ['chesscom:2:4'],
     });
-    expect((await db.syncQueue.toArray()).map((i) => i.payload)).toEqual([
-      { gameId: 'chesscom:2' },
-    ]);
+    // The server takes a game won back in any case, so those rows may stay (D-629).
+    const waiting = await db.syncQueue.filter((i) => i.kind !== 'result').toArray();
+    expect(waiting.map((i) => i.payload)).toEqual([{ gameId: 'chesscom:2' }]);
     expect(calls).toEqual([]); // Not logged in: nothing to ask the server.
   });
 
