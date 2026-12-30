@@ -2,8 +2,8 @@ import { useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react'
 import { usePref } from '../settings/prefs';
 import './board-stage.css';
 
-/** The same width as in board-stage.css, where the panel moves beside the board. */
-const beside = window.matchMedia('(min-width: 60rem)');
+/** The same size as in board-stage.css, where the panel moves beside the board. */
+const beside = window.matchMedia('(min-width: 60rem) and (min-height: 30.01rem)');
 
 /**
  * Whether the panel is beside the board. For something that belongs in the panel there, but
@@ -25,7 +25,8 @@ export function useRoomBesideBoard(): boolean {
  * the position belongs to on its left. Nothing sits under the board, so it gets the height.
  *
  * On a narrower window the left side moves below. On a phone everything is one column, in
- * the order: top, board, bottom, actions, panel, side.
+ * the order: top, board, bottom, actions, panel, side. On its side a phone keeps that order in a
+ * column beside the board (D-625).
  */
 export function BoardStage({
   top,

@@ -26,6 +26,7 @@ test('on its side, the whole board and the buttons beside it', async ({ page }) 
   for (const size of [
     { width: 830, height: 370 },
     { width: 667, height: 375 },
+    { width: 997, height: 430 },
   ]) {
     await page.setViewportSize(size);
     await page.goto('/#/puzzles');

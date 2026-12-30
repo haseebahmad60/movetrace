@@ -1,8 +1,9 @@
 /*
   The board in the middle of the window (D-140, BoardStage.tsx). Three layouts:
   wide (80rem and up): side | board | panel, with equal sides, so the board is centered.
-  medium: board | panel, and the side below. Small: one column, or a phone on its side, where
-  the board stays on the left and everything else scrolls beside it (D-625).
+  medium: board | panel, and the side below. Small: one column.
+  In a low window, which is a phone on its side, the board stays on the left and everything else
+  scrolls beside it, however wide the window is (D-625).
   Board.tsx sets --fit-h, the height the window has left for the board.
   The buttons (.stage-actions) keep one place in each: the foot of the panel, or right under
   the board (D-474).
@@ -220,7 +221,7 @@
   overflow-y: auto;
 }
 
-@media (min-width: 60rem) {
+@media (min-width: 60rem) and (min-height: 30.01rem) {
   .stage-board .board-frame.large {
     flex: none;
     /* Whole pixels per square: chessground rounds down to that, and would leave a gap. */
@@ -259,7 +260,7 @@
   }
 }
 
-@media (min-width: 60rem) and (max-width: 79.99rem) {
+@media (min-width: 60rem) and (max-width: 79.99rem) and (min-height: 30.01rem) {
   .board-stage {
     --room: calc(100vw - 28rem);
     grid-template-columns: auto minmax(20rem, 28rem);
@@ -286,7 +287,7 @@
   }
 }
 
-@media (min-width: 80rem) {
+@media (min-width: 80rem) and (min-height: 30.01rem) {
   .board-stage {
     --side: 18rem;
     /* Eval bar and its gap, then 1rem to the column beside it. */
@@ -351,7 +352,7 @@
   }
 }
 
-@media (max-width: 59.99rem) {
+@media (max-width: 59.99rem), (max-height: 30rem) {
   .board-stage {
     scroll-margin-top: 0.5rem;
     display: flex;
@@ -405,7 +406,7 @@
 }
 
 /* A phone on its side: low and wide. The board is as tall as the window under the header. */
-@media (min-width: 40rem) and (max-width: 59.99rem) and (max-height: 30rem) {
+@media (min-width: 40rem) and (max-height: 30rem) {
   .board-stage {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -417,7 +418,7 @@
       'board panel'
       'board side';
     gap: 0.5rem 1rem;
-    max-width: none;
+    max-width: 64rem;
   }
 
   .stage-actions {
