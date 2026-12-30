@@ -5,6 +5,8 @@ import { expect, test } from '@playwright/test';
 // send anything there. What the server sends is tested in apps/api/test/reminders.test.ts.
 
 test.use({
+  // Playwright's usual browser without a window can't show messages. This is the whole Chromium.
+  channel: process.env.PW_CHANNEL ?? 'chromium',
   serviceWorkers: 'allow',
   permissions: ['notifications'],
   viewport: { width: 393, height: 780 },

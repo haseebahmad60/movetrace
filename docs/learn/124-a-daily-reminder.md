@@ -62,6 +62,7 @@ Every hour:
 - **A push without a message.** The browser wants to see a notification for every push. If you show none, Chrome shows one of its own, and Safari ends the subscription after a few.
 - **Putting the words into the service worker.** An old one can stay for days. So the server sends the words.
 - **Believing that "sent" means "seen".** The push service only says that it took the message. The phone may be off or on silent.
+- **Testing in the wrong browser.** Playwright's usual browser without a window has no notifications, even when the test allows them. So `e2e/reminder.spec.ts` asks for the whole Chromium. Before that it passed on one machine and failed on GitHub.
 
 ## When no message comes
 
