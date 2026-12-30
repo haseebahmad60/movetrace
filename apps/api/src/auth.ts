@@ -31,7 +31,7 @@ export function dummyPasswordHash(): Promise<string> {
 const TOKEN = /^[\w-]{43}$/;
 
 /** Session ids in the database are SHA-256 hashes of the cookie token. */
-function sessionIdFromToken(token: string): string {
+export function sessionIdFromToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 

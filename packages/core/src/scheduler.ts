@@ -145,7 +145,7 @@ export interface Waiting {
 
 export function countWaiting(
   puzzleIds: readonly string[],
-  reviews: ReadonlyMap<string, ReviewState>,
+  reviews: ReadonlyMap<string, Pick<ReviewState, 'retired' | 'dueAt'>>,
   now: number,
 ): Waiting {
   const out: Waiting = { due: 0, fresh: 0 };

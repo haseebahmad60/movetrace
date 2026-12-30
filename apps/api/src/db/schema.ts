@@ -177,6 +177,8 @@ export const mistakes = pgTable(
     refutationLine: text('refutation_line'),
     /** The rule that made the game a draw with this move (D-274). */
     drawnBy: text('drawn_by', { enum: ['repetition', 'fifty_moves'] }),
+    /** How many moves would have been right (D-550). Null: no device has counted them yet. */
+    goodMoves: integer('good_moves'),
     /** The upload that last wrote this row (D-260). 0: from before revisions. */
     revision: integer('revision').notNull().default(0),
   },
@@ -277,6 +279,28 @@ export const puzzleAttempts = pgTable(
     uniqueIndex('puzzle_attempts_dedupe').on(t.userId, t.mistakeId, t.attemptedAt),
   ],
 );
+
+/**
+ * A browser that gets one reminder a day (D-615). It belongs to a login: when that one ends, by
+ * logging out here or from another device, the reminder goes with it.
+ */
+export const reminders = pgTable('reminders', {
+  sessionId: text('session_id')
+    .primaryKey()
+    .references(() => sessions.id, { onDelete: 'cascade' }),
+  /** Where the maker of the browser takes messages for it, and the two keys to lock them. */
+  endpoint: text('endpoint').notNull().unique(),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  /** From this hour on, on the player's own clock. */
+  hour: integer('hour').notNull(),
+  timeZone: text('time_zone').notNull(),
+  /** The Chess.com account that this browser shows. Null means all of them. */
+  account: text('account'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  /** Reminders in a row that no practice followed. */
+  unanswered: integer('unanswered').notNull().default(0),
+});
 
 /** Seeded by migrations 0001, 0004 and 0011. Must match MOTIFS in packages/core/src/motifs.ts. */
 export const MOTIF_TAGS = [
