@@ -4,6 +4,7 @@ import {
   archivesInRange,
   archivesUrl,
   fromChessCom,
+  gameIdIn,
   otherView,
   otherViewId,
   plainId,
@@ -33,6 +34,33 @@ describe('archivesInRange', () => {
   it('keeps months that overlap the range, including partial months', () => {
     const r = archivesInRange(months, new Date('2026-10-20'), new Date('2026-11-05'));
     expect(r.map((u) => u.slice(-7))).toEqual(['2026/10', '2026/11']);
+  });
+});
+
+describe('gameIdIn', () => {
+  it.each([
+    ['https://www.chess.com/game/live/186351176784', '186351176784'],
+    ['https://www.chess.com/game/daily/912345678?move=3', '912345678'],
+    ['https://www.chess.com/game/186351176784', '186351176784'],
+    ['http://chess.com/live/game/186351176784?username=me', '186351176784'],
+    ['https://www.chess.com/analysis/game/live/186351176784/review', '186351176784'],
+    ['https://www.chess.com/de/game/live/186351176784', '186351176784'],
+    ['https://www.chess.com/live#g=123456789', '123456789'],
+    ['My game: a vs b https://www.chess.com/game/live/186351176784 #chess', '186351176784'],
+    ['[Event "Live Chess"]\n[Link "https://www.chess.com/game/live/186351176784"]', '186351176784'],
+    [' 186351176784 ', '186351176784'],
+  ])('%s', (text, id) => expect(gameIdIn(text)).toBe(id));
+
+  it.each([
+    '',
+    'https://www.chess.com/member/player1234567',
+    'https://www.chess.com/puzzles/problem/1234567',
+    'https://lichess.org/abcdefgh',
+    '12 moves',
+  ])('finds no game in "%s"', (text) => expect(gameIdIn(text)).toBeNull());
+
+  it('reads the links Chess.com sends', () => {
+    for (const g of games) expect(gameIdIn(g.url)).toBe(fromChessCom(g, ME)!.platformGameId);
   });
 });
 

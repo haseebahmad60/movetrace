@@ -20,6 +20,7 @@ export const PAGE_IDS = [
   'analysis',
   'clock',
   'win',
+  'open',
 ] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 
@@ -42,7 +43,11 @@ export const MORE_PAGES: { id: PageId; label: string; about: string }[] = [
 
 /** The page to mark in the menu: a game review belongs under the games. */
 export const menuPage = (page: PageId): PageId =>
-  page === 'review' || page === 'analysis' ? 'games' : page === 'win' ? 'puzzles' : page;
+  page === 'review' || page === 'analysis' || page === 'open'
+    ? 'games'
+    : page === 'win'
+      ? 'puzzles'
+      : page;
 
 export interface Route {
   page: PageId;

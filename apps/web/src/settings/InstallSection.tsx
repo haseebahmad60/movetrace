@@ -15,7 +15,18 @@ export function InstallSection() {
         title={state === 'app' ? 'This is the app' : 'Movetrace on this device'}
         help={
           state === 'app' ? (
-            'It opens without internet. When a new version is out, "Update ready" shows at the top.'
+            <>
+              <p>
+                It opens without internet. When a new version is out, "Update ready" shows at the
+                top.
+              </p>
+              {!empty && (
+                <p>
+                  On Android and Windows you can share a game from Chess.com to Movetrace, and its
+                  review opens.
+                </p>
+              )}
+            </>
           ) : state === 'installed' ? (
             'Installed. Open it like your other apps. Your games are already in it.'
           ) : (

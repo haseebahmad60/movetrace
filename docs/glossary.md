@@ -701,3 +701,5 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Deflate**: The method behind zip and gzip. It replaces repeated text with short references. Engine lines repeat a lot, so they shrink to about a quarter.
 
 **Zip bomb**: A small packed file that unpacks to something huge and fills the memory. Our server never unpacks what a visitor packed.
+
+**Share target**: An app that the phone offers when you press Share. A website can be one after it is installed (note 123).

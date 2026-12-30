@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 61 is live since Dec 30. The work of these days is described in the [diary](archive/progress-2026-12.md).
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 62 is live since Dec 30. The work of these days is described in the [diary](archive/progress-2026-12.md).
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. What Claude can do is done and live. The rest needs Haseeb, see below.
@@ -56,8 +56,10 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 
 ## Waiting for Haseeb's go
 
-- **Analyzed on every device** (D-612, note 122). The second phase of the [plan for the app](https://claude.ai/artifact/XfjWHQpxqoenHD8cPHkqTN). The engine's results go to the account, and another device takes them after its import. New: table `game_analyses` (migration 0012, only adds), route `/api/sync/analyses`, version 13 of the browser's database. Measured with 5,000 games in a real Postgres: 7 MB, 11 s to send, under 1 s to read. Checked in two browsers, the second one without an engine.
+- **Share a game into its review** (D-613, note 123). The third phase of the [plan for the app](https://claude.ai/artifact/XfjWHQpxqoenHD8cPHkqTN). The installed app stands in the share list on Android and Windows. Everywhere else the link is pasted on the Games page. No change to the API or to any database. Not known until it is tried on a phone: what exactly the Chess.com app shares.
 
 ## Next
 
-Phases 3 to 5 of the plan (share a game into its review, one reminder a day, Microsoft Store) are not chosen yet.
+Phase 4 of the plan, one reminder a day, is being built. Phase 5, the Microsoft Store, is optional and left out for now.
+
+Haseeb tests phases 1 and 2 on his phone (Android, Redmi Note 10 Pro) when he has time.

@@ -56,6 +56,19 @@ export function importRunning(): boolean {
   return state.running;
 }
 
+/** Resolves when no import runs. */
+export function importIdle(): Promise<void> {
+  return new Promise((resolve) => {
+    const look = () => {
+      if (state.running) return;
+      listeners.delete(look);
+      resolve();
+    };
+    listeners.add(look);
+    look();
+  });
+}
+
 /** Forgets how the last import ended, so an old message doesn't greet the next visit. */
 export function clearImportResult() {
   if (!state.running && state.message !== null)

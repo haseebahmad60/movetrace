@@ -53,6 +53,16 @@ export function archivesInRange(archives: string[], from?: Date, to?: Date): str
   });
 }
 
+/**
+ * The number of the game in something a player shared or pasted (D-613): a link, a sentence
+ * with a link in it, a PGN, or only the number. Chess.com writes the same game as
+ * /game/live/7, /live/game/7, /game/7, /analysis/game/live/7/review and live#g=7.
+ */
+export function gameIdIn(text: string): string | null {
+  const link = /chess\.com\/(?:[a-z-]+\/)*(?:game\/(?:live\/|daily\/)?|live\/?#g=)(\d+)/i;
+  return link.exec(text)?.[1] ?? /^\s*(\d{6,})\s*$/.exec(text)?.[1] ?? null;
+}
+
 function resultFor(own: string): GameResult {
   if (own === 'win') return 'win';
   if (DRAW_RESULTS.has(own)) return 'draw';
