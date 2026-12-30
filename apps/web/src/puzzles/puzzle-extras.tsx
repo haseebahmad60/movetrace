@@ -7,6 +7,9 @@ import {
   type Puzzle,
   type Rating,
 } from '@movetrace/core';
+import { canRemind } from '../account/reminder';
+import { useSyncStatus } from '../account/sync';
+import { usePref } from '../settings/prefs';
 import { dueIn } from '../ui/dates';
 import { go, hrefFor } from '../ui/nav';
 import { nextReview } from './puzzle-queue';
@@ -17,6 +20,8 @@ import { NothingYet } from '../ui/NothingYet';
 /** The daily queue is empty: every puzzle is done for now, or there are none at all yet. */
 export function NothingDue({ choices }: { choices: ReactNode }) {
   const next = useLiveQuery(nextReview, []);
+  const { signedIn } = useSyncStatus();
+  const noReminder = usePref('reminder') === 'off';
   if (!next) return null;
   if (!next.puzzles)
     return (
@@ -38,6 +43,12 @@ export function NothingDue({ choices }: { choices: ReactNode }) {
           A solved puzzle comes back after 1 day, then 3 days, then longer, until you solved it in 4
           reviews in a row.
         </p>
+        {next.dueAt !== null && noReminder && signedIn && canRemind() && (
+          <p className="muted">
+            Movetrace can <a href={hrefFor('settings', { section: 'training' })}>remind you</a> when
+            puzzles are due.
+          </p>
+        )}
         <button type="button" onClick={() => go('puzzles', { lichess: 'auto' })}>
           Practice with Lichess puzzles
         </button>

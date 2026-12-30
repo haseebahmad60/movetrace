@@ -942,3 +942,26 @@ Its manifest has a `share_target` with an address and names for the title, text 
 
 **Q: The shared text comes from another app. What do you do to be safe?**
 I take only digits out of it with a regular expression and look that number up. If nothing is found, React shows the text as text, cut to 300 characters. The service worker leaves it out of the request, so the server never sees it (`shared.ts`, `sw.ts`).
+
+## A daily reminder
+
+**Q: Why do you need a server to remind someone? The app is on the phone.**
+A closed web page runs no code, and browsers have no alarm for websites. So a server has to send the message at the right time, and the service worker shows it (`reminders.ts`, `sw.ts`, D-615).
+
+**Q: Can Google read the reminder?**
+No. The browser gives me its public key. I lock the text with a secret that only this browser can work out too (RFC 8291, `encrypt` in `push.ts`). Google sees when a message goes to which address, and how long it is.
+
+**Q: You wrote the encryption yourself. Isn't that dangerous?**
+I didn't invent any. AES, the key exchange and the signature come from Node's `crypto`. I only put them together in the order the standard gives. The standard has a full example with keys and result, and a test compares every byte.
+
+**Q: The timer can start your job twice. How do you avoid two messages?**
+I write "sent today" before I send. The `UPDATE` only matches if the old value is still there, so only one of the two runs changes the row. The price: if the server dies between the two steps, that day has no reminder. That is better than two.
+
+**Q: The browser gives you an address and your server calls it. What can go wrong?**
+Someone could give me an address inside the cloud network, and my server would call it for them (SSRF). So I accept only https addresses at the four browser makers, and I don't follow redirects (`isPushAddress`).
+
+**Q: How do you know what time it is for the player?**
+The browser sends the name of its time zone, like "Asia/Karachi". The server works out the local hour each time. A fixed "+5" would be wrong after a clock change.
+
+**Q: Why does the server say the same number of puzzles as the app?**
+Both call the same functions from `packages/core`. One input was missing on the server, the number of good moves, so I made it sync first (D-614).

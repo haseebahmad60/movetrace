@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { queueOldAnalyses, takeAnalyses } from '../src/account/analyses';
+import { takeAnalyses } from '../src/account/analyses';
 import { queueSync, resetSyncForTests, setSignedIn, syncNow } from '../src/account/sync';
-import { db, type GameAnalysis } from '../src/data/db';
+import { db, type GameAnalysis, type StoredMistake } from '../src/data/db';
 
 /* The engine's results on every device (D-612). */
 
@@ -21,6 +21,7 @@ const game = (id: string, more: Partial<Game> = {}) =>
     platformGameId: id,
     account: 'tester',
     opponent: 'rival',
+    color: 'white',
     pgn: '1. e4 *',
     playedAt: Number(id),
     ...more,
@@ -43,13 +44,16 @@ const onList = (platformGameId: string, analyzedAt: number, account = 'tester') 
 /** What the server has, by "account,game". */
 let there: Map<string, number>;
 let listed: object[] | undefined;
-let sent: { platformGameId: string; analysis?: object }[];
+/** Mistakes that the next sync reads. */
+let news: object[];
+let sent: { platformGameId: string; analysis?: object; mistakes: { goodMoves?: number }[] }[];
 let asked: string[];
 
 beforeEach(async () => {
   resetSyncForTests();
   there = new Map();
   listed = [];
+  news = [];
   sent = [];
   asked = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -73,10 +77,11 @@ beforeEach(async () => {
     if (url === '/api/sync/progress') return json({ saved: 0, skipped: 0, savedIds: [] });
     return json({
       accounts: [],
-      mistakes: [],
+      mistakes: news,
       reviews: [],
       attempts: [],
-      analyses: listed,
+      // An older server knows neither.
+      ...(listed && { analyses: listed, goodMoves: true }),
       settings: { dailyGoal: 5 },
       cursor: 'c',
       more: false,
@@ -176,12 +181,101 @@ describe('sending', () => {
   });
 
   it('waits when the server does not know about results yet', async () => {
-    await db.games.put(game('1'));
+    await db.games.bulkPut([game('1'), game('2')]);
     await db.analyses.put(analysis('1', 10));
+    await db.mistakes.put(mistake('2', 4, { goodMoves: 1 }));
     await db.settings.put({ key: 'syncUser', value: { id: 'u', email: 'a@b.c' } });
     listed = undefined;
     await syncNow();
     expect(sent).toEqual([]);
-    expect(await queueOldAnalyses('u')).toBe(true);
+    listed = [];
+    await syncNow();
+    expect(sent.map((g) => g.platformGameId).sort()).toEqual(['1', '2']);
+  });
+});
+
+/** As it is stored here, and as the server gives it. */
+const mistake = (gameId: string, ply: number, more: Partial<StoredMistake> = {}) =>
+  ({
+    ...fromServer(gameId, ply),
+    id: `chesscom:${gameId}:${ply}`,
+    drop: 25,
+    account: 'tester',
+    ...more,
+  }) as StoredMistake;
+const fromServer = (gameId: string, ply: number, more: object = {}) => ({
+  gameId: `chesscom:${gameId}`,
+  ply,
+  fenBefore: '4k3/8/8/8/8/8/R7/4K3 w - - 0 1',
+  playedUci: 'e1e2',
+  playedSan: 'Ke2',
+  bestUci: 'a2a8',
+  winBefore: 75,
+  winAfter: 50,
+  kind: 'mistake',
+  phase: 'endgame',
+  clockSeconds: 60,
+  positionKey: `position ${gameId} ${ply}`,
+  structureKey: '8/8/8/8/8/8/8/8',
+  motifs: [],
+  account: 'tester',
+  ...more,
+});
+
+describe('the number of good moves on every device (D-614)', () => {
+  const counted = async (gameId: string, ply: number) =>
+    (await db.mistakes.get(`chesscom:${gameId}:${ply}`))?.goodMoves;
+  beforeEach(async () => {
+    await db.settings.put({ key: 'syncUser', value: { id: 'u', email: 'a@b.c' } });
+    await setSignedIn(true);
+  });
+
+  it('goes along with its game', async () => {
+    await db.games.put(game('1'));
+    await db.mistakes.bulkPut([mistake('1', 4, { goodMoves: 4 }), mistake('1', 8)]);
+    await queueSync('game', { gameId: 'chesscom:1' });
+    await syncNow();
+    expect(sent[0]!.mistakes.map((m) => m.goodMoves)).toEqual([4, undefined]);
+  });
+
+  it('sends the numbers from before once, and not those that just came from the server', async () => {
+    await db.games.bulkPut([game('1'), game('2'), game('3'), game('3', { id: 'chesscom:demo-1' })]);
+    await db.mistakes.bulkPut([
+      mistake('1', 4, { goodMoves: 2 }),
+      mistake('2', 4),
+      mistake('3', 4),
+      mistake('demo-1', 4, { goodMoves: 2 }),
+    ]);
+    news = [fromServer('2', 4, { goodMoves: 3 })];
+    await syncNow();
+    expect(sent.map((g) => g.platformGameId)).toEqual(['1']);
+    expect(await counted('2', 4)).toBe(3);
+    await syncNow();
+    expect(sent).toHaveLength(1);
+  });
+
+  it('takes a number that is missing here, and keeps its own', async () => {
+    await db.analyses.bulkPut([analysis('1', 50), analysis('2', 50), analysis('3', 50)]);
+    await db.mistakes.bulkPut([
+      mistake('1', 4),
+      mistake('1', 8, { goodMoves: 1 }),
+      // Another best move than the server has: not the same mistake.
+      mistake('2', 4, { bestUci: 'a2a7' }),
+      mistake('3', 4, { goodMoves: 2 }),
+    ]);
+    news = [
+      fromServer('1', 4, { analyzedAt: 50, goodMoves: 4 }),
+      fromServer('1', 8, { analyzedAt: 50, goodMoves: 3 }),
+      fromServer('2', 4, { analyzedAt: 50, goodMoves: 4 }),
+      // From a newer analysis, on a device that did not count yet.
+      fromServer('3', 4, { analyzedAt: 60, winAfter: 40 }),
+    ];
+    await syncNow();
+    expect(await Promise.all([counted('1', 4), counted('1', 8), counted('2', 4)])).toEqual([
+      4,
+      1,
+      undefined,
+    ]);
+    expect(await db.mistakes.get('chesscom:3:4')).toMatchObject({ winAfter: 40, goodMoves: 2 });
   });
 });

@@ -1,6 +1,7 @@
 import { otherViewId, plainId, sideToMove, type Game } from '@movetrace/core';
 import { api } from '../account/api';
 import { stampAttempts } from '../account/attempt-stamps';
+import { forgetReminder } from '../account/reminder';
 import { db } from '../data/db';
 import { DEMO_ACCOUNT } from '../games/demo-file';
 import { moveMistakes, VIEW_TABLES } from '../games/game-views';
@@ -129,6 +130,7 @@ async function takePlainId(view: Game) {
  */
 export async function clearBrowser(loggedIn: boolean): Promise<void> {
   if (loggedIn) await api('POST', '/auth/logout');
+  await forgetReminder();
   await disconnectLichess();
   await db.delete();
   for (const store of [localStorage, sessionStorage])

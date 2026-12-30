@@ -703,3 +703,17 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Zip bomb**: A small packed file that unpacks to something huge and fills the memory. Our server never unpacks what a visitor packed.
 
 **Share target**: An app that the phone offers when you press Share. A website can be one after it is installed (note 123).
+
+**Web Push**: A message from a server to a website that is closed. It goes through the maker of the browser, and a service worker shows it (note 124).
+
+**Push service**: The server of a browser's maker that keeps a line open to your device. Chrome uses Google's, Firefox uses Mozilla's.
+
+**VAPID**: The rule for signing a push message. The push service checks the signature, so only the site you allowed can send to you.
+
+**SSRF (server-side request forgery)**: A visitor gives your server an address, and your server calls it, maybe one that only the server can reach. We only call addresses on a short list.
+
+**scrypt**: A slow way to make a key from a secret. Slow on purpose: trying out many secrets then takes too long.
+
+**Schedule (cron)**: A list of times at which a program starts by itself. `0 * * * *` means at minute 0 of every hour.
+
+**Jitter**: A small random delay. Vercel spreads the starts of all its customers over 15 minutes, so they don't all come at once.

@@ -111,16 +111,32 @@ async function save(
 }
 
 const SENT = 'analysesSent';
+/** Who got everything there is. The 2 says that the numbers of good moves went too (D-614). */
+const everything = (userId: string) => `${userId}:2`;
+const allSent = async (userId: string) =>
+  (await db.settings.get(SENT))?.value === everything(userId);
 
 /** Nothing from before belongs in this account by itself: the player is asked (D-344). */
-export const skipOldAnalyses = (userId: string) => db.settings.put({ key: SENT, value: userId });
+export const skipOldAnalyses = (userId: string) =>
+  db.settings.put({ key: SENT, value: everything(userId) });
 
 /**
- * Games that were synced before D-612 went without their engine results. Queues them once per
- * account, when the server's list is complete here. Returns whether there are any.
+ * The games with a number of good moves, as long as those numbers were never sent (D-614). Call
+ * it before a sync reads anything: a number that comes from the server needn't go back there.
  */
-export async function queueOldAnalyses(userId: string): Promise<boolean> {
-  if ((await db.settings.get(SENT))?.value === userId) return false;
+export async function countedGames(userId: string): Promise<string[]> {
+  if (await allSent(userId)) return [];
+  const counted = await db.mistakes.filter((m) => m.goodMoves !== undefined).toArray();
+  return [...new Set(counted.map((m) => m.gameId))];
+}
+
+/**
+ * Games that were synced before D-612 went without their engine results, and before D-614
+ * without their numbers of good moves (`counted`). Queues them once per account, when the
+ * server's list is complete here. Returns whether there are any.
+ */
+export async function queueOldAnalyses(userId: string, counted: string[] = []): Promise<boolean> {
+  if (await allSent(userId)) return false;
   const tables = [db.games, db.analyses, db.serverAnalyses, db.settings, db.syncQueue];
   return db.transaction('rw', tables, async () => {
     const there = await db.serverAnalyses.toArray();
@@ -128,18 +144,18 @@ export async function queueOldAnalyses(userId: string): Promise<boolean> {
     const onServer = new Map(games.flatMap((g, k) => (g ? [[g.id, there[k]!.analyzedAt]] : [])));
     const queued = await db.syncQueue.filter((i) => i.kind === 'game').toArray();
     const known = new Set(queued.map((i) => (i.payload as { gameId: string }).gameId));
-    const missing: string[] = [];
+    const missing = new Set(counted);
     // Only the index: the results are the biggest rows here (D-532).
     await db.analyses.orderBy('analyzedAt').eachKey((at, { primaryKey }) => {
       const id = primaryKey as string;
-      if (id.startsWith(DEMO_ID) || known.has(id)) return;
-      if ((onServer.get(id) ?? 0) < (at as number)) missing.push(id);
+      if ((onServer.get(id) ?? 0) < (at as number)) missing.add(id);
     });
+    const send = [...missing].filter((id) => !id.startsWith(DEMO_ID) && !known.has(id));
     const createdAt = Date.now();
     await db.syncQueue.bulkAdd(
-      missing.map((gameId) => ({ kind: 'game', payload: { gameId }, createdAt })),
+      send.map((gameId) => ({ kind: 'game', payload: { gameId }, createdAt })),
     );
     await skipOldAnalyses(userId);
-    return missing.length > 0;
+    return send.length > 0;
   });
 }
