@@ -103,13 +103,13 @@ function Where() {
         <ul>
           <li>
             <strong>In your account</strong>, when you are logged in: your puzzles, every attempt
-            and when each puzzle comes back, your daily goal, and a list of your games (opponent,
-            date and result).
+            and when each puzzle comes back, your daily goal, a list of your games (opponent, date
+            and result) and what the engine found in them.
           </li>
           <li>
-            <strong>Only in this browser</strong>: the moves of your games, their engine analysis,
-            and the choices on this page except the daily goal. On a new device, import your games
-            again, or import a backup.
+            <strong>Only in this browser</strong>: the moves of your games, deep scans, and the
+            choices on this page except the daily goal. On a new device, log in and import your
+            games again, or import a backup.
           </li>
         </ul>
       </div>

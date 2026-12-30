@@ -1,6 +1,8 @@
 import { importChessCom, plainId, PoliteFetcher, type Game, type TimeClass } from '@movetrace/core';
 import { db, type Account } from '../data/db';
-import { scheduleSync } from '../account/sync';
+import { takeAnalyses } from '../account/analyses';
+import { getSyncStatus, scheduleSync, withSyncLock } from '../account/sync';
+import { reportError } from '../errors';
 
 /** Loaded when needed: it can read chess moves, which the first page doesn't need (D-068). */
 const saveGames = async (games: Game[]) => (await import('./game-views')).saveGames(games);
@@ -80,6 +82,12 @@ export async function importAccount(
     }
   await db.accounts.put({ ...account, importedUntil, lastImportedAt: Date.now() });
   if (added) scheduleSync();
+  // Before anyone starts an engine: another device may have analyzed these games (D-612).
+  if (added && getSyncStatus().signedIn)
+    await withSyncLock(takeAnalyses).catch((err: unknown) => {
+      // Without internet the next sync does it.
+      if (navigator.onLine !== false) reportError(err, 'Fetching analyses');
+    });
   return added;
 }
 

@@ -4,6 +4,7 @@ import {
   eq,
   inArray,
   isNull,
+  ne,
   notExists,
   notInArray,
   sql,
@@ -20,10 +21,12 @@ import {
   sideToMove,
   type ReviewState,
 } from '@movetrace/core';
+import { analysisSchema, pack, unpack } from '../analyses';
 import { requireUser } from '../auth';
 import type { Db } from '../db/client';
 import {
   chessAccounts,
+  gameAnalyses,
   games,
   mistakes,
   mistakeTags,
@@ -98,6 +101,8 @@ const gamesBody = z.object({
          * clients leave it out, and nothing is archived.
          */
         mistakesComplete: z.boolean().optional(),
+        /** What the engine said, for the player's other devices (D-612). */
+        analysis: analysisSchema.optional(),
       }),
     )
     .max(200),
@@ -238,6 +243,8 @@ const cursorSchema = z.object({
   mistakes: position,
   reviews: position,
   attempts: position,
+  /** Cursors from before D-612 don't have it. */
+  analyses: position.default(START),
 });
 type Cursor = z.infer<typeof cursorSchema>;
 
@@ -248,6 +255,17 @@ const changesQuery = z.object({
   count: z.literal('1').optional(),
   /** "1" also gives mistakes that a newer analysis dropped since the cursor (D-273). */
   archived: z.literal('1').optional(),
+  /** "1" also tells which games have an analysis here (D-612). */
+  analyses: z.literal('1').optional(),
+});
+
+/** Which analyses to send, as "id,id,id". */
+const analysesQuery = z.object({
+  games: z
+    .string()
+    .max(5000)
+    .transform((s) => s.split(','))
+    .pipe(z.array(z.string().min(1).max(40)).max(100)),
 });
 
 function writeCursor(c: Cursor): string {
@@ -259,7 +277,13 @@ function writeCursor(c: Cursor): string {
  * starting over. That is always safe: a browser skips what it already has.
  */
 function readCursor(text: string | undefined, userId: string): Cursor {
-  const start: Cursor = { userId, mistakes: START, reviews: START, attempts: START };
+  const start: Cursor = {
+    userId,
+    mistakes: START,
+    reviews: START,
+    attempts: START,
+    analyses: START,
+  };
   if (!text) return start;
   try {
     const c = cursorSchema.parse(JSON.parse(Buffer.from(text, 'base64url').toString('utf8')));
@@ -377,6 +401,33 @@ function selectAttempts(db: Db, userId: string, from: Position) {
     .$dynamic();
 }
 
+/**
+ * Which games have an analysis on the server, and from when. Not the analyses themselves: a
+ * device often has them already, or doesn't have the game.
+ */
+function selectAnalyses(db: Db, userId: string, from: Position) {
+  return db
+    .select({
+      id: gameAnalyses.gameId,
+      revision: gameAnalyses.revision,
+      account: chessAccounts.username,
+      platformGameId: games.platformGameId,
+      analyzedAt: gameAnalyses.analyzedAt,
+    })
+    .from(gameAnalyses)
+    .innerJoin(games, eq(games.id, gameAnalyses.gameId))
+    .innerJoin(chessAccounts, eq(chessAccounts.id, games.accountId))
+    .where(changedAnalyses(userId, from))
+    .orderBy(asc(gameAnalyses.revision), asc(gameAnalyses.gameId))
+    .$dynamic();
+}
+
+const changedAnalyses = (userId: string, from: Position) =>
+  and(
+    eq(gameAnalyses.userId, userId),
+    after({ revision: gameAnalyses.revision, id: gameAnalyses.gameId }, from),
+  );
+
 function toClientMistake({
   id: _id,
   revision: _revision,
@@ -428,6 +479,7 @@ async function countChanges(
   userId: string,
   from: Cursor,
   archived: boolean,
+  analyses: boolean,
 ): Promise<number> {
   const count = sql<number>`count(*)::int`;
   const [m] = await db
@@ -451,7 +503,8 @@ async function countChanges(
     .select({ n: count })
     .from(puzzleAttempts)
     .where(and(eq(puzzleAttempts.userId, userId), after(puzzleAttempts, from.attempts)));
-  return m!.n + r!.n + a!.n;
+  const e = analyses ? await db.$count(gameAnalyses, changedAnalyses(userId, from.analyses)) : 0;
+  return m!.n + r!.n + a!.n + e;
 }
 
 async function storedByUser(tx: Pick<Db, '$count'>, userId: string) {
@@ -465,6 +518,21 @@ async function storedByUser(tx: Pick<Db, '$count'>, userId: string) {
       sql`${mistakes.gameId} IN (SELECT ${games.id} FROM ${games} WHERE ${ofUser})`,
     ),
   };
+}
+
+/**
+ * How many more bytes of engine results this user may store. None when the free database is
+ * nearly full: puzzles and progress need the room, and a device can analyze a game itself.
+ */
+async function roomForAnalyses(tx: Pick<Db, 'select'>, userId: string, limits: Limits) {
+  const [row] = await tx
+    .select({
+      used: sql<number>`coalesce(sum(octet_length(${gameAnalyses.data})), 0)::int`,
+      full: sql<boolean>`pg_database_size(current_database()) > ${limits.databaseBytes}`,
+    })
+    .from(gameAnalyses)
+    .where(eq(gameAnalyses.userId, userId));
+  return row!.full ? 0 : limits.analysisBytes - row!.used;
 }
 
 const FULL = { error: 'Your account is full, so nothing more can be saved in it.' };
@@ -530,6 +598,7 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
         ).map((g) => [g.platformGameId, g]),
       );
       const outdated: (typeof games.$inferSelect)[] = [];
+      let room = body.games.some((g) => g.analysis) ? await roomForAnalyses(tx, userId, limits) : 0;
 
       for (const g of body.games) {
         const before = stored.get(g.platformGameId);
@@ -558,6 +627,31 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
           .values({ accountId: account!.id, platformGameId: g.platformGameId, ...fields })
           .onConflictDoUpdate({ target: [games.accountId, games.platformGameId], set: fields })
           .returning({ id: games.id });
+
+        const packed = g.analysis && analyzedAt ? pack(g.analysis) : null;
+        if (packed && packed.length <= room) {
+          const values = { analyzedAt: analyzedAt!, data: packed, revision };
+          room -= packed.length;
+          await tx
+            .insert(gameAnalyses)
+            .values({ gameId: game!.id, userId, ...values })
+            .onConflictDoUpdate({
+              target: gameAnalyses.gameId,
+              set: values,
+              // Sent again: the other devices have it already.
+              setWhere: ne(gameAnalyses.analyzedAt, analyzedAt!),
+            });
+        } else if (before && !onlyAdd) {
+          // The engine results here are from an older analysis than the mistakes below.
+          await tx
+            .delete(gameAnalyses)
+            .where(
+              and(
+                eq(gameAnalyses.gameId, game!.id),
+                analyzedAt ? ne(gameAnalyses.analyzedAt, analyzedAt) : undefined,
+              ),
+            );
+        }
 
         for (const m of g.mistakes) {
           const values = {
@@ -816,10 +910,19 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
     const userId = req.user!.id;
     const { limit } = query;
     const archived = query.archived === '1';
+    const withAnalyses = query.analyses === '1';
     const cursor = readCursor(query.cursor, userId);
 
     // How much is left, for a progress bar. Asked once per restore.
-    const total = query.count ? await countChanges(db, userId, cursor, archived) : undefined;
+    const total = query.count
+      ? await countChanges(db, userId, cursor, archived, withAnalyses)
+      : undefined;
+    // Before the mistakes, though they go out after them. An upload that comes in between then
+    // shows its mistakes first. The other way round, a device would take the new analysis,
+    // and later skip the mistakes that belong to it.
+    const analysisRows = withAnalyses
+      ? await selectAnalyses(db, userId, cursor.analyses).limit(limit)
+      : [];
     const mistakeRows = await selectMistakes(
       db,
       changedMistakes(userId, cursor.mistakes, archived),
@@ -831,6 +934,8 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
     const attemptRows = mistakesLeft
       ? []
       : await selectAttempts(db, userId, cursor.attempts).limit(limit);
+
+    const analysesNow = mistakesLeft ? [] : analysisRows;
 
     const last = (rows: { id: string; revision: number }[], before: Position): Position => {
       const row = rows.at(-1);
@@ -850,19 +955,53 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
         revision: r.revision,
       })),
       attempts: attemptRows.map(toClientAttempt),
+      ...(withAnalyses && {
+        analyses: analysesNow.map((a) => ({
+          account: a.account,
+          platformGameId: a.platformGameId,
+          analyzedAt: a.analyzedAt.getTime(),
+        })),
+      }),
       cursor: writeCursor({
         userId,
         mistakes: last(mistakeRows, cursor.mistakes),
         reviews: last(reviewRows, cursor.reviews),
         attempts: last(attemptRows, cursor.attempts),
+        analyses: last(analysesNow, cursor.analyses),
       }),
-      more: mistakesLeft || reviewRows.length === limit || attemptRows.length === limit,
+      more: mistakesLeft || [reviewRows, attemptRows, analysesNow].some((r) => r.length === limit),
       ...(total !== undefined && { total }),
     };
   });
 
+  /** The engine's results for the games a device asks for, at most 100 (D-612). */
+  app.get('/api/sync/analyses', { onRequest: requireUser }, async (req, reply) => {
+    const query = parseBody(analysesQuery, req.query, reply);
+    if (!query) return;
+    const rows = await db
+      .select({
+        account: chessAccounts.username,
+        platformGameId: games.platformGameId,
+        analyzedAt: gameAnalyses.analyzedAt,
+        data: gameAnalyses.data,
+      })
+      .from(gameAnalyses)
+      .innerJoin(games, eq(games.id, gameAnalyses.gameId))
+      .innerJoin(chessAccounts, eq(chessAccounts.id, games.accountId))
+      .where(
+        and(eq(chessAccounts.userId, req.user!.id), inArray(games.platformGameId, query.games)),
+      );
+    return {
+      analyses: rows.map(({ data, ...a }) => ({
+        ...a,
+        analyzedAt: a.analyzedAt.getTime(),
+        ...unpack(data),
+      })),
+    };
+  });
+
   /**
-   * The same in one answer, for pages opened before /sync/changes existed. Remove it once
+   * The changes in one answer, for pages opened before /sync/changes existed. Remove it once
    * those are gone.
    */
   app.get('/api/sync/state', { onRequest: requireUser }, async (req) => {
@@ -932,6 +1071,7 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
         .update(mistakes)
         .set({ archivedAt: new Date(), revision })
         .where(and(inArray(mistakes.gameId, itsGames), isNull(mistakes.archivedAt)));
+      await tx.delete(gameAnalyses).where(inArray(gameAnalyses.gameId, itsGames));
       if (await tx.$count(games, itsGame))
         await tx
           .update(chessAccounts)

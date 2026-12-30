@@ -695,3 +695,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Screen Wake Lock**: A browser feature that keeps the screen on while a page asks for it. We use it on phones during an analysis (note 121).
 
 **Page lifecycle, frozen page**: A phone stops all code of a page that is not in sight, and later goes on or throws the page away. Our analysis survives both (note 121).
+
+**bytea**: The Postgres type for raw bytes. We keep a game's packed engine results in it (note 122).
+
+**Deflate**: The method behind zip and gzip. It replaces repeated text with short references. Engine lines repeat a lot, so they shrink to about a quarter.
+
+**Zip bomb**: A small packed file that unpacks to something huge and fills the memory. Our server never unpacks what a visitor packed.

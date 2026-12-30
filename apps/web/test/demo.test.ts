@@ -1,15 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LINE_LENGTH, type PositionAnalysis } from '@movetrace/core';
+import { LINE_LENGTH, packPosition, unpackPosition, type PositionAnalysis } from '@movetrace/core';
 import { db } from '../src/data/db';
 import { loadDemo } from '../src/games/demo';
-import {
-  DEMO_ACCOUNT,
-  DEMO_ID,
-  packPosition,
-  unpackPosition,
-  type DemoFile,
-} from '../src/games/demo-file';
+import { DEMO_ACCOUNT, DEMO_ID, type DemoFile } from '../src/games/demo-file';
 import { ownAccounts } from '../src/games/importer';
 import { sessionChoices } from '../src/puzzles/puzzle-queue';
 import { removeAccount } from '../src/settings/remove-data';

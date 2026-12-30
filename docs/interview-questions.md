@@ -920,3 +920,17 @@ The phone froze the page. When it woke up, my timeout saw that a minute had pass
 
 **Q: And if the phone throws the page away?**
 The list of games is in localStorage with the start time. The next visit takes the games without a newer analysis. It gives up after two visits in which no game got done, so a game that crashes the page can't do so forever (`unfinished.ts`, D-611).
+
+## Engine results on every device
+
+**Q: What exactly do you sync, and why not the whole game?**
+The mistakes, the progress, and the engine's score and line for each position (D-612). The moves come from Chess.com, which has them for free. So we store less about a person, and 5,000 games need 7 MB.
+
+**Q: Why one packed value and not a table of positions?**
+I always read a whole game, never one position. As rows it would be 400,000 for one active player. The price is that SQL can't look inside.
+
+**Q: Why does the server do the packing?**
+It has to check the input first. If a browser sent packed bytes, the server would have to unpack something a stranger made, and a small file can unpack to gigabytes. Now it reads normal JSON, checks every move with Zod, and packs its own output (`apps/api/src/analyses.ts`).
+
+**Q: Two things arrive in one sync, mistakes and results. What can go wrong?**
+An upload can land between the two reads. A device with the new results would then skip the mistakes that belong to them, as "not newer". So the server reads the list of results first and sends it after the last mistake, and the device ignores results from another moment than the list says.

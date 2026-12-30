@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { fairMotifs, plainId, type ReviewState } from '@movetrace/core';
+import { queueOldAnalyses, skipOldAnalyses, takeAnalyses, toServerAnalysis } from './analyses';
 import { api, ApiError } from './api';
 import { stampAttempts } from './attempt-stamps';
 import {
   db,
   type PuzzleAttempt,
   type GameAnalysis,
+  type ServerAnalysis,
   type StoredMistake,
   type StoredReview,
   type SyncItem,
@@ -148,13 +150,16 @@ export async function lastLogin(): Promise<Login | null> {
  * (queueEverything or keepOut) nothing from before is sent.
  */
 export async function loggedInAs({ id, email }: Login): Promise<void> {
-  await db.transaction('rw', db.settings, db.syncQueue, db.games, db.mistakes, async () => {
+  const tables = [db.settings, db.syncQueue, db.games, db.mistakes, db.serverAnalyses];
+  await db.transaction('rw', tables, async () => {
     const before = await lastLogin();
     await db.settings.put({ key: 'syncUser', value: { id, email } satisfies Login });
     if (!before || before.id === id) return;
+    await db.serverAnalyses.clear();
     if (!(await db.games.count()) && !(await db.mistakes.count())) return;
     await db.syncQueue.clear();
     await db.settings.put({ key: 'syncOther', value: before.email });
+    await skipOldAnalyses(id);
   });
   await setSignedIn(true);
 }
@@ -275,6 +280,9 @@ async function runSync(): Promise<SyncResult> {
     result.restored = pulled.restored;
     // Restored attempts without their puzzle's stamps got them here (D-074): send them back.
     if (pulled.stamped) await sendProgress();
+    const user = await lastLogin();
+    if (user && pulled.analysesListed && (await queueOldAnalyses(user.id))) await sendGames();
+    await takeAnalyses();
     const now = Date.now();
     await db.settings.put({ key: 'lastSyncedAt', value: now });
     failures = 0;
@@ -379,6 +387,7 @@ async function sendGames(): Promise<number> {
             // With an analysis here, these are all of the game's current mistakes, so the
             // server archives the ones a newer analysis no longer finds (D-060).
             mistakesComplete: analysis !== undefined || complete.has(g.id),
+            analysis: toServerAnalysis(analysis),
           };
         }),
       );
@@ -789,6 +798,8 @@ interface ServerChanges {
   reviews: (ReviewState & { revision: number })[];
   attempts: Omit<PuzzleAttempt, 'id'>[];
   settings: { dailyGoal: number };
+  /** Games with engine results there (D-612). Missing from an older server. */
+  analyses?: ServerAnalysis[];
   /** Where to go on next time. Only the server can read it. */
   cursor: string;
   /** False when this was the last page. */
@@ -833,11 +844,12 @@ async function readChanges() {
   const have = new Set<string>();
   let stamped = false;
   let accountsSent = true;
+  let analysesListed = true;
   let done = brokeOffAt?.done ?? 0;
   let total = 0;
   for (let first = true, more = true; more; first = false) {
     const saved = (await db.settings.get('syncCursor'))?.value;
-    const query = new URLSearchParams({ limit: String(PULL_PAGE), archived: '1' });
+    const query = new URLSearchParams({ limit: String(PULL_PAGE), archived: '1', analyses: '1' });
     if (typeof saved === 'string') query.set('cursor', saved);
     if (first) query.set('count', '1');
     const page = await api<ServerChanges>('GET', `/sync/changes?${query}`);
@@ -847,16 +859,21 @@ async function readChanges() {
     restored.attempts += added.attempts;
     stamped ||= added.stamped;
     accountsSent &&= page.mistakes.every((m) => m.account !== undefined);
+    analysesListed &&= page.analyses !== undefined;
     // The server counts the rows that are left.
     if (page.total !== undefined) total = done + page.total;
-    done += page.mistakes.length + page.reviews.length + page.attempts.length;
+    done +=
+      page.mistakes.length +
+      page.reviews.length +
+      page.attempts.length +
+      (page.analyses?.length ?? 0);
     more = page.more;
     if (total >= SHOW_PROGRESS_FROM) setStatus({ restoring: { done, total } });
   }
   pullDue = false;
   brokeOffAt = null;
   setStatus({ restoring: null });
-  return { restored, stamped, accountsSent };
+  return { restored, stamped, accountsSent, analysesListed };
 }
 
 /** An attempt is the same one if it's for the same puzzle at the same moment. */
@@ -879,8 +896,10 @@ async function applyChanges(page: ServerChanges, have: Set<string>) {
     db.attempts,
     db.settings,
     db.syncQueue,
+    db.serverAnalyses,
   ];
   return db.transaction('rw', tables, async () => {
+    if (page.analyses) await db.serverAnalyses.bulkPut(page.analyses);
     for (const a of page.accounts) {
       const id = `chesscom:${a.username}`;
       if (!(await db.accounts.get(id)))

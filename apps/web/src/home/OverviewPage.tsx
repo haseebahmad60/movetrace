@@ -101,10 +101,10 @@ function HowItWorks() {
       </p>
       <h2>Good to know</h2>
       <p data-testid="where-data-is">
-        Your games and their analysis stay in this browser. A free account keeps your puzzles and
-        progress on every device, but on a new device you import and analyze the games again, or
-        bring them with a backup file from Settings. The analysis runs on your own computer: a
-        laptop is a lot faster than a phone.
+        Your games are kept in this browser. A free account keeps your puzzles, your progress and
+        the analysis on every device. On a new device you log in and import your games again, and
+        they are analyzed already. The analysis runs on your own computer: a laptop is a lot faster
+        than a phone.
       </p>
     </>
   );

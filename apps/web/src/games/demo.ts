@@ -1,6 +1,6 @@
-import { pliesFromPgn, type Game } from '@movetrace/core';
+import { pliesFromPgn, unpackPosition, type Game } from '@movetrace/core';
 import { db, TACTIC_RULES, type GameAnalysis, type GameKeys, type StoredMistake } from '../data/db';
-import { DEMO_ACCOUNT, DEMO_ID, unpackPosition, type DemoFile } from './demo-file';
+import { DEMO_ACCOUNT, DEMO_ID, type DemoFile } from './demo-file';
 import { readAnalysis, storedMistakes } from '../engine/analyze';
 
 /*
