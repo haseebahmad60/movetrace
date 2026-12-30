@@ -364,6 +364,21 @@ describe('a game analyzed on two devices (D-273)', () => {
     expect(await stored()).toMatchObject([{ clockSeconds: 580, clockBefore: 600 }]);
   });
 
+  it('keeps how many moves are right, also when a device does not know it (D-614)', async () => {
+    await upload(ann, at(T0, [], { mistakes: [{ ...mistake(3), goodMoves: 4 }, mistake(5)] }));
+    await upload(ann, at(T0 + 1, [3, 5]));
+    const counted = (await stored()).map((m) => ('goodMoves' in m ? m.goodMoves : 'unknown'));
+    expect(counted.sort()).toEqual([4, 'unknown']);
+    const more = at(T0 + 2, [], { mistakes: [{ ...mistake(3), goodMoves: 5 }] });
+    const refused = await t.app.inject({
+      method: 'POST',
+      url: '/api/sync/games',
+      headers: { origin: ORIGIN, cookie: ann },
+      payload: { account: { platform: 'chesscom', username: 'ann' }, games: [more] },
+    });
+    expect(refused.statusCode).toBe(400);
+  });
+
   it('keeps the engine lines, and drops them when a newer analysis has none (D-278)', async () => {
     const lines = { bestLine: ['g7g6', 'h5e5'], refutationLine: ['h5f7'], drawnBy: 'repetition' };
     await upload(ann, at(T0, [], { mistakes: [{ ...mistake(3), ...lines }] }));

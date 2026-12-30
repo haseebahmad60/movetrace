@@ -31,7 +31,7 @@ export function dummyPasswordHash(): Promise<string> {
 const TOKEN = /^[\w-]{43}$/;
 
 /** Session ids in the database are SHA-256 hashes of the cookie token. */
-function sessionIdFromToken(token: string): string {
+export function sessionIdFromToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
@@ -43,6 +43,31 @@ export async function createSession(db: Db, userId: string, days: number) {
   await deleteExpiredSessions(db);
   await db.insert(sessions).values({ id: sessionIdFromToken(token), userId, expiresAt });
   return { token, expiresAt };
+}
+
+/** The login lasts `days` from now on. Returns when it ends. */
+export async function extendSession(db: Db, token: string, days: number): Promise<Date> {
+  const expiresAt = new Date(Date.now() + days * 86_400_000);
+  await db
+    .update(sessions)
+    .set({ expiresAt })
+    .where(eq(sessions.id, sessionIdFromToken(token)));
+  return expiresAt;
+}
+
+export function setSessionCookie(
+  reply: FastifyReply,
+  token: string,
+  expires: Date,
+  secure: boolean,
+) {
+  reply.setCookie(SESSION_COOKIE, token, {
+    httpOnly: true, // JavaScript on the page can't read it
+    secure, // HTTPS only in production
+    sameSite: 'lax', // not sent on cross-site POSTs (CSRF defense)
+    path: '/',
+    expires,
+  });
 }
 
 export async function deleteSession(db: Db, token: string) {

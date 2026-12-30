@@ -39,7 +39,7 @@ The idea, the priorities and the testing on real games are by Haseeb Ahmad, a so
 10. **Lichess puzzles** for a weak spot, when your own mistakes are too few.
 11. **An account is optional.** With one, mistakes, puzzle progress and engine results follow you to other devices. The moves stay in the browser, and a new device gets them from Chess.com.
 
-It also has levels, a daily goal, a dark theme and a phone layout.
+It also has levels, a daily goal, one reminder a day if you want it, a dark theme and a phone layout.
 
 Data from Lichess: [opening names](https://github.com/lichess-org/chess-openings), [20,665 puzzles](https://database.lichess.org/#puzzles) and [averages by level](https://database.lichess.org), all CC0.
 
@@ -64,6 +64,7 @@ flowchart LR
   end
   subgraph Vercel
     API[Fastify API<br/>one function<br/>auth, sync, stats]
+    Remind[Hourly function<br/>daily reminders]
   end
   PG[(Neon<br/>PostgreSQL)]
   UI -- games JSON --> CC
@@ -71,6 +72,8 @@ flowchart LR
   UI -- /api/* same site --> Fn
   Fn -- x-client-ip + secret --> API
   API -- Drizzle --> PG
+  Remind -- puzzles due? --> PG
+  Remind -- reminder --> Push[the browser's maker<br/>passes it on to<br/>the closed app]
 ```
 
 The heavy work (engine analysis) runs in the browser, so the server stays small and free to host. The server only stores what must follow the user between devices: mistakes, puzzle reviews and attempts.
@@ -121,7 +124,7 @@ The end-to-end tests build the web app, start the API on an in-memory database, 
 ## Deploying
 
 - **Database**: Neon. Copy the connection string.
-- **API**: Vercel, as one function. Root directory `apps/api`; `apps/api/vercel.json` sets the build. Set `DATABASE_URL`, `COOKIE_SECURE=true`, `ALLOWED_ORIGINS` (the pages.dev address) and `PROXY_SECRET`, plus the three `GOOGLE_*` variables for Google sign-in and `SENTRY_DSN` for error reports. Set `DATABASE_URL` and `PROXY_SECRET` for production only. The last step of the build runs the database migrations. If one fails, the old version stays live. `render.yaml` and the Dockerfile are kept for running the API as a normal server (Render, Docker), but the live API is on Vercel.
+- **API**: Vercel, as one function, and a second one that Vercel starts once an hour for the reminders. Root directory `apps/api`; `apps/api/vercel.json` sets the build. Set `DATABASE_URL`, `COOKIE_SECURE=true`, `ALLOWED_ORIGINS` (the pages.dev address) and `PROXY_SECRET`, plus the three `GOOGLE_*` variables for Google sign-in and `SENTRY_DSN` for error reports. Set `DATABASE_URL` and `PROXY_SECRET` for production only. The last step of the build runs the database migrations. If one fails, the old version stays live. `render.yaml` and the Dockerfile are kept for running the API as a normal server (Render, Docker), but the live API is on Vercel.
 - **Web**: Cloudflare Pages. Root directory `apps/web`, build command `pnpm build`, output `dist`. Variables: `NODE_VERSION=24`, `API_ORIGIN` (the Vercel address) and `PROXY_SECRET` (the same value as on the API).
 
 Both deploy from GitHub: a push to `main` redeploys the web app and the API.

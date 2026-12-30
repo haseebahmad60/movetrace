@@ -11,6 +11,7 @@ import {
   isNewLogin,
   requireUser,
   SESSION_COOKIE,
+  setSessionCookie,
   verifyPassword,
 } from '../auth';
 import type { Config } from '../config';
@@ -129,13 +130,7 @@ export function authRoutes(app: FastifyInstance, db: Db, config: Config, limits:
 
   async function startSession(reply: FastifyReply, userId: string) {
     const { token, expiresAt } = await createSession(db, userId, config.SESSION_DAYS);
-    reply.setCookie(SESSION_COOKIE, token, {
-      httpOnly: true, // JavaScript on the page can't read it
-      secure: config.COOKIE_SECURE, // HTTPS only in production
-      sameSite: 'lax', // not sent on cross-site POSTs (CSRF defense)
-      path: '/',
-      expires: expiresAt,
-    });
+    setSessionCookie(reply, token, expiresAt, config.COOKIE_SECURE);
   }
 
   app.post('/api/auth/signup', signupRateLimit, async (req, reply) => {

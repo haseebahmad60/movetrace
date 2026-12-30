@@ -1,5 +1,12 @@
 {
   "version": 1,
-  "include": ["/api/auth/*", "/api/sync/*", "/api/stats/*", "/api/settings", "/api/account"],
+  "include": [
+    "/api/auth/*",
+    "/api/sync/*",
+    "/api/stats/*",
+    "/api/settings",
+    "/api/account",
+    "/api/reminder"
+  ],
   "exclude": []
 }

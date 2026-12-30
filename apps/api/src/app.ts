@@ -11,6 +11,7 @@ import { LIMITS, type Limits } from './limits';
 import { isRefusal, ProbeGuard } from './probes';
 import { rateLimitStore } from './rate-limit';
 import { authRoutes } from './routes/auth';
+import { reminderRoutes } from './routes/reminder';
 import { statsRoutes } from './routes/stats';
 import { syncRoutes } from './routes/sync';
 
@@ -200,6 +201,7 @@ export async function buildApp({ db, config, logger = false, limits = LIMITS }: 
   authRoutes(app, db, config, limits);
   syncRoutes(app, db, limits);
   statsRoutes(app, db);
+  reminderRoutes(app, db, config);
 
   return app;
 }

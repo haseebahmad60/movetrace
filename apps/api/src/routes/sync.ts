@@ -15,6 +15,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   DAILY_GOALS,
+  GOOD_MOVES_SEARCHED,
   LINE_LENGTH,
   mergeReviews,
   MOTIFS,
@@ -73,6 +74,8 @@ const mistakeSchema = z.object({
   bestLine: engineLine.optional(),
   refutationLine: engineLine.optional(),
   drawnBy: z.enum(['repetition', 'fifty_moves']).optional(),
+  /** Missing until a device has counted them (D-614). */
+  goodMoves: z.number().int().min(1).max(GOOD_MOVES_SEARCHED).optional(),
 });
 
 const username = z.string().trim().toLowerCase().min(1).max(50);
@@ -324,6 +327,7 @@ function selectMistakes(db: Pick<Db, 'select'>, where: SQL | undefined) {
       bestLine: mistakes.bestLine,
       refutationLine: mistakes.refutationLine,
       drawnBy: mistakes.drawnBy,
+      goodMoves: mistakes.goodMoves,
       // A subquery, not a join: it runs only for the rows of the page.
       motifs: sql<string[]>`array(
         SELECT ${tags.name} FROM ${mistakeTags}
@@ -436,6 +440,7 @@ function toClientMistake({
   bestLine,
   refutationLine,
   drawnBy,
+  goodMoves,
   ...m
 }: Awaited<ReturnType<typeof selectMistakes>>[number]) {
   return {
@@ -444,6 +449,7 @@ function toClientMistake({
     ...(bestLine && { bestLine: bestLine.split(' ') }),
     ...(refutationLine && { refutationLine: refutationLine.split(' ') }),
     ...(drawnBy && { drawnBy }),
+    ...(goodMoves && { goodMoves }),
   };
 }
 
@@ -664,7 +670,9 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
             kind: m.kind,
             phase: m.phase,
             clockSeconds: m.clockSeconds,
+            // What the device doesn't know stays as another one sent it.
             ...(m.clockBefore !== undefined && { clockBefore: m.clockBefore }),
+            ...(m.goodMoves !== undefined && { goodMoves: m.goodMoves }),
             positionKey: m.positionKey,
             structureKey: m.structureKey,
             // Null when they are missing: a line of an older analysis would explain another move.
@@ -971,6 +979,9 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
       }),
       more: mistakesLeft || [reviewRows, attemptRows, analysesNow].some((r) => r.length === limit),
       ...(total !== undefined && { total }),
+      // A page can be newer than its server, right after an update. It sends its old numbers of
+      // good moves only to a server that keeps them (D-614).
+      goodMoves: true,
     };
   });
 

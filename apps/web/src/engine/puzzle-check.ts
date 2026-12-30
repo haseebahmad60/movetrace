@@ -1,4 +1,5 @@
 import { isClearPuzzle } from '@movetrace/core';
+import { queueSync } from '../account/sync';
 import { db } from '../data/db';
 import { reportError } from '../errors';
 import { dataChanged } from '../data/generation';
@@ -13,10 +14,10 @@ const REST_MS = 1_000;
 const MAX_FAILURES = 2;
 
 /**
- * Counts the good moves for mistakes that don't have the number yet (D-550): those found before
- * it existed, and those that came from your account. Runs in the background after the app
- * opens, with one engine, and steps aside while anything else searches. What is left when the
- * page closes goes on at the next visit.
+ * Counts the good moves for mistakes that don't have the number yet (D-550), because they were
+ * found before it existed. Runs in the background after the app opens, with one engine, and
+ * steps aside while anything else searches. What is left when the page closes goes on at the
+ * next visit. The numbers go to the account, so each is counted on one device only (D-614).
  */
 export async function checkOldPuzzles(createEngine?: () => Engine): Promise<void> {
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
@@ -46,22 +47,30 @@ async function check(createEngine?: () => Engine): Promise<void> {
   const save = async () => {
     const rows = found;
     found = [];
-    await db.transaction('rw', db.mistakes, async () => {
+    await db.transaction('rw', db.mistakes, db.syncQueue, async () => {
+      const games = new Set<string>();
       for (const { id, bestUci, goodMoves } of rows)
         // The game may have been analyzed again meanwhile.
         await db.mistakes
           .where('id')
           .equals(id)
           .and((m) => m.bestUci === bestUci)
-          .modify({ goodMoves });
+          .modify((m) => {
+            m.goodMoves = goodMoves;
+            games.add(m.gameId);
+          });
+      for (const gameId of games) await queueSync('game', { gameId });
     });
     changed ||= rows.some((r) => !isClearPuzzle(r));
   };
   try {
-    for (const m of open) {
+    for (const { id } of open) {
       while (enginesSearching() > 0) await new Promise((r) => setTimeout(r, REST_MS));
+      // Read again: a sync may have brought the number, or taken the mistake away.
+      const m = await db.mistakes.get(id);
+      if (!m || m.goodMoves !== undefined) continue;
       try {
-        found.push({ id: m.id, bestUci: m.bestUci, goodMoves: await goodMovesFor(engine, m) });
+        found.push({ id, bestUci: m.bestUci, goodMoves: await goodMovesFor(engine, m) });
         failures = 0;
       } catch (err) {
         if (++failures >= MAX_FAILURES) throw err;

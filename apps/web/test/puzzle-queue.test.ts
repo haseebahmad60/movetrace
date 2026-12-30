@@ -411,6 +411,10 @@ describe('one clear answer (D-550)', () => {
     await checkOldPuzzles(() => engine);
     expect(asked).toHaveLength(1);
     expect((await db.mistakes.get('chesscom:1:30'))!.goodMoves).toBe(2);
+    // The number goes to the account (D-614).
+    expect((await db.syncQueue.toArray()).map((i) => i.payload)).toEqual([
+      { gameId: 'chesscom:1' },
+    ]);
     await checkOldPuzzles(() => engine);
     expect(asked).toHaveLength(1);
   });

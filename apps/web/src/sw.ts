@@ -1,6 +1,7 @@
 /*
- * The service worker: Movetrace opens without internet (D-280, learn note 61). The build turns
- * this file into /sw.js and fills in FILES and VERSION (see vite.config.ts).
+ * The service worker: Movetrace opens without internet (D-280, learn note 61), and shows the
+ * daily reminder while it is closed (D-615, learn note 124). The build turns this file into
+ * /sw.js and fills in FILES and VERSION (see vite.config.ts).
  *
  * With a connection, the page itself always comes from the site, so nobody is stuck on an old
  * version. Everything a version needs is kept as one set: a new set replaces nothing until all
@@ -63,6 +64,35 @@ worker.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/assets/')
       ? kept(request).then((hit) => hit ?? fetch(request))
       : fromSite(request),
+  );
+});
+
+/** The daily reminder. The browser starts this worker for it, also when no page is open. */
+worker.addEventListener('push', (event) => {
+  // The words come from the server, so also a worker of an older version shows the right ones.
+  const { title, body } = event.data!.json() as { title: string; body: string };
+  const options = {
+    body,
+    icon: '/icons/icon-192.png',
+    badge: '/icons/badge-96.png',
+    // The one from yesterday goes, if it is still there, and the phone tells of the new one.
+    tag: 'reminder',
+    renotify: true,
+  };
+  event.waitUntil(worker.registration.showNotification(title, options));
+});
+
+/** To the puzzles: in the window that was used last, or in a new one. */
+worker.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const [open] = await worker.clients.matchAll({ type: 'window' });
+      if (!open) return worker.clients.openWindow('/#/puzzles');
+      // The page goes there itself (account/reminder.ts). It knows if it is there already.
+      open.postMessage('puzzles');
+      return open.focus();
+    })(),
   );
 });
 

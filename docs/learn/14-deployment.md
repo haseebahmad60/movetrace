@@ -31,6 +31,8 @@ Puts Movetrace on the internet for free:
 
 How it works: Vercel doesn't run `server.ts` with `app.listen()`. It calls the function in `apps/api/api/index.js`, which re-exports `dist/vercel.js` (built from `src/vercel.ts`). The first request on a new instance builds the app; later requests reuse it. The migrations are the last step of the build (note 117). `vercel.json` rewrites every path to that one function, so Fastify still sees `/api/auth/login` and routes it as usual.
 
+There is a second, small function: `apps/api/api/remind.js`. Vercel starts it once an hour (`schedules` in `vercel.json`) to send the daily reminders (note 124). It has no public address. To start it by hand, or to see its last runs, open the project on Vercel, Observability, Schedules.
+
 ### 2b. Render (API, the old way)
 
 1. New > Web Service (or New > Blueprint, which reads `render.yaml`). Pick the repo, the free instance.
@@ -84,6 +86,7 @@ Not needed to deploy, but the plan asks for it, and it's how many companies ship
 - `COOKIE_SECURE=true` (the default, D-264) locally over plain http: Safari drops the cookie, so login seems to work but you're logged out on the next request.
 - Missing COOP/COEP headers: `crossOriginIsolated` is false and the engine can't use threads.
 - Different `PROXY_SECRET` values on Pages and Vercel: the API answers 403 to everything, so accounts and sync stop (D-540).
+- A new `PROXY_SECRET` also changes the key that signs the reminders. Each browser gets a new address the next time Movetrace opens there. Until then its reminders are refused.
 
 ## Try this
 

@@ -25,6 +25,8 @@ Open Movetrace once. From then on it opens without internet too. You can analyze
 4. `apps/web/test/sw.test.ts`: two versions of a small site
 5. `e2e/offline.spec.ts`: a real browser with the network turned off
 
+The same worker shows the daily reminder. That part has its own note, 124.
+
 ## Behind the scenes
 
 - **Why two rules?** `/assets/app-a1b2.js` never changes; new content gets a new name. So the saved copy is always right. The page is always called `/`, so its saved copy can be old.

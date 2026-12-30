@@ -2,6 +2,7 @@ import { filterFromParams, filterToParams, toSessionId } from '@movetrace/core';
 import { useEffect, useMemo } from 'react';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { SiteHeader } from './ui/SiteHeader';
+import { Reminder } from './account/reminder';
 import { useDbProblem } from './data/dbstatus';
 import { useDeepScan } from './engine/deep';
 import { useAnalysisRun } from './engine/run';
@@ -189,6 +190,7 @@ export function App() {
         Skip to content
       </a>
       <SiteHeader key={returns} page={page} gameId={params.get('game')} />
+      <Reminder />
       {/* Tells a screen reader which page has opened. */}
       <div className="sr-only" aria-live="polite">
         {page === 'overview' ? 'Home' : TITLES[page]}

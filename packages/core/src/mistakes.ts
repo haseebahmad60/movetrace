@@ -55,7 +55,7 @@ export interface Mistake {
   drawnBy?: RuleDraw;
   /**
    * How many moves are good enough to be a puzzle's answer, counted up to GOOD_MOVES_SEARCHED
-   * (D-550). Missing until the engine compared them. Only this browser keeps it.
+   * (D-550). Missing until the engine compared them.
    */
   goodMoves?: number;
 }

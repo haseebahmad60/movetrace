@@ -789,3 +789,11 @@ Live since Dec 30 with Haseeb's go (PR 62). The second phase of the plan for the
 - The engine's results go to the account, and another device takes them after its import (D-612, note 122). New: table `game_analyses` (migration 0012), route `/api/sync/analyses`, version 13 of the browser's database.
 - Measured with 5,000 games in a real Postgres: 7 MB, 11 s to send, under 1 s to read.
 - Checked in two browsers, the second one without an engine. After the merge: the table is in the live database, and 12 browser tests passed on the live site.
+
+## Share a game into its review (Dec 30)
+
+Live since Dec 30 with Haseeb's go (PR 63). The third phase of the plan for the app.
+
+- The installed app stands in the share list on Android and Windows. Everywhere else the link is pasted on the Games page (D-613, note 123).
+- No change to the API or to any database.
+- Checked with unit tests, browser tests and a phone-sized screen. Not tried with the Chess.com app on a real phone.

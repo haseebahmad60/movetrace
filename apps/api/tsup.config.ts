@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/server.ts', 'src/vercel.ts'],
+  entry: ['src/server.ts', 'src/vercel.ts', 'src/remind.ts'],
   format: ['esm'],
   target: 'node24',
   platform: 'node',
