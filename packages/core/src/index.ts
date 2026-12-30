@@ -56,3 +56,4 @@ export * from './redact';
 export * from './priority';
 export * from './week';
 export * from './practice';
+export * from './results';

@@ -150,12 +150,18 @@ export function isPracticeAnswer(fen: string, expected: string, uci: string): bo
   return playUci(chess, uci) !== null && chess.isCheckmate();
 }
 
+/** The last try at one puzzle: when, and whether it was solved without help. */
+export interface PracticeTry {
+  at: number;
+  solved: boolean;
+}
+
 /** What is kept about the practice, in this browser and in backups. */
 export interface PracticeState {
   /** The player's level on Lichess's puzzle scale. Not the puzzle rating of own mistakes. */
   rating: Rating;
-  /** Every puzzle tried: when, and whether it was solved without help. */
-  done: Record<string, { at: number; solved: boolean }>;
+  /** Every puzzle tried, by its id. */
+  done: Record<string, PracticeTry>;
 }
 
 /** The newest tries kept. More than this and the oldest puzzles may be asked again. */

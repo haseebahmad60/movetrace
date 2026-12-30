@@ -38,10 +38,8 @@ import {
   users,
 } from '../db/schema';
 import type { Limits } from '../limits';
-import { parseBody } from '../validate';
-
-/** The last moment a Date can hold. A later number would crash the query, not fail the check. */
-const millis = z.number().int().positive().max(8_640_000_000_000_000);
+import { byKind, changedResults, forgetWonBacks, resultsSchema, saveResults } from '../results';
+import { millis, parseBody } from '../validate';
 
 const settingsSchema = z.object({
   dailyGoal: z
@@ -248,6 +246,8 @@ const cursorSchema = z.object({
   attempts: position,
   /** Cursors from before D-612 don't have it. */
   analyses: position.default(START),
+  /** Only a revision: a page always has all of them (D-629). Older cursors don't have it. */
+  results: z.number().int().min(0).max(2_147_483_647).default(0),
 });
 type Cursor = z.infer<typeof cursorSchema>;
 
@@ -260,6 +260,8 @@ const changesQuery = z.object({
   archived: z.literal('1').optional(),
   /** "1" also tells which games have an analysis here (D-612). */
   analyses: z.literal('1').optional(),
+  /** "1" also gives drills, games won back, Lichess puzzles and ratings (D-629). */
+  results: z.literal('1').optional(),
 });
 
 /** Which analyses to send, as "id,id,id". */
@@ -286,6 +288,7 @@ function readCursor(text: string | undefined, userId: string): Cursor {
     reviews: START,
     attempts: START,
     analyses: START,
+    results: 0,
   };
   if (!text) return start;
   try {
@@ -944,6 +947,7 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
       : await selectAttempts(db, userId, cursor.attempts).limit(limit);
 
     const analysesNow = mistakesLeft ? [] : analysisRows;
+    const resultRows = query.results ? await changedResults(db, userId, cursor.results) : [];
 
     const last = (rows: { id: string; revision: number }[], before: Position): Position => {
       const row = rows.at(-1);
@@ -970,12 +974,14 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
           analyzedAt: a.analyzedAt.getTime(),
         })),
       }),
+      ...(query.results && { results: byKind(resultRows) }),
       cursor: writeCursor({
         userId,
         mistakes: last(mistakeRows, cursor.mistakes),
         reviews: last(reviewRows, cursor.reviews),
         attempts: last(attemptRows, cursor.attempts),
         analyses: last(analysesNow, cursor.analyses),
+        results: Math.max(cursor.results, ...resultRows.map((r) => r.revision)),
       }),
       more: mistakesLeft || [reviewRows, attemptRows, analysesNow].some((r) => r.length === limit),
       ...(total !== undefined && { total }),
@@ -983,6 +989,21 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
       // good moves only to a server that keeps them (D-614).
       goodMoves: true,
     };
+  });
+
+  /**
+   * What a player reached on a device besides the attempts: drills, games won back, Lichess
+   * puzzles and ratings (D-629). The device sends what is new there, and it is put together
+   * with what the account has.
+   */
+  app.post('/api/sync/results', { onRequest: requireUser }, async (req, reply) => {
+    const body = parseBody(resultsSchema, req.body, reply);
+    if (!body) return;
+    const userId = req.user!.id;
+    await db.transaction(async (tx) =>
+      saveResults(tx, userId, await nextRevision(tx, userId), body),
+    );
+    return reply.code(204).send();
   });
 
   /** The engine's results for the games a device asks for, at most 100 (D-612). */
@@ -1083,6 +1104,11 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
         .set({ archivedAt: new Date(), revision })
         .where(and(inArray(mistakes.gameId, itsGames), isNull(mistakes.archivedAt)));
       await tx.delete(gameAnalyses).where(inArray(gameAnalyses.gameId, itsGames));
+      await forgetWonBacks(
+        tx,
+        userId,
+        removed.map((g) => `chesscom:${g.platformGameId}`),
+      );
       if (await tx.$count(games, itsGame))
         await tx
           .update(chessAccounts)
