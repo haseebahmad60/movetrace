@@ -304,6 +304,53 @@ test('the list and the filter box stay as they are while the entries change (D-5
   await expect(filters.getByLabel('Result')).toBeVisible();
 });
 
+test('the next visit shows the last lists at once, then the new ones (D-620)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await load(page, twoMistakes());
+  const main = page.getByRole('main');
+  const filters = main.getByTestId('dejavu-filters');
+  await expect(filters).toContainText('10 of 10 games');
+  const title = await main.getByText(/^(Nxe5|d4) goes wrong here$/).innerText();
+
+  /** Takes a game away behind the app's back, once the worker has kept its answer. */
+  const takeOne = () =>
+    page.evaluate(
+      () =>
+        new Promise<boolean>((resolve, reject) => {
+          const open = indexedDB.open('movetrace');
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const tx = open.result.transaction(['answers', 'games'], 'readwrite');
+            const kept = tx.objectStore('answers').getKey('dejaVu|');
+            kept.onsuccess = () => {
+              if (kept.result) tx.objectStore('games').delete('chesscom:300010');
+            };
+            tx.oncomplete = () => {
+              open.result.close();
+              resolve(!!kept.result);
+            };
+          };
+        }),
+    );
+  await expect.poll(takeOne).toBe(true);
+
+  // Nothing can be worked out while the worker's file is on its way.
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route('**/heavy.worker*.js', async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(main.getByText(title)).toBeVisible();
+  await expect(filters).toContainText('10 of 10 games');
+  await expectDrawing(page);
+  // The new lists come in without a click, and the position on the board stays.
+  arrive();
+  await expect(filters).toContainText('9 of 9 games');
+  await expect(main.getByText(title)).toBeVisible();
+});
+
 test('the phase buttons narrow pawn structures and positions down', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   const long = [5, 6, 7].map((n) => game(n, LONG, 'win'));

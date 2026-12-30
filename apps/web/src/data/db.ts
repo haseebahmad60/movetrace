@@ -163,6 +163,19 @@ export interface ServerAnalysis {
 }
 
 /**
+ * What a big sum said last time, so a page has something to show at once (D-620). A cache: it
+ * is not synced or backed up.
+ */
+export interface SavedAnswer {
+  /** The job and the account it is about. */
+  key: string;
+  /** Another version of the app may give the answer another form. */
+  release: string;
+  at: number;
+  result: unknown;
+}
+
+/**
  * The browser database (IndexedDB through Dexie).
  * Each string lists the primary key first, then the indexes we query by.
  * Changing indexes means adding a new version(n) block; Dexie migrates for us.
@@ -180,6 +193,7 @@ export const db = new Dexie('movetrace') as Dexie & {
   gameReviews: EntityTable<SavedReview, 'gameId'>;
   positionEvals: EntityTable<PositionEval, 'key'>;
   serverAnalyses: Table<ServerAnalysis, [account: string, platformGameId: string]>;
+  answers: EntityTable<SavedAnswer, 'key'>;
 };
 
 db.version(1).stores({
@@ -323,6 +337,9 @@ db.version(12).stores({
 
 // Version 13 notes which engine results wait on the server for their game (D-612).
 db.version(13).stores({ serverAnalyses: '[account+platformGameId]' });
+
+// Version 14 keeps the last answers of the big sums, for the next visit (D-620).
+db.version(14).stores({ answers: 'key' });
 
 /**
  * When each game was analyzed, from the index alone. Whoever keeps what they worked out reads

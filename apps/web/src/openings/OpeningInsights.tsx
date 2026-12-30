@@ -1,16 +1,10 @@
-import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  buildExplorer,
   lineSteps,
-  openingLines,
-  repertoire,
   sansToText,
   type Color,
-  type ExplorerIndex,
-  type OpeningGame,
   type OpeningLine,
-  type Spot,
+  type RepertoireRow,
   type TimeClass,
 } from '@movetrace/core';
 import { day } from '../ui/dates';
@@ -22,9 +16,8 @@ import { useReport } from '../data/report';
 import { moveNo, plural, points, wentWrong } from '../dejavu/text';
 import { checkIsNews, RepeatCheckNote } from '../dejavu/RepeatCheckNote';
 import { ScoreBar } from '../progress/ScoreBar';
+import type { OpeningMistake, OpeningOverview } from './overview';
 
-/** Rows of a repertoire table: a first move seen once or twice says little. */
-const REPERTOIRE_ROWS = 4;
 /** Repeated mistakes shown here. Deja vu has the rest. */
 const MISTAKES = 6;
 
@@ -36,36 +29,25 @@ const lineHref = (color: Color, line: string[]) =>
  * repeat, the opponent's lines that give them trouble, and their repertoire.
  */
 export function OpeningInsights({
-  games,
+  overview,
   colors,
   timeClass,
 }: {
-  /** The games of `timeClass`, or all of them when it is empty. */
-  games: OpeningGame[];
+  overview: OpeningOverview;
   colors: Color[];
+  /** Only these games, or all of them when it is empty. */
   timeClass: TimeClass | '';
 }) {
   /** The moves you repeat, checked in every game (D-520), not only in the analyzed ones. */
   const check = useRepeats();
   const found = useReport(heavy.openingMistakes, 'Opening mistakes');
   const mistakes = (found?.[timeClass || 'all'] ?? [])
-    .filter((s) => colors.includes(s.color))
+    .filter((m) => colors.includes(m.spot.color))
     .slice(0, MISTAKES);
   const drills = useLiveQuery(loadDrills);
-  const gameOf = useMemo(() => new Map(games.map((g) => [g.id, g])), [games]);
-  const sides = useMemo(
-    () =>
-      colors.map((color) => {
-        const index = buildExplorer(games, color);
-        return {
-          color,
-          index,
-          weak: openingLines(index, color, 'weak', 3),
-          strong: openingLines(index, color, 'strong', 3),
-        };
-      }),
-    [games, colors],
-  );
+  const nothing = { weak: [], strong: [], repertoire: [] };
+  const of = overview.sides[timeClass || 'all'];
+  const sides = colors.map((color) => ({ color, ...(of?.[color] ?? nothing) }));
   const byGap = (a: OpeningLine, b: OpeningLine) =>
     Math.abs(b.usualPct - b.scorePct) * b.games - Math.abs(a.usualPct - a.scorePct) * a.games;
   const weak = sides.flatMap((s) => s.weak).sort(byGap);
@@ -81,12 +63,11 @@ export function OpeningInsights({
         </p>
         {mistakes.length ? (
           <ol className="leak-list">
-            {mistakes.map((s) => (
+            {mistakes.map((m) => (
               <RepeatedMistake
-                key={s.key}
-                spot={s}
-                gameOf={gameOf}
-                drilledAt={drillOf(drills ?? {}, s)?.doneAt ?? null}
+                key={m.spot.key}
+                {...m}
+                drilledAt={drillOf(drills ?? {}, m.spot)?.doneAt ?? null}
               />
             ))}
           </ol>
@@ -128,7 +109,7 @@ export function OpeningInsights({
 
       <div className="insight-pair">
         {sides.map((s) => (
-          <Repertoire key={s.color} index={s.index} color={s.color} />
+          <Repertoire key={s.color} rows={s.repertoire} color={s.color} />
         ))}
       </div>
     </div>
@@ -138,16 +119,10 @@ export function OpeningInsights({
 /** One repeated mistake, with the same numbers and the same drill as in Deja vu (D-523). */
 function RepeatedMistake({
   spot,
-  gameOf,
+  last,
+  line,
   drilledAt,
-}: {
-  spot: Spot;
-  gameOf: ReadonlyMap<string, OpeningGame>;
-  drilledAt: number | null;
-}) {
-  // The latest game that went wrong in the position the entry is named after.
-  const last = spot.visits.findLast((v) => v.slip && v.key === spot.key)!;
-  const line = gameOf.get(last.gameId)?.sans.slice(0, last.ply) ?? [];
+}: OpeningMistake & { drilledAt: number | null }) {
   const best = spot.bestUci ? lineSteps(last.fen, [spot.bestUci])[0]?.san : undefined;
   return (
     <li>
@@ -217,8 +192,7 @@ function Lines({
   );
 }
 
-function Repertoire({ index, color }: { index: ExplorerIndex; color: Color }) {
-  const rows = useMemo(() => repertoire(index, color).slice(0, REPERTOIRE_ROWS), [index, color]);
+function Repertoire({ rows, color }: { rows: RepertoireRow[]; color: Color }) {
   return (
     <section className="card" data-testid={`repertoire-${color}`}>
       <h2>Your repertoire as {color}</h2>
@@ -231,7 +205,7 @@ function Repertoire({ index, color }: { index: ExplorerIndex; color: Color }) {
               </h3>
             )}
             <ul className="line-list">
-              {r.moves.slice(0, REPERTOIRE_ROWS).map((m) => (
+              {r.moves.map((m) => (
                 <li key={m.san}>
                   <a href={lineHref(color, [...(r.against ? [r.against] : []), m.san])}>
                     {r.against ? '1...' : '1.'} {m.san}

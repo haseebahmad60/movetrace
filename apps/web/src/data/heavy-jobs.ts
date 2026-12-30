@@ -1,16 +1,9 @@
-import {
-  firstRange,
-  openingMistakes,
-  openRepeats,
-  type RatingReport,
-  type Spot,
-  type TimeClass,
-} from '@movetrace/core';
+import { firstRange, openRepeats, type RatingReport } from '@movetrace/core';
 import { db } from './db';
 import { fillKeyCache, loadDejaVu } from '../dejavu/dejavu';
 import { loadDejaVuLists } from '../dejavu/dejavu-lists';
-import { loadMoveTests } from '../dejavu/move-tests';
 import { loadOpeningGames } from '../openings/openings';
+import { loadOpeningMistakes, loadOpeningOverview } from '../openings/overview';
 import { isWeakness, type Plan, type Week } from '../home/plan';
 import { loadCarryOver, loadComparison, loadPlan, loadWeek } from '../home/priority';
 import { sessionChoices, themeCounts } from '../puzzles/puzzle-queue';
@@ -83,27 +76,12 @@ async function openRepeatsJob(): Promise<{ keys: string[]; games: number }> {
   return { keys: openRepeats(games).keys.filter((k) => !have.has(k)), games: games.length };
 }
 
-/** The Openings page: the numbers of each game, and its first moves with their scores. */
+/** The explorer and the report per opening: the numbers of each game, and its first moves. */
 async function openingsJob() {
   // Games that were just imported have no positions yet.
   await fillKeyCache();
   const [stats, games] = await Promise.all([loadGameStats(), loadOpeningGames()]);
   return { stats, games };
-}
-
-/**
- * The opening mistakes (D-523) of all games, and of each time control alone for the page's
- * filter: which games count decides what repeats.
- */
-async function openingMistakesJob(): Promise<Partial<Record<TimeClass | 'all', Spot[]>>> {
-  const [{ games }, tests] = await Promise.all([loadDejaVu(), loadMoveTests()]);
-  const found: Partial<Record<TimeClass | 'all', Spot[]>> = { all: openingMistakes(games, tests) };
-  for (const tc of new Set(games.flatMap((g) => g.timeClass ?? [])))
-    found[tc] = openingMistakes(
-      games.filter((g) => g.timeClass === tc),
-      tests,
-    );
-  return found;
 }
 
 export const JOBS = {
@@ -120,7 +98,8 @@ export const JOBS = {
   dejaVu: loadDejaVuLists,
   openRepeats: openRepeatsJob,
   openings: openingsJob,
-  openingMistakes: openingMistakesJob,
+  openingOverview: loadOpeningOverview,
+  openingMistakes: loadOpeningMistakes,
   slippedGames: loadSlippedGames,
 };
 
