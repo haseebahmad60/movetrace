@@ -979,6 +979,9 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
       }),
       more: mistakesLeft || [reviewRows, attemptRows, analysesNow].some((r) => r.length === limit),
       ...(total !== undefined && { total }),
+      // A page can be newer than its server, right after an update. It sends its old numbers of
+      // good moves only to a server that keeps them (D-614).
+      goodMoves: true,
     };
   });
 

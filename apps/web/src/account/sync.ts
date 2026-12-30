@@ -1,6 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { fairMotifs, plainId, type ReviewState } from '@movetrace/core';
-import { queueOldAnalyses, skipOldAnalyses, takeAnalyses, toServerAnalysis } from './analyses';
+import {
+  countedGames,
+  queueOldAnalyses,
+  skipOldAnalyses,
+  takeAnalyses,
+  toServerAnalysis,
+} from './analyses';
 import { api, ApiError } from './api';
 import { stampAttempts } from './attempt-stamps';
 import {
@@ -264,6 +270,8 @@ async function runSync(): Promise<SyncResult> {
       skipped: 0,
       restored: { mistakes: 0, reviews: 0, attempts: 0 },
     };
+    const user = await lastLogin();
+    const counted = user ? await countedGames(user.id) : [];
     await dropDemo();
     // Two passes: if the first skipped puzzles whose game wasn't sent, those games are
     // queued, and the second pass sends them and retries the puzzles.
@@ -280,8 +288,7 @@ async function runSync(): Promise<SyncResult> {
     result.restored = pulled.restored;
     // Restored attempts without their puzzle's stamps got them here (D-074): send them back.
     if (pulled.stamped) await sendProgress();
-    const user = await lastLogin();
-    if (user && pulled.analysesListed && (await queueOldAnalyses(user.id))) await sendGames();
+    if (user && pulled.upToDate && (await queueOldAnalyses(user.id, counted))) await sendGames();
     await takeAnalyses();
     const now = Date.now();
     await db.settings.put({ key: 'lastSyncedAt', value: now });
@@ -461,7 +468,7 @@ function fromServer(m: ServerMistake, gameId: string, before?: StoredMistake): S
     motifs: fairMotifs(m),
     // Null when the other device ran an older version: the clock here is right.
     clockBefore: m.clockBefore ?? (same ? before.clockBefore : null) ?? null,
-    ...(same && before.goodMoves && { goodMoves: before.goodMoves }),
+    ...(same && !m.goodMoves && before.goodMoves && { goodMoves: before.goodMoves }),
     ...(same && !m.drawnBy && before.drawnBy && { drawnBy: before.drawnBy }),
     ...(same && !m.bestLine && before.bestLine && { bestLine: before.bestLine }),
     ...(same &&
@@ -678,6 +685,7 @@ function toServerMistake(m: StoredMistake) {
     ...(m.bestLine && { bestLine: m.bestLine }),
     ...(m.refutationLine && { refutationLine: m.refutationLine }),
     ...(m.drawnBy && { drawnBy: m.drawnBy }),
+    ...(m.goodMoves && { goodMoves: m.goodMoves }),
   };
 }
 
@@ -800,6 +808,8 @@ interface ServerChanges {
   settings: { dailyGoal: number };
   /** Games with engine results there (D-612). Missing from an older server. */
   analyses?: ServerAnalysis[];
+  /** The server keeps the numbers of good moves (D-614). Missing from an older one. */
+  goodMoves?: boolean;
   /** Where to go on next time. Only the server can read it. */
   cursor: string;
   /** False when this was the last page. */
@@ -844,7 +854,7 @@ async function readChanges() {
   const have = new Set<string>();
   let stamped = false;
   let accountsSent = true;
-  let analysesListed = true;
+  let upToDate = true;
   let done = brokeOffAt?.done ?? 0;
   let total = 0;
   for (let first = true, more = true; more; first = false) {
@@ -859,7 +869,7 @@ async function readChanges() {
     restored.attempts += added.attempts;
     stamped ||= added.stamped;
     accountsSent &&= page.mistakes.every((m) => m.account !== undefined);
-    analysesListed &&= page.analyses !== undefined;
+    upToDate &&= page.goodMoves === true;
     // The server counts the rows that are left.
     if (page.total !== undefined) total = done + page.total;
     done +=
@@ -873,7 +883,7 @@ async function readChanges() {
   pullDue = false;
   brokeOffAt = null;
   setStatus({ restoring: null });
-  return { restored, stamped, accountsSent, analysesListed };
+  return { restored, stamped, accountsSent, upToDate };
 }
 
 /** An attempt is the same one if it's for the same puzzle at the same moment. */
@@ -997,10 +1007,13 @@ async function applyMistakes(
       put.push(fromServer(m, gameId, here[k]));
       if (!here[k]) added++;
     } else {
-      // Not newer, but this one may not know its account yet (D-361).
+      // Not newer, but this one may lack its account (D-361) or its number of good moves (D-614).
       const mine = here[k];
-      if (mine && !mine.account && m.account && !analysis)
-        put.push({ ...mine, account: m.account });
+      if (!mine) return;
+      const account = !mine.account && !analysis ? m.account : undefined;
+      const goodMoves = !mine.goodMoves && mine.bestUci === m.bestUci ? m.goodMoves : undefined;
+      if (account || goodMoves)
+        put.push({ ...mine, ...(account && { account }), ...(goodMoves && { goodMoves }) });
       return;
     }
     if (analysis && newer) superseded.set(gameId, { ...analysis, supersededAt: analyzedAt });

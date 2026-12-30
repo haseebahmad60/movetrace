@@ -97,6 +97,7 @@ async function ensureGoodMoves(m: StoredMistake): Promise<StoredMistake> {
   if (m.goodMoves !== undefined) return m;
   const goodMoves = await goodMovesFor(explainEngine(), m);
   await db.mistakes.update(m.id, { goodMoves });
+  await queueSync('game', { gameId: m.gameId });
   return { ...m, goodMoves };
 }
 
