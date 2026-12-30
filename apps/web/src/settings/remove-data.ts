@@ -59,8 +59,9 @@ async function removeHere(name: string, onServer: ServerGame[]) {
     await forgetWonBacks(ids);
     await db.accounts.delete(`chesscom:${name}`);
     // The checked positions don't say whose they are (D-520). An account that stays gets its
-    // own back from the next check.
+    // own back from the next check, or from the next sync if the server still has them (D-631).
     await db.positionEvals.clear();
+    await db.settings.delete('repeatsShared');
     // They are about games that are gone (D-620).
     await db.answers.clear();
 

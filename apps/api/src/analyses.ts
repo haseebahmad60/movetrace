@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { LINE_LENGTH } from '@movetrace/core';
 
 /** The engine's score and its line, as `packPosition` in core writes them. */
-const packedPosition = z.tuple([
+export const packedPosition = z.tuple([
   z.union([z.number().int().min(-100_000).max(100_000), z.string().regex(/^#-?\d{1,3}$/)]),
   z
     .string()

@@ -162,6 +162,40 @@ test('the moves you repeat are checked without analyzing a single game', async (
   await expect(main.getByTestId('repeat-check')).toHaveCount(0);
 });
 
+test('what one device found out about them, the next one takes from the account (D-631)', async ({
+  browser,
+}) => {
+  const laptop = await (await browser.newContext()).newPage();
+  const phone = await (await browser.newContext()).newPage();
+  // The phone has no engine, so everything it knows comes from the laptop.
+  await phone.route('**/engine/**', (route) => route.abort());
+  const fillIn = async (page: Page) => {
+    await page.goto('/#/settings');
+    await page.getByLabel('Email').fill('repeats@example.com');
+    await page.getByLabel(/^Password/).fill('correct horse battery');
+    return page.getByRole('main');
+  };
+  const expectTrap = async (page: Page) => {
+    const main = page.getByRole('main');
+    const list = main.getByTestId('dejavu-list').getByRole('list', { name: 'Repeated mistakes' });
+    await expect(list).toContainText('5. Nxf7', { timeout: 60_000 });
+    await expect(main.getByTestId('spot-why')).toContainText('best answer is Qxg2');
+  };
+
+  await load(laptop, { ...backup, analyses: [] });
+  await expectTrap(laptop);
+  await laptop.goto('/#/settings');
+  await laptop.getByRole('button', { name: 'New here? Create an account' }).click();
+  await (await fillIn(laptop)).getByRole('button', { name: 'Create account' }).click();
+  await expect(laptop.getByTestId('sync-chip')).toHaveText('Synced');
+
+  await (await fillIn(phone)).getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(phone.getByTestId('sync-chip')).toHaveText('Synced');
+  await load(phone, { ...backup, analyses: [] });
+  await expectTrap(phone);
+  await expect(phone.getByRole('main').getByTestId('repeat-check')).toHaveCount(0);
+});
+
 /** The same trap, after 3. a3 h6: another position, the same mistake (D-230). */
 const LATER = '1. e4 e5 2. Nf3 Nc6 3. a3 h6 4. Bc4 Nd4 5. Nxe5 Qg5 6. Nxf7 Qxg2';
 

@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { syncSoon } from '../account/sync';
 import { db } from '../data/db';
 import { reportError } from '../errors';
 import { dataChanged } from '../data/generation';
@@ -70,6 +71,8 @@ async function check(signal: AbortSignal): Promise<void> {
       if (!keys.length) return;
       keys.forEach((k) => asked.add(k));
       await search(keys, open.games, signal);
+      // The player's other devices needn't search them again (D-631).
+      syncSoon();
     }
   });
 }

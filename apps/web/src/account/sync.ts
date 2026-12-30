@@ -9,6 +9,7 @@ import {
 } from './analyses';
 import { api, ApiError } from './api';
 import { stampAttempts } from './attempt-stamps';
+import { sendAllRepeats, syncRepeats } from './repeats';
 import { haveResults, sendAllResults, sendResults, skipOldResults, takeResults } from './results';
 import {
   db,
@@ -224,6 +225,7 @@ export async function queueEverything(): Promise<void> {
     await sendAllResults();
     await db.settings.delete('syncOther');
   });
+  await sendAllRepeats();
   scheduleSync(1_000);
 }
 
@@ -300,6 +302,7 @@ async function runSync(): Promise<SyncResult> {
     if (user && pulled.upToDate && (await queueOldAnalyses(user.id, counted))) await sendGames();
     if (user && pulled.resultsKnown) result.progress += await sendResults(user.id);
     await takeAnalyses();
+    if (user && pulled.repeats !== undefined) await syncRepeats(user.id, pulled.repeats);
     const now = Date.now();
     await db.settings.put({ key: 'lastSyncedAt', value: now });
     failures = 0;
@@ -716,6 +719,12 @@ function toServerReview(r: ReviewState) {
 let timer: ReturnType<typeof setTimeout> | null = null;
 let failures = 0;
 
+/** Something new that isn't in the queue: the check of repeated positions found answers (D-631). */
+export function syncSoon() {
+  pullDue = true;
+  scheduleSync();
+}
+
 /** Syncs after `delayMs`, restarting the wait if called again (a debounce). */
 export function scheduleSync(delayMs = AUTO_SYNC_DELAY_MS) {
   if (!status.signedIn) return;
@@ -822,6 +831,8 @@ interface ServerChanges {
   goodMoves?: boolean;
   /** Drills, games won back, Lichess puzzles, ratings (D-629). Missing from an older server. */
   results?: TrainingResults;
+  /** The last upload of answers for repeated positions (D-631). Missing from an older server. */
+  repeats?: number;
   /** Where to go on next time. Only the server can read it. */
   cursor: string;
   /** False when this was the last page. */
@@ -868,6 +879,7 @@ async function readChanges() {
   let accountsSent = true;
   let upToDate = true;
   let resultsKnown = true;
+  let repeats: number | undefined;
   let done = brokeOffAt?.done ?? 0;
   let total = 0;
   for (let first = true, more = true; more; first = false) {
@@ -890,6 +902,7 @@ async function readChanges() {
     accountsSent &&= page.mistakes.every((m) => m.account !== undefined);
     upToDate &&= page.goodMoves === true;
     resultsKnown &&= page.results !== undefined;
+    repeats = page.repeats;
     // The server counts the rows that are left.
     if (page.total !== undefined) total = done + page.total;
     done +=
@@ -903,7 +916,7 @@ async function readChanges() {
   pullDue = false;
   brokeOffAt = null;
   setStatus({ restoring: null });
-  return { restored, stamped, accountsSent, upToDate, resultsKnown };
+  return { restored, stamped, accountsSent, upToDate, resultsKnown, repeats };
 }
 
 /** An attempt is the same one if it's for the same puzzle at the same moment. */

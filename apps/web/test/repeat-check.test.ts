@@ -139,6 +139,21 @@ describe('searching single positions (D-520)', () => {
     await expect(run(all, fakeEngines(undefined, all), { engines: 1 })).rejects.toThrow('crashed');
   });
 
+  it('leaves out what a sync brought from another device meanwhile (D-631)', async () => {
+    const keys = Array.from({ length: 100 }, (_, i) => `position ${i} w -`);
+    const e = fakeEngines();
+    await run(keys, e, {
+      onProgress: (done: number) =>
+        done === 40 &&
+        db.positionEvals.bulkPut(
+          keys.slice(40).map((key) => ({ key, eval: { cp: 5 }, bestUci: 'b2b3', pv: ['b2b3'] })),
+        ),
+    });
+    expect(e.seen).toHaveLength(40);
+    expect(e.made.every((x) => !x.alive)).toBe(true);
+    expect(await db.positionEvals.get(keys[99]!)).toMatchObject({ eval: { cp: 5 } });
+  });
+
   it('keeps what it found when it is stopped', async () => {
     const stop = new AbortController();
     const keys = Array.from({ length: 100 }, (_, i) => `position ${i} w -`);

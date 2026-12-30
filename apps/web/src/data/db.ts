@@ -139,6 +139,8 @@ export interface GameKeys {
 export interface PositionEval extends PositionAnalysis {
   /** The position key: the FEN without its move counters. */
   key: string;
+  /** The account has it, so the player's other devices get it (D-631). */
+  shared?: boolean;
 }
 
 /** A small key-value store for user settings, such as the daily goal. */

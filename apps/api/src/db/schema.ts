@@ -302,6 +302,28 @@ export const trainingResults = pgTable(
 );
 
 /**
+ * What the engine says about positions that come up in several of the player's games (D-631), so
+ * the next device needn't search them again. One row per upload, packed like an analysis: a
+ * device reads all of them once, and later the rows after the last one it has.
+ */
+export const repeatedPositions = pgTable(
+  'repeated_positions',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The upload that wrote this row (D-260). Every upload has its own. */
+    revision: integer('revision').notNull(),
+    /** How deep the engine looked. A later version of the app may ask for more. */
+    depth: integer('depth').notNull(),
+    /** How many positions are in `data`. */
+    count: integer('count').notNull(),
+    data: bytea('data').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.revision] })],
+);
+
+/**
  * A browser that gets one reminder a day (D-615). It belongs to a login: when that one ends, by
  * logging out here or from another device, the reminder goes with it.
  */

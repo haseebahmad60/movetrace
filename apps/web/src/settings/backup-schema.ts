@@ -276,6 +276,7 @@ export const LOCAL_ONLY_SETTINGS = new Set([
   'accountsKnown',
   'analysesSent',
   'resultsSent',
+  'repeatsShared',
   'latestImport',
   'skippedPuzzles',
   'moveTests',

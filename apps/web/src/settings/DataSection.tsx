@@ -105,7 +105,7 @@ function Where() {
             <strong>In your account</strong>, when you are logged in: your puzzles, every attempt
             and when each puzzle comes back, your puzzle ratings, your drills, the games you won
             back, the Lichess puzzles you tried, your daily goal, a list of your games (opponent,
-            date and result) and what the engine found in them.
+            date and result), and what the engine found in them and in the positions you repeat.
           </li>
           <li>
             <strong>Only in this browser</strong>: the moves of your games, deep scans, and the

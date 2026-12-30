@@ -33,11 +33,12 @@ import {
   mistakeTags,
   puzzleAttempts,
   puzzleReviews,
+  repeatedPositions,
   syncRevision,
   tags,
   users,
 } from '../db/schema';
-import type { Limits } from '../limits';
+import { roomFor, type Limits } from '../limits';
 import { byKind, changedResults, forgetWonBacks, resultsSchema, saveResults } from '../results';
 import { millis, parseBody } from '../validate';
 
@@ -186,7 +187,10 @@ function stampFill(a: {
  * it a device could read revision 8, miss a 7 that is saved a moment later, and never ask
  * for it again.
  */
-async function nextRevision(tx: Pick<Db, 'select' | 'execute'>, userId: string): Promise<number> {
+export async function nextRevision(
+  tx: Pick<Db, 'select' | 'execute'>,
+  userId: string,
+): Promise<number> {
   await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
   const res = (await tx.execute(
     sql`SELECT nextval(${syncRevision.seqName!}::regclass)::int AS revision`,
@@ -476,11 +480,17 @@ async function accountState(db: Db, userId: string) {
     .select({ platform: chessAccounts.platform, username: chessAccounts.username })
     .from(chessAccounts)
     .where(and(eq(chessAccounts.userId, userId), isNull(chessAccounts.removedAt)));
-  const [settings] = await db
-    .select({ dailyGoal: users.dailyGoal })
+  const [user] = await db
+    .select({
+      dailyGoal: users.dailyGoal,
+      // The last upload of answers for repeated positions (D-631). They are read separately.
+      repeats: sql<number>`coalesce((
+        SELECT max(${repeatedPositions.revision}) FROM ${repeatedPositions}
+        WHERE ${repeatedPositions.userId} = ${users.id}), 0)::int`,
+    })
     .from(users)
     .where(eq(users.id, userId));
-  return { accounts, settings };
+  return { accounts, settings: { dailyGoal: user!.dailyGoal }, repeats: user!.repeats };
 }
 
 async function countChanges(
@@ -527,21 +537,6 @@ async function storedByUser(tx: Pick<Db, '$count'>, userId: string) {
       sql`${mistakes.gameId} IN (SELECT ${games.id} FROM ${games} WHERE ${ofUser})`,
     ),
   };
-}
-
-/**
- * How many more bytes of engine results this user may store. None when the free database is
- * nearly full: puzzles and progress need the room, and a device can analyze a game itself.
- */
-async function roomForAnalyses(tx: Pick<Db, 'select'>, userId: string, limits: Limits) {
-  const [row] = await tx
-    .select({
-      used: sql<number>`coalesce(sum(octet_length(${gameAnalyses.data})), 0)::int`,
-      full: sql<boolean>`pg_database_size(current_database()) > ${limits.databaseBytes}`,
-    })
-    .from(gameAnalyses)
-    .where(eq(gameAnalyses.userId, userId));
-  return row!.full ? 0 : limits.analysisBytes - row!.used;
 }
 
 const FULL = { error: 'Your account is full, so nothing more can be saved in it.' };
@@ -607,7 +602,9 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
         ).map((g) => [g.platformGameId, g]),
       );
       const outdated: (typeof games.$inferSelect)[] = [];
-      let room = body.games.some((g) => g.analysis) ? await roomForAnalyses(tx, userId, limits) : 0;
+      let room = body.games.some((g) => g.analysis)
+        ? await roomFor(tx, gameAnalyses, userId, limits.analysisBytes, limits)
+        : 0;
 
       for (const g of body.games) {
         const before = stored.get(g.platformGameId);
@@ -1104,6 +1101,8 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
         .set({ archivedAt: new Date(), revision })
         .where(and(inArray(mistakes.gameId, itsGames), isNull(mistakes.archivedAt)));
       await tx.delete(gameAnalyses).where(inArray(gameAnalyses.gameId, itsGames));
+      // They don't say whose games they are from. The devices find the others' again.
+      await tx.delete(repeatedPositions).where(eq(repeatedPositions.userId, userId));
       await forgetWonBacks(
         tx,
         userId,
