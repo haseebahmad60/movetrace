@@ -20,6 +20,7 @@ import {
   type StoredReview,
   type SyncItem,
 } from '../data/db';
+import { reportError } from '../errors';
 import { DEMO_ID } from '../games/demo-file';
 import { setPref } from '../settings/prefs';
 import { gameOfPuzzle, localGameIds, plyOfPuzzle, type LocalGameId } from './view-ids';
@@ -302,7 +303,12 @@ async function runSync(): Promise<SyncResult> {
     if (user && pulled.upToDate && (await queueOldAnalyses(user.id, counted))) await sendGames();
     if (user && pulled.resultsKnown) result.progress += await sendResults(user.id);
     await takeAnalyses();
-    if (user && pulled.repeats !== undefined) await syncRepeats(user.id, pulled.repeats);
+    if (user && pulled.repeats !== undefined)
+      await syncRepeats(user.id, pulled.repeats).catch((err: unknown) => {
+        if (!(err instanceof ApiError) || err.status === 401) throw err;
+        // The server refuses them. They only save work, and everything else is synced.
+        reportError(err, 'Answers for repeated positions');
+      });
     const now = Date.now();
     await db.settings.put({ key: 'lastSyncedAt', value: now });
     failures = 0;

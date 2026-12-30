@@ -261,11 +261,11 @@ describe('the keys worker fails safely (D-061)', () => {
   });
 
   it('a game from a set-up position has its keys too, from chess.js (D-632)', () => {
-    const fen = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
-    const pgn = `[SetUp "1"]\n[FEN "${fen}"]\n\n1. e4 Kd7 *`;
+    const fen = '4k3/4p3/8/8/8/8/4P3/4K3 w - - 0 1';
+    const pgn = `[SetUp "1"]\n[FEN "${fen}"]\n\n1. e4 e5 *`;
     expect(replayKeys([{ id: 'a', pgn }])[0]!.keys).toEqual([
-      '4k3/8/8/8/8/8/4P3/4K3 w - -',
-      '4k3/8/8/8/4P3/8/8/4K3 b - -',
+      '4k3/4p3/8/8/8/8/4P3/4K3 w - -',
+      '4k3/4p3/8/8/4P3/8/8/4K3 b - -',
     ]);
   });
 });

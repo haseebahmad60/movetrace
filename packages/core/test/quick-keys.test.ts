@@ -68,12 +68,15 @@ describe('quickKeys', () => {
   });
 
   it('leaves to chess.js what it is not sure about', () => {
-    const setUp = '[SetUp "1"]\n[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4 Kd7 *';
+    // Its moves would fit the usual start too, and all its keys would be wrong.
+    const setUp = '[SetUp "1"]\n[FEN "4k3/4p3/8/8/8/8/4P3/4K3 w - - 0 1"]\n\n1. e4 e5 *';
     expect(quickKeys(setUp)).toBeNull();
     // Not legal: a king that jumps, a pawn that takes nothing, a king that castles through check.
     expect(quickKeys('1. e4 e5 2. Ke3 *')).toBeNull();
     expect(quickKeys('1. e4 e5 2. exd5 *')).toBeNull();
     expect(quickKeys('1. e4 b6 2. Nf3 Ba6 3. g3 Bxf1 4. a3 Ba6 5. O-O *')).toBeNull();
+    // Both knights may go to d2, and the text doesn't say which one did.
+    expect(quickKeys('1. Nf3 a6 2. d3 a5 3. Nd2 *')).toBeNull();
     // Legal, but written in another way.
     expect(quickKeys('1. e2e4 e5 *')).toBeNull();
   });

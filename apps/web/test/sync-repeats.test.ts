@@ -32,6 +32,8 @@ let reads: number;
 let old: boolean;
 /** Uploads that still get through. */
 let working: number;
+/** The server says no to every upload. */
+let refuses: boolean;
 
 beforeEach(() => {
   resetSyncForTests();
@@ -39,11 +41,13 @@ beforeEach(() => {
   reads = 0;
   old = false;
   working = Infinity;
+  refuses = false;
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     const json = (data: object) => new Response(JSON.stringify(data));
     const query = new URL(url, 'http://x').searchParams;
     if (url === '/api/sync/repeats') {
       if (working-- <= 0) throw new TypeError('Failed to fetch');
+      if (refuses) return new Response('{"error":"Invalid input"}', { status: 400 });
       const body = JSON.parse(String(init.body)) as { depth: number; positions: Row[] };
       expect(body.depth).toBe(DEFAULT_DEPTH);
       uploads.push(body.positions);
@@ -123,6 +127,19 @@ describe('answers for repeated positions', () => {
     working = Infinity;
     await syncNow();
     expect(uploads.map((u) => u.length)).toEqual([1000, 500]);
+  });
+
+  it('never stop the rest of the sync when the server refuses them', async () => {
+    await find(row(1));
+    await loggedInAs(ann);
+    refuses = true;
+    await syncNow();
+    expect(getSyncStatus()).toMatchObject({ error: null, syncing: false });
+    expect(getSyncStatus().lastSyncedAt).not.toBeNull();
+    // They are not lost: the next sync tries again.
+    refuses = false;
+    await syncNow();
+    expect(uploads).toEqual([[row(1)]]);
   });
 
   it('stay here with an older server', async () => {
