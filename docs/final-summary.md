@@ -92,4 +92,5 @@ Each step builds on the one before. Read the learn note, then the files it lists
 11. **The better game review**: 38 (comments from the board, counting material, learn from your mistakes).
 12. **Measuring progress**: 85 (are you improving?), with docs/archive/progress-review.md for the numbers. A good exercise in telling a real change from luck.
 13. **Plan v3**: 100 (Deja vu for all games), 101 (one function for two pages), 102 (a quick look first), 103 (win it back), 104 (fresh mistakes first), 105 (new games by themselves), 106 (quick with thousands of games). Read docs/archive/plan-v3.md before them. It shows how the order came from measuring.
-14. **Review**: explain each entry of docs/top-decisions.md in your own words, then answer docs/interview-questions.md out loud without looking, and check against the code.
+14. **Movetrace as an app**: 120 (installing the site on a computer or phone), after 61.
+15. **Review**: explain each entry of docs/top-decisions.md in your own words, then answer docs/interview-questions.md out loud without looking, and check against the code.

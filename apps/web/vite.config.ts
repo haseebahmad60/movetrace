@@ -29,7 +29,7 @@ const isolationHeaders = {
 };
 
 /** Files from public/ that the app needs without internet. The rest is for search engines. */
-const OFFLINE_PUBLIC = ['engine', 'sample', 'logo.svg'];
+const OFFLINE_PUBLIC = ['engine', 'sample', 'logo.svg', 'icons', 'manifest.webmanifest'];
 
 /**
  * Writes /sw.js: src/sw.ts with the list of this build's files, and a version that changes

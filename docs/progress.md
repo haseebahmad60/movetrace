@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 58 is live since Dec 29. The work of that day is described in the [diary](archive/progress-2026-12.md).
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 59 is live since Dec 29. The work of that day is described in the [diary](archive/progress-2026-12.md).
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. What Claude can do is done and live. The rest needs Haseeb, see below.
@@ -57,4 +57,8 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 
 ## Waiting for Haseeb's go
 
-- **The best move in the game review** (D-555, note 119). A "Best move" button beside the step buttons puts the engine's move on the board instead of the one played, for your moves and the opponent's. It works on good and excellent moves too, and a green arrow points to it. Checked with the unit tests and `review.spec.ts`. Not tried with Haseeb's own games.
+- **Movetrace as an app** (D-600 to D-602, note 120). It can be installed on Windows, Mac, Linux, Android and iPhone. More has "Install the app", Settings has the button or the steps for the browser, and an app that stays open offers a new version. Checked: a real install in Chrome that opened offline in its own window, unit tests, `install.spec.ts`. Not tried on a real phone.
+
+## Checked on Dec 30, before that work
+
+All unit and browser tests pass, 49 browser tests pass on the live site, and Sentry and Vercel show no errors. On the live site, 37 real games of a Chess.com player were imported and 10 analyzed, and their puzzles opened.

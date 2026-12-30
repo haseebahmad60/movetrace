@@ -9,7 +9,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 1.25rem;
-  padding: 0.6rem 1rem;
+  padding: calc(0.6rem + env(safe-area-inset-top)) 1rem 0.6rem;
   background: var(--felt);
   color: var(--on-felt);
 }
@@ -171,6 +171,10 @@
   color: var(--trace);
 }
 
+.header .chip-new {
+  color: var(--trace);
+}
+
 .header .chip-warn {
   background: var(--danger-soft);
   color: var(--danger);
@@ -213,7 +217,7 @@
 @media (max-width: 48rem) {
   .header {
     align-items: center;
-    padding: 0.4rem 1rem;
+    padding: calc(0.4rem + env(safe-area-inset-top)) 1rem 0.4rem;
   }
 
   .logo {

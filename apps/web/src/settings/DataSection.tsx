@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db } from '../data/db';
+import { isApp } from '../install/install';
 import { clearBrowser } from './remove-data';
 import { keepStorage, storageKept, storageUsed } from '../data/storage';
 import { dataOfOtherLogin, syncNow, useSyncStatus } from '../account/sync';
@@ -57,7 +58,9 @@ function SavedRow({ saved }: { saved: SavedHere | undefined }) {
             `Movetrace uses about ${megabytes.toLocaleString()} MB, the app itself included. `}
           {kept === true && 'Your browser keeps it until you clear it.'}
           {kept === false &&
-            'Your browser may delete it when the disk is nearly full, or, in Safari, after a week without a visit.'}
+            (isApp()
+              ? 'Your device may delete it when the disk is nearly full.'
+              : 'Your browser may delete it when the disk is nearly full, or, in Safari, after a week without a visit.')}
         </>
       }
       control={

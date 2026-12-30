@@ -5,6 +5,9 @@ import { db } from '../data/db';
 import { useDeepScan } from '../engine/deep';
 import { useRepeatCheck } from '../engine/repeat-run';
 import { minutesLeft, useAnalysisRun } from '../engine/run';
+import { useImportRun } from '../games/import-run';
+import { isApp } from '../install/install';
+import { useNewVersion } from '../install/new-version';
 import { reportError } from '../errors';
 import { hrefFor, MAIN_PAGES, menuPage, MORE_PAGES, type PageId } from './nav';
 import {
@@ -173,6 +176,14 @@ function MoreMenu({ at }: { at: PageId }) {
             </a>
           </li>
         ))}
+        {!isApp() && (
+          <li>
+            <a href={hrefFor('settings', { section: 'app' })} onClick={() => setOpen(false)}>
+              <strong>Install the app</strong>
+              <span>With its own icon, on a computer or phone</span>
+            </a>
+          </li>
+        )}
       </ul>
     </li>
   );
@@ -189,6 +200,10 @@ export function SiteHeader({ page, gameId }: { page: PageId; gameId: string | nu
   const account = useScopeAccount();
   const paused = useRestoring();
   const due = useLiveQuery(() => (paused ? 0 : reviewsDue()), [account, paused]) ?? 0;
+  const importing = useImportRun().running;
+  const newVersion = useNewVersion();
+  // A reload would stop these, so the offer waits until they are done.
+  const working = run.running || deep?.status === 'running' || importing;
   const left = run.progress ? minutesLeft(run.progress) : null;
   return (
     <header className="header">
@@ -222,6 +237,16 @@ export function SiteHeader({ page, gameId }: { page: PageId; gameId: string | nu
           <a className="chip chip-busy" href={hrefFor('dejavu')} data-testid="repeat-chip">
             Deja vu check {Math.floor((100 * repeats.done) / repeats.total)}%
           </a>
+        )}
+        {newVersion && !working && (
+          <button
+            type="button"
+            className="chip chip-new"
+            onClick={() => window.location.reload()}
+            data-testid="new-version"
+          >
+            Update ready
+          </button>
         )}
         <DemoChip account={account} page={page} />
         <ProgressChip />

@@ -1723,3 +1723,22 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** `docs/archive/` holds finished plans, reviews and the December diary. `progress.md` says only what is true now. `top-decisions.md` names the ten decisions that shaped the app. Learn notes, glossary and interview questions stay where they are.
 **Why:** `progress.md` had 720 lines and still said that PR 52 was waiting, though it was live. Nobody could tell current pages from old ones.
 **Considered:** Deleting the old files (other notes point to their numbers). Shortening `decisions.md` itself (code comments and notes point to entries all over it).
+
+## D-600: An installable website, not separate apps
+
+**Chose:** Movetrace can be installed from the browser on Windows, Mac, Linux, Android and iPhone. It is the same site, with a manifest and icons. One codebase, no store, no cost.
+**Why:** Haseeb asked for an app for PC and mobile. The site already worked offline (D-280) and on phones (D-472), so only the name, the icons and the install step were missing. An update reaches every device at once.
+**Considered:** Tauri or Electron for the PC and Capacitor for phones (two more builds to sign, test and update, for the same pages). Google Play with a wrapper around the site ([Trusted Web Activity](https://web.dev/articles/using-a-pwa-in-your-android-app)): it costs $25 and a new developer needs 12 testers for 14 days. Apple's store costs $99 a year. Both stay possible later, on top of this manifest.
+**Trade-off:** Nobody finds Movetrace in a store. On an iPhone the app has a storage of its own, so games have to be imported there again.
+
+## D-601: The install button, or the steps for this browser
+
+**Chose:** Settings has a "Movetrace app" section, and More leads to it. In Chrome and Edge a button opens the browser's install window (`beforeinstallprompt`). Elsewhere the page says in which menu it is. Nothing pops up by itself.
+**Why:** Only Chromium browsers let a page open the install window. On an iPhone it is hidden in the Share menu, so people need to be told.
+**Considered:** A banner on Home (one more thing before the puzzles). Leaving it to the browser (few people know the icon in the address bar). The new `navigator.install()` (Chromium only too, so it gains nothing here).
+
+## D-602: "Update ready" for an app that stays open
+
+**Chose:** When the player comes back to the window, the app asks the site at most once an hour for its newest file list (`/sw.js`). If its own files are not in it, the header offers "Update ready", which reloads. The offer waits while an import or an analysis runs.
+**Why:** An installed app is not reloaded for days, and on a phone it has no reload button. The player would keep an old version without knowing.
+**Considered:** Reloading by itself (it could cut off a puzzle). Watching the service worker for a new version (it also changes right after a normal visit that already has the new page, so it would offer an update for nothing).

@@ -24,6 +24,7 @@ import {
 import { OverviewPage } from './home/OverviewPage';
 import { useReturns } from './opening';
 import { useScopeAccount } from './data/scope';
+import { isApp } from './install/install';
 
 /** What the browser's tab says. The home page keeps the full title from index.html. */
 const HOME_TITLE = document.title;
@@ -52,7 +53,14 @@ export function App() {
   const name = page === 'overview' ? HOME_TITLE : `${TITLES[page]} | Movetrace`;
   // An analysis takes minutes, and the player may be in another tab.
   const title =
-    run.running && run.progress ? `${run.progress.done}/${run.progress.total} analyzed` : name;
+    run.running && run.progress
+      ? `${run.progress.done}/${run.progress.total} analyzed`
+      : // The app's window already has the app's name in front.
+        isApp()
+        ? page === 'overview'
+          ? 'Movetrace'
+          : TITLES[page]
+        : name;
   useEffect(() => {
     document.title = title;
   }, [title]);
