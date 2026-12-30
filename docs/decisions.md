@@ -1475,7 +1475,7 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** After an import the engine searches only the positions that two or more games share, and the position after each move played there. It uses the same depth as the analysis. The answers go into a new table, `positionEvals` (version 11 of the browser's database). Deja vu, the opening mistakes and the advice on the home page use them for games that aren't analyzed.
 **Why:** Deja vu gets better with every game, but an analysis takes hours. 874 games have 64,286 positions, about two hours of work on Haseeb's laptop. Only 1,346 of them come up in more than one game, and those took 154 seconds with one engine. We tried it with the games of two public players, 210 and 110 of them analyzed. The mistakes made in two or more games went from 2 to 12 and from 4 to 14. The verdict on a move was the same as in the full analysis for 99.9% of 2,169 moves.
 **Considered:** Analyzing more games by itself (hours, and a hot laptop). Lichess's free evaluations (openings only, and the player's positions would go to another site). Saving the answers as analyses (a game would look analyzed and have no mistakes).
-**Details:** 40 positions at a time are saved, so stopping loses little. An analysis or a puzzle that runs at the same moment gets the engines first. A Web Lock keeps two tabs from doing the same work. The table is a cache: it is not synced and not in backups, and removing an account empties it.
+**Details:** 40 positions at a time are saved, so stopping loses little. An analysis or a puzzle that runs at the same moment gets the engines first. A Web Lock keeps two tabs from doing the same work. The table is a cache: it is not in backups, and removing an account empties it. Since D-631 it goes to your other devices.
 **Trade-off:** Two things still need the whole analysis: mistakes in nearly the same position, and what a pawn structure costs. The page says so.
 
 ## D-521: Only games where the mistake was possible count
@@ -1763,7 +1763,7 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** On a new device every game had to be analyzed again, hours of work for a phone. D-575 left this out because it reckoned with 100 MB for 5,000 games. Measured with 5,000 games in a real Postgres it is 7 MB with the index, because the results pack well (1.1 KB a game).
 **Rules:** Results are sent together with the mistakes they belong to, so they can't drift apart. When an older version of the app replaces the mistakes without results, the stored ones are deleted. A device takes results only after it has read the mistakes. An account may store 30 MB of them, about 25,000 games. When the database is nearly full, results are left out and the rest is still saved.
 **Considered:** The moves on the server too (more personal data and more room, and Chess.com has them for free). One row per position (400,000 rows for 5,000 games, and nobody asks for a single position). Packing in the browser (then the server would store bytes it can't check). Everything in `/sync/changes` (1,000 games are 3 MB, also for devices that already have them).
-**Trade-off:** Deep scans don't sync. A new device still has to import. Players who had an account before send their results once, after the update.
+**Trade-off:** Deep scans don't sync. A new device still has to import, which is one press since D-630. Players who had an account before send their results once, after the update.
 
 ## D-613: A shared Chess.com game opens in its review
 
@@ -1897,3 +1897,41 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Measured** in a real Postgres: 40 uploads at the same moment, and all 40 results were there. The longest lists the server takes (5,000 drills, 5,000 games, 3,000 Lichess puzzles) are 1.2 MB. Saving them takes 0.17 seconds and 134 KB of room, and one more puzzle after that 0.03 seconds.
 **Considered:** A row for each result (the lists are always read as a whole and have a limit, so it would only add pages, ids and a count). The last device wins (a drill on the phone would delete the one on the laptop). Working out the rating again from all attempts on each device (exact, but it starts from the ratings of your games, and a new device has no games yet).
 **Trade-off:** If you solve puzzles on two devices without a connection, the rating counts those of one device only. XP, the streak and the review dates count all of them. One new result makes the other devices read the whole list of its kind again.
+
+## D-630: A new device greets a player it doesn't know yet
+
+**Chose:** Three changes for the first minutes on a second device.
+
+- The first page has "Log in" at the top right, for as long as nobody has used Movetrace in this browser.
+- After the login, Settings shows a row that says "Your games are not on this device yet", with a button that fetches them. Every empty page has the same button and the same reason.
+- The home page shows the next puzzle as soon as the account's puzzles are here. It no longer explains what Movetrace is.
+
+**Why:** We logged in on a phone with an account that has thousands of puzzles. The first page only had "Try it with sample games" and "Import games". "Log in" was inside "More". After the login the home page still explained Movetrace to somebody who has used it for weeks, and the pages without games offered sample games.
+**Considered:** Fetching the games by itself after a login (D-346 and D-527: the first import stays a press, because it can load 50 MB over mobile data). Keeping the moves in the account too (D-612: more personal data, and Chess.com has them for free).
+**Also:** A page without games no longer starts the worker for the big sums. A first visit loads 1,134 kB instead of 1,428, unpacked.
+
+## D-631: The answers for repeated positions go to the account
+
+**Chose:** A sync sends what the engine said about the positions you repeat (D-520), and takes what your other devices found. The server keeps one packed row per upload, with up to 1,000 positions (`repeated_positions`). Every sync says which upload was the last one, so a device asks for answers only when there are new ones.
+**Why:** The check runs on every device. For Haseeb's 4,887 games it is 6,446 positions. That took six and a half minutes on our test computer, and a phone is slower and gets warm. The laptop has the same answers, because the same engine searches equally deep.
+**Measured** with these games on two browsers: the laptop sends 7 uploads of 110 KB, each in 0.03 seconds. The phone reads all answers in two requests, 720 KB together, and never starts its engine.
+**Rules:** An account may keep 5 MB, about 200,000 positions. Without room the server drops the upload and says nothing, because every device can find the answers itself. Each upload names its depth, so a later version of the app can search deeper and leave the old answers alone. What was found while somebody else was logged in stays in the browser (D-344). Deleting one Chess.com account deletes all answers, because they don't say whose games they are from.
+**Considered:** One row per position (6,446 rows with keys of 60 letters, and nobody asks for a single one). One row per player with everything in it (each new answer would write half a megabyte again). Positions of all players in one table (a second player would find the common openings ready, but then the table shows what others play, and one wrong answer would reach everyone).
+**Trade-off:** Two devices that search at the same moment both send the same positions. They take the room twice and do no harm.
+
+## D-632: Our own reader for the positions of a game
+
+**Chose:** `quickKeys` reads the moves of a game and writes down the key of every position, without chess.js. If anything is unusual, such as a game from a set-up position, it returns nothing and chess.js reads that game.
+**Why:** Before Deja vu, the openings and the advice can say anything about new games, each game is played through once. For 4,887 games that was half a minute on our test computer and more than one on a phone, with "Looking through your games" on the page. We measured where the time goes: chess.js lists every legal move to find out which one "Nf3" is, and does so for 320,000 moves. In a game that was played the moves are legal already. The only question is which knight went to f3, and for that it is enough to look back from f3.
+**Measured** (all 4,887 games new, until the list is there):
+
+|                                      | chess.js   | Now    |
+| ------------------------------------ | ---------- | ------ |
+| Our test computer                    | 32.8 s     | 5.2 s  |
+| The same at about a quarter of speed | about 70 s | 13.3 s |
+| Per move, reading alone              | 100 µs     | 3 µs   |
+
+**Checked:** The keys are the same, letter by letter, in all 4,889 games Haseeb has played (321,718 positions) and in 2,713 random games (508,409 positions) with castling, promotions, pawns taken in passing and pinned pieces.
+**Rules:** One wrong key would put a position where it doesn't belong, so the reader has to be sure. Each move must fit exactly one piece and may not leave the king in check. Otherwise it gives up on that game.
+**Considered:** Another chess package (one more dependency for 200 lines, and its keys would have to match those of chess.js anyway). Reading several games at once in more workers (a phone would still do all that work, only hotter). Getting the positions from the server (the moves aren't there, D-612).
+**Trade-off:** We own a piece of chess logic that chess.js also has. The test with random games runs with every change and compares both.

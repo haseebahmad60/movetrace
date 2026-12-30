@@ -16,7 +16,7 @@ Opening Puzzles ran `loadPuzzleQueue` (today in `apps/web/src/puzzles/puzzle-que
 
 1. `shuffledOrder` keeps a map of "puzzles left per game" and "where each game was last used", updated after each pick. Now each pick is one pass: n × n in total.
 2. `sampleWeighted` (core) picks at most 300 due puzzles first, heavier (worse) mistakes more likely. It gives each puzzle the key `random ^ (1 / weight)` and keeps the 300 largest. That's a known trick (Efraimidis and Spirakis) that does a weighted sample in one pass and a sort.
-3. Position keys are cached per game in IndexedDB (`gameKeys` table, Dexie version 4). Analysis saves them for free, since it replays the game anyway. Games that were never analyzed get replayed once in a Web Worker (`apps/web/src/data/keys.worker.ts`), 100 at a time, so the page never freezes.
+3. Position keys are cached per game in IndexedDB (`gameKeys` table, Dexie version 4). Analysis saves them for free, since it replays the game anyway. Games that were never analyzed get replayed once in a Web Worker (`apps/web/src/data/keys.worker.ts`), 100 at a time, so the page never freezes. Since D-632 our own reader does that about 30 times faster than chess.js (note 130).
 4. Puzzles waited at most half a second for deja vu. Since D-470 they don't wait at all: the worker finds the repeated positions, and the queue uses its last answer (note 94).
 
 Result, measured in a Playwright test with 2,000 games and 3,500 mistakes: over 2 minutes with nothing on screen before; under 1 second after.

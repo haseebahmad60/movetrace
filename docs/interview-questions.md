@@ -1000,3 +1000,26 @@ Read, merge, write is a race. This is the "lost update" from the databases cours
 
 **Q: You add a route and the app that uses it in one release. What if they don't go live together?**
 Then each has to work with the old version of the other. The app asks for the new data with `results=1`, and an old server ignores that. If the answer has no `results`, the app keeps its changes in the queue and sends them after a later sync. An old app never asks, so a new server doesn't confuse it.
+
+**Q: A user logs in on a second device. What did you check?**
+The whole way, as that user, on the size of a phone. Each part had its tests, but together they had two gaps. The app greeted a player of many weeks like a stranger, because it only asked if there are games. And the phone searched 6,446 positions again that the laptop knew already. Now the first page leads to the login, one press gets the games, and the answers come with the sync (D-630, D-631).
+
+**Q: You store engine answers in rows of 1,000. Why not one row per position?**
+A table should fit the questions you ask it. Nobody asks for one position. A device asks "what came after the last thing I have?". So a row is one upload, packed, and its revision is its number. A new device reads 6,446 answers in two requests, 720 KB together. As single rows each would need its key of 60 letters, and the index would hold the same keys once more.
+
+**Q: What does your server do when a player's storage is full?**
+It depends on what is lost. Puzzles and attempts can't be found again, so there the player gets an error. Engine answers are a shortcut, so the server leaves them out without a word, and the device works them out itself (`roomFor` in `limits.ts`).
+
+## Making a slow thing fast
+
+**Q: Tell me about a performance problem you solved.**
+After the first import the app plays through every game once to get its positions. With 4,887 games that took 33 seconds. I measured three ways to call chess.js, and all took the same time, so the library itself was the cost: to understand "Nf3" it lists all legal moves, plays each one and writes down its name. A played game has only legal moves, so I only need to know which knight can reach f3. I look back from f3. That takes 3 microseconds a move and not 100. The page now needs 5 seconds, and reading the games is 2 of them (`quick-keys.ts`, D-632).
+
+**Q: You replaced a trusted library with your own code. How do you know it is right?**
+By asking the library. Both read all 4,889 real games and 2,713 random ones, and all 830,000 keys were the same. Every test run compares 30 random games again and checks that castling, promotions and pawns that can be taken in passing came up. And my code doesn't guess: if a move doesn't fit exactly one piece, chess.js reads that game.
+
+**Q: What was the hardest detail?**
+Two knights can reach e2, and the text only says "Ne2". One of them is pinned to its king, so only the other one may move. If you forget that, you see two knights and either give up or pick the wrong one. The same goes for a pawn that seems to be able to take in passing but is pinned.
+
+**Q: Why not just use more workers?**
+Four workers do the same work at the same time. On a phone that means heat and an empty battery, and the four share the memory. First do less, then do it side by side.

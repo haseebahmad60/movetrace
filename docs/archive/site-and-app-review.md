@@ -1,6 +1,6 @@
 # The site and the app, looked at again (Dec 30, 2026)
 
-Haseeb asked for no more features, and for a thorough look at the website and the installed app with real and useful improvements. This page says how we looked, what we found, what changed and what we left alone. The reasons are in decisions.md, D-620 to D-629.
+Haseeb asked for no more features, and for a thorough look at the website and the installed app with real and useful improvements. This page says how we looked, what we found, what changed and what we left alone. The reasons are in decisions.md, D-620 to D-632.
 
 ## How we looked
 
@@ -9,6 +9,7 @@ Haseeb asked for no more features, and for a thorough look at the website and th
 - On a laptop window of 1366 by 650, and in the size of a Redmi Note 10 Pro, upright (393 by 830) and on its side (about 370 high). At the end, 15 pages in 12 window sizes.
 - On our test computer, at half its speed (closer to a phone) and on slow connections.
 - By solving puzzles, reviewing games, drilling, winning games back, and reading every sentence the app says about a move.
+- With two devices and one account: a laptop with everything on it, and a phone that logs in for the first time.
 - With the usual tools: axe for accessibility, Lighthouse for the first page, the reports in Sentry and the logs of Vercel.
 
 ## What was good already
@@ -16,7 +17,7 @@ Haseeb asked for no more features, and for a thorough look at the website and th
 - axe found nothing against WCAG 2.2 AA on 19 pages.
 - Lighthouse gives the first page 100 of 100 on a computer in all four groups. On a phone it is 93 for speed and 100 for the rest.
 - No real error of a player in Sentry in 30 days, and none in the logs of the API in 7 days.
-- All 78 browser tests passed before and after.
+- All 78 browser tests passed before we changed anything.
 
 ## What we found, most useful first
 
@@ -33,12 +34,15 @@ Haseeb asked for no more features, and for a thorough look at the website and th
 | 9   | The Games page needed long to show its first game                                                            | 1.1 s, frozen for 0.54          | 0.6 s, frozen for 0.15             | D-628        |
 | 10  | In a review on a phone the tools stood above the reason                                                      | The reason was off the screen   | The reason first                   | D-625        |
 | 11  | With a laptop and a phone: finished drills, games won back and the puzzle rating stayed on one of them       | The second device started over  | The same on both                   | D-629        |
+| 12  | After an import nothing could be said about the new games until all of them were read                        | 33 s                            | 5 s                                | D-632        |
+| 13  | A new device searched the repeated positions again, although the laptop had the answers                      | 6,446 positions, 6.5 minutes    | None, 720 KB to read               | D-631        |
+| 14  | A new device greeted a player of many weeks like a stranger                                                  | Sample games, no "Log in"       | The next puzzle, and one press     | D-630        |
 
-The times in 1 are at half the speed of our test computer, those in 9 at a quarter. The old and the new version were measured with copies of the same browser profile. Haseeb's phone will have other numbers.
+The times in 1 are at half the speed of our test computer, those in 9 at a quarter, those in 12 and 13 at full speed. The old and the new version were measured with copies of the same browser profile. Haseeb's phone will have other numbers.
 
 ## Looked at and left alone
 
-- **The first start after an update, or on a new device.** Then there is no last answer, and Deja vu counts for some seconds as before. It happens once.
+- **The first start after an update, or on a new device.** Then there is no last answer, and Deja vu counts for some seconds. It happens once, and since D-632 it is short.
 - **106 of 497 mistakes still say "X was better" without a reason.** Often the reason is a plan, and our rules can only see facts. A wrong reason would be worse than none.
 - **The Games page with thousands of analyzed games.** With all 4,887 analyzed (made up for the test) its first visit takes 1.3 seconds, and 2.3 at half speed. Later visits are quick. Nobody has that many analyzed games yet, so this can wait.
 - **The board on a window of 1024 by 600** is 280 pixels wide on Deja vu. That is an old netbook, or a very small window.

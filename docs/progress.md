@@ -48,7 +48,7 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 ## Known limitations
 
 - Analysis uses the lite Stockfish network and misses about 1 real mistake in 5 ([accuracy-check.md](accuracy-check.md)).
-- The moves of the games and the deep scans stay in the browser. A new device needs an import, or a backup file.
+- The moves of the games and the deep scans stay in the browser. A new device needs one press to import the games (D-630), or a backup file.
 - Puzzles solved on two devices without a connection: the puzzle rating counts those of one device only (D-629).
 - A tactic is named only when the engine's line proves it, so some mistakes have no label.
 - Puzzle difficulty is an estimate. It is not measured on many players.
@@ -56,18 +56,19 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 
 ## Waiting for Haseeb's go
 
-**The site and the app, improved** (D-620 to D-629, notes 126 to 128). On Dec 30 Haseeb asked for no more features, but for a thorough look and useful improvements. What we found, with numbers and in order, is in [archive/site-and-app-review.md](archive/site-and-app-review.md). In short:
+**The site and the app, improved** (PR 65, D-620 to D-632, notes 126 to 130). On Dec 30 Haseeb asked for no more features, but for a thorough look and useful improvements. What we found, with numbers and in order, is in [archive/site-and-app-review.md](archive/site-and-app-review.md). In short:
 
 - Deja vu, "This week", the training sessions and Openings show the last answer at once and the new one some seconds later. The app starts from its own copy, also on a bad connection.
+- The first look through newly imported games takes 5 seconds instead of 33, for 4,887 games on our test computer.
 - The daily review ends at the daily goal. N or Enter opens the next puzzle with one press.
 - On a phone: the whole board when you turn it, games on the first screen of the Games page, the reason before the tools, and Back closes what is open.
 - Explanations name a checkmate that a move threatens or stops.
-- Drills, games won back, Lichess puzzles, both puzzle ratings and the daily goal are the same on every device with your account.
-- New: version 14 of the browser's database (table `answers`, only a cache), one table on the server (`training_results`, migration 0014, which only adds) and one route (`POST /api/sync/results`). No new package.
-- Checked: 662 tests in core, 530 in the web app, 201 in the API, 79 browser tests, and 15 pages in 12 window sizes.
+- With an account, a second device has everything but the moves of the games: also drills, games won back, Lichess puzzles, both puzzle ratings, the daily goal, and the engine's answers for the positions you repeat. "Log in" is on its first page, and one press gets the games.
+- New: version 14 of the browser's database (table `answers`, only a cache). On the server two tables (`training_results` and `repeated_positions`, migrations 0014 and 0015, which only add) and three routes (`POST /api/sync/results`, `POST` and `GET /api/sync/repeats`). No new package.
+- Checked: 670 tests in core, 543 in the web app, 213 in the API, 80 browser tests, and 15 pages in 12 window sizes.
 - After the merge the first start still gets its page from the site, because the old service worker answers it. From the second start on the app uses its own copy, and later versions are offered with "Update ready".
 
 ## Next
 
-- Haseeb tries the app on his phone (Android, Redmi Note 10 Pro) when he has time: an analysis with a locked phone, the results of the laptop, a game shared from the Chess.com app, a daily reminder, and the phone on its side. Not known until then: what exactly the Chess.com app shares, and if a real reminder arrives while Chrome is closed.
+- Haseeb tries the app on his phone (Android, Redmi Note 10 Pro) when he has time: an analysis with a locked phone, the login with the results of the laptop, a game shared from the Chess.com app, a daily reminder, and the phone on its side. Not known until then: what exactly the Chess.com app shares, and if a real reminder arrives while Chrome is closed.
 - The Microsoft Store (phase 5 of the [plan for the app](https://claude.ai/artifact/XfjWHQpxqoenHD8cPHkqTN)) is left out.

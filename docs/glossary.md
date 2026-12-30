@@ -739,3 +739,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **jsonb**: The type in Postgres for a column with JSON in it. The database checks it and can change one key: `data - 'x'` takes the key `x` out.
 
 **Property test**: A test that doesn't check single examples. It makes up many random ones and checks a rule that must hold for all of them, like "the order doesn't matter".
+
+**Differential testing**: Giving the same input to two programs that should agree, and comparing what they say. Our quick reader of positions and chess.js read the same games, and every key must be the same (D-632, note 130).
+
+**Random test (fuzzing)**: Feeding a program with random input to find cases nobody thought of. Our random games have four queens and castling in the middle of a fight.
+
+**SAN (Standard Algebraic Notation)**: The way people write moves. "Nf3" names the piece and the target, not where the piece came from, so you need the position to read it. Engines write "g1f3", with start and target.
+
+**Disambiguation**: The extra letter in a move when two pieces could go to the same square: "Nbd2" is the knight from the b file. It is left out when one of the two is pinned.
+
+**Fallback**: The slower or simpler way that takes over when the first one can't do it. `quickKeys` gives a game it doesn't understand to chess.js.
