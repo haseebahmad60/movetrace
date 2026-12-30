@@ -1,4 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { analyzeMonth, fakeChessCom } from './chesscom';
+import { openPage } from './nav';
 
 /*
  * A large account comes back to an empty browser: in pages, with visible progress, and
@@ -197,4 +199,34 @@ test('two devices that practice the same puzzle end up in step', async ({ browse
   expect([await streak(laptop), await streak(phone)]).toEqual([0, 0]);
   expect((await rows(laptop)).attempts).toBe(2);
   expect((await rows(phone)).attempts).toBe(2);
+});
+
+test('a game analyzed on one device needs no engine on the next (D-612)', async ({ browser }) => {
+  const laptop = await (await browser.newContext()).newPage();
+  await laptop.goto('/');
+  await analyzeMonth(laptop);
+  await laptop.goto('/#/settings');
+  await laptop.getByRole('button', { name: 'New here? Create an account' }).click();
+  await laptop.getByLabel('Email').fill('analyzed@example.com');
+  await laptop.getByLabel(/^Password/).fill(PASSWORD);
+  await laptop.getByRole('main').getByRole('button', { name: 'Create account' }).click();
+  await expect(laptop.getByTestId('sync-chip')).toHaveText('Synced');
+  await openPage(laptop, 'Games');
+  const accuracies = (page: Page) => page.getByRole('main').locator('tbody tr').allInnerTexts();
+  await expect(laptop.getByTestId('games-line')).toHaveText('4 games, all analyzed.');
+  const there = await accuracies(laptop);
+
+  const phone = await (await browser.newContext()).newPage();
+  await phone.route('**/engine/**', (r) => r.abort());
+  await fakeChessCom(phone);
+  await logIn(phone, 'analyzed@example.com');
+  await expect(phone.getByText(/Got \d+ puzzles from your account\./)).toBeVisible();
+  await openPage(phone, 'Games');
+  const main = phone.getByRole('main');
+  await main.getByRole('button', { name: 'Import games' }).click();
+  await main.getByRole('button', { name: 'Import newest games' }).click();
+  await expect(main.getByText(/^Done\. 4 new games/)).toBeVisible();
+  await openPage(phone, 'Games');
+  await expect(phone.getByTestId('games-line')).toHaveText('4 games, all analyzed.');
+  await expect.poll(() => accuracies(phone)).toEqual(there);
 });

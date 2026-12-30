@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable, type Transaction } from 'dexie';
+import Dexie, { type EntityTable, type Table, type Transaction } from 'dexie';
 import {
   maxPuzzleMoves,
   type ErrorTactics,
@@ -155,6 +155,13 @@ export interface SyncItem {
   createdAt: number;
 }
 
+/** A game whose engine results the server has and this browser doesn't, or not yet (D-612). */
+export interface ServerAnalysis {
+  account: string;
+  platformGameId: string;
+  analyzedAt: number;
+}
+
 /**
  * The browser database (IndexedDB through Dexie).
  * Each string lists the primary key first, then the indexes we query by.
@@ -172,6 +179,7 @@ export const db = new Dexie('movetrace') as Dexie & {
   gameKeys: EntityTable<GameKeys, 'gameId'>;
   gameReviews: EntityTable<SavedReview, 'gameId'>;
   positionEvals: EntityTable<PositionEval, 'key'>;
+  serverAnalyses: Table<ServerAnalysis, [account: string, platformGameId: string]>;
 };
 
 db.version(1).stores({
@@ -312,6 +320,9 @@ db.version(12).stores({
   analyses: 'gameId, analyzedAt',
   gameKeys: 'gameId, [tactics.analyzedAt+tactics.rules]',
 });
+
+// Version 13 notes which engine results wait on the server for their game (D-612).
+db.version(13).stores({ serverAnalyses: '[account+platformGameId]' });
 
 /**
  * When each game was analyzed, from the index alone. Whoever keeps what they worked out reads

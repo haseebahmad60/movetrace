@@ -774,3 +774,10 @@ Live since Dec 30 with Haseeb's go (PR 60), checked there with 21 browser tests 
 - It can be installed on Windows, Mac, Linux, Android and iPhone (D-600 to D-602, note 120). More has "Install the app", Settings has the button or the steps, and an app that stays open offers a new version.
 - Checked before that work: all tests, 49 browser tests on the live site, no errors in Sentry or Vercel, and 37 real games imported on the live site.
 - Not tried on a real phone.
+
+## An analysis that survives a locked phone (Dec 30)
+
+Live since Dec 30 with Haseeb's go (PR 61). The first phase of the plan for the app.
+
+- The screen stays on, a lock only pauses the analysis, and it goes on after the page was closed (D-610, D-611, note 121).
+- Checked with unit tests and a phone-sized browser test that freezes and reloads the page. Not tried on a real phone.

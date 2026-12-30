@@ -37,7 +37,7 @@ The idea, the priorities and the testing on real games are by Haseeb Ahmad, a so
 8. **Win it back** puts you back into games you were winning and didn't win.
 9. **Progress** answers "Are you improving?" from your rating, next to how far luck alone would move it. Insights and Tutor compare you with your opponents and with Lichess players of about your level.
 10. **Lichess puzzles** for a weak spot, when your own mistakes are too few.
-11. **An account is optional.** With one, mistakes and puzzle progress follow you to other devices. Games and engine analysis stay in the browser. A backup file moves those.
+11. **An account is optional.** With one, mistakes, puzzle progress and engine results follow you to other devices. The moves stay in the browser, and a new device gets them from Chess.com.
 
 It also has levels, a daily goal, a dark theme and a phone layout.
 

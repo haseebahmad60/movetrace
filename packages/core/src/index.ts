@@ -13,6 +13,7 @@ export * from './balance';
 export * from './move-facts';
 export * from './explain';
 export * from './mistakes';
+export * from './pack';
 export { structureKey } from './structure-key';
 export * from './uci';
 export * from './random';

@@ -1,5 +1,6 @@
 import {
   boolean,
+  customType,
   index,
   integer,
   pgSequence,
@@ -113,6 +114,35 @@ export const games = pgTable(
     analyzedAt: timestamp('analyzed_at', { withTimezone: true }),
   },
   (t) => [uniqueIndex('games_account_platform_game').on(t.accountId, t.platformGameId)],
+);
+
+const bytea = customType<{ data: Buffer; driverData: Uint8Array }>({
+  dataType: () => 'bytea',
+  fromDriver: (bytes) => Buffer.from(bytes),
+});
+
+/**
+ * What the engine said about every position of a game (D-612), so another device needs no
+ * engine for it. Only a whole game is ever read, so it is one packed value and not a row per
+ * position: 80 rows a game would be 400,000 for a player with 5,000 games. See analyses.ts.
+ */
+export const gameAnalyses = pgTable(
+  'game_analyses',
+  {
+    gameId: uuid('game_id')
+      .primaryKey()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    /** Also reachable through the game. Here for the index below. */
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The same moment as the game's `analyzed_at`, whose mistakes these are. */
+    analyzedAt: timestamp('analyzed_at', { withTimezone: true }).notNull(),
+    data: bytea('data').notNull(),
+    /** The upload that last wrote this row (D-260). */
+    revision: integer('revision').notNull(),
+  },
+  (t) => [index('game_analyses_user_revision_idx').on(t.userId, t.revision, t.gameId)],
 );
 
 export const mistakes = pgTable(

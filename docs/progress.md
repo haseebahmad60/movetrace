@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 60 is live since Dec 30. The work of these days is described in the [diary](archive/progress-2026-12.md).
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 61 is live since Dec 30. The work of these days is described in the [diary](archive/progress-2026-12.md).
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. What Claude can do is done and live. The rest needs Haseeb, see below.
@@ -49,16 +49,15 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 ## Known limitations
 
 - Analysis uses the lite Stockfish network and misses about 1 real mistake in 5 ([accuracy-check.md](accuracy-check.md)).
-- Games and engine analysis stay in the browser. A new device needs an import, or a backup file.
+- The moves of the games and the deep scans stay in the browser. A new device needs an import, or a backup file.
 - A tactic is named only when the engine's line proves it, so some mistakes have no label.
 - Puzzle difficulty is an estimate. It is not measured on many players.
-- After a device takes over a newer analysis from another one, its Insights still use its own engine scores (D-273).
 - Sign-up says when an email already has an account.
 
 ## Waiting for Haseeb's go
 
-- **An analysis that survives a locked phone** (D-610, D-611, note 121). The first phase of the [plan for the app](https://claude.ai/artifact/XfjWHQpxqoenHD8cPHkqTN). The screen stays on, a lock only pauses it, and it goes on after the page was closed. Checked with unit tests and a phone-sized browser test that freezes and reloads the page. Not tried on a real phone.
+- **Analyzed on every device** (D-612, note 122). The second phase of the [plan for the app](https://claude.ai/artifact/XfjWHQpxqoenHD8cPHkqTN). The engine's results go to the account, and another device takes them after its import. New: table `game_analyses` (migration 0012, only adds), route `/api/sync/analyses`, version 13 of the browser's database. Measured with 5,000 games in a real Postgres: 7 MB, 11 s to send, under 1 s to read. Checked in two browsers, the second one without an engine.
 
 ## Next
 
-Phase 2 of that plan: the engine's results go to the account, so another device shows the same analyzed games. Phases 3 to 5 (share a game into its review, one reminder a day, Microsoft Store) are not chosen yet.
+Phases 3 to 5 of the plan (share a game into its review, one reminder a day, Microsoft Store) are not chosen yet.

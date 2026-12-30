@@ -1755,3 +1755,11 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** The games of a run are noted in the browser with the time it started. If the page goes away before the end, the next visit analyzes the games that have no analysis since then. Stop forgets the note. Two tries in a row without one finished game end it. A lock makes sure that only one tab does it.
 **Why:** A phone throws away pages that wait in the background. The finished games were safe, but the player had to notice and press Analyze again.
 **Considered:** A question first ("Go on?"). The player had already asked for it, and Stop is in sight. Saving the state inside a game (a game takes seconds, so nothing worth keeping is lost).
+
+## D-612: The engine's results go to the account
+
+**Chose:** A synced game carries what the engine said about each position: a score and a line. The server checks it, packs it, and keeps one row per game (`game_analyses`). Another device first gets a list of the games with results. It fetches the results for the games it has, 100 at a time, right after an import. The moves still come from Chess.com.
+**Why:** On a new device every game had to be analyzed again, hours of work for a phone. D-575 left this out because it reckoned with 100 MB for 5,000 games. Measured with 5,000 games in a real Postgres it is 7 MB with the index, because the results pack well (1.1 KB a game).
+**Rules:** Results are sent together with the mistakes they belong to, so they can't drift apart. When an older version of the app replaces the mistakes without results, the stored ones are deleted. A device takes results only after it has read the mistakes. An account may store 30 MB of them, about 25,000 games. When the database is nearly full, results are left out and the rest is still saved.
+**Considered:** The moves on the server too (more personal data and more room, and Chess.com has them for free). One row per position (400,000 rows for 5,000 games, and nobody asks for a single position). Packing in the browser (then the server would store bytes it can't check). Everything in `/sync/changes` (1,000 games are 3 MB, also for devices that already have them).
+**Trade-off:** Deep scans don't sync. A new device still has to import. Players who had an account before send their results once, after the update.
