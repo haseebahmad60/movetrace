@@ -152,6 +152,17 @@ describe('service worker (D-280)', () => {
     expect(await w.get('/assets/app-2.js')).toBe('app 2');
   });
 
+  it('asks the site for the page without what a phone shared (D-613)', async () => {
+    const w = await deployAndStart(1);
+    const asked: string[] = [];
+    vi.stubGlobal('fetch', (r: Request | string) => {
+      asked.push(typeof r === 'string' ? r : r.url);
+      return siteFetch(r);
+    });
+    expect(await w.get('/?shared-text=secret', undefined, 'navigate')).toContain('page 1');
+    expect(asked).toEqual(['/']);
+  });
+
   it('hashed files come from the saved set without asking the site', async () => {
     const w = await deployAndStart(1);
     requested = [];

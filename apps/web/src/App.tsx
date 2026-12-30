@@ -16,6 +16,7 @@ import {
   GamesPage,
   ImportPage,
   MistakesPage,
+  OpenGamePage,
   OpeningsPage,
   PracticePage,
   ProgressPage,
@@ -44,6 +45,7 @@ const TITLES: Record<Exclude<PageId, 'overview'>, string> = {
   analysis: 'Analysis board',
   clock: 'Clock',
   win: 'Win it back',
+  open: 'Open a game',
 };
 
 export function App() {
@@ -156,6 +158,9 @@ export function App() {
     }
     case 'win':
       content = <WinPage key={query} gameId={params.get('game')} />;
+      break;
+    case 'open':
+      content = <OpenGamePage key={query} params={params} />;
       break;
     default:
       content = <OverviewPage key={returns} />;

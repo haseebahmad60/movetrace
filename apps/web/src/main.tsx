@@ -10,6 +10,7 @@ import { keepForOffline } from './offline';
 import { watchInstall } from './install/install';
 import { watchForNewVersion } from './install/new-version';
 import { loadPagesAhead } from './page-files';
+import { takeShared } from './games/shared';
 import { initTheme } from './settings/theme';
 import { watchForUpdates } from './update';
 import { rememberVisits } from './ui/visits';
@@ -21,6 +22,8 @@ const root = document.getElementById('root');
 if (!root) throw new Error('No #root element in index.html');
 
 initTheme();
+// Opened from a phone's share list (D-613). First, so nothing else sees the shared text.
+takeShared();
 watchErrors();
 watchForUpdates();
 watchForNewVersion();

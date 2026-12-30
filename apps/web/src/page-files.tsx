@@ -33,6 +33,7 @@ export const ClockPage = page(() => import('./progress/ClockPage').then((m) => m
 export const SettingsPage = page(() =>
   import('./settings/SettingsPage').then((m) => m.SettingsPage),
 );
+export const OpenGamePage = page(() => import('./games/OpenGamePage').then((m) => m.OpenGamePage));
 export const WinPage = page(() => import('./win/WinPage').then((m) => m.WinPage));
 
 /** Loads every page while the player looks at the first one. The likely next ones come first. */
@@ -51,4 +52,5 @@ export const loadPagesAhead = () =>
     ImportPage,
     ClockPage,
     SettingsPage,
+    OpenGamePage,
   ]);

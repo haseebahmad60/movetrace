@@ -2806,3 +2806,15 @@ button.link-button:hover:not(:disabled) {
     order: 4;
   }
 }
+
+.open-by-link {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 28rem;
+  margin: 0.75rem 0;
+}
+
+.open-by-link input {
+  flex: 1;
+  min-width: 0;
+}

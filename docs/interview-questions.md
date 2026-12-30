@@ -934,3 +934,11 @@ It has to check the input first. If a browser sent packed bytes, the server woul
 
 **Q: Two things arrive in one sync, mistakes and results. What can go wrong?**
 An upload can land between the two reads. A device with the new results would then skip the mistakes that belong to them, as "not newer". So the server reads the list of results first and sends it after the last mistake, and the device ignores results from another moment than the list says.
+
+## Sharing a game to the app
+
+**Q: How can a website appear in a phone's share list?**
+Its manifest has a `share_target` with an address and names for the title, text and link. After installing, the system opens that address with the shared text (D-613). Safari and Firefox don't support it, so the same function also has a field to paste a link.
+
+**Q: The shared text comes from another app. What do you do to be safe?**
+I take only digits out of it with a regular expression and look that number up. If nothing is found, React shows the text as text, cut to 300 characters. The service worker leaves it out of the request, so the server never sees it (`shared.ts`, `sw.ts`).

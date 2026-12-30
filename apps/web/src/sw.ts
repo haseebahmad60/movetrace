@@ -75,7 +75,10 @@ const SLOW_MS = 5_000;
  * (D-324). It belongs to a complete set, so its files are here too.
  */
 async function fromSite(request: Request): Promise<Response> {
-  const answer = fetch(request);
+  // What a phone shared stands behind the address (D-613). It is for the page, not for the site.
+  const { pathname, search } = new URL(request.url);
+  const home = request.mode === 'navigate' && pathname === '/' && search;
+  const answer = fetch(home ? '/' : request);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const slow = new Promise<undefined>((resolve) => {
     if (request.mode === 'navigate') timer = setTimeout(() => resolve(undefined), SLOW_MS);

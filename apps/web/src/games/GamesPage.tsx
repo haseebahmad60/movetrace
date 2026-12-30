@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { AnalyzeBar } from './AnalyzeBar';
 import { GameFilters } from './GameFilters';
 import { ImportNewest } from './ImportNewest';
+import { OpenByLink } from './OpenByLink';
 import { OfferOnOpen } from './OfferOnOpen';
 import { GamesLine } from '../progress/StatTiles';
 import { GamesSummary } from './GamesSummary';
@@ -77,6 +78,7 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
       />
       <OfferOnOpen />
 
+      <OpenByLink />
       <GameFilters filter={filter} rows={all} onChange={show} />
       <GamesSummary
         rows={rows}

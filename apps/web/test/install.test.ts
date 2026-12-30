@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SHARED } from '../src/games/shared';
 import { isOld } from '../src/install/new-version';
 import { installSteps, startsEmpty } from '../src/install/steps';
 import { PAGE_IDS, parseHash } from '../src/ui/nav';
@@ -38,6 +39,15 @@ describe('the manifest (D-600)', () => {
     for (const { src, sizes } of [...manifest.icons, ...manifest.screenshots])
       expect(size(src), src).toBe(sizes);
     expect(size('/icons/apple-touch-icon.png')).toBe('180x180');
+  });
+
+  it('takes what a phone shares, under the names the app reads (D-613)', () => {
+    expect(manifest.share_target).toEqual({
+      action: '/',
+      method: 'GET',
+      enctype: 'application/x-www-form-urlencoded',
+      params: { title: SHARED[0], text: SHARED[1], url: SHARED[2] },
+    });
   });
 
   it('has shortcuts to pages that exist', () => {

@@ -1763,3 +1763,11 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Rules:** Results are sent together with the mistakes they belong to, so they can't drift apart. When an older version of the app replaces the mistakes without results, the stored ones are deleted. A device takes results only after it has read the mistakes. An account may store 30 MB of them, about 25,000 games. When the database is nearly full, results are left out and the rest is still saved.
 **Considered:** The moves on the server too (more personal data and more room, and Chess.com has them for free). One row per position (400,000 rows for 5,000 games, and nobody asks for a single position). Packing in the browser (then the server would store bytes it can't check). Everything in `/sync/changes` (1,000 games are 3 MB, also for devices that already have them).
 **Trade-off:** Deep scans don't sync. A new device still has to import. Players who had an account before send their results once, after the update.
+
+## D-613: A shared Chess.com game opens in its review
+
+**Chose:** The manifest has a `share_target`, so the installed app stands in the share list of Android and Windows. A share opens the site with the shared text behind the address. The app takes the game's number out of the text, looks in this browser, and imports the newest games when the game is missing. Then the review opens. Where sharing doesn't exist, a field on the Games page takes the link.
+**Why:** The moment to review a game is right after it. Before, that took four steps: open the app, import, find the game, open it.
+**Rules:** Only the player's own games, because Chess.com has no address for a single game, only for a player's month. An account that was never imported in this browser is not imported by a share: that could be thousands of games. The service worker asks the site for the plain page, so the shared text stays on the device.
+**Considered:** A share by POST (needed for files only, and it doesn't work before the service worker runs). Reading the moves from a shared PGN (then the game would be there twice after the next import). Asking Chess.com's own website for a game by number (not a public API, and browsers block it).
+**Trade-off:** Chess.com can publish a game hours after it was played. Then the page says so and offers to try again.
