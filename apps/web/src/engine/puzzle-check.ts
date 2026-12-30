@@ -2,7 +2,8 @@ import { isClearPuzzle } from '@movetrace/core';
 import { db } from '../data/db';
 import { reportError } from '../errors';
 import { dataChanged } from '../data/generation';
-import { enginesSearching, type Engine } from './engine';
+import type { Engine } from './engine';
+import { enginesSearching } from './work-clock';
 
 /** Answers are saved in groups: every save makes the open page count again. */
 const GROUP = 20;

@@ -766,3 +766,11 @@ Points 3 and 4 of the outside review, and its small layout remarks. Live since D
 - Found on the way: the Deja vu session on Puzzles missed mistakes before move 6. Now it has what the Deja vu page lists (D-576).
 - Learn notes 113 and 114. No change to the API or to any database.
 - Not done: the app reviews a demo game with the engine when you open it, as with any game. The session about points 5 and 9 works on that.
+
+## Movetrace as an app (Dec 30)
+
+Live since Dec 30 with Haseeb's go (PR 60), checked there with 21 browser tests and a real install in Chrome that opened offline.
+
+- It can be installed on Windows, Mac, Linux, Android and iPhone (D-600 to D-602, note 120). More has "Install the app", Settings has the button or the steps, and an app that stays open offers a new version.
+- Checked before that work: all tests, 49 browser tests on the live site, no errors in Sentry or Vercel, and 37 real games imported on the live site.
+- Not tried on a real phone.

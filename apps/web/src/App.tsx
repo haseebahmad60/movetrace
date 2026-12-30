@@ -3,7 +3,10 @@ import { useEffect, useMemo } from 'react';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { SiteHeader } from './ui/SiteHeader';
 import { useDbProblem } from './data/dbstatus';
+import { useDeepScan } from './engine/deep';
 import { useAnalysisRun } from './engine/run';
+import { useImportRun } from './games/import-run';
+import { useScreenOn } from './ui/screen-on';
 import { BUY_ME_A_COFFEE_URL } from './ui/links';
 import { go, useRoute, type PageId } from './ui/nav';
 import {
@@ -49,6 +52,9 @@ export function App() {
   const dbProblem = useDbProblem();
   const account = useScopeAccount();
   const returns = useReturns();
+  const scanning = useDeepScan()?.status === 'running';
+  const importing = useImportRun().running;
+  useScreenOn(run.running || scanning || importing);
 
   const name = page === 'overview' ? HOME_TITLE : `${TITLES[page]} | Movetrace`;
   // An analysis takes minutes, and the player may be in another tab.

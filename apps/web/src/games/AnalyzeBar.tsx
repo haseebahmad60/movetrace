@@ -4,6 +4,7 @@ import { day } from '../ui/dates';
 import { useDeepScan } from '../engine/deep';
 import { minutesLeft, startAnalysis, stopAnalysis, useAnalysisRun } from '../engine/run';
 import { go } from '../ui/nav';
+import { isTouch } from '../ui/screen-on';
 import { estimateMinutes, nextBatch } from '../home/NextStep';
 
 const count = (n: number, what: string) => `${n.toLocaleString()} ${what}${n === 1 ? '' : 's'}`;
@@ -64,7 +65,9 @@ export function AnalyzeBar({
             <p className="muted small">
               {!p.done && deep?.status === 'running'
                 ? 'Your games are next: the deep scan finishes first.'
-                : 'Keep this tab open. You can use the other pages meanwhile.'}
+                : isTouch()
+                  ? 'Your phone pauses this while it is locked or in another app. It goes on when you come back.'
+                  : 'Keep this tab open. You can use the other pages meanwhile.'}
             </p>
           )}
           {p.failures.length > 0 && (

@@ -1742,3 +1742,16 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** When the player comes back to the window, the app asks the site at most once an hour for its newest file list (`/sw.js`). If its own files are not in it, the header offers "Update ready", which reloads. The offer waits while an import or an analysis runs.
 **Why:** An installed app is not reloaded for days, and on a phone it has no reload button. The player would keep an old version without knowing.
 **Considered:** Reloading by itself (it could cut off a puzzle). Watching the service worker for a new version (it also changes right after a normal visit that already has the new page, so it would offer an update for nothing).
+
+## D-610: A locked phone pauses the analysis and does not break it
+
+**Chose:** While an analysis, a deep scan or an import runs, a phone's screen stays on (Screen Wake Lock). If the phone is locked anyway, the search waits and goes on. The hang guard counts ten steps of six seconds and doesn't read a clock, so an hour of sleep is one step. "Minutes left" leaves out silences of more than 15 seconds.
+**Why:** A phone freezes a page whose screen is off. When it woke up, the 60 seconds of the hang guard were over, so a healthy engine was thrown away and the game started again. After two locks the game was marked as failed. The hour also counted as work, so the time left became nonsense.
+**Considered:** Asking the browser whether it was frozen (the `freeze` and `resume` events exist only in Chrome). Analyzing on a server (costs money, and the free plan has no room for an engine). Keeping a computer's screen on too (a computer works on with the screen off).
+**Trade-off:** In a hidden tab the browser rings timers once a minute, so there a dead engine is noticed after 10 minutes and not after one.
+
+## D-611: A run goes on after the page was closed
+
+**Chose:** The games of a run are noted in the browser with the time it started. If the page goes away before the end, the next visit analyzes the games that have no analysis since then. Stop forgets the note. Two tries in a row without one finished game end it. A lock makes sure that only one tab does it.
+**Why:** A phone throws away pages that wait in the background. The finished games were safe, but the player had to notice and press Analyze again.
+**Considered:** A question first ("Go on?"). The player had already asked for it, and Stop is in sight. Saving the state inside a game (a game takes seconds, so nothing worth keeping is lost).

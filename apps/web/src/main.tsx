@@ -4,6 +4,7 @@ import { App } from './App';
 import { watchDatabase } from './data/dbstatus';
 import { watchOpening } from './games/import-on-open';
 import { initAutoSync } from './account/sync';
+import { resumeAnalysis } from './engine/run';
 import { finishLichessLogin } from './openings/lichess';
 import { keepForOffline } from './offline';
 import { watchInstall } from './install/install';
@@ -36,6 +37,7 @@ import('./games/game-views')
   .catch((err: unknown) => reportError(err, 'Settling old games'))
   .finally(() => {
     void initAutoSync();
+    resumeAnalysis().catch((err: unknown) => reportError(err, 'Resuming the analysis'));
     // The player's own choice; until they make it, this does nothing.
     watchOpening();
   });

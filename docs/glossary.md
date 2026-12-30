@@ -691,3 +691,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Maskable icon**: An app icon with room around the picture, so Android can cut it into any shape.
 
 **Standalone**: How an installed web app runs: in its own window, without the browser's address bar.
+
+**Screen Wake Lock**: A browser feature that keeps the screen on while a page asks for it. We use it on phones during an analysis (note 121).
+
+**Page lifecycle, frozen page**: A phone stops all code of a page that is not in sight, and later goes on or throws the page away. Our analysis survives both (note 121).

@@ -287,3 +287,10 @@
     padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom));
   }
 }
+
+/* A small phone: the picture is enough, so that the chips keep to one row (D-610). */
+@media (max-width: 26rem) {
+  .header:has(.chip, .account-picker) .logo-word {
+    display: none;
+  }
+}
