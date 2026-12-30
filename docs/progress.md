@@ -52,7 +52,6 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 - The moves of the games and the deep scans stay in the browser. A new device needs an import, or a backup file.
 - A tactic is named only when the engine's line proves it, so some mistakes have no label.
 - Puzzle difficulty is an estimate. It is not measured on many players.
-- After a device takes over a newer analysis from another one, its Insights still use its own engine scores (D-273).
 - Sign-up says when an email already has an account.
 
 ## Waiting for Haseeb's go
