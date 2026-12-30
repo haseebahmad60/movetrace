@@ -298,7 +298,7 @@ function DailyStep({
 }) {
   const color = m.fenBefore.split(' ')[1] === 'b' ? 'black' : 'white';
   const side = color === 'black' ? 'Black' : 'White';
-  const first = { first: m.id };
+  const training = { session: 'daily', first: m.id };
   const move = Math.floor(m.ply / 2) + 1;
   return (
     <Felt
@@ -307,10 +307,10 @@ function DailyStep({
         fen: m.fenBefore,
         color,
         label: `Start training with this position. ${side} to move.`,
-        href: hrefFor('puzzles', first),
+        href: hrefFor('puzzles', training),
       }}
       actions={
-        <button type="button" className="big" onClick={() => go('puzzles', first)}>
+        <button type="button" className="big" onClick={() => go('puzzles', training)}>
           Start training
         </button>
       }

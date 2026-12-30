@@ -112,6 +112,7 @@ export function PuzzlesPage({
           summary={summary}
           empty={!ended && summary.attempted === 0}
           filter={filter}
+          onAgain={run.again}
         />
       </section>
     );

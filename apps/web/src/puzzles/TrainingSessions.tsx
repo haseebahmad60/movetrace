@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  dailyLength,
   describeWaiting,
   filterToParams,
   MOTIF_LABEL,
@@ -17,6 +19,8 @@ import { planHref } from '../home/plan';
 import { useReport } from '../data/report';
 import { LichessMore } from './LichessMore';
 import { planText } from '../home/plan-text';
+import { loadProgress } from '../progress/progress';
+import { plural } from '../dejavu/text';
 
 /** Opens a training session: its id and its filter go in the address. */
 export function startSession(id: SessionId, focus: MistakeFilter | null) {
@@ -33,8 +37,11 @@ const FIRST: readonly SessionId[] = ['daily', 'focus', 'dejavu'];
  */
 export function SessionPicker() {
   const choices = useReport(heavy.sessions, 'Training sessions');
+  const today = useLiveQuery(() => loadProgress(), [])?.today;
   const row = (s: SessionDef) => {
-    const n = choices?.counts[s.id];
+    const waiting = choices?.counts[s.id];
+    const n =
+      s.id === 'daily' && waiting && today ? Math.min(waiting, dailyLength(today)) : waiting;
     // The priority can also be one repeated mistake: then it opens that drill.
     const plan = s.id === 'focus' ? choices?.plan : null;
     const about =
@@ -59,7 +66,7 @@ export function SessionPicker() {
           <strong>{s.title}</strong>
           {n !== undefined && !plan && (
             <span className="small session-count">
-              {n === 0 ? 'none now' : `${n} ${n === 1 ? 'puzzle' : 'puzzles'}`}
+              {n === 0 ? 'none now' : plural(n, 'puzzle')}
             </span>
           )}
           <span className="small muted">{about}</span>
@@ -98,7 +105,7 @@ export function SessionPicker() {
 }
 
 const minutes = (s: number) =>
-  s < 60 ? `${s} seconds` : `${Math.round(s / 60)} minute${Math.round(s / 60) === 1 ? '' : 's'}`;
+  s < 60 ? plural(s, 'second') : plural(Math.round(s / 60), 'minute');
 
 /** The end of a session: how it went, what went wrong, and what to train next. */
 export function SessionEnd({
@@ -106,6 +113,7 @@ export function SessionEnd({
   summary,
   empty,
   filter,
+  onAgain,
 }: {
   session: SessionId;
   summary: SessionSummary;
@@ -113,10 +121,17 @@ export function SessionEnd({
   empty: boolean;
   /** What the session practiced, to offer more of the same from Lichess. */
   filter: MistakeFilter;
+  onAgain: () => void;
 }) {
   const title = SESSIONS.find((s) => s.id === session)?.title ?? 'Session';
   const [next, setNext] = useState<ReturnType<typeof recommendNext> | undefined>(undefined);
   const [focus, setFocus] = useState<MistakeFilter | null>(null);
+  /** Is there anything left for another daily review? Until it is counted, there probably is. */
+  const [more, setMore] = useState(true);
+  // The daily review ends at the daily goal, so its summary says how that stands (D-623).
+  const today = useLiveQuery(() => loadProgress(), [])?.today;
+  const daily = session === 'daily' && !empty ? today : undefined;
+  const missing = daily ? daily.goal - daily.solved : 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -124,6 +139,7 @@ export function SessionEnd({
       if (cancelled) return;
       setFocus(c.focus);
       setNext(recommendNext(summary, session, c.counts));
+      setMore(!!c.counts.daily);
     });
     return () => {
       cancelled = true;
@@ -146,6 +162,13 @@ export function SessionEnd({
             {summary.attempted === 1 ? 'puzzle' : 'puzzles'} ({summary.accuracy}%) in{' '}
             {minutes(summary.seconds)}.
           </p>
+          {daily && (
+            <p data-testid="goal-now">
+              {missing > 0
+                ? `${plural(missing, 'more puzzle')} solved and you meet your goal for today.`
+                : `You met your goal for today: ${plural(daily.solved, 'puzzle')} solved.`}
+            </p>
+          )}
           {summary.missedMotifs.length > 0 && (
             <p>
               The tactics in the ones you missed:{' '}
@@ -161,12 +184,18 @@ export function SessionEnd({
               {summary.missedPhases.map((p) => `${p.phase} (${p.count})`).join(', ')}.
             </p>
           )}
-          <p className="muted small">
-            The ones you missed come back tomorrow, between new puzzles.
-          </p>
+          {summary.incorrect > 0 && (
+            <p className="muted small">
+              The ones you missed come back tomorrow, between new puzzles.
+            </p>
+          )}
         </>
       )}
-      {next === undefined ? null : next ? (
+      {missing > 0 && more ? (
+        <button type="button" onClick={onAgain}>
+          Keep going
+        </button>
+      ) : next === undefined ? null : next ? (
         <p>
           <strong>Next:</strong> {next.reason}{' '}
           <button

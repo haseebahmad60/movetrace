@@ -21,7 +21,8 @@ export function TrainingSection() {
         title="Puzzles a day"
         help={
           <>
-            Your streak is the number of days in a row that you meet this goal.
+            Your daily goal. The daily review is that long, and your streak is the number of days in
+            a row that you meet it.
             {/* Past days are counted with the new goal too. Better to see that here than to
                 miss a streak on the home page. */}
             {progress && best > 0 && (

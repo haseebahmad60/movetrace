@@ -51,7 +51,7 @@ export const SESSIONS: readonly SessionDef[] = [
   },
 ];
 
-/** Puzzles in one structured session. The daily review takes every due puzzle instead. */
+/** Puzzles in one structured session. The daily review is as long as the daily goal instead. */
 export const SESSION_LENGTH = 15;
 export const RECENT_GAMES = 20;
 
@@ -77,6 +77,13 @@ export function sessionFilter(id: SessionId, focus: MistakeFilter | null): Mista
 /** Puzzles in one session. The training priority is short enough to do every day (D-251). */
 export const FOCUS_LENGTH = 10;
 export const sessionLength = (id: SessionId) => (id === 'focus' ? FOCUS_LENGTH : SESSION_LENGTH);
+
+/**
+ * Puzzles in the daily review (D-623): as many as are missing to today's goal. Once the goal is
+ * met, another round is as long as the goal.
+ */
+export const dailyLength = ({ solved, goal }: { solved: number; goal: number }) =>
+  solved < goal ? goal - solved : goal;
 
 /** Reads a session from the address. "tactics" is the old name of the training priority. */
 export function toSessionId(x: string | null): SessionId | null {
