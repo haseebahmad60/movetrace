@@ -2514,6 +2514,7 @@ button.question:hover:not(:disabled) {
   display: flex;
   flex-wrap: wrap;
   gap: 0 0.75rem;
+  align-items: baseline;
 }
 
 .insight-track {
