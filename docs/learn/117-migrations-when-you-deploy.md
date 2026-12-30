@@ -37,7 +37,7 @@ To rename a column you need three deploys:
 2. Copy the old values. The code reads only the new one.
 3. Drop the old column.
 
-People call this "expand and contract". All 12 migrations so far do that. Number 0003 is the only one that loosens: `password_hash` may be empty, for people who sign in with Google.
+People call this "expand and contract". All migrations so far do that. Number 0003 is the only one that loosens: `password_hash` may be empty, for people who sign in with Google.
 
 ## Files to read, in this order
 

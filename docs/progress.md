@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 62 is live since Dec 30. The work of these days is described in the [diary](archive/progress-2026-12.md).
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 63 is live since Dec 30. The work of these days is described in the [diary](archive/progress-2026-12.md).
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. What Claude can do is done and live. The rest needs Haseeb, see below.
@@ -18,7 +18,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 | 2    | Puzzles with one clear answer                             | Done, D-550                                                                       |
 | 3, 4 | Deja vu in the demo, a shorter menu                       | Done, D-570 to D-576. Live since Dec 29 (PR 55)                                   |
 | 5, 9 | One set of engine numbers, explanations that name pieces  | Done, D-551 and D-552                                                             |
-| 6    | A reason to come back                                     | Needs an email service. Only Haseeb can make the free account                     |
+| 6    | A reason to come back                                     | A reminder on the device waits for Haseeb's go (D-615). Email needs a service     |
 | 7    | Split the biggest components                              | Done, D-553 and D-554                                                             |
 | 8    | Migrations when you deploy                                | Done, D-590                                                                       |
 | 10   | An address people can remember                            | Haseeb's step: a free name from is-a.dev, asked for with a pull request on GitHub |
@@ -56,10 +56,11 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 
 ## Waiting for Haseeb's go
 
-- **Share a game into its review** (D-613, note 123). The third phase of the [plan for the app](https://claude.ai/artifact/XfjWHQpxqoenHD8cPHkqTN). The installed app stands in the share list on Android and Windows. Everywhere else the link is pasted on the Games page. No change to the API or to any database. Not known until it is tried on a phone: what exactly the Chess.com app shares.
+- **One reminder a day** (D-614, D-615, note 124). The fourth and last phase of the [plan for the app](https://claude.ai/artifact/XfjWHQpxqoenHD8cPHkqTN). Off until the player picks an hour in Settings, Training. New: table `reminders` and column `mistakes.good_moves` (migration 0013, only adds), route `/api/reminder`, and a function that Vercel starts once an hour. No new secret and no new package. The signature was checked with Google's real push service. Not tried: a real message on a real device, because that needs the live site.
+- To check after the merge: "Migrations applied" in the build log, "Reminders sent" in the logs of Vercel after the next full hour, and one reminder turned on by Haseeb.
 
 ## Next
 
-Phase 4 of the plan, one reminder a day, is being built. Phase 5, the Microsoft Store, is optional and left out for now.
+On Dec 30 Haseeb asked for no more new features, but a thorough look at the site and the app, and useful improvements. That runs in its own thread. The Microsoft Store (phase 5 of the plan for the app) is left out.
 
-Haseeb tests phases 1 and 2 on his phone (Android, Redmi Note 10 Pro) when he has time.
+Haseeb tries the app on his phone (Android, Redmi Note 10 Pro) when he has time: an analysis with a locked phone, the results of the laptop, and a game shared from the Chess.com app. Not known until then: what exactly the Chess.com app shares.

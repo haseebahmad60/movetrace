@@ -30,7 +30,7 @@ One exception: the Deja vu session (`asksForRepeated`). If you play the same bad
 
 - **Why 10 points?** `goodAnswer` accepts a move that loses less than 10. If the two rules were different, a puzzle could say "the only good move" and then accept another one.
 - **Why four moves?** We measured 115 real mistakes with 8 moves. Looking at 4 gives the same yes or no in 96%, in less than half the time.
-- **Old mistakes have no number.** `goodMoves` is `undefined` there, and that counts as clear. A background check fills them in. It uses one engine and waits while another engine works, so it never slows down an analysis.
+- **Old mistakes have no number.** `goodMoves` is `undefined` there, and that counts as clear. A background check fills them in. It uses one engine and waits while another engine works, so it never slows down an analysis. Since D-614 the number also goes to your account, so a second device needn't count again.
 - **Saving while things change.** The check saves in groups of 20. It compares `bestUci` before it writes, because the game may have been analyzed again meanwhile.
 
 ## Common mistakes

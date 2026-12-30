@@ -10,6 +10,14 @@ test.use({
   viewport: { width: 393, height: 780 },
 });
 
+/** What this test uses inside the service worker. */
+interface InWorker {
+  registration: ServiceWorkerRegistration;
+  dispatchEvent: (event: Event) => boolean;
+  NotificationEvent: new (type: string, init: { notification: Notification }) => Event;
+  shown?: boolean;
+}
+
 const FEN = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
 const DAY = 86_400_000;
 
@@ -145,11 +153,14 @@ test('a reminder is turned on, shows itself, leads to the puzzles, and is turned
   // on its way to the screen. So wait until it is there.
   const worker = context.serviceWorkers()[0]!;
   await worker.evaluate(() => {
-    const me = self as unknown as ServiceWorkerGlobalScope & { shown?: boolean };
+    const me = self as unknown as InWorker;
     const show = me.registration.showNotification.bind(me.registration);
-    me.registration.showNotification = (...all) => show(...all).then(() => void (me.shown = true));
+    me.registration.showNotification = async (title, options) => {
+      await show(title, options);
+      me.shown = true;
+    };
   });
-  const shown = () => worker.evaluate(() => (self as { shown?: boolean }).shown);
+  const shown = () => worker.evaluate(() => (self as unknown as InWorker).shown);
 
   // The message arrives, as the browser would hand it over.
   const cdp = await context.newCDPSession(page);
@@ -174,9 +185,11 @@ test('a reminder is turned on, shows itself, leads to the puzzles, and is turned
 
   // A tap on it. Only a real one may bring a window to the front, so this checks where it leads.
   await worker.evaluate(async () => {
-    const me = self as unknown as ServiceWorkerGlobalScope;
+    const me = self as unknown as InWorker;
     const [notification] = await me.registration.getNotifications();
-    me.dispatchEvent(new NotificationEvent('notificationclick', { notification: notification! }));
+    me.dispatchEvent(
+      new me.NotificationEvent('notificationclick', { notification: notification! }),
+    );
   });
   await expect(page).toHaveURL(/#\/puzzles$/);
   await expect(main.getByTestId('all-done')).toBeVisible();

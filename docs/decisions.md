@@ -1627,7 +1627,7 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 
 **Chose:** For every serious mistake the engine looks at the four best moves. A move is "good" if it loses less than 10 points of win chance against the best one, the same rule that judges your answers. With one to three good moves the mistake is a puzzle. With four or more it stays a mistake in the lists and the stats, but it is no puzzle. A puzzle with one good move says "Find the only good move". Two new themes: "Only one good move" and "Defend a worse position".
 **Why:** We looked at 115 real mistakes. In 43 there was one good move. In 44 there were four or more, and in 20 of them at least eight. There you can solve the puzzle with almost any calm move, so it teaches nothing.
-**Details:** The number is `goodMoves` on a mistake, and it needs no new database version. Mistakes from before are checked in the background, newest games first, with one engine that waits while any other engine works. A puzzle that comes up before that is checked first. A puzzle you retired stays retired. The Deja vu session keeps every mistake you repeat, also with many good moves: there the lesson is to stop playing your usual move. If a filter has only unclear puzzles, they are shown, because an empty page helps nobody. Nothing changes in the API: a device works out the number itself.
+**Details:** The number is `goodMoves` on a mistake, and it needs no new database version. Mistakes from before are checked in the background, newest games first, with one engine that waits while any other engine works. A puzzle that comes up before that is checked first. A puzzle you retired stays retired. The Deja vu session keeps every mistake you repeat, also with many good moves: there the lesson is to stop playing your usual move. If a filter has only unclear puzzles, they are shown, because an empty page helps nobody. Nothing changes in the API: a device works out the number itself. (Since D-614 the number goes to the account.)
 **Considered:** Only puzzles with exactly one good move (that drops 6 in 10, and many of those with two or three are good lessons). Comparing only the best two moves (it can't tell two good moves from twenty). Eight moves instead of four (they agree in 96%, and it takes twice as long).
 **Trade-off:** About 4 in 10 mistakes no longer become puzzles, so a player has fewer. Analysis takes about half a second more per serious mistake.
 
@@ -1771,3 +1771,26 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Rules:** Only the player's own games, because Chess.com has no address for a single game, only for a player's month. An account that was never imported in this browser is not imported by a share: that could be thousands of games. The service worker asks the site for the plain page, so the shared text stays on the device.
 **Considered:** A share by POST (needed for files only, and it doesn't work before the service worker runs). Reading the moves from a shared PGN (then the game would be there twice after the next import). Asking Chess.com's own website for a game by number (not a public API, and browsers block it).
 **Trade-off:** Chess.com can publish a game hours after it was played. Then the page says so and offers to try again.
+
+## D-614: The number of good moves goes to the account
+
+**Chose:** A mistake syncs with the number of good moves in its position (D-550). The account keeps it, and other devices get it. Browsers send the numbers they already have once, after the update. So the sentence in D-550 that a device works out the number itself is out of date.
+**Why:** The reminder (D-615) says how many puzzles are due. About 4 in 10 mistakes are no puzzle, because four or more moves were good, and only an engine can tell. The server has none. It would write "14 puzzles are due" while the app shows 8.
+**Rules:** A device that doesn't know the number can't delete it. The old numbers only go to a server that answers `goodMoves: true`, because the web app and the API don't go live at the same moment.
+**Considered:** Counting every due mistake (wrong for nearly everyone). The browser tells the server how many are due (only right until tomorrow, or until another device solves some).
+**Also:** A new phone doesn't have to count thousands of old mistakes again.
+
+## D-615: One reminder a day, by push
+
+**Chose:** In Settings, Training, the player picks an hour. This device then gets at most one message a day, also while Movetrace is closed. It comes only when puzzles are due and the player hasn't practiced that day, on any device. After three without practice it stops until the player practices again, and the third one says so. It is off until someone turns it on.
+**Why:** Spaced repetition works only if you come back on the right day, and point 6 of the outside review was that nothing brings you back. An email needs a service with an account that only Haseeb can make. A push message needs no email address and costs nothing.
+**How:** A closed page can't run a timer, and Chrome [gave up](https://developer.chrome.com/docs/web-platform/notification-triggers) on alarms for websites. So a server has to send it. [Vercel Schedules](https://vercel.com/docs/schedules/limits) starts a small function once an hour. It counts the due puzzles with the same code from `packages/core` as the app. The message goes through the browser's maker (Google, Mozilla, Microsoft or Apple), locked so that only this browser can read it.
+**Rules:**
+
+- The key that signs the messages is made from `PROXY_SECRET`, so there is no new secret to set up. If that secret changes, a browser gets a new address the next time the app opens.
+- We send only to addresses of these four makers. The address comes from the browser, so without the check a stranger could make our server call any address.
+- A reminder belongs to a login. Logging out ends it, also from another device. While it is on, each start of the app makes the login last another 30 days. Otherwise the login would end after 30 days, and the reminder with it, without a word.
+- It is noted as sent before it is sent. Vercel may start a run twice, and one reminder too few is better than two.
+
+**Considered:** The package [web-push](https://www.npmjs.com/package/web-push) (it brings 16 other packages for what is about 100 lines with Node's own `crypto`, and the example in the standard is one of our tests). Vercel's older Cron Jobs ([once a day](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing) on the free plan, so one time zone would get it at the right hour). GitHub Actions on a timer (the secret would be in a second place, and [GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) can start late, skip a run, and turns it off after 60 days without a commit).
+**Trade-off:** Schedules are in beta, so they may change. A reminder comes up to 15 minutes after the hour. On an iPhone it works only in the installed app. Looking every hour wakes the free database, which uses about 15 of its 100 hours a month.
