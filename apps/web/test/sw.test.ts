@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ORIGIN = 'https://site.test';
 type Handler = (event: unknown) => void;
+/** How a browser asks when the player reloads the page. */
+const RELOAD: RequestInit = { cache: 'no-cache' };
 
 /** What the site answers now. A path that is not here gives 404. */
 let site: Record<string, string>;
@@ -142,13 +144,36 @@ describe('service worker (D-280)', () => {
     await expect(w.get('/robots.txt')).rejects.toThrow('Failed to fetch');
   });
 
-  it('a site that never answers: the page comes from the saved set after 5 seconds (D-324)', async () => {
+  it('starts from the saved set without asking the site (D-622)', async () => {
+    const w = await deployAndStart(1);
+    await deploy(2);
+    requested = [];
+    expect(await w.get('/', undefined, 'navigate')).toContain('page 1');
+    expect(await w.get('/?shared-text=secret', undefined, 'navigate')).toContain('page 1');
+    // Another page of the site is not the app.
+    site['/privacy'] = 'privacy';
+    expect(await w.get('/privacy', undefined, 'navigate')).toBe('privacy');
+    expect(requested).toEqual(['/privacy']);
+    // The browser found the new version meanwhile. The next start has it.
+    const second = await deployAndStart(2);
+    requested = [];
+    expect(await second.get('/', undefined, 'navigate')).toContain('page 2');
+    expect(requested).toEqual([]);
+  });
+
+  it('a start before anything is saved asks the site', async () => {
+    const w = await deploy(1);
+    expect(await w.get('/', undefined, 'navigate')).toContain('page 1');
+    expect(requested).toEqual(['/']);
+  });
+
+  it('a reload at a site that never answers: the saved page after 5 seconds (D-324)', async () => {
     const w = await deployAndStart(1);
     vi.stubGlobal('fetch', () => new Promise(() => {}));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const open = (url: string) => {
       let text: string | null = null;
-      void w.get(url, undefined, 'navigate').then((t) => (text = t));
+      void w.get(url, RELOAD, 'navigate').then((t) => (text = t));
       return () => text;
     };
     const page = open('/');
@@ -161,10 +186,10 @@ describe('service worker (D-280)', () => {
     expect(unknown()).toBeNull();
   });
 
-  it('with internet the page always comes from the site, so a new version shows at once', async () => {
+  it('a reload asks the site, so a new version shows at once', async () => {
     const w = await deployAndStart(1);
     await deploy(2);
-    expect(await w.get('/')).toContain('page 2');
+    expect(await w.get('/', RELOAD, 'navigate')).toContain('page 2');
     expect(await w.get('/assets/app-2.js')).toBe('app 2');
   });
 
@@ -175,7 +200,7 @@ describe('service worker (D-280)', () => {
       asked.push(typeof r === 'string' ? r : r.url);
       return siteFetch(r);
     });
-    expect(await w.get('/?shared-text=secret', undefined, 'navigate')).toContain('page 1');
+    expect(await w.get('/?shared-text=secret', RELOAD, 'navigate')).toContain('page 1');
     expect(asked).toEqual(['/']);
   });
 

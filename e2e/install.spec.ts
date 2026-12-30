@@ -81,30 +81,33 @@ test('an app that was open for hours offers the new version, and a reload gets i
   await page.goto('/');
   const offer = page.getByTestId('new-version');
   let asked = 0;
-  let newest = '["/","/assets/index-newer.js"]';
+  // The newest version is the one that is open: nothing to offer.
+  let newest = await page.evaluate(() =>
+    JSON.stringify([...document.querySelectorAll('script[src]')].map((s) => s.getAttribute('src'))),
+  );
   await page.route('**/sw.js', (route) => {
     asked++;
     return route.fulfill({ body: `const FILES = ${newest};` });
   });
   const back = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
 
+  // Once after the start (D-622), and then only for a player who comes back after an hour.
   await back();
   expect(asked).toBe(0);
-  await page.clock.fastForward('01:01:00');
+  await page.clock.fastForward('01:01');
+  await expect.poll(() => asked).toBe(1);
   await back();
-  await expect(offer).toBeVisible();
-  expect(asked).toBe(1);
-
-  await offer.click();
-  await expect(page.getByRole('main')).toBeVisible();
-  await expect(offer).toHaveCount(0);
-
-  // The newest version is the one that is open: nothing to offer.
-  newest = await page.evaluate(() =>
-    JSON.stringify([...document.querySelectorAll('script[src]')].map((s) => s.getAttribute('src'))),
-  );
   await page.clock.fastForward('01:01:00');
   await back();
   await expect.poll(() => asked).toBe(2);
+  await expect(offer).toHaveCount(0);
+
+  newest = '["/","/assets/index-newer.js"]';
+  await page.clock.fastForward('01:01:00');
+  await back();
+  await expect(offer).toBeVisible();
+  expect(asked).toBe(3);
+  await offer.click();
+  await expect(page.getByRole('main')).toBeVisible();
   await expect(offer).toHaveCount(0);
 });
