@@ -19,6 +19,7 @@ import {
   type SyncItem,
 } from '../data/db';
 import { DEMO_ID } from '../games/demo-file';
+import { setPref } from '../settings/prefs';
 import { gameOfPuzzle, localGameIds, plyOfPuzzle, type LocalGameId } from './view-ids';
 
 /*
@@ -161,6 +162,8 @@ export async function loggedInAs({ id, email }: Login): Promise<void> {
     const before = await lastLogin();
     await db.settings.put({ key: 'syncUser', value: { id, email } satisfies Login });
     if (!before || before.id === id) return;
+    // The reminder was the choice of somebody else (D-615).
+    setPref('reminder', 'off');
     await db.serverAnalyses.clear();
     if (!(await db.games.count()) && !(await db.mistakes.count())) return;
     await db.syncQueue.clear();

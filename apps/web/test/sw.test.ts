@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The service worker in a small stand-in for the browser: caches, a site and two versions of
@@ -31,6 +32,11 @@ const cacheOf = (files: Map<string, Response>) => ({
   },
 });
 
+/** The windows that are open, and what the worker did with them. */
+let windows: { postMessage: (m: string) => void; focus: () => void }[];
+let shown: unknown[];
+let did: string[];
+
 /** Loads sw.ts as the build of one version, and returns ways to send it events. */
 async function worker(version: string, files: string[]) {
   const handlers = new Map<string, Handler>();
@@ -39,22 +45,29 @@ async function worker(version: string, files: string[]) {
   vi.stubGlobal('self', {
     addEventListener: (type: string, fn: Handler) => handlers.set(type, fn),
     skipWaiting: async () => undefined,
-    clients: { claim: async () => undefined },
+    clients: {
+      claim: async () => undefined,
+      matchAll: async () => windows,
+      openWindow: async (url: string) => did.push(`open ${url}`),
+    },
+    registration: { showNotification: async (...all: unknown[]) => shown.push(all) },
   });
   vi.resetModules();
   // A worker is a script, not a module, so TypeScript won't take a plain import.
   await vi.importActual('../src/sw');
-  const wait = async (type: string) => {
+  const wait = async (type: string, more: object = {}) => {
     let done: Promise<unknown> = Promise.resolve();
     // FILES and VERSION belong to this version, also when another one was loaded later.
     vi.stubGlobal('FILES', files);
     vi.stubGlobal('VERSION', version);
-    handlers.get(type)!({ waitUntil: (p: Promise<unknown>) => (done = p) });
+    handlers.get(type)!({ ...more, waitUntil: (p: Promise<unknown>) => (done = p) });
     await done;
   };
   return {
     install: () => wait('install'),
     activate: () => wait('activate'),
+    push: (message: object) => wait('push', { data: { json: () => message } }),
+    tap: () => wait('notificationclick', { notification: { close: () => did.push('close') } }),
     /** The answer, or null when the worker leaves the request to the browser. */
     get: async (url: string, init?: RequestInit, mode?: string): Promise<string | null> => {
       let answer: Promise<Response> | null = null;
@@ -89,6 +102,9 @@ beforeEach(() => {
   online = true;
   requested = [];
   stores = new Map();
+  windows = [];
+  shown = [];
+  did = [];
   let now = 0;
   vi.spyOn(Date, 'now').mockImplementation(() => ++now);
   vi.stubGlobal('location', { origin: ORIGIN });
@@ -206,5 +222,35 @@ describe('service worker (D-280)', () => {
     expect(await w.get('https://api.chess.com/pub/player/x')).toBeNull();
     expect(await w.get('/', { method: 'POST' })).toBeNull();
     expect(await w.get('/sw.js')).toBeNull();
+  });
+});
+
+describe('the daily reminder (D-615)', () => {
+  it('shows the words of the server, with icons that are here without internet too', async () => {
+    const w = await deployAndStart(1);
+    await w.push({ title: '2 puzzles are due for review', body: 'From your games.' });
+    expect(shown).toEqual([
+      [
+        '2 puzzles are due for review',
+        expect.objectContaining({ body: 'From your games.', tag: 'reminder' }),
+      ],
+    ]);
+    const [, options] = shown[0] as [string, { icon: string; badge: string }];
+    for (const picture of [options.icon, options.badge])
+      expect(existsSync(new URL(`../public${picture}`, import.meta.url))).toBe(true);
+  });
+
+  it('opens the puzzles: in the window that is open, else in a new one', async () => {
+    const w = await deployAndStart(1);
+    await w.tap();
+    expect(did).toEqual(['close', 'open /#/puzzles']);
+    did = [];
+    const page = (name: string) => ({
+      postMessage: (m: string) => did.push(`${name} ${m}`),
+      focus: () => did.push(`${name} focus`),
+    });
+    windows = [page('last used'), page('older')];
+    await w.tap();
+    expect(did).toEqual(['close', 'last used puzzles', 'last used focus']);
   });
 });

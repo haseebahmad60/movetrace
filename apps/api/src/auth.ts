@@ -45,6 +45,31 @@ export async function createSession(db: Db, userId: string, days: number) {
   return { token, expiresAt };
 }
 
+/** The login lasts `days` from now on. Returns when it ends. */
+export async function extendSession(db: Db, token: string, days: number): Promise<Date> {
+  const expiresAt = new Date(Date.now() + days * 86_400_000);
+  await db
+    .update(sessions)
+    .set({ expiresAt })
+    .where(eq(sessions.id, sessionIdFromToken(token)));
+  return expiresAt;
+}
+
+export function setSessionCookie(
+  reply: FastifyReply,
+  token: string,
+  expires: Date,
+  secure: boolean,
+) {
+  reply.setCookie(SESSION_COOKIE, token, {
+    httpOnly: true, // JavaScript on the page can't read it
+    secure, // HTTPS only in production
+    sameSite: 'lax', // not sent on cross-site POSTs (CSRF defense)
+    path: '/',
+    expires,
+  });
+}
+
 export async function deleteSession(db: Db, token: string) {
   await db.delete(sessions).where(eq(sessions.id, sessionIdFromToken(token)));
 }

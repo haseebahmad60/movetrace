@@ -17,6 +17,8 @@ const PREFS = {
   liveEngine: { key: 'movetrace-live-engine', values: ['on', 'off'] },
   /** What to do with Chess.com when the app opens (D-346). */
   onOpen: { key: 'movetrace:on-open', values: ['nothing', 'import', 'analyze'] },
+  /** From which hour on this browser may remind of puzzles (D-615). */
+  reminder: { key: 'movetrace:reminder', values: ['off', '9', '13', '18', '21'] },
 } as const;
 
 export type PrefName = keyof typeof PREFS;

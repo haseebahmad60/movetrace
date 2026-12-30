@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { api, currentUser, type User } from './api';
 import { db } from '../data/db';
+import { forgetReminder } from './reminder';
 import {
   accountDeleted,
   keepOut,
@@ -130,6 +131,7 @@ export async function logOut(): Promise<void> {
   await api('POST', '/auth/logout');
   set({ login: { state: 'out', ended: false } });
   await setSignedIn(false);
+  await forgetReminder();
   set({
     news: 'Logged out. Your games and puzzles are still in this browser. "Clear this browser" below takes them out too.',
   });
@@ -151,6 +153,7 @@ export async function deleteAccount(password?: string): Promise<void> {
   await api('DELETE', '/account', { password });
   set({ login: { state: 'out', ended: false } });
   await accountDeleted();
+  await forgetReminder();
   set({
     news: 'Your account is deleted. Your games and puzzles are still in this browser, and a new account would get them.',
   });

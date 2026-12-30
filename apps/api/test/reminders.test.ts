@@ -1,4 +1,4 @@
-import { createDecipheriv, createECDH, hkdfSync } from 'node:crypto';
+import { createDecipheriv, createECDH, createHash, hkdfSync } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -110,6 +110,20 @@ describe('turning it on and off', () => {
     await turnOn({ hour: 9 });
     expect(await stored()).toMatchObject([{ hour: 9, account: null }]);
     expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the login alive, or the reminder would end 30 days after it', async () => {
+    const ends = async () => {
+      const id = createHash('sha256').update(cookie.split('=')[1]!).digest('hex');
+      return (await t.db.select().from(sessions).where(eq(sessions.id, id)))[0]!.expiresAt;
+    };
+    await t.db.update(sessions).set({ expiresAt: new Date(Date.now() + DAY) });
+    const res = await send('PUT', '/api/reminder', wish());
+    expect((await ends()).getTime()).toBeGreaterThan(Date.now() + 29 * DAY);
+    const [renewed] = res.cookies;
+    expect(`${renewed!.name}=${renewed!.value}`).toBe(cookie);
+    expect(renewed).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
+    expect(renewed!.expires!.getTime()).toBeGreaterThan(Date.now() + 29 * DAY);
   });
 
   it('stays off when the message service refuses', async () => {

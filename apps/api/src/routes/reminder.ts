@@ -1,7 +1,13 @@
 import { and, eq, ne } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { requireUser, SESSION_COOKIE, sessionIdFromToken } from '../auth';
+import {
+  extendSession,
+  requireUser,
+  SESSION_COOKIE,
+  sessionIdFromToken,
+  setSessionCookie,
+} from '../auth';
 import type { Config } from '../config';
 import type { Db } from '../db/client';
 import { reminders } from '../db/schema';
@@ -41,8 +47,9 @@ export function reminderRoutes(app: FastifyInstance, db: Db, config: Config) {
   let push: Push | undefined;
   // Made at the first use: it takes a moment, and most requests never need it.
   const sender = () => (push ??= pushFrom(config.ALLOWED_ORIGINS[0]!, config.PROXY_SECRET));
-  /** requireUser has checked the cookie before this runs. */
-  const loginOf = (req: FastifyRequest) => sessionIdFromToken(req.cookies[SESSION_COOKIE]!);
+  /** requireUser has checked the cookie before these run. */
+  const tokenOf = (req: FastifyRequest) => req.cookies[SESSION_COOKIE]!;
+  const loginOf = (req: FastifyRequest) => sessionIdFromToken(tokenOf(req));
 
   /** Whose messages the browser should take: only those signed with this key. */
   app.get('/api/reminder', { onRequest: requireUser }, async () => ({ key: sender().publicKey }));
@@ -73,6 +80,10 @@ export function reminderRoutes(app: FastifyInstance, db: Db, config: Config) {
       .insert(reminders)
       .values({ sessionId, ...values })
       .onConflictDoUpdate({ target: reminders.sessionId, set: values });
+    // A login ends after 30 days, and the reminder with it, without a word. So this one lasts
+    // for as long as the player keeps opening the app.
+    const ends = await extendSession(db, tokenOf(req), config.SESSION_DAYS);
+    setSessionCookie(reply, tokenOf(req), ends, config.COOKIE_SECURE);
     return reply.code(204).send();
   });
 
