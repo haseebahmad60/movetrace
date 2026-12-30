@@ -1,0 +1,58 @@
+{
+  "id": "/",
+  "name": "Movetrace",
+  "short_name": "Movetrace",
+  "description": "Finds the mistakes in your own Chess.com games, turns them into puzzles, and brings them back on a schedule until you get them right. Free, with no limit.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#1f4534",
+  "background_color": "#1f4534",
+  "categories": ["games", "education"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Puzzles", "url": "/#/puzzles" },
+    { "name": "Deja vu", "url": "/#/dejavu" },
+    { "name": "Games", "url": "/#/games" }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/puzzle-wide.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "A puzzle from one of your own games"
+    },
+    {
+      "src": "/screenshots/dejavu-wide.jpg",
+      "sizes": "1280x800",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Deja vu: the mistakes you repeat"
+    },
+    {
+      "src": "/screenshots/puzzle-narrow.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "A puzzle from one of your own games"
+    },
+    {
+      "src": "/screenshots/dejavu-narrow.jpg",
+      "sizes": "780x1560",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Deja vu: the mistakes you repeat"
+    }
+  ]
+}

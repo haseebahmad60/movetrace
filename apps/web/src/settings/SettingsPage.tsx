@@ -3,6 +3,7 @@ import { AboutSection } from './AboutSection';
 import { AccountSection } from './AccountSection';
 import { AppearanceSection } from './AppearanceSection';
 import { DataSection } from './DataSection';
+import { InstallSection } from './InstallSection';
 import { GamesSection } from './GamesSection';
 import { focusSection } from './parts';
 import { TrainingSection } from './TrainingSection';
@@ -14,6 +15,7 @@ const SECTIONS = [
   { id: 'training', title: 'Training' },
   { id: 'appearance', title: 'Appearance' },
   { id: 'games', title: 'Games and analysis' },
+  { id: 'app', title: 'Movetrace app' },
   { id: 'data', title: 'Your data' },
   { id: 'about', title: 'About' },
 ];
@@ -55,7 +57,7 @@ function useSections() {
 }
 
 /**
- * Everything the player can change, in six sections. Each is a file of its own in
+ * Everything the player can change, in seven sections. Each is a file of its own in
  * this folder, and reads and saves its settings itself (learn note 75).
  * "#/settings?section=data" opens the page at one of them.
  */
@@ -100,6 +102,7 @@ export function SettingsPage({ params }: { params: URLSearchParams }) {
         <TrainingSection />
         <AppearanceSection />
         <GamesSection />
+        <InstallSection />
         <DataSection />
         <AboutSection />
       </div>

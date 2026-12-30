@@ -900,3 +900,17 @@ With `components` and `pages`, one change touched three folders. Now a feature i
 
 **Q: How did you move 176 files without breaking the app?**
 With a script that rewrote every import and every path in the notes. Then the type check found what was wrong, and the unit and browser tests ran on the result. No code changed except the imports.
+
+## Movetrace as an app
+
+**Q: How did you make an app for PC and mobile without writing one?**
+The site can be installed (D-600). A manifest gives the name, icons and first page. A service worker makes it open offline. The browser does the rest. There is one codebase, and an update reaches every device at once.
+
+**Q: When would you build a native app instead?**
+When I need something the browser can't do, or when people look for the app in a store. I could then wrap the same site for Google Play. The price is a build to sign and test for each platform.
+
+**Q: An installed app can stay open for days. How does it get updates?**
+It asks for `/sw.js` when the player comes back, at most once an hour. That file lists all files of the newest version. If the page's own script is not in it, the header shows "Update ready" (`install/new-version.ts`, D-602). It doesn't reload by itself, because that could cut off a puzzle.
+
+**Q: Why does the app start empty on an iPhone?**
+Safari gives an installed site its own storage. Our games live in IndexedDB, so they don't come along. The page says so before you install, and offers a backup file or a new import.

@@ -6,6 +6,8 @@ import { watchOpening } from './games/import-on-open';
 import { initAutoSync } from './account/sync';
 import { finishLichessLogin } from './openings/lichess';
 import { keepForOffline } from './offline';
+import { watchInstall } from './install/install';
+import { watchForNewVersion } from './install/new-version';
 import { loadPagesAhead } from './page-files';
 import { initTheme } from './settings/theme';
 import { watchForUpdates } from './update';
@@ -20,6 +22,8 @@ if (!root) throw new Error('No #root element in index.html');
 initTheme();
 watchErrors();
 watchForUpdates();
+watchForNewVersion();
+watchInstall();
 watchDatabase();
 keepForOffline();
 // Coming back from the Lichess login (D-101). Fixes the address before the first render.

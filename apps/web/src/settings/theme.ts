@@ -19,6 +19,10 @@ const systemDark = () =>
 export function applyTheme(choice = themeChoice()) {
   const dark = choice === 'dark' || (choice === 'system' && systemDark());
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  // The title bar of the app and the top of a phone's screen: the header's --felt (styles.css).
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', dark ? '#17342a' : '#1f4534');
 }
 
 export function setTheme(choice: ThemeChoice) {

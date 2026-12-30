@@ -35,7 +35,7 @@ Do not change any of this without an entry in docs/decisions.md.
 
 Not in the MVP: Lichess, lessons, gamification, streak tracker, Maia, mobile. Design so they can be added, but don't build them.
 
-After the MVP (Dec 16, 2026), Haseeb asked for a stronger core feature and gamification. That work follows docs/archive/plan-v2.md (phases E, F, G; decision D-026). Lichess, lessons, Maia and mobile are still out.
+After the MVP (Dec 16, 2026), Haseeb asked for a stronger core feature and gamification. That work follows docs/archive/plan-v2.md (phases E, F, G; decision D-026). Lichess, lessons and Maia are still out. For PC and mobile, the site can be installed as an app since D-600; there are no separate native apps.
 
 ## Order of work
 

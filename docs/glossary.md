@@ -683,3 +683,11 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Pure function**: A function that only looks at its inputs and changes nothing else. The same inputs always give the same result, so it is easy to test.
 
 **Reducer**: A function that takes the state and an action and returns the next state. React's `useReducer` runs it (D-553).
+
+**PWA (progressive web app)**: A website that can be installed. It has an icon and a window of its own, and opens without internet (note 120).
+
+**Web app manifest**: A JSON file that tells the browser what an installed site is called and looks like (`manifest.webmanifest`).
+
+**Maskable icon**: An app icon with room around the picture, so Android can cut it into any shape.
+
+**Standalone**: How an installed web app runs: in its own window, without the browser's address bar.
