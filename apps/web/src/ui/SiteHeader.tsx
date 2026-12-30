@@ -8,6 +8,7 @@ import { minutesLeft, useAnalysisRun } from '../engine/run';
 import { useImportRun } from '../games/import-run';
 import { isApp } from '../install/install';
 import { useNewVersion } from '../install/new-version';
+import { useBackCloses } from './back-closes';
 import { reportError } from '../errors';
 import { hrefFor, MAIN_PAGES, menuPage, MORE_PAGES, type PageId } from './nav';
 import {
@@ -121,9 +122,10 @@ function SiteNav({ page, due }: { page: PageId; due: number }) {
   );
 }
 
-/** The other pages. Escape, a click elsewhere and leaving it with Tab close it. */
+/** The other pages. Escape, Back, a click elsewhere and leaving it with Tab close it. */
 function MoreMenu({ at }: { at: PageId }) {
   const [open, setOpen] = useState(false);
+  useBackCloses(open, () => setOpen(false));
   const box = useRef<HTMLLIElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {

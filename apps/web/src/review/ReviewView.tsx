@@ -33,6 +33,7 @@ import { usePlayOut } from '../board/usePlayOut';
 import { db } from '../data/db';
 import { type GameReviewAnalysis } from '../engine/review';
 import { lineHere, type WalkLine } from '../board/line-walk';
+import { useBackCloses } from '../ui/back-closes';
 import { go as goTo, hrefFor } from '../ui/nav';
 import { useKept } from '../ui/visits';
 import { PlayerStrip } from './PlayerStrip';
@@ -87,7 +88,10 @@ export function ReviewView({
   /** You were winning and didn't win, so the game can be won back (D-525). */
   slipped: boolean;
   orientation: Color;
-  /** Back to the summary, the deep scan, and flipping the board. */
+  /**
+   * Back to the summary, the deep scan, and flipping the board. On a small screen they stand
+   * under what is said about the move, which is what you came for (D-625).
+   */
   tools: ReactNode;
 }) {
   const you = game.color;
@@ -131,6 +135,8 @@ export function ReviewView({
     white: you === 'white' ? game.playerRating : game.opponentRating,
     black: you === 'black' ? game.playerRating : game.opponentRating,
   };
+
+  useBackCloses(playOut.active || walk.active || shown !== null, clear);
 
   /** Back to the game's own position. */
   function clear() {
@@ -457,7 +463,7 @@ export function ReviewView({
         panelLabel="Game review"
         panel={
           <>
-            {tools}
+            {(roomBeside || view === 'summary') && tools}
             {roomBeside && boardStatus}
             {view === 'summary' && (
               <SummaryPanel
@@ -500,6 +506,7 @@ export function ReviewView({
                     />
                   )
                 )}
+                {!roomBeside && tools}
                 <MoveList review={review} at={at} onPick={go} />
                 <p className="row small">
                   <a href={hrefFor('analysis', { game: game.id, ply: String(at) })}>
@@ -511,16 +518,19 @@ export function ReviewView({
             )}
 
             {view === 'learn' && (
-              <LearnDetails
-                learn={learn}
-                walk={walk}
-                onPlay={() => playLine(playLines[0]!)}
-                errors={errors}
-                comment={comment}
-                shown={shown}
-                onShow={setShown}
-                onReview={open}
-              />
+              <>
+                <LearnDetails
+                  learn={learn}
+                  walk={walk}
+                  onPlay={() => playLine(playLines[0]!)}
+                  errors={errors}
+                  comment={comment}
+                  shown={shown}
+                  onShow={setShown}
+                  onReview={open}
+                />
+                {!roomBeside && tools}
+              </>
             )}
           </>
         }

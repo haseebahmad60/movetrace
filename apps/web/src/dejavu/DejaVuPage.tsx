@@ -23,6 +23,7 @@ import { commonOpening, plural } from './text';
 import { NothingYet } from '../ui/NothingYet';
 import { checkIsNews, RepeatCheckNote } from './RepeatCheckNote';
 import './dejavu.css';
+import { useBackCloses } from '../ui/back-closes';
 import { go, hrefFor } from '../ui/nav';
 import type { PatternKind } from './dejavu';
 import type { DejaVuAsk, DejaVuLists } from './dejavu-lists';
@@ -176,6 +177,8 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   /** What the player picked, for an entry the lists leave out. Until then the first one is open. */
   const [picked, setPicked] = useState<Spot | StructureSpot | null>(null);
   const [drilling, setDrilling] = useState(drill !== undefined);
+  // A drill that another page opened: Back leads to that page, as always.
+  useBackCloses(drilling && drill === undefined, () => setDrilling(false));
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   /** The moves you repeat, checked in every game (D-520). New answers change `generation`. */

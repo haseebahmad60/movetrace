@@ -213,6 +213,10 @@ cg-board square.current-premove {
   margin-top: 0.4rem;
 }
 
+.move-input-show {
+  align-self: start;
+}
+
 .move-input label {
   display: inline-flex;
   align-items: center;

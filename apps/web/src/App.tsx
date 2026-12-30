@@ -198,7 +198,7 @@ export function App() {
 
       <main
         id="main"
-        className={wide ? 'main wide' : page === 'overview' ? 'main home' : 'main'}
+        className={`main${wide ? ' wide' : page === 'overview' ? ' home' : page === 'games' ? ' table-page' : ''}`}
         tabIndex={-1}
       >
         {dbProblem === 'blocked' && (

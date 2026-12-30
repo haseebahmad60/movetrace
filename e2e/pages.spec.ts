@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { givePhoneBack, pressBack } from './back';
 import { openPage } from './nav';
 import { BUY_ME_A_COFFEE_URL } from '../apps/web/src/ui/links';
 
@@ -156,6 +157,7 @@ test('dark theme, and a backup round trip with no data lost or overwritten', asy
 });
 
 test('promotion asks for a piece, and an underpromotion is checked as chosen', async ({ page }) => {
+  await givePhoneBack(page);
   await page.goto('/');
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
   // One puzzle whose answer is e8=N+, forking the king on g7 and the queen on d6.
@@ -224,6 +226,13 @@ test('promotion asks for a piece, and an underpromotion is checked as chosen', a
   const picker = main.getByRole('dialog', { name: 'Promote the pawn to' });
   await expect(picker).toBeVisible();
   await picker.getByRole('button', { name: 'Cancel' }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(puzzle).toHaveAttribute('data-status', 'solving');
+  // The Back of a phone does the same (D-624).
+  await click('e7');
+  await click('e8');
+  await expect(picker).toBeVisible();
+  expect(await pressBack(page)).toBe(true);
   await expect(picker).toHaveCount(0);
   await expect(puzzle).toHaveAttribute('data-status', 'solving');
 

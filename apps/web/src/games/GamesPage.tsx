@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { AnalyzeBar } from './AnalyzeBar';
 import { GameFilters } from './GameFilters';
 import { ImportNewest } from './ImportNewest';
@@ -11,6 +11,7 @@ import { DeepScanLink, isLongGame } from '../review/DeepScanLink';
 import { NothingYet } from '../ui/NothingYet';
 import { Loading } from '../ui/Slow';
 import { day } from '../ui/dates';
+import { isTouch } from '../ui/screen-on';
 import { deepScannedGames } from '../engine/deep';
 import { DEFAULT_DEPTH } from '../engine/settings';
 import { ENGINE_NAME } from '../engine/engine';
@@ -68,7 +69,10 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
         <h1>Games</h1>
         <ImportNewest />
       </div>
-      <GamesLine games={all.length} analyzed={analyzed} />
+      <div className="games-top">
+        <GamesLine games={all.length} analyzed={analyzed} />
+        <LinkBox />
+      </div>
 
       <AnalyzeBar
         pending={waiting.filter((g) => matchesGame(filter, g, false))}
@@ -78,7 +82,6 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
       />
       <OfferOnOpen />
 
-      <OpenByLink />
       <GameFilters filter={filter} rows={all} onChange={show} />
       <GamesSummary
         rows={rows}
@@ -201,6 +204,20 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * The field for the link of a game. On a phone it is one press away (D-625): a game is shared to
+ * the app there, and the list needs the room.
+ */
+function LinkBox() {
+  const [open, setOpen] = useState(!isTouch());
+  if (open) return <OpenByLink autoFocus={isTouch()} />;
+  return (
+    <button type="button" className="link-button small" onClick={() => setOpen(true)}>
+      Open by link
+    </button>
   );
 }
 
