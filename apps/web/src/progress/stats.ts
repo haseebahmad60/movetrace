@@ -4,6 +4,7 @@ import {
   firstMoverOf,
   freshness,
   hasRepetition,
+  moverOf,
   gameAccuracy,
   openingFamily,
   openingVariation,
@@ -13,9 +14,17 @@ import {
   type GameStat,
   type Game,
   type ReviewState,
+  type TimeClass,
   type Waiting,
 } from '@movetrace/core';
-import { analysisTimes, db, eachOf, type GameAnalysis, type StoredMistake } from '../data/db';
+import {
+  analysisTimes,
+  db,
+  eachOf,
+  type BrilliantMoves,
+  type GameAnalysis,
+  type StoredMistake,
+} from '../data/db';
 import { skippedPuzzles } from '../puzzles/skips';
 import { gameForToday, type SlippedGame } from '../win/slipped-wins';
 import {
@@ -44,6 +53,8 @@ interface Scores {
 
 export interface GameRow extends Scores {
   game: Game;
+  /** Each player's brilliant moves, by ply. Null when there are none, or not yet (D-645). */
+  brilliant: { yours: number[]; theirs: number[] } | null;
   analyzed: boolean;
   blunders: number;
   mistakes: number;
@@ -196,12 +207,14 @@ const known = new Map<string, { analyzedAt: number | null; scores: Scores }>();
  * only the new ones are read: the index on `analyzedAt` says which (D-532).
  */
 export async function withScores(games: readonly Game[]): Promise<GameRow[]> {
-  const [analyzedAt, mistakes, blunders] = await Promise.all([
+  const [analyzedAt, mistakes, blunders, brilliants] = await Promise.all([
     analysisTimes(),
     // The id of a mistake starts with its game, so no mistake is read either.
     db.mistakes.toCollection().primaryKeys(),
     db.mistakes.where('kind').equals('blunder').primaryKeys(),
+    gamesWithBrilliant(),
   ]);
+  const shining = new Map(brilliants.map((b) => [b.gameId, b]));
   const fresh = new Map(
     games
       .filter(({ id }) => analyzedAt.has(id))
@@ -240,11 +253,53 @@ export async function withScores(games: readonly Game[]): Promise<GameRow[]> {
     return {
       game,
       ...((analyzed && known.get(id)?.scores) || NO_SCORES),
+      brilliant: brilliantOf(game, shining.get(id), analyzedAt.get(id)),
       analyzed,
       blunders: n,
       mistakes: (wrong.get(id) ?? 0) - n,
     };
   });
+}
+
+/** Whose brilliant moves these are. Those of an older analysis don't count. */
+function brilliantOf(
+  game: Game,
+  found: BrilliantMoves | undefined,
+  analyzedAt: number | undefined,
+): GameRow['brilliant'] {
+  if (!found || found.analyzedAt !== analyzedAt) return null;
+  const first = firstMoverOf(game.pgn);
+  const by = (mine: boolean) =>
+    found.plies.filter((ply) => (moverOf(ply, first) === game.color) === mine);
+  return { yours: by(true), theirs: by(false) };
+}
+
+/** Only the games with a brilliant move, without reading the others. */
+const gamesWithBrilliant = () => db.brilliants.where('plies').aboveOrEqual(0).distinct().toArray();
+
+export interface BrilliantTotal {
+  yours: number;
+  theirs: number;
+}
+
+/** How many brilliant moves there are, in one time control and in all of them (D-646). */
+export async function brilliantTotals(
+  timeClass: TimeClass,
+): Promise<{ here: BrilliantTotal; all: BrilliantTotal }> {
+  const [found, times] = await Promise.all([gamesWithBrilliant(), analysisTimes()]);
+  const games = new Map((await scopedGames()).map((g) => [g.id, g]));
+  const here = { yours: 0, theirs: 0 };
+  const all = { yours: 0, theirs: 0 };
+  for (const b of found) {
+    const game = games.get(b.gameId);
+    const moves = game && brilliantOf(game, b, times.get(b.gameId));
+    if (!moves) continue;
+    for (const sum of game.timeClass === timeClass ? [here, all] : [all]) {
+      sum.yours += moves.yours.length;
+      sum.theirs += moves.theirs.length;
+    }
+  }
+  return { here, all };
 }
 
 /** The chosen account's games with their scores, newest first. */

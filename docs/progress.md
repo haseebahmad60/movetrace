@@ -69,6 +69,16 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 - Only the web app changed. No new package, no database change, no new route.
 - Measured on a slowed-down computer, not on his phone.
 
+## Waiting for Haseeb's go
+
+**A mark on games with a brilliant move** (D-645, D-646, note 136). He asked for it on Dec 31, and for the total in Insights.
+
+- A "!!" in the Games list says who played it and opens that move. A filter shows only those games. Insights has the total.
+- The review no longer calls a move brilliant when the opponent can't legally take the piece.
+- Games analyzed before are looked through in the background the first time you open Games or Insights.
+- New: version 15 of the browser's database (table `brilliants`, only a cache). No new package, nothing on the server.
+- Tried with the demo games and two public players. Not tried with Haseeb's own games or on a real phone.
+
 ## Next
 
 - Haseeb tries the app on his phone (Android, Redmi Note 10 Pro) when he has time: an analysis with a locked phone, the login with the results of the laptop, a game shared from the Chess.com app, a daily reminder, and the phone on its side. The [report of Dec 30](https://claude.ai/artifact/Bg6WjLrGFh25qrncQQhikN) ends with a list for this. Not known until then: what exactly the Chess.com app shares, and if a real reminder arrives while Chrome is closed.

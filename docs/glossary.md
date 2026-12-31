@@ -22,7 +22,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 
 **Backup format version**: A number in an exported file that says how it is structured, so a newer app can still read older files and refuse files it doesn't understand.
 
-**Brilliant move (!!)**: Here: a great-like best move that also sacrifices a piece, without leaving the player worse.
+**Brilliant move (!!)**: Here: the best move, and it gives up a piece that the opponent may really take. The next best move is at least 10 points of win chance worse, and the player doesn't stand badly after it.
 
 **Bundler**: A tool (Vite, tsup, esbuild) that follows your imports and combines many source files into a few output files a browser or Node can run.
 

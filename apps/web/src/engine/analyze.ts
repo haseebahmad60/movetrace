@@ -16,6 +16,7 @@ import {
 import { db, TACTIC_RULES, type GameAnalysis, type StoredMistake } from '../data/db';
 import { stampAttempts } from '../account/attempt-stamps';
 import { queueSync } from '../account/sync';
+import { findBrilliant, secondBest, type FoundBrilliant } from './brilliant';
 import { Engine, EngineError } from './engine';
 import { goodMovesFor } from './good-moves';
 import { DEFAULT_DEPTH, defaultPoolSize } from './settings';
@@ -44,8 +45,11 @@ export async function analyzeGame(engine: Engine, game: Game): Promise<number> {
   const mistakes = await mistakesOf(game, plies, positions, (m) =>
     goodMovesFor(engine, m, histories[m.ply]),
   );
+  const brilliant = await findBrilliant(plies, positions, (i) =>
+    secondBest(engine, fens[i]!, positions[i]!, histories[i]),
+  );
   const ms = Math.round(workTime() - start);
-  await saveAnalysis(game, plies, { positions, mistakes, ms });
+  await saveAnalysis(game, plies, { positions, mistakes, ms, brilliant });
   return mistakes.length;
 }
 
@@ -100,14 +104,29 @@ export async function saveAnalysis(
     positions,
     mistakes,
     ms,
-  }: { positions: PositionAnalysis[]; mistakes: StoredMistake[]; ms: number },
+    brilliant,
+  }: {
+    positions: PositionAnalysis[];
+    mistakes: StoredMistake[];
+    ms: number;
+    /** Left out by the review. The Games page looks for them then (D-645). */
+    brilliant?: FoundBrilliant | null;
+  },
   instead?: GameAnalysis | null,
 ): Promise<GameAnalysis | null> {
   const depth = DEFAULT_DEPTH;
   const { keys, byPly } = readAnalysis(game, plies, { depth, positions });
 
   // One transaction: either the game's evals and mistakes are all saved, or none are.
-  const tables = [db.games, db.analyses, db.mistakes, db.syncQueue, db.gameKeys, db.attempts];
+  const tables = [
+    db.games,
+    db.analyses,
+    db.mistakes,
+    db.syncQueue,
+    db.gameKeys,
+    db.attempts,
+    db.brilliants,
+  ];
   return db.transaction('rw', tables, async () => {
     const last = await db.analyses.get(game.id);
     if (
@@ -132,6 +151,7 @@ export async function saveAnalysis(
       history: true,
     };
     await db.analyses.put(saved);
+    if (brilliant) await db.brilliants.put({ gameId: game.id, analyzedAt, ...brilliant });
     // The position keys come free here, so deja vu never has to replay this game again.
     await db.gameKeys.put({
       gameId: game.id,

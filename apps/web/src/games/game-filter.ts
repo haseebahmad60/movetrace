@@ -12,6 +12,8 @@ export interface GameFilter {
   /** The player's own color. */
   color?: Color;
   analyzed?: boolean;
+  /** Either player made a brilliant move (D-645). */
+  brilliant?: true;
   /** A part of the opponent's name. */
   opponent?: string;
 }
@@ -33,6 +35,7 @@ export function gameFilterFrom(params: URLSearchParams): GameFilter {
   const color = params.get('color');
   if (color === 'white' || color === 'black') f.color = color;
   if (analyzed === 'yes' || analyzed === 'no') f.analyzed = analyzed === 'yes';
+  if (analyzed === 'brilliant') f.brilliant = true;
   const opponent = params.get('vs');
   if (opponent) f.opponent = opponent;
   return f;
@@ -44,6 +47,7 @@ export function gameFilterParams(f: GameFilter): Record<string, string> {
     ...(f.result && { result: f.result }),
     ...(f.color && { color: f.color }),
     ...(f.analyzed !== undefined && { analyzed: f.analyzed ? 'yes' : 'no' }),
+    ...(f.brilliant && { analyzed: 'brilliant' }),
     ...(f.opponent && { vs: f.opponent }),
   };
 }
@@ -56,12 +60,14 @@ export function matchesGame(
   analyzed: boolean,
   /** A win slipped in this game. Only an analyzed game can say so. */
   slipped = false,
+  brilliant = false,
 ): boolean {
   return (
     (!f.timeClass || game.timeClass === f.timeClass) &&
     (!f.result || (f.result === 'slipped' ? slipped : game.result === f.result)) &&
     (!f.color || game.color === f.color) &&
     (f.analyzed === undefined || analyzed === f.analyzed) &&
+    (!f.brilliant || brilliant) &&
     (!f.opponent || game.opponent.toLowerCase().includes(f.opponent.trim().toLowerCase()))
   );
 }

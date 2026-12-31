@@ -112,6 +112,19 @@ export interface SavedReview {
   deep?: DeepScan;
 }
 
+/**
+ * The brilliant moves of an analyzed game, by either player (D-645). A cache like SavedReview:
+ * each device works them out for itself, so they are not synced or backed up.
+ */
+export interface BrilliantMoves {
+  gameId: string;
+  /** The analysis they belong to. After a new analysis they are looked for again. */
+  analyzedAt: number;
+  plies: number[];
+  /** The second choice at every sacrifice, by ply. The review uses the same ones. */
+  seconds: Record<number, ReviewPosition['second']>;
+}
+
 export interface DeepScan {
   depth: number;
   positions: ReviewPosition[];
@@ -196,6 +209,7 @@ export const db = new Dexie('movetrace') as Dexie & {
   positionEvals: EntityTable<PositionEval, 'key'>;
   serverAnalyses: Table<ServerAnalysis, [account: string, platformGameId: string]>;
   answers: EntityTable<SavedAnswer, 'key'>;
+  brilliants: EntityTable<BrilliantMoves, 'gameId'>;
 };
 
 db.version(1).stores({
@@ -343,17 +357,26 @@ db.version(13).stores({ serverAnalyses: '[account+platformGameId]' });
 // Version 14 keeps the last answers of the big sums, for the next visit (D-620).
 db.version(14).stores({ answers: 'key' });
 
+// Version 15 keeps the brilliant moves of each game, for the Games list (D-645). `*plies` lists
+// the games that have one, without reading the others.
+db.version(15).stores({ brilliants: 'gameId, analyzedAt, *plies' });
+
 /**
  * When each game was analyzed, from the index alone. Whoever keeps what they worked out reads
  * only the analyses that are newer than that (D-532).
  */
-export const analysisTimes = (): Promise<Map<string, number>> =>
-  db.transaction('r', db.analyses, async () => {
+export const analysisTimes = () => timesIn(db.analyses);
+
+/** Which analysis the brilliant moves of each game were looked for in (D-645). */
+export const brilliantTimes = () => timesIn(db.brilliants);
+
+const timesIn = (table: Table): Promise<Map<string, number>> =>
+  db.transaction('r', table, async () => {
     const [ids, times] = await Promise.all([
-      db.analyses.orderBy('analyzedAt').primaryKeys(),
-      db.analyses.orderBy('analyzedAt').keys(),
+      table.orderBy('analyzedAt').primaryKeys(),
+      table.orderBy('analyzedAt').keys(),
     ]);
-    return new Map(ids.map((id, i) => [id, times[i] as number]));
+    return new Map(ids.map((id, i) => [id as string, times[i] as number]));
   });
 
 /** Rows in memory at the same time. An analysis is about 20 KB. */

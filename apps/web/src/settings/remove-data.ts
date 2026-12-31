@@ -41,8 +41,11 @@ export async function removeAccount(username: string): Promise<void> {
   });
 }
 
+/** What was worked out for each game, by its id. */
+const CACHES = () => [db.gameKeys, db.gameReviews, db.brilliants];
+
 async function removeHere(name: string, onServer: ServerGame[]) {
-  const tables = [...VIEW_TABLES(), db.gameReviews, db.positionEvals, db.settings, db.answers];
+  const tables = [...VIEW_TABLES(), ...CACHES(), db.positionEvals, db.settings, db.answers];
   await db.transaction('rw', tables, async () => {
     const games = await db.games.where('account').equals(name).toArray();
     const ids = games.map((g) => g.id);
@@ -55,7 +58,7 @@ async function removeHere(name: string, onServer: ServerGame[]) {
     await db.mistakes.bulkDelete(puzzles);
     await db.reviews.bulkDelete(puzzles);
     await db.games.bulkDelete(ids);
-    for (const table of [db.analyses, db.gameKeys, db.gameReviews]) await table.bulkDelete(ids);
+    for (const table of [db.analyses, ...CACHES()]) await table.bulkDelete(ids);
     await forgetWonBacks(ids);
     await db.accounts.delete(`chesscom:${name}`);
     // The checked positions don't say whose they are (D-520). An account that stays gets its
@@ -107,17 +110,19 @@ async function puzzlesWithoutGame(name: string, onServer: ServerGame[]): Promise
 
 async function takePlainId(view: Game) {
   const [from, to] = [view.id, plainId(view.id)];
-  const [analysis, keys, review] = await Promise.all([
+  const [analysis, keys, review, brilliant] = await Promise.all([
     db.analyses.get(from),
     db.gameKeys.get(from),
     db.gameReviews.get(from),
+    db.brilliants.get(from),
   ]);
   await db.games.put({ ...view, id: to });
   if (analysis) await db.analyses.put({ ...analysis, gameId: to });
   if (keys) await db.gameKeys.put({ ...keys, gameId: to });
   if (review) await db.gameReviews.put({ ...review, gameId: to });
+  if (brilliant) await db.brilliants.put({ ...brilliant, gameId: to });
   await db.games.delete(from);
-  for (const table of [db.analyses, db.gameKeys, db.gameReviews]) await table.delete(from);
+  for (const table of [db.analyses, ...CACHES()]) await table.delete(from);
   await moveMistakes(await db.mistakes.where('gameId').equals(from).toArray(), to);
   await db.syncQueue
     .filter((i) => (i.payload as { gameId?: string }).gameId === from)
