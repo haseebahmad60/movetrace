@@ -609,13 +609,13 @@ export function visitsSince(spot: Spot, at: number): { games: number; right: num
 // ---------------------------------------------------------------------------
 // The drill.
 
-/** Clean rounds in a row that finish a drill. */
+/** At most this many positions in one drill. Each is asked once (D-640). */
 export const DRILL_ROUNDS = 3;
 /** Moves the player makes in one round, with the engine answering. */
 export const DRILL_MOVES = 3;
 
 export interface DrillState {
-  /** Clean rounds in a row. Stays at DRILL_ROUNDS once the drill is done. */
+  /** Positions played right without help, from the first one on. */
   clean: number;
   /** Rounds played in all. */
   rounds: number;
@@ -627,21 +627,23 @@ export interface DrillState {
 }
 
 /**
- * The state after one round. A miss or a hint starts the count again, because the aim is to
- * find the move without help. A finished drill can be done again from zero.
+ * The state after one round. The drill is done when each of its `needed` positions went right
+ * once without help. A miss or a hint takes nothing away: only that move is asked again
+ * (D-640). A finished drill can be done again from zero.
  */
 export function drillRound(
   state: DrillState | undefined,
   cleanRound: boolean,
+  needed: number,
   now: number,
 ): DrillState {
-  const before = !state || state.clean >= DRILL_ROUNDS ? 0 : state.clean;
-  const clean = cleanRound ? before + 1 : 0;
+  const before = !state || state.clean >= needed ? 0 : state.clean;
+  const clean = cleanRound ? before + 1 : before;
   return {
     clean,
     rounds: (state?.rounds ?? 0) + 1,
     firstAt: state ? (state.firstAt ?? state.lastAt) : now,
     lastAt: now,
-    doneAt: clean >= DRILL_ROUNDS ? now : (state?.doneAt ?? null),
+    doneAt: clean >= needed ? now : (state?.doneAt ?? null),
   };
 }

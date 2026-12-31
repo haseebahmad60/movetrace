@@ -141,7 +141,7 @@ describe('sending results', () => {
     expect((await syncNow()).restored.results).toBe(false);
     expect(sent).toHaveLength(1);
 
-    await saveDrillRound(spot(OTHER), true, 200);
+    await saveDrillRound(spot(OTHER), true, 3, 200);
     await saveWonBack('chesscom:8', false, 300);
     expect((await syncNow()).progress).toBe(2);
     expect(sent[1]).toEqual({
@@ -165,7 +165,7 @@ describe('sending results', () => {
   it('keeps what could not be sent, and what is done meanwhile', async () => {
     await loggedInAs(ann);
     await syncNow();
-    await saveDrillRound(spot(KEY), true, 100);
+    await saveDrillRound(spot(KEY), true, 3, 100);
     broken = true;
     await expect(syncNow()).rejects.toThrow();
     expect(await db.syncQueue.count()).toBe(1);
@@ -185,7 +185,7 @@ describe('sending results', () => {
     old = true;
     await set('drills', { [KEY]: drill() });
     await loggedInAs(ann);
-    await saveDrillRound(spot(OTHER), true, 200);
+    await saveDrillRound(spot(OTHER), true, 3, 200);
     await syncNow();
     expect(getSyncStatus().error).toBeNull();
     expect(sent).toEqual([]);
@@ -213,7 +213,7 @@ describe('results from other devices', () => {
   it('puts them together with what is here', async () => {
     await loggedInAs(ann);
     await syncNow();
-    await saveDrillRound(spot(KEY), true, 100);
+    await saveDrillRound(spot(KEY), true, 3, 100);
     await saveWonBack('chesscom:7', true, 50);
     await set('puzzleRating', rating(900, 40));
     onOtherDevice({
@@ -268,7 +268,7 @@ describe('another account in the same browser (D-344)', () => {
     await loggedInAs(ann);
     await db.games.put({ id: 'chesscom:1', account: 'ann' } as Game);
     await db.mistakes.put({ id: 'chesscom:1:5', gameId: 'chesscom:1' } as StoredMistake);
-    await saveDrillRound(spot(KEY), true, 100);
+    await saveDrillRound(spot(KEY), true, 3, 100);
     await set('puzzleRating', rating(900, 40));
     await set('dailyGoal', 20);
   });
@@ -279,7 +279,7 @@ describe('another account in the same browser (D-344)', () => {
     expect(sent).toEqual([]);
 
     await keepOut();
-    await saveDrillRound(spot(OTHER), true, 200);
+    await saveDrillRound(spot(OTHER), true, 3, 200);
     await queueResults({ ratings: { puzzles: rating(910, 41) } });
     await syncNow();
     expect(there).toEqual({ drills: { [OTHER]: drill({ firstAt: 200, lastAt: 200 }) } });

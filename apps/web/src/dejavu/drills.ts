@@ -37,11 +37,12 @@ export function resting(all: Drills, spot: Spot): boolean {
 export async function saveDrillRound(
   spot: DrillTarget,
   clean: boolean,
+  needed: number,
   now = Date.now(),
 ): Promise<DrillState> {
   return db.transaction('rw', db.settings, db.syncQueue, async () => {
     const all = await loadDrills();
-    const next = drillRound(drillOf(all, spot) ?? undefined, clean, now);
+    const next = drillRound(drillOf(all, spot) ?? undefined, clean, needed, now);
     await db.settings.put({ key: KEY, value: { ...all, [spot.key]: next } });
     await queueResults({ drills: { [spot.key]: next } });
     return next;

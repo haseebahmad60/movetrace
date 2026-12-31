@@ -429,7 +429,7 @@ By cost, not by count. Every slip in a position (10 or more points of win chance
 `mergeLines` keeps a map from game id to the lines already listed. For a new position it counts how many of its games each line shares, and merges when more than half of all their games are shared. The work grows with the games in each position, not with the number of pairs (D-131).
 
 **Q: How do you know a mistake is fixed?**
-Only later games count: three right moves in a row after the last slip. A drill right after seeing the answer proves little (D-133).
+Only later games count: three right moves in a row after the last slip. A drill right after seeing the answer proves little (D-133). That is also why a drill asks for each move only once (D-640).
 
 ## What would you do differently
 

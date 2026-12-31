@@ -62,8 +62,13 @@ export async function analyzeNewGames(): Promise<void> {
   await inOneTab('movetrace-analyze-new', async () => {
     const added = new Set((await latestImport())?.ids);
     if (!added.size) return;
-    // Only the ids, because the index knows their order without reading a game.
+    // Only the ids, because the indexes know the order and the kind without reading a game.
     const byDate = await db.games.orderBy('playedAt').reverse().primaryKeys();
+    const kind = pref('analyzeOnly');
+    if (kind !== 'all') {
+      const wanted = new Set(await db.games.where('timeClass').equals(kind).primaryKeys());
+      for (const id of added) if (!wanted.has(id)) added.delete(id);
+    }
     const newest = byDate.filter((id) => added.has(id)).slice(0, BATCH);
     const done = new Set(await db.analyses.where('gameId').anyOf(newest).primaryKeys());
     const games = await db.games.bulkGet(newest.filter((id) => !done.has(id)));

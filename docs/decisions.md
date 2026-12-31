@@ -675,7 +675,7 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 
 ## D-132: Drills against the engine, kept apart from puzzles
 
-**Chose:** A round is up to three moves from the position, with Stockfish answering. Each answer must lose less than 10 points (`goodAnswer`, the same limit that defines a slip), and a move that went wrong there in a game is never accepted. Three clean rounds in a row finish the drill; a miss or a hint starts the count again. Results are one settings row (`drills`), carried by backups.
+**Chose:** A round is up to three moves from the position, with Stockfish answering. Each answer must lose less than 10 points (`goodAnswer`, the same limit that defines a slip), and a move that went wrong there in a game is never accepted. Three clean rounds in a row finish the drill; a miss or a hint starts the count again. (Since D-640 one right round is enough.) Results are one settings row (`drills`), carried by backups.
 **Why:** Haseeb asked to replay a position until it is right several times.
 **Considered:** Saving rounds as puzzle attempts (three solves in one minute would inflate XP and push the puzzle toward retirement, D-082). A new database table (one small row is enough, and no database version is needed).
 **Trade-off:** Drill results are not synced to the account yet. (Since D-629 they are.)
@@ -856,7 +856,7 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 
 **Chose:** The page tells why the usual move is wrong, from the stored answer of the engine (`explainWrongMove`, the same text puzzles use), and what the better move does. A clean drill round moves on to the next position of the same mistake. After a miss the same position comes again.
 **Why:** "g6 is wrong" teaches little. "The best answer is Nxf6#" teaches the pattern. Drilling one picture teaches the picture; changing it teaches the idea.
-**Trade-off:** A drill is done after 3 clean rounds, also when the mistake has more positions than that.
+**Trade-off:** A drill is done after 3 clean rounds, also when the mistake has more positions than that. (D-640 asks each answer once.)
 
 ## D-240: The analysis is checked per level, with precision and recall apart
 
@@ -1935,3 +1935,17 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Rules:** One wrong key would put a position where it doesn't belong, so the reader has to be sure. Each move must fit exactly one piece and may not leave the king in check. Otherwise it gives up on that game.
 **Considered:** Another chess package (one more dependency for 200 lines, and its keys would have to match those of chess.js anyway). Reading several games at once in more workers (a phone would still do all that work, only hotter). Getting the positions from the server (the moves aren't there, D-612).
 **Trade-off:** We own a piece of chess logic that chess.js also has. The test with random games runs with every change and compares both.
+
+## D-640: A drill asks for each move once
+
+**Chose:** A drill is done after one right round. After a miss or a hint only the moves that needed help come again, without the moves around them. When the mistake was made in several positions, the drill asks one position for each different good move, at most three. A drill left halfway goes on at the next position.
+**Why:** Haseeb asked on Dec 31 why he drills the same moves three times. The three rounds came from D-132: repeating should make the move stick. But the second and third time came seconds after the first, when the answer was still in his head. Most mistakes have one position, so it was the same moves three times. The real proof was never the drill. It is the next game that reaches the position (D-133), and Deja vu still says there if it went right.
+**Considered:** Two rounds (still the same moves again). Bringing a drill back on a later day, like a puzzle (a better way to repeat, but a new feature, and serious mistakes are puzzles with a schedule already). Asking nearly equal positions with the same good move (D-232: a new picture of the same idea, but for the player the same exercise).
+**Data:** Nothing changes in the database, the account or the backup. `clean` now counts positions that went right. A drill saved as done stays done.
+
+## D-641: Which games an analysis takes
+
+**Chose:** Beside every button that starts an analysis there is a choice: all time controls, or only rapid, blitz, bullet or daily. It is one setting of this browser (`analyzeOnly`), so the home page, Games, Import and the empty pages agree, and so does the analysis that starts by itself. A Games list that already shows one time control uses that one.
+**Why:** Haseeb wanted only his rapid games analyzed and found no way. There was one: the filter of the Games list also decided what "Analyze" takes (D-443). But nothing said so, on a phone it is below the button, and the home page didn't follow it. He has 2,214 rapid games among 4,883, so without it more than half of the time goes into other games.
+**Considered:** Only a hint at the filter (the home page would still take every game). Checkboxes for several kinds at once (more to read, for a case nobody asked for).
+**Trade-off:** The check of repeated positions for Deja vu still looks at all games. It is separate from the analysis.

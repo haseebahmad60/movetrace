@@ -18,7 +18,7 @@ Two games are rarely equal after move 8. But you can still make the same mistake
 8. **Replace.** An exact spot inside a group is dropped, so no slip counts twice.
 9. **Show it in parts.** `spotGroup` decides which part of the list a spot belongs to.
 10. **Explain.** The analysis already stores the engine's answer to your move. `whyWrong` in `SpotView.tsx` turns it into sentences.
-11. **Drill.** `useDrill` goes to the next position after a clean round.
+11. **Drill.** `useDrill` goes on to the next position that has another good move (D-640).
 
 ## Files to read, in this order
 
@@ -46,4 +46,4 @@ Two games are rarely equal after move 8. But you can still make the same mistake
 
 1. Set `SAME_ANSWER_SQUARES` to 4. Which tests fail?
 2. Remove the `touched` check in `nearest`. What happens to the "right" count?
-3. Make a drill need one clean round for every position, up to 5. Which text has to change?
+3. Let `drillPositions` ask every position, also when the good move is the same. How does the drill feel now?

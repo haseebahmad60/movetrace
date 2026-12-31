@@ -4,7 +4,7 @@ Decision D-523. Read notes 39 (the Openings page), 44 (Deja vu) and 100 first.
 
 ## What it does
 
-The Openings page lists the mistakes you repeat in the first 12 moves. Each one says what it cost you in points, and each one has "Drill it". The drill is the one of Deja vu: play the position against Stockfish until you get it right three times in a row.
+The Openings page lists the mistakes you repeat in the first 12 moves. Each one says what it cost you in points, and each one has "Drill it". The drill is the one of Deja vu: play the position against Stockfish until you find the moves without help.
 
 The numbers are the same as on the Deja vu page, because both pages ask the same function.
 

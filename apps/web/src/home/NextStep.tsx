@@ -22,6 +22,7 @@ import { go, hrefFor } from '../ui/nav';
 import type { StoredMistake } from '../data/db';
 import { doneToday, isWeakness, planHref, type Plan } from './plan';
 import { usePref } from '../settings/prefs';
+import { AnalyzeOnly, gamesOfKind, ofKind } from '../games/AnalyzeOnly';
 import { loadProgress } from '../progress/progress';
 import { FetchGames, WhereGamesAre } from '../games/FetchGames';
 import type { SlippedGame } from '../win/slipped-wins';
@@ -145,21 +146,26 @@ function Today() {
 /** Starts the analysis of the newest games that wait for it. */
 export function AnalyzeMore({ o, plan }: { o: HomeStart; plan: Plan | null | undefined }) {
   const run = useAnalysisRun();
-  const batch = o.pending.slice(0, BATCH);
+  const kind = usePref('analyzeOnly');
+  const batch = ofKind(o.pending, kind).slice(0, BATCH);
   // With nothing to train this is the one thing to do, and the button stands on the felt.
-  if (!batch.length || !adviceOf(o, plan) || run.running) return null;
+  if (!o.pending.length || !adviceOf(o, plan) || run.running) return null;
   return (
-    <button
-      type="button"
-      className="secondary"
-      onClick={() => {
-        startAnalysis(batch);
-        go('games');
-      }}
-    >
-      Analyze {batch.length} more {batch.length === 1 ? 'game' : 'games'} (about{' '}
-      {estimateMinutes(batch.length)} min)
-    </button>
+    <>
+      <AnalyzeOnly waiting={o.pending} />
+      {batch.length > 0 && (
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            startAnalysis(batch);
+            go('games');
+          }}
+        >
+          Analyze {gamesOfKind(batch.length, kind)} (about {estimateMinutes(batch.length)} min)
+        </button>
+      )}
+    </>
   );
 }
 
@@ -369,6 +375,8 @@ export function NextStep({
 }) {
   const run = useAnalysisRun();
   const { showAnalysis, advice, ...steady } = useSteadyAdvice(adviceOf(o, plan), run.running);
+  const kind = usePref('analyzeOnly');
+  const pending = ofKind(o.pending, kind);
   const waitingGame = o.pending[0];
   const lastGame = useMemo(() => endOf(waitingGame), [waitingGame]);
 
@@ -428,30 +436,37 @@ export function NextStep({
       </Felt>
     );
 
-  if (!advice && o.pending.length) {
-    const batch = o.pending.slice(0, nextBatch(o.games - o.pending.length));
+  // Without a single analyzed game the choice has to show, also when it leaves nothing.
+  if (!advice && (pending.length || (o.pending.length && !o.analyzed))) {
+    const batch = pending.slice(0, nextBatch(o.analyzed));
     return (
       <Felt
         title="Analyze your games"
         position={lastGame}
         actions={
-          <button
-            type="button"
-            className="big"
-            onClick={() => {
-              startAnalysis(batch);
-              go('games');
-            }}
-          >
-            Analyze {batch.length === o.pending.length ? 'them' : `the newest ${batch.length}`}
-          </button>
+          <>
+            {batch.length > 0 && (
+              <button
+                type="button"
+                className="big"
+                onClick={() => {
+                  startAnalysis(batch);
+                  go('games');
+                }}
+              >
+                Analyze {batch.length === pending.length ? 'them' : `the newest ${batch.length}`}
+              </button>
+            )}
+            <AnalyzeOnly waiting={o.pending} />
+          </>
         }
       >
         <p>
-          Step 2 of 3. {o.pending.length} {o.pending.length === 1 ? 'game is' : 'games are'}{' '}
-          waiting. Stockfish checks every move to find your blunders, mistakes and missed wins.
-          About {estimateMinutes(batch.length)} min for {batch.length}{' '}
-          {batch.length === 1 ? 'game' : 'games'} on this computer.
+          Step 2 of 3. {batch.length ? gamesOfKind(pending.length, kind) : `No ${kind} games`}{' '}
+          {pending.length === 1 ? 'is' : 'are'} waiting. Stockfish checks every move to find your
+          blunders, mistakes and missed wins.
+          {batch.length > 0 &&
+            `About ${estimateMinutes(batch.length)} min for ${gamesOfKind(batch.length, kind)} on this computer.`}
         </p>
       </Felt>
     );

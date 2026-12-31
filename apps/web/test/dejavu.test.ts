@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Game } from '@movetrace/core';
+import type { Game, SpotPosition } from '@movetrace/core';
 import { applyImport, buildBackup, parseBackup } from '../src/settings/backup';
 import { db, type StoredMistake } from '../src/data/db';
 import { drillOf, loadDrills, saveDrillRound } from '../src/dejavu/drills';
+import { drillPositions } from '../src/dejavu/useDrill';
 import { saveLatestImport } from '../src/games/latest-import';
 import {
   loadDejaVu,
@@ -331,20 +332,26 @@ describe('drills (D-132)', () => {
   const SPOT = { key: KEY, positions: [{ key: KEY }] };
 
   it('counts rounds saved at the same moment, and changes no puzzle attempts', async () => {
-    await Promise.all([saveDrillRound(SPOT, true), saveDrillRound(SPOT, true)]);
+    await Promise.all([saveDrillRound(SPOT, true, 3), saveDrillRound(SPOT, true, 3)]);
     expect((await loadDrills())[KEY]).toMatchObject({ clean: 2, rounds: 2, doneAt: null });
     expect(await db.attempts.count()).toBe(0);
   });
 
   it('keeps counting when new games put another position first', async () => {
-    await saveDrillRound(SPOT, true);
+    await saveDrillRound(SPOT, true, 3);
     const moved = { key: 'white|new', positions: [{ key: 'white|new' }, { key: KEY }] };
     expect(drillOf(await loadDrills(), moved)).toMatchObject({ clean: 1 });
-    expect(await saveDrillRound(moved, true)).toMatchObject({ clean: 2, rounds: 2 });
+    expect(await saveDrillRound(moved, true, 3)).toMatchObject({ clean: 2, rounds: 2 });
+  });
+
+  it('asks one position for each answer (D-640)', () => {
+    const at = (key: string, bestUci: string | null) => ({ key, bestUci }) as SpotPosition;
+    const positions = [at('a', 'f3d4'), at('b', 'f3d4'), at('c', null), at('d', 'c2c3')];
+    expect(drillPositions({ positions }).map((p) => p.key)).toEqual(['a', 'd']);
   });
 
   it('travels in a backup, but the latest import does not', async () => {
-    await saveDrillRound(SPOT, true, 1000);
+    await saveDrillRound(SPOT, true, 3, 1000);
     await db.settings.put({ key: 'latestImport', value: { at: 1, ids: ['chesscom:1'] } });
     const text = JSON.stringify(await buildBackup());
     expect(text).not.toContain('latestImport');

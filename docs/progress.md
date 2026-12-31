@@ -56,6 +56,12 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 
 ## Waiting for Haseeb's go
 
+**Only rapid games, and drills without repeating** (D-640, D-641, note 135). He asked for both on Dec 31.
+
+- A choice beside every "Analyze" button: all time controls, or only one. The browser remembers it.
+- A drill in Deja vu is done after one right round. A miss brings back only that move.
+- No new package, no database change.
+
 **The site and the app, improved** (PR 65, D-620 to D-632, notes 126 to 130). On Dec 30 Haseeb asked for no more features, but for a thorough look and useful improvements. What we found, with numbers and in order, is in [archive/site-and-app-review.md](archive/site-and-app-review.md). In short:
 
 - Deja vu, "This week", the training sessions and Openings show the last answer at once and the new one some seconds later. The app starts from its own copy, also on a bad connection.

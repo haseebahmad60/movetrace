@@ -2,6 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { TimeClass } from '@movetrace/core';
 import { estimateMinutes, nextBatch, DemoButton } from '../home/NextStep';
+import { usePref } from '../settings/prefs';
+import { AnalyzeOnly, ofKind } from './AnalyzeOnly';
 import { OfferOnOpen } from './OfferOnOpen';
 import { RepeatCheckNote } from '../dejavu/RepeatCheckNote';
 import { timeAgo } from '../ui/dates';
@@ -47,11 +49,12 @@ export function ImportPage() {
     const open = games.filter((g) => !analyzed.has(g.id));
     return { games: open, analyzed: games.length - open.length };
   }, [scope]);
-  const pending = waiting?.games;
+  const kind = usePref('analyzeOnly');
+  const pending = waiting && ofKind(waiting.games, kind);
   /** Starts by itself after an import (D-520). */
   const check = useRepeatCheck();
   const analyzing = useAnalysisRun().running;
-  const batch = waiting ? Math.min(nextBatch(waiting.analyzed), waiting.games.length) : 0;
+  const batch = waiting && pending ? Math.min(nextBatch(waiting.analyzed), pending.length) : 0;
 
   /** All games, unless the player leaves some out. */
   const everything = classes.length === TIME_CLASSES.length && !from && !to;
@@ -169,7 +172,8 @@ export function ImportPage() {
           ) : pending.length ? (
             <>
               <strong>
-                Next: analyze {pending.length > batch ? `your newest ${batch}` : 'your'}{' '}
+                Next: analyze your {pending.length > batch && `newest ${batch} `}
+                {kind !== 'all' && `${kind} `}
                 {batch === 1 ? 'game' : 'games'}.
               </strong>
               <p className="muted">
@@ -188,8 +192,14 @@ export function ImportPage() {
                 >
                   Analyze now
                 </button>
+                <AnalyzeOnly waiting={waiting.games} />
                 <a href={hrefFor('games')}>See the games first</a>
               </div>
+            </>
+          ) : waiting?.games.length ? (
+            <>
+              <p>No {kind} games are waiting for analysis.</p>
+              <AnalyzeOnly waiting={waiting.games} />
             </>
           ) : (
             <p>

@@ -81,6 +81,7 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
         pending={waiting.filter((g) => matchesGame(filter, g, false))}
         analyzed={analyzed}
         filtered={filtered}
+        oneKind={filter.timeClass !== undefined}
         recheck={all.filter((r) => r.recheck).map((r) => r.game)}
       />
       <OfferOnOpen />
