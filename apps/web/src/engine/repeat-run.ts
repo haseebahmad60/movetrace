@@ -6,6 +6,7 @@ import { dataChanged } from '../data/generation';
 import { heavy } from '../data/heavy';
 import { timeLeft } from './deep';
 import { engineCores } from './run';
+import { isTouch } from '../ui/screen-on';
 import { workTime } from './work-clock';
 
 /**
@@ -82,10 +83,13 @@ async function search(keys: string[], games: number, signal: AbortSignal): Promi
   const total = keys.length;
   set({ ...IDLE, status: 'running', games, total });
   // Loaded now and not with the page, like the analysis (D-276).
-  const [engines, { searchPositions }] = await Promise.all([
+  const [allowed, { searchPositions }] = await Promise.all([
     engineCores(),
     import('./repeat-search'),
   ]);
+  // Nobody asked for this. On a phone it leaves half of the engines alone, which also keeps the
+  // phone cooler: a hot one slows down for everything (D-633).
+  const engines = isTouch() ? Math.ceil(allowed / 2) : allowed;
   const start = workTime();
   let look = FIRST_LOOK;
   await searchPositions(keys, {

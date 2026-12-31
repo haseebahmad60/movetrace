@@ -162,3 +162,17 @@ summary.spot-group {
   display: grid;
   gap: 0.5rem;
 }
+
+/* On a phone the list is long and below the board. The browser leaves the lines out that are off
+   the screen, so a tap or a swipe is quicker (D-637). Beside the board the list needs their real
+   heights to scroll to the open one. */
+@media (max-width: 59.99rem), (max-height: 30rem) {
+  .spot-list li {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 5rem;
+  }
+  /* The line's edge is where the drawing ends. */
+  .spot-list :focus-visible {
+    outline-offset: -2px;
+  }
+}

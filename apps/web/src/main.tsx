@@ -5,6 +5,7 @@ import { watchDatabase } from './data/dbstatus';
 import { watchOpening } from './games/import-on-open';
 import { initAutoSync } from './account/sync';
 import { resumeAnalysis } from './engine/run';
+import { watchPlayer } from './engine/player-first';
 import { finishLichessLogin } from './openings/lichess';
 import { keepForOffline } from './offline';
 import { watchInstall } from './install/install';
@@ -29,6 +30,7 @@ watchForUpdates();
 watchForNewVersion();
 watchInstall();
 watchDatabase();
+watchPlayer();
 keepForOffline();
 // Coming back from the Lichess login (D-101). Fixes the address before the first render.
 void finishLichessLogin();

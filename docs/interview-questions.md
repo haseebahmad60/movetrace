@@ -1023,3 +1023,20 @@ Two knights can reach e2, and the text only says "Ne2". One of them is pinned to
 
 **Q: Why not just use more workers?**
 Four workers do the same work at the same time. On a phone that means heat and an empty battery, and the four share the memory. First do less, then do it side by side.
+
+## Fast answers on a phone
+
+**Q: A user says the app is slow on their phone, and it is fast on your laptop. What do you do?**
+I make my computer like the phone first. I gave the browser a third of every core and filled it with 4,800 games. Then a puzzle move took up to 8 seconds, and I could look for the cause. The engine for the puzzle was fine. Six other engines were searching in the background at the same time, started by a page the player had left (D-633).
+
+**Q: How do the background engines step aside?**
+They ask before each search whether the player waits for something or touched the page a moment ago. If that happens during a search, they get "stop", throw the half answer away and search again later. The engine remembers most of it, so the second time is quick (`inTurn` in `engine.ts`, `player-first.ts`).
+
+**Q: Why throw the half answer away?**
+The rest of the app expects every score at depth 14. A score from depth 9 would look the same in the database and could call a good move a mistake.
+
+**Q: You search before the player has moved. What if the guess is wrong?**
+Then that search stops and the real one starts. The answers are kept by position, so a right guess is found and a wrong one is only wasted work. The hard part was a guess that is still running when the player makes exactly that move: the real question has to join it and not start again (`checkPosition` in `check-engine.ts`).
+
+**Q: You end some searches early. How do you know the result is the same?**
+I had 531 moves with verdicts from an earlier accuracy check. I ran the rule on all of them: not one verdict changed when a move already loses more than 30 points at depth 12. Depth 12 for everything would have changed 59 (D-634).

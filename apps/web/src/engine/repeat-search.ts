@@ -24,7 +24,7 @@ export async function searchPositions(
     createEngine?: () => Engine;
   },
 ): Promise<void> {
-  const { signal, createEngine = () => new Engine() } = opts;
+  const { signal, createEngine = () => new Engine({ worksFor: 'background' }) } = opts;
   const engines: Engine[] = [];
   const stopAll = () => engines.forEach((e) => e.terminate());
   signal.addEventListener('abort', stopAll);

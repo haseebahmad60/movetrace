@@ -210,7 +210,7 @@ export async function analyzeGames(
   } = {},
 ): Promise<AnalysisProgress> {
   const size = Math.max(1, Math.min(opts.poolSize ?? defaultPoolSize(), games.length));
-  const createEngine = opts.createEngine ?? (() => new Engine());
+  const createEngine = opts.createEngine ?? (() => new Engine({ worksFor: 'background' }));
   const start = workTime();
   const progress: AnalysisProgress = {
     done: 0,

@@ -8,7 +8,8 @@ import {
   type SpotPosition,
 } from '@movetrace/core';
 import { drillOf, loadDrills, saveDrillRound } from './drills';
-import { judgeMove, nextStep, type LineStep } from '../puzzles/puzzles';
+import { useStopAhead } from '../puzzles/check-engine';
+import { judgeMove, nextStep, prepareStep, type LineStep } from '../puzzles/puzzles';
 import { reportError } from '../errors';
 import { useRefusedMove } from '../puzzles/puzzle-parts';
 
@@ -122,6 +123,14 @@ export function useDrill(spot: Spot) {
     const q: Question = { step, moves, shown: asked };
     setMissed((all) => (all.some((m) => m.step === step) ? all : [...all, q]));
   }, [step, moves, asked]);
+
+  // The answer to the right move is worked out while the player looks for it (D-635). Nothing
+  // follows a move that is asked again (D-640).
+  const thinking = phase === 'find' || phase === 'wrong';
+  useEffect(() => {
+    if (thinking && !again.length) return prepareStep(step, moves + 1, DRILL_MOVES);
+  }, [thinking, again, step, moves]);
+  useStopAhead();
 
   const answer = useCallback(
     async (uci: string) => {

@@ -19,7 +19,7 @@ import { reportError } from '../errors';
 /** One engine for explanations, created on first use and replaced if it breaks. */
 let engine: Engine | null = null;
 function explainEngine(): Engine {
-  if (!engine || engine.dead) engine = new Engine();
+  if (!engine || engine.dead) engine = new Engine({ worksFor: 'player' });
   return engine;
 }
 

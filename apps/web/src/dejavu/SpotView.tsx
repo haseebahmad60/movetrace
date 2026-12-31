@@ -71,10 +71,11 @@ export function SpotView({
   const habit = spot.habit;
   /** Games where another move went wrong here. They are part of what the position cost. */
   const others = habit ? spot.slips - habit.slips : 0;
-  // The move that went wrong in the position on the board.
-  const wrong = here.worst ? uciOf(fen, here.worst.san) : null;
+  // The same list until something changes, or the board is drawn again at every engine line.
+  const arrows = useMemo(() => arrowsFor(here), [here]);
   const replyLine = useReplyLine(here.worst);
-  const why = useMemo(() => whyWrong(here, replyLine), [here, replyLine]);
+  // Worked out once, when the line is read: it takes longer than the rest of a tap (D-637).
+  const why = useMemo(() => (replyLine ? whyWrong(here, replyLine) : []), [here, replyLine]);
   const good = useMemo(() => (here.bestUci ? moveFacts(here.fen, here.bestUci) : []), [here]);
   const latest = here.worst ?? spot.visits.at(-1)!;
   const since = drill?.doneAt ? visitsSince(spot, drill.doneAt) : null;
@@ -112,10 +113,7 @@ export function SpotView({
             size="large"
             fen={fen}
             orientation={spot.color}
-            arrows={[
-              ...(wrong ? [{ uci: wrong, brush: 'red' as const }] : []),
-              ...(best ? [{ uci: best.uci, brush: 'green' as const }] : []),
-            ]}
+            arrows={arrows}
             label={`The position at move ${moveNo(here.ply)} You play ${spot.color}.`}
           />
         </EngineBoard>
@@ -290,11 +288,11 @@ export function SpotView({
 function useReplyLine(worst: SpotPosition['worst']): string[] | undefined {
   const move = worst && `${worst.gameId} ${worst.ply} ${worst.reply}`;
   const found = useLiveQuery(async () => {
-    if (!worst?.reply) return undefined;
+    if (!worst?.reply) return { move, line: [] };
     const { gameId, fen, san, ply, reply } = worst;
     const analysis = await db.analyses.get(gameId);
     const next = analysis?.positions[ply + 1] ?? (await db.positionEvals.get(keyAfter(fen, san)));
-    return next?.pv?.[0] === reply ? { move, line: next.pv } : undefined;
+    return { move, line: next?.pv?.[0] === reply ? next.pv : [reply] };
   }, [move]);
   // For a moment after a change this is still the answer for the last position.
   return found?.move === move ? found?.line : undefined;
@@ -308,17 +306,27 @@ function keyAfter(fen: string, san: string): string {
 }
 
 /** Why the costliest move here is wrong, from the stored analysis of that game. */
-function whyWrong({ fen, worst }: SpotPosition, line: string[] | undefined): string[] {
+function whyWrong({ fen, worst }: SpotPosition, line: string[]): string[] {
   const uci = worst && uciOf(fen, worst.san);
   if (!uci || worst.win === null || worst.drop === null) return [];
   return explainWrongMove({
     fen,
     uci,
-    line: line ?? (worst.reply ? [worst.reply] : []),
+    line,
     winBefore: worst.win,
     winAfter: worst.win - worst.drop,
     inGame: false,
   });
+}
+
+/** Red for the move that went wrong in this position, green for the best one. */
+function arrowsFor({ fen, worst, bestUci }: SpotPosition) {
+  const wrong = worst && uciOf(fen, worst.san);
+  const best = bestUci && lineSteps(fen, [bestUci])[0]?.uci;
+  return [
+    ...(wrong ? [{ uci: wrong, brush: 'red' as const }] : []),
+    ...(best ? [{ uci: best, brush: 'green' as const }] : []),
+  ];
 }
 
 /** The UCI of a SAN move, for its arrow. */

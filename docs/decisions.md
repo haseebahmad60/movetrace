@@ -1936,6 +1936,51 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Considered:** Another chess package (one more dependency for 200 lines, and its keys would have to match those of chess.js anyway). Reading several games at once in more workers (a phone would still do all that work, only hotter). Getting the positions from the server (the moves aren't there, D-612).
 **Trade-off:** We own a piece of chess logic that chess.js also has. The test with random games runs with every change and compares both.
 
+## D-633: The player goes first
+
+**Chose:** Engines that work in the background stop while the player waits for an answer or touches the page, and for 0.8 seconds after a touch. Those are the engines for the analysis of games, for the moves you repeat, for nearby positions in Deja vu, and for the number of good moves of old puzzles. On a phone the check of repeated moves also uses only half of the engines you allow.
+**Why:** On his phone, Haseeb waited long for "Checking your move" and for the opponent's answer, and Deja vu lagged. Opening Deja vu starts the check of repeated moves (D-520). With his 4,900 games that takes long on a phone, and it used six engines at once. It went on when he opened the puzzles, so one puzzle move had to share the phone with six other searches.
+**How:** A search that is stopped is thrown away and done again later. The engine still has what it saw in its memory, so little is lost, and the saved numbers are always from a full search.
+**Measured** on our test computer, slowed down to be like a phone, with 4,800 games and the same puzzles:
+
+|                                             | Before     | Now             |
+| ------------------------------------------- | ---------- | --------------- |
+| Wrong move, until you know, games analyzing | 4.6, 1.7 s | 0.4, 0.6, 0.2 s |
+| Wrong move, Deja vu's check running         | 3.5 s      | 0.5, 0.2, 0.3 s |
+| Until it is your move again, the longest    | 7.9 s      | 1.7 s           |
+| Until it is your move again, usually        | 0.7 to 7 s | 0.65 to 0.75 s  |
+| Deja vu, pictures a second while scrolling  | 41 to 44   | 56 to 57        |
+
+The numbers now are D-633 to D-636 together. 0.6 seconds of the answer is a pause on purpose, so you see your own move.
+**Considered:** Fewer engines for everything (the analysis would take longer also when nobody touches the phone). Only waiting for the running searches to end (on a phone that is up to a second, with six at once more). Stopping the check of repeated moves on phones (then Deja vu lacks mistakes in games that are not analyzed).
+**Trade-off:** An analysis takes a little longer while you use the app.
+
+## D-634: A clear blunder is refused early
+
+**Chose:** The check of a move goes to depth 16 as before (D-190). It ends at depth 12 when the move loses more than 30 points of win chance, and after 400,000 positions in any case.
+**Why:** Whether a move is right can hang on a few points, and that needs depth 16. A move that loses a queen does not.
+**Measured** with the 531 moves of the accuracy check: ending early changed no verdict. The limit of positions changed one, from "wrong" to "playable". A clear blunder needs about 20,000 positions instead of 190,000.
+**Considered:** Depth 12 for everything (59 of 531 verdicts change). Accepting clearly good moves early too (one more weak move gets through, and those are the worse error).
+
+## D-635: The answer is worked out while you think
+
+**Chose:** While you look for the move, the engine already searches the position after the right move and the opponent's reply. Then it looks at the move from your game, the most likely wrong one. If you play another move, that search stops and yours starts. In puzzles the opponent's piece also moves as soon as the reply is known, before the next question is ready.
+**Why:** After a right move the engine had to search one or two positions before you could go on. The board stood still with nothing to see.
+**Considered:** Taking the numbers from the stored line without a search (its later moves are searched less deeply, D-170).
+**Trade-off:** Some searches are never needed. Each is about a second on a phone.
+
+## D-636: The result shows before it is saved
+
+**Chose:** After the last move the puzzle says at once that it is solved. XP, rating and the next date follow when they are saved.
+**Why:** Saving waits its turn when an analysis writes to the same tables. That took up to 5.8 seconds in our test, with "Checking your move" on the page.
+**Rule:** The session counts the result also when you are on the next puzzle already.
+
+## D-637: Deja vu draws less for each tap
+
+**Chose:** On a phone the browser skips the lines of the list that are off the screen (`content-visibility`). The reasons for a wrong move are worked out once, not twice. The board isn't drawn again for every new line of the live engine.
+**Measured** like D-633: a tap on the next position showed after 0.29 to 0.5 seconds, now after 0.15 to 0.18.
+**Considered:** Showing 10 entries with a "Show all" button (one more press, and the browser does the same by itself).
+
 ## D-640: A drill asks for each move once
 
 **Chose:** A drill is done after one right round. After a miss or a hint only the moves that needed help come again, without the moves around them. When the mistake was made in several positions, the drill asks one position for each different good move, at most three. A drill left halfway goes on at the next position.

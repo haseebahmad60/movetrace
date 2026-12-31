@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import { reportError } from '../errors';
 
 /** Phones and tablets. A computer goes on working when its screen turns off. */
-export const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
+export const isTouch = () =>
+  typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
 /**
  * Keeps a phone's screen on while something runs that a locked phone would stop (D-610). The

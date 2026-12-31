@@ -1,6 +1,6 @@
-# Progress, December 15 to 25, 2026
+# Progress, December 15 to 31, 2026
 
-> The diary of the first 52 pull requests, as it was written. All of it is live. Where things stand now is in [progress.md](../progress.md).
+> The diary of the first 65 pull requests, as it was written. All of it is live. Where things stand now is in [progress.md](../progress.md).
 
 ## Where we are
 
@@ -806,3 +806,17 @@ Live since Dec 30 with Haseeb's go (PR 64). The fourth and last phase of the pla
 - New: table `reminders` and column `mistakes.good_moves` (migration 0013), route `/api/reminder`, and a function that Vercel starts once an hour. No new secret and no new package.
 - The signature was checked with Google's real push service. The first run on the live server, on the evening of Dec 30, worked and had nothing to send.
 - Not tried: a real message on a real device.
+
+## The site and the app, improved (Dec 30 and 31)
+
+Live since Dec 31 with Haseeb's go (PR 65, D-620 to D-632, learn notes 126 to 130), checked there with 61 browser tests. On Dec 30 he asked for no more features, but for a thorough look and useful improvements. What we found, with numbers and in order, is in [site-and-app-review.md](site-and-app-review.md). In short:
+
+- Deja vu, "This week", the training sessions and Openings show the last answer at once and the new one some seconds later. The app starts from its own copy, also on a bad connection.
+- The first look through newly imported games takes 5 seconds instead of 33, for 4,887 games on our test computer.
+- The daily review ends at the daily goal. N or Enter opens the next puzzle with one press.
+- On a phone: the whole board when you turn it, games on the first screen of the Games page, the reason before the tools, and Back closes what is open.
+- Explanations name a checkmate that a move threatens or stops.
+- With an account, a second device has everything but the moves of the games: also drills, games won back, Lichess puzzles, both puzzle ratings, the daily goal, and the engine's answers for the positions you repeat. "Log in" is on its first page, and one press gets the games.
+- New: version 14 of the browser's database (table `answers`, only a cache). On the server two tables (`training_results` and `repeated_positions`, migrations 0014 and 0015, which only add) and three routes (`POST /api/sync/results`, `POST` and `GET /api/sync/repeats`). No new package.
+- Checked before the merge: 670 tests in core, 546 in the web app, 213 in the API, 80 browser tests, 15 pages in 12 window sizes, and the change from the old version to the new one and back on one kept database.
+- Not tried on a real phone. Everybody's first sync with the new version is still to come: no test account is ever made on the live site.

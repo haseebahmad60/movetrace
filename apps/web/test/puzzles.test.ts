@@ -10,8 +10,8 @@ import {
   nextStep,
   play,
   recordAttempt,
-  setPuzzleEngine,
 } from '../src/puzzles/puzzles';
+import { setPuzzleEngine } from '../src/puzzles/check-engine';
 import { preparePuzzle, setExplainEngine } from '../src/puzzles/explain';
 import { resetSyncForTests } from '../src/account/sync';
 

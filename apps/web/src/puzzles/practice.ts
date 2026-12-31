@@ -20,7 +20,8 @@ import { queueResults } from '../account/sync';
 import { db } from '../data/db';
 import { reportError } from '../errors';
 import { heavy } from '../data/heavy';
-import { CHECK_DEPTH, judgeMove, puzzleEngine, type Verdict } from './puzzles';
+import { checkPosition } from './check-engine';
+import { judgeMove, type Verdict } from './puzzles';
 import { newestGames, scopedGamesNewestFirst, scopedMistakes } from '../data/scope';
 
 /*
@@ -107,7 +108,7 @@ export async function judgePractice(fen: string, expected: string, uci: string):
   if (isPracticeAnswer(fen, expected, uci)) return { correct: true };
   try {
     const mover = sideToMove(fen);
-    const now = await puzzleEngine().analyze(fen, CHECK_DEPTH);
+    const now = await checkPosition(fen);
     const step = { fen, ply: 0, bestUci: expected, expectedWin: stepBaseline(now.eval, mover) };
     const verdict = await judgeMove(step, uci);
     return verdict.correct ? { correct: false, close: true, inGame: false, why: [] } : verdict;
