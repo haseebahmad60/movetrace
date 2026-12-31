@@ -62,7 +62,7 @@ The second line was missing before. The code only asked "Are there games?", and 
 
 - Asking "is the list empty?" when you mean "is this person new?". Empty has more than one reason, and each needs its own words.
 - Marking a row as `shared` before the server has it. If the connection breaks in between, no other device ever gets it.
-- Sending what another person found. On a shared computer the answers of the last login are marked first, so they don't go to the new account (D-344).
+- Sending what another person found. On a shared computer the answers of the last login are marked first, so they don't go to the new account (D-344). An older version of the app could ask whose data this is without marking them. So while that question is open, every sync marks them (`skipOld` in `sync.ts`).
 
 ## Try this
 

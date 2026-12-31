@@ -23,15 +23,24 @@ interface Shared {
 /** Positions in one upload. The server takes no more. */
 const BATCH = 1_000;
 
+/** What this browser noted for this player, not for another one. */
+async function noted(userId: string): Promise<Shared | undefined> {
+  const shared = (await db.settings.get(KEY))?.value as Shared | undefined;
+  return shared?.userId === userId ? shared : undefined;
+}
+
+/** Nothing from before belongs in this account by itself: the player is asked (D-344). */
+export async function skipOldRepeats(userId: string): Promise<void> {
+  if (await noted(userId)) return;
+  await db.positionEvals.toCollection().modify({ shared: true });
+  await db.settings.put({ key: KEY, value: { userId, after: 0, count: 0 } satisfies Shared });
+}
+
 /** `latest` is the account's last upload, as the server says with every sync. */
 export async function syncRepeats(userId: string, latest: number): Promise<void> {
-  const saved = (await db.settings.get(KEY))?.value as Shared | undefined;
-  // What was found while somebody else was logged in doesn't belong in this account (D-344).
-  if (saved && saved.userId !== userId)
-    await db.positionEvals.toCollection().modify({ shared: true });
-
+  const saved = await noted(userId);
   const before = await db.positionEvals.count();
-  let after = saved?.userId === userId ? saved.after : 0;
+  let after = saved?.after ?? 0;
   while (after < latest) {
     const page = await api<{ positions: [string, PackedPosition][]; after: number }>(
       'GET',

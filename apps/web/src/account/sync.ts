@@ -9,7 +9,7 @@ import {
 } from './analyses';
 import { api, ApiError } from './api';
 import { stampAttempts } from './attempt-stamps';
-import { sendAllRepeats, syncRepeats } from './repeats';
+import { sendAllRepeats, skipOldRepeats, syncRepeats } from './repeats';
 import { haveResults, sendAllResults, sendResults, skipOldResults, takeResults } from './results';
 import {
   db,
@@ -163,7 +163,14 @@ export async function lastLogin(): Promise<Login | null> {
  * (queueEverything or keepOut) nothing from before is sent.
  */
 export async function loggedInAs({ id, email }: Login): Promise<void> {
-  const tables = [db.settings, db.syncQueue, db.games, db.mistakes, db.serverAnalyses];
+  const tables = [
+    db.settings,
+    db.syncQueue,
+    db.games,
+    db.mistakes,
+    db.serverAnalyses,
+    db.positionEvals,
+  ];
   await db.transaction('rw', tables, async () => {
     const before = await lastLogin();
     await db.settings.put({ key: 'syncUser', value: { id, email } satisfies Login });
@@ -174,10 +181,16 @@ export async function loggedInAs({ id, email }: Login): Promise<void> {
     if (!(await db.games.count()) && !(await db.mistakes.count()) && !(await haveResults())) return;
     await db.syncQueue.clear();
     await db.settings.put({ key: 'syncOther', value: before.email });
-    await skipOldAnalyses(id);
-    await skipOldResults(id);
+    await skipOld(id);
   });
   await setSignedIn(true);
+}
+
+/** Notes that this account has what is here, although it was never sent. */
+async function skipOld(userId: string): Promise<void> {
+  await skipOldAnalyses(userId);
+  await skipOldResults(userId);
+  await skipOldRepeats(userId);
 }
 
 /** The email of an earlier login whose data is here and not in this account, or null. */
@@ -283,6 +296,8 @@ async function runSync(): Promise<SyncResult> {
       restored: { mistakes: 0, reviews: 0, attempts: 0, results: false },
     };
     const user = await lastLogin();
+    // The question whose data this is can be older than this version, which sends more (D-344).
+    if (user && (await dataOfOtherLogin())) await skipOld(user.id);
     const counted = user ? await countedGames(user.id) : [];
     await dropDemo();
     // Two passes: if the first skipped puzzles whose game wasn't sent, those games are

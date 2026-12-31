@@ -3,6 +3,7 @@ import { unpackPosition, type PackedPosition } from '@movetrace/core';
 import {
   accountDeleted,
   getSyncStatus,
+  keepOut,
   loggedInAs,
   queueEverything,
   resetSyncForTests,
@@ -172,6 +173,29 @@ describe('another login in the same browser (D-344)', () => {
     await find(row(3));
     await syncNow();
     expect(uploads).toEqual([[row(3)]]);
+  });
+
+  /** As an older version left it: before D-631 nothing was noted about the answers. */
+  const fromBefore = async () => {
+    await db.settings.delete('repeatsShared');
+    await db.positionEvals.toCollection().modify({ shared: undefined });
+  };
+
+  it('gets nothing either that an older version saved', async () => {
+    await fromBefore();
+    await loggedInAs(bob);
+    await keepOut();
+    await syncNow();
+    expect(uploads).toEqual([]);
+  });
+
+  it('gets nothing either when an older version asked whose this is', async () => {
+    await loggedInAs(bob);
+    await fromBefore();
+    await syncNow();
+    await keepOut();
+    await syncNow();
+    expect(uploads).toEqual([]);
   });
 
   it('gets everything when the player says so', async () => {

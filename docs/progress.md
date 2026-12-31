@@ -65,7 +65,7 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 - Explanations name a checkmate that a move threatens or stops.
 - With an account, a second device has everything but the moves of the games: also drills, games won back, Lichess puzzles, both puzzle ratings, the daily goal, and the engine's answers for the positions you repeat. "Log in" is on its first page, and one press gets the games.
 - New: version 14 of the browser's database (table `answers`, only a cache). On the server two tables (`training_results` and `repeated_positions`, migrations 0014 and 0015, which only add) and three routes (`POST /api/sync/results`, `POST` and `GET /api/sync/repeats`). No new package.
-- Checked: 670 tests in core, 543 in the web app, 213 in the API, 80 browser tests, and 15 pages in 12 window sizes.
+- Checked: 670 tests in core, 546 in the web app, 213 in the API, 80 browser tests, and 15 pages in 12 window sizes.
 - After the merge the first start still gets its page from the site, because the old service worker answers it. From the second start on the app uses its own copy, and later versions are offered with "Update ready".
 
 ## Next

@@ -286,6 +286,16 @@ describe('another account in the same browser (D-344)', () => {
     expect((await db.settings.get('dailyGoal'))?.value).toBe(10);
   });
 
+  it('sends nothing either when an older version asked whose this is', async () => {
+    await loggedInAs(bob);
+    // That version didn't know about results, so it noted nothing about them.
+    await db.settings.delete('resultsSent');
+    await syncNow();
+    await keepOut();
+    await syncNow();
+    expect(sent).toEqual([]);
+  });
+
   it('sends everything when the player wants that, with the daily goal', async () => {
     await loggedInAs(bob);
     await syncNow();
