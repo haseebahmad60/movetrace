@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 67 is live since Dec 31. The work of these days is described in the [diary](archive/progress-2026-12.md).
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 69 is live since Dec 31. The work of these days is described in the [diary](archive/progress-2026-12.md).
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. What Claude can do is done and live. The rest needs Haseeb, see below.
@@ -69,7 +69,15 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 - Only the web app changed. No new package, no database change, no new route.
 - Measured on a slowed-down computer, not on his phone.
 
-## Waiting for Haseeb's go
+## Live since Dec 31, 19:00 UTC
+
+**A mark on games with a brilliant move** (D-645, D-646, note 136). He asked for it on Dec 31, and for the total in Insights.
+
+- A "!!" in the Games list says who played it and opens that move. A filter shows only those games. Insights has the total.
+- The review no longer calls a move brilliant when the opponent can't legally take the piece.
+- Games analyzed before are looked through in the background the first time you open Games or Insights.
+- New: version 15 of the browser's database (table `brilliants`, only a cache). No new package, nothing on the server.
+- Tried with the demo games and two public players. Not tried with Haseeb's own games or on a real phone.
 
 **Play both sides in the review** (D-650, note 140). He asked on Dec 31 to play the opponent's moves himself instead of always getting the engine's best one. A switch under the board does that, also on the Mistakes page. Only the web app changed. No new package, no database change.
 

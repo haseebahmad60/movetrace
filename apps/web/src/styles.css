@@ -781,6 +781,37 @@ p.error {
   white-space: nowrap;
 }
 
+/* Who played the brilliant move, under the result. */
+.brilliant {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+/* The line goes under the words, not through the icon. */
+.brilliant .who {
+  text-decoration: underline;
+}
+
+.brilliant .label-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  font-size: 0.6rem;
+}
+
+/* The total above the Insights. */
+.brilliant-total {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.brilliant-total .label-icon {
+  flex: none;
+}
+
 /* On a wide screen the column's title says it. */
 .mistakes-word {
   display: none;
@@ -1492,6 +1523,12 @@ label.check {
   .games-table .game-result .slipped {
     display: inline-block;
     margin-left: 0.5rem;
+    font-weight: 400;
+  }
+
+  /* A line of its own: beside the result it would push the opponent's name away. */
+  .games-table .game-result .brilliant {
+    justify-content: flex-end;
     font-weight: 400;
   }
 

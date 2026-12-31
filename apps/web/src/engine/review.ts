@@ -1,25 +1,22 @@
 import { useEffect, useState } from 'react';
 import {
-  BRILLIANT_GAP,
   drawAtEnd,
-  gapToSecond,
   hasRepetition,
   needsSecond,
   pliesFromPgn,
   positionHistories,
   positionKey,
-  QUICK_DEPTH,
   scanGame,
   type Game,
   type GamePly,
   type PositionAnalysis,
-  type PositionHistory,
   type ReviewPosition,
   type RuleDraw,
 } from '@movetrace/core';
 import { db, type DeepScan, type GameAnalysis, type SavedReview } from '../data/db';
 import { reportError } from '../errors';
 import { mistakesOf, saveAnalysis } from './analyze';
+import { secondBest } from './brilliant';
 import { Engine, type EngineOptions, type WorkerFactory } from './engine';
 import { workTime } from './work-clock';
 import { goodMovesFor } from './good-moves';
@@ -172,10 +169,14 @@ export async function loadReview(
     const memory = remembering(`${game.id}@${DEFAULT_DEPTH}`);
     analysis ??= await scan(game, read, found ?? null, memory.ask, pool, track);
     const { positions, analyzedAt } = analysis;
+    // The same answers as behind the mark in the Games list, so the two always agree (D-645).
+    const brilliant = await db.brilliants.get(game.id);
+    const known = brilliant?.analyzedAt === analyzedAt ? brilliant.seconds : {};
     const seconds = await Promise.all(
       positions.map((before, i) => {
         const p = plies[i];
         if (!p || !needsSecond(p, before, plies[i - 1])) return null;
+        if (known[i] !== undefined) return known[i];
         const look = () => pool.run((e) => secondBest(e, p.fenBefore, before, read.histories[i]));
         return track('seconds', memory.ask(`${analyzedAt}:${i}`, look));
       }),
@@ -249,29 +250,6 @@ async function scan(
     reportError(err, 'Saving a reviewed game');
   }
   return { gameId: game.id, depth: DEFAULT_DEPTH, positions, ms, analyzedAt: 0, history: true };
-}
-
-/** A gap this much smaller than the smallest that counts is not worth a deeper look. */
-const SECOND_MARGIN = 5;
-
-/**
- * The best other move, when it is so much worse that the played one may be brilliant or great.
- * A quick look finds out that most are not.
- */
-async function secondBest(
-  engine: Engine,
-  fen: string,
-  best: PositionAnalysis,
-  history?: PositionHistory,
-): Promise<NonNullable<ReviewPosition['second']> | null> {
-  for (const depth of [QUICK_DEPTH, DEFAULT_DEPTH]) {
-    const lines = await engine.lines(fen, depth, 2, history);
-    const second = lines.find((l) => l.uci !== best.bestUci);
-    if (!second || gapToSecond(fen, best.eval, second.eval) < BRILLIANT_GAP - SECOND_MARGIN)
-      return null;
-    if (depth === DEFAULT_DEPTH) return second;
-  }
-  return null;
 }
 
 /**

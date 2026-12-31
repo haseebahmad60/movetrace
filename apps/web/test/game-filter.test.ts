@@ -46,4 +46,13 @@ describe('the filters of the Games page (D-443)', () => {
     expect(matchesGame(f, game, true, true)).toBe(true);
     expect(matchesGame(f, game, true)).toBe(false);
   });
+
+  it('finds the games with a brilliant move (D-645)', () => {
+    const f = gameFilterFrom(new URLSearchParams('analyzed=brilliant&result=loss'));
+    expect(f).toEqual({ result: 'loss', brilliant: true });
+    expect(gameFilterFrom(new URLSearchParams(gameFilterParams(f)))).toEqual(f);
+    const lost = { ...game, result: 'loss' } as Game;
+    expect(matchesGame(f, lost, true, false, true)).toBe(true);
+    expect(matchesGame(f, lost, true)).toBe(false);
+  });
 });

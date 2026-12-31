@@ -81,6 +81,12 @@ Accuracy comes from engine evaluations, and a deeper search finds more errors. M
 **Q: How do you decide a move is 'great' or 'brilliant'?**
 Both need the second-best move, so the review asks Stockfish for it, but only where the move could get one of these labels (`needsSecond`, D-551). Great: played the best move and the second best is 20+ points of win chance worse. Brilliant: also a piece sacrifice (isSacrifice in packages/core/src/review.ts), 10+ points better than the second best, and not worse afterwards. Recaptures and decided positions never count.
 
+**Q: How do you mark brilliant moves in thousands of games without a long wait?**
+Most of the rules need no engine: best move, a piece given up, not decided. About one game in ten has a move that passes them, and only there Stockfish looks for the second-best move (`findBrilliant` in apps/web/src/engine/brilliant.ts, D-645). Games analyzed earlier are looked through in the background with one engine that steps aside for the player.
+
+**Q: Tell me about a wrong result you found by measuring.**
+I counted the brilliant moves in 320 games and looked at each one. In 15 of 38 the "sacrificed" piece could not be taken: the code asked which pieces attack the square, not which may legally take there. A king attacks a defended queen but can't take it. Now `isSacrifice` checks legal moves.
+
 **Q: How does the puzzle rating work, and why Glicko-2 instead of Elo?**
 packages/core/src/rating.ts implements Glicko-2, as Lichess does. Besides the rating it keeps a rating deviation (how unsure it is) and a volatility. A new player starts at 1500 with RD 350, so early results move the rating a lot; RD shrinks with each result so a settled rating moves slowly. Plain Elo uses one fixed K factor, so it is either too slow for new players or too jumpy for settled ones. Only the first attempt at a puzzle is rated, and a solve with a hint or a retry scores 0.5.
 

@@ -1995,6 +1995,21 @@ The numbers now are D-633 to D-636 together. 0.6 seconds of the answer is a paus
 **Considered:** Only a hint at the filter (the home page would still take every game). Checkboxes for several kinds at once (more to read, for a case nobody asked for).
 **Trade-off:** The check of repeated positions for Deja vu still looks at all games. It is separate from the analysis.
 
+## D-645: Games with a brilliant move get a mark
+
+**Chose:** A small "!!" in the Games list says who played a brilliant move and opens the review at that move. "With a brilliant move" is one more choice in the filter. The analysis looks for them, and games analyzed before are looked through in the background when the Games page or Insights opens. The answers are in a small table of their own (`brilliants`), a cache of each device.
+**Why:** Haseeb asked on Dec 31 to mark games where he or the opponent played something brilliant, and chose this small form. It brings a player back to good games. It doesn't train mistakes, so it got no page and no place on the home page.
+**Fixed first:** `isSacrifice` counted a piece as given up when it was only attacked. But a king can't take a defended piece, and a pinned piece can't move. In 320 analyzed games of two public players, nobody could legally take the piece in 15 of 38 brilliant moves. Now only legal captures count. The puzzle theme "Sacrifice" uses the same function, so some puzzles lose that theme and the 120 points of difficulty it adds.
+**Measured:** The same 320 games now have 20 brilliant moves in 19 games, known opening moves left out. That is about 1 game in 17. Only a sacrifice needs another search, so it costs 0.03 seconds a game on a cloud computer.
+**Agrees with the review:** Both use `reviewGame`, and the review takes the second choices saved here (or the other way round). Otherwise a mark could lead to a move with another label.
+**Considered:** A field on the analysis (those are the biggest rows, and writing thousands of them again is slow). Sending the answers to the account (a server change to save a cheap search). Being more generous for lower ratings, as Chess.com is (then the label means something else for each player).
+
+## D-646: The total of brilliant moves in Insights
+
+**Chose:** One line above the questions: how many brilliant moves you and your opponents played in the chosen time control, and in all of them if that is more. It links to the games.
+**Why:** Haseeb asked for the total on Dec 31.
+**Considered:** A measure like the others, split by phase or opening (about 1 brilliant move in 17 games is too few to compare groups).
+
 ## D-650: Playing both sides from a position in the review
 
 **Chose:** When you play on from a position, a switch "Play both sides" makes the other side's moves yours too. The engine still judges every move and names its own choice for the other side, but it doesn't play it. Switching it on takes the engine's last reply off the board, so you can put another one there. Switching it off lets the engine answer your last move. The browser remembers the switch. While you play a line of the engine, a button "Play both sides" does the same from that position.

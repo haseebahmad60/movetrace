@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { moveCount, openingFamily } from '@movetrace/core';
 import { AnalyzeBar } from './AnalyzeBar';
 import { GameFilters } from './GameFilters';
@@ -9,10 +9,12 @@ import { OfferOnOpen } from './OfferOnOpen';
 import { GamesLine } from '../progress/StatTiles';
 import { GamesSummary } from './GamesSummary';
 import { DeepScanLink, isLongGame } from '../review/DeepScanLink';
+import { LabelIcon } from '../review/labels';
 import { NothingYet } from '../ui/NothingYet';
 import { Loading } from '../ui/Slow';
 import { day } from '../ui/dates';
 import { isTouch } from '../ui/screen-on';
+import { checkBrilliant, useBrilliantCheck } from '../engine/brilliant-check';
 import { deepScannedGames } from '../engine/deep';
 import { DEFAULT_DEPTH } from '../engine/settings';
 import { ENGINE_NAME } from '../engine/engine';
@@ -47,6 +49,12 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
   // Long lists render in pages of 300 rows, so 2,000+ games stay quick to show.
   const [shown, setShown] = useKept('rows', PAGE_ROWS);
 
+  const analyzedGames = all?.filter((r) => r.analyzed).length;
+  useEffect(() => {
+    if (analyzedGames) void checkBrilliant();
+  }, [analyzedGames]);
+  const looking = useBrilliantCheck();
+
   if (!all) return <Loading what="The Games page" title="Games" />;
 
   if (!all.length)
@@ -58,7 +66,9 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
     );
 
   const filtered = isFiltered(filter);
-  const rows = all.filter((r) => matchesGame(filter, r.game, r.analyzed, r.slipPly !== null));
+  const rows = all.filter((r) =>
+    matchesGame(filter, r.game, r.analyzed, r.slipPly !== null, r.brilliant !== null),
+  );
   const show = (next: GameFilter) => {
     setShown(PAGE_ROWS);
     replaceParams('games', gameFilterParams(next));
@@ -87,6 +97,12 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
       <OfferOnOpen />
 
       <GameFilters filter={filter} rows={all} onChange={show} />
+      {filter.brilliant && looking && (
+        <p className="muted small" role="status">
+          Looking for brilliant moves in the games analyzed before: {looking.done.toLocaleString()}{' '}
+          of {looking.total.toLocaleString()}.
+        </p>
+      )}
       <GamesSummary
         rows={rows}
         filter={filter}
@@ -191,6 +207,7 @@ function GameLine({ row: r, deepScanned }: { row: GameRow; deepScanned: boolean 
             was winning
           </a>
         )}
+        {r.brilliant && <Brilliant game={game.id} {...r.brilliant} />}
       </td>
       <td className="game-opening small">{opening ?? <span className="muted">Unknown</span>}</td>
       <td className="game-moves">{moves}</td>
@@ -227,6 +244,31 @@ function GameLine({ row: r, deepScanned }: { row: GameRow; deepScanned: boolean 
         {isLongGame({ game, moves }) && <DeepScanLink game={game} ready={deepScanned} />}
       </td>
     </tr>
+  );
+}
+
+/** The mark of a game with a brilliant move: whose it was, and a way to it (D-645). */
+function Brilliant({ game, yours, theirs }: { game: string } & NonNullable<GameRow['brilliant']>) {
+  const mark = (plies: number[], who: string, title: string) =>
+    plies.length > 0 && (
+      <a
+        className="brilliant small"
+        href={hrefFor('review', { game, ply: String(plies[0]) })}
+        title={title}
+        aria-label={title}
+      >
+        <LabelIcon label="brilliant" />
+        <span className="who">
+          {who}
+          {plies.length > 1 && ` (${plies.length})`}
+        </span>
+      </a>
+    );
+  return (
+    <>
+      {mark(yours, 'you', 'Open your brilliant move')}
+      {mark(theirs, 'opponent', "Open your opponent's brilliant move")}
+    </>
   );
 }
 

@@ -16,6 +16,7 @@ import { RatingTrend } from './RatingTrend';
 import { Loading } from '../ui/Slow';
 import { TutorReport } from './TutorReport';
 import { NothingYet } from '../ui/NothingYet';
+import { BrilliantMoves } from './BrilliantMoves';
 import { fillKeyCache } from '../dejavu/dejavu';
 import { reportError } from '../errors';
 import { loadGameFacts } from './facts';
@@ -235,7 +236,10 @@ function FactsView({
       {view === 'tutor' ? (
         <TutorReport games={games} timeClass={timeClass} />
       ) : (
-        <InsightExplorer games={games} timeClass={timeClass} params={params} />
+        <>
+          <BrilliantMoves timeClass={timeClass} />
+          <InsightExplorer games={games} timeClass={timeClass} params={params} />
+        </>
       )}
       {(skipped > 0 || missing || data.unreadable > 0) && (
         <p className="muted small">

@@ -51,12 +51,13 @@ export function GameFilters({
       <label>
         <span className="sr-only">Analysis</span>
         <select
-          value={filter.analyzed === undefined ? '' : filter.analyzed ? 'yes' : 'no'}
+          value={gameFilterParams(filter).analyzed ?? ''}
           onChange={(e) => set('analyzed', e.target.value)}
         >
           <option value="">Analyzed or not</option>
           <option value="yes">Analyzed</option>
           <option value="no">Not analyzed</option>
+          <option value="brilliant">With a brilliant move</option>
         </select>
       </label>
       <label>
