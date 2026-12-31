@@ -7,7 +7,8 @@ import {
   type SpotPosition,
 } from '@movetrace/core';
 import { saveDrillRound } from './drills';
-import { judgeMove, nextStep, type LineStep } from '../puzzles/puzzles';
+import { useStopAhead } from '../puzzles/check-engine';
+import { judgeMove, nextStep, prepareStep, type LineStep } from '../puzzles/puzzles';
 import { reportError } from '../errors';
 import { useRefusedMove } from '../puzzles/puzzle-parts';
 
@@ -61,6 +62,13 @@ export function useDrill(spot: Spot) {
     },
     [],
   );
+
+  // The answer to the right move is worked out while the player looks for it (D-635).
+  const thinking = phase === 'find' || phase === 'wrong';
+  useEffect(() => {
+    if (thinking) return prepareStep(step, moves + 1, DRILL_MOVES);
+  }, [thinking, step, moves]);
+  useStopAhead();
 
   const answer = useCallback(
     async (uci: string) => {

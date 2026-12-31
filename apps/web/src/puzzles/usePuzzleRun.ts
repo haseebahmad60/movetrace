@@ -16,7 +16,8 @@ import { needsEngine, preparePuzzle } from './explain';
 import { heavy } from '../data/heavy';
 import { loadPuzzleQueue, type PuzzleOrder } from './puzzle-queue';
 import { EMPTY, puzzleAt, puzzleReducer, type PuzzleState } from './puzzle-state';
-import { judgeMove, nextStep, recordAttempt } from './puzzles';
+import { useStopAhead } from './check-engine';
+import { judgeMove, nextStep, prepareStep, recordAttempt } from './puzzles';
 import { lastRepeated } from '../dejavu/repeated';
 import { loadProgress } from '../progress/progress';
 import { skipPuzzle } from './skips';
@@ -122,11 +123,20 @@ export function usePuzzleRun({ filter, session, first, order, onNew }: RunOption
     };
   }, [puzzle, upcoming, prepared, waiting, filter, newTurn]);
 
-  /** Saves the result, then shows it. */
+  // The answer to the right move is worked out while the player looks for it (D-635).
+  const ready = !!puzzle && (!needsEngine(puzzle) || prepared.has(puzzle.id));
+  const maxMoves = puzzle?.moves ?? 0;
+  useEffect(() => {
+    if (ready && step && status === 'solving') return prepareStep(step, moveNo, maxMoves);
+  }, [ready, step, status, moveNo, maxMoves]);
+  useStopAhead();
+
+  /** Shows the result at once and saves it. What it was worth follows (D-636). */
   const finish = async (p: Puzzle, solved: boolean, usedHelp: boolean, movesDone: number) => {
     const mine = turn.current;
     if (saved.current === mine) return;
     saved.current = mine;
+    dispatch({ type: 'finished', solved, clean: solved && !usedHelp });
     const seconds = Math.round((Date.now() - started.current) / 1000);
     const result = await recordAttempt(p, solved, seconds, usedHelp, movesDone).catch(
       (err: unknown) => {
@@ -134,13 +144,13 @@ export function usePuzzleRun({ filter, session, first, order, onNew }: RunOption
         return null;
       },
     );
-    if (turn.current !== mine) return;
     const outcome = result && {
       xp: result.xp,
       rating: result.rating,
       schedule: describeSchedule(result.review, result.early),
     };
-    dispatch({ type: 'finished', solved, clean: solved && !usedHelp, outcome });
+    if (turn.current === mine) dispatch({ type: 'saved', outcome });
+    // The session counts it also when the player is on the next puzzle already.
     if (!session || !result) return;
     const m = await db.mistakes.get(p.id);
     const { motifs = [], phase = 'middlegame' } = m ?? {};
@@ -168,10 +178,10 @@ export function usePuzzleRun({ filter, session, first, order, onNew }: RunOption
       const last = moveNo >= puzzle.moves;
       dispatch({ type: 'accepted', uci, last });
       if (last) return finish(puzzle, true, usedHelp, moveNo);
-      [next] = await Promise.all([
-        nextStep(step, uci, moveNo, puzzle.moves),
-        new Promise((resolve) => setTimeout(resolve, REPLY_MS)),
-      ]);
+      const shown = new Promise((resolve) => setTimeout(resolve, REPLY_MS));
+      const onReply = (reply: string, fen: string) =>
+        void shown.then(() => gone() || dispatch({ type: 'answered', reply, fen }));
+      [next] = await Promise.all([nextStep(step, uci, moveNo, puzzle.moves, { onReply }), shown]);
       if (gone()) return;
     } catch (err) {
       // The engine broke (it is replaced on the next try). Let the player move again.

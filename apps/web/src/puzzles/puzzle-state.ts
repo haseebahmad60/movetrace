@@ -44,6 +44,8 @@ interface OnBoard {
   played: string | null;
   /** The last move on the board, to highlight: the player's or the engine's reply. */
   lastMove: string | null;
+  /** The position after the opponent's answer, until the next step is known. */
+  answered: string | null;
   /** Every move so far, the opponent's replies too, for the praise. */
   line: string[];
   /** Wrong moves so far. One is forgiven; two fail the puzzle. */
@@ -84,11 +86,15 @@ export type PuzzleAction =
   | { type: 'refused'; move: Refused }
   /** The move is right. `last`: the puzzle ends with it. */
   | { type: 'accepted'; uci: string; last: boolean }
+  /** The opponent's answer is on the board, and the next question is still being worked out. */
+  | { type: 'answered'; reply: string; fen: string }
   | { type: 'replied'; reply: string; next: LineStep }
   | { type: 'engineFailed' }
   | { type: 'hinted' }
   | { type: 'gaveUp' }
-  | { type: 'finished'; solved: boolean; clean: boolean; outcome: Outcome | null }
+  | { type: 'finished'; solved: boolean; clean: boolean }
+  /** The result is saved, or could not be. */
+  | { type: 'saved'; outcome: Outcome | null }
   | { type: 'counted'; result: SessionResult }
   | { type: 'shown'; move: ShownMove | null }
   | { type: 'next'; session: boolean }
@@ -100,6 +106,7 @@ const onBoard = (puzzle: Puzzle | undefined): OnBoard => ({
   moveNo: 1,
   played: null,
   lastMove: null,
+  answered: null,
   line: [],
   wrong: 0,
   refused: null,
@@ -135,7 +142,7 @@ const goTo = (state: PuzzleState, place: Partial<PuzzleState>): PuzzleState => {
 };
 
 /** Takes the player's move back, so that they can try again. */
-const TAKE_BACK = { status: 'solving', played: null, lastMove: null } as const;
+const TAKE_BACK = { status: 'solving', played: null, lastMove: null, answered: null } as const;
 
 export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleState {
   switch (action.type) {
@@ -172,7 +179,7 @@ export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleS
       // Only a wrong move uses up the one more chance, not one that is nearly right.
       if (refused.close) return { ...state, ...TAKE_BACK, refused };
       const wrong = state.wrong + 1;
-      // The second one ends the puzzle. It stays on the board until the result is saved.
+      // The second one ends the puzzle, and 'finished' follows.
       return wrong > 1 ? { ...state, refused, wrong } : { ...state, ...TAKE_BACK, refused, wrong };
     }
 
@@ -184,6 +191,11 @@ export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleS
         line: [...state.line, action.uci],
       };
 
+    case 'answered':
+      // The engine may have failed meanwhile, and then the move was taken back.
+      if (state.status !== 'replying') return state;
+      return { ...state, lastMove: action.reply, answered: action.fen };
+
     case 'replied':
       return {
         ...state,
@@ -192,6 +204,7 @@ export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleS
         moveNo: state.moveNo + 1,
         played: null,
         lastMove: action.reply,
+        answered: null,
         line: [...state.line, action.reply],
         hint: null,
       };
@@ -215,10 +228,14 @@ export function puzzleReducer(state: PuzzleState, action: PuzzleAction): PuzzleS
       return {
         ...state,
         status: action.solved ? 'solved' : 'failed',
-        outcome: action.outcome,
-        // A full disk must not leave the page waiting: the answer still shows.
-        problem: action.outcome ? null : "This try couldn't be saved, so it doesn't count.",
         streak: action.clean ? state.streak + 1 : 0,
+      };
+
+    case 'saved':
+      return {
+        ...state,
+        outcome: action.outcome,
+        problem: action.outcome ? null : "This try couldn't be saved, so it doesn't count.",
       };
 
     case 'counted':

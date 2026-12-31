@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Engine, type WorkerLike } from '../src/engine/engine';
 import { answerMove } from '../src/board/playout';
-import { play, setPuzzleEngine } from '../src/puzzles/puzzles';
+import { setPuzzleEngine } from '../src/puzzles/check-engine';
+import { play } from '../src/puzzles/puzzles';
 
 /** A pretend Stockfish: a score (side to move's view) and a line for each position. */
 class ScriptedWorker implements WorkerLike {
