@@ -2,7 +2,8 @@
   The felt at the top of every page (D-472). Three widths:
   76rem and up: one row with everything. A second row would take 45 px from the board (D-140).
   48 to 76rem: one row, without the name, the level and the streak.
-  Phones: the menu is a bar at the bottom.
+  Phones: the menu is a bar at the bottom. On its side a phone has no height for that, so the
+  menu goes back into the row at the top, and the row is a slim one (D-625).
 */
 .header {
   display: flex;
@@ -214,7 +215,20 @@
   }
 }
 
-@media (max-width: 48rem) {
+@media (min-width: 40rem) and (max-height: 30rem) {
+  .header {
+    padding: env(safe-area-inset-top) 1rem 0;
+  }
+}
+
+/* A small one: the picture is enough, so that everything keeps to the one row. */
+@media (min-width: 40rem) and (max-width: 48rem) and (max-height: 30rem) {
+  .header .logo-word {
+    display: none;
+  }
+}
+
+@media (max-width: 39.99rem), (max-width: 48rem) and (min-height: 30.01rem) {
   .header {
     align-items: center;
     padding: calc(0.4rem + env(safe-area-inset-top)) 1rem 0.4rem;

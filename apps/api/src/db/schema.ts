@@ -3,6 +3,7 @@ import {
   customType,
   index,
   integer,
+  jsonb,
   pgSequence,
   pgTable,
   primaryKey,
@@ -13,6 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { ResultKind, TrainingResults } from '@movetrace/core';
 
 /**
  * The PostgreSQL schema, written in TypeScript with Drizzle.
@@ -278,6 +280,47 @@ export const puzzleAttempts = pgTable(
     // The same attempt sent twice (a retried sync) must not be stored twice.
     uniqueIndex('puzzle_attempts_dedupe').on(t.userId, t.mistakeId, t.attemptedAt),
   ],
+);
+
+/**
+ * What the player reached in training besides the attempts (D-629): drills, games won back,
+ * Lichess puzzles, ratings. One JSON value per kind. It is always read and written as a whole,
+ * and nobody asks the database for a single drill.
+ */
+export const trainingResults = pgTable(
+  'training_results',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<ResultKind>().notNull(),
+    data: jsonb('data').$type<NonNullable<TrainingResults[ResultKind]>>().notNull(),
+    /** The upload that last changed this row (D-260). */
+    revision: integer('revision').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind] })],
+);
+
+/**
+ * What the engine says about positions that come up in several of the player's games (D-631), so
+ * the next device needn't search them again. One row per upload, packed like an analysis: a
+ * device reads all of them once, and later the rows after the last one it has.
+ */
+export const repeatedPositions = pgTable(
+  'repeated_positions',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The upload that wrote this row (D-260). Every upload has its own. */
+    revision: integer('revision').notNull(),
+    /** How deep the engine looked. A later version of the app may ask for more. */
+    depth: integer('depth').notNull(),
+    /** How many positions are in `data`. */
+    count: integer('count').notNull(),
+    data: bytea('data').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.revision] })],
 );
 
 /**

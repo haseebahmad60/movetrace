@@ -1,8 +1,9 @@
 /// <reference lib="webworker" />
 import { resetDejaVuCache, setKeysWorkerFactory, type KeysWorker } from '../dejavu/dejavu';
 import { forwardReports } from '../errors';
+import { keepAnswer } from './answers';
 import type { FromWorker, ToWorker } from './heavy';
-import { runJob } from './heavy-jobs';
+import { runJob, type Job } from './heavy-jobs';
 import { replayKeys } from './keys';
 import { setScopeAccount } from './scope';
 
@@ -29,6 +30,8 @@ setKeysWorkerFactory(() => {
   return w;
 });
 
+/** The jobs a page is empty without. */
+const FIRST: ReadonlySet<Job> = new Set<Job>(['dejaVu', 'openingOverview', 'openings']);
 const waiting: ToWorker[] = [];
 let busy = false;
 let generation = -1;
@@ -43,7 +46,9 @@ async function work() {
     if (asked !== generation) resetDejaVuCache();
     generation = asked;
     try {
-      send({ type: 'done', id, result: await runJob(job, input) });
+      const result = await runJob(job, input);
+      send({ type: 'done', id, result });
+      await keepAnswer(job, input, result);
     } catch (err) {
       send({ type: 'failed', id, message: err instanceof Error ? err.message : String(err) });
     }
@@ -53,7 +58,7 @@ async function work() {
 
 self.onmessage = (e: MessageEvent<ToWorker>) => {
   // Somebody is looking at an empty page. The other sums fill in numbers later on.
-  if (e.data.job === 'dejaVu' || e.data.job === 'openings') waiting.unshift(e.data);
+  if (FIRST.has(e.data.job)) waiting.unshift(e.data);
   else waiting.push(e.data);
   void work();
 };

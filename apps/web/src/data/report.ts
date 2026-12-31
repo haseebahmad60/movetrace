@@ -23,12 +23,27 @@ export function restTime({ took, readyAt }: Made, analyzing: boolean, now = Date
   return Math.max(PAUSE_MS, analyzing ? readyAt + REST * took - now : 0);
 }
 
+/** Loads a report. `last` is what it said on the last visit, if that was kept (D-620). */
+export type Loader<T> = (() => Promise<T>) & { last?: () => Promise<T | undefined> };
+
 /**
- * Loads a report and loads it again when games or mistakes change. Not a
- * live query, because these save what they worked out (position keys, tactics).
+ * Loads a report and loads it again when games or mistakes change. Until the first one is
+ * there, it is the one of the last visit. Not a live query, because these save what they
+ * worked out (position keys, tactics).
  */
-export function useReport<T>(load: () => Promise<T>, where: string): T | undefined {
+export function useReport<T>(load: Loader<T>, where: string): T | undefined {
   const [last, setLast] = useState<(Made & { data?: T; generation: number }) | null>(null);
+  const [before, setBefore] = useState<{ data?: T }>({});
+  useEffect(() => {
+    let cancelled = false;
+    load.last?.().then(
+      (data) => !cancelled && setBefore({ data }),
+      (err: unknown) => reportError(err, where),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [load, where]);
   const { running } = useAnalysisRun();
   // Only the first change after a report starts the clock. The next ones don't set it back.
   const stale = useDataGeneration() !== last?.generation;
@@ -51,5 +66,6 @@ export function useReport<T>(load: () => Promise<T>, where: string): T | undefin
       clearTimeout(timer);
     };
   }, [stale, last, running, load, where]);
-  return last?.data;
+  // A new answer can be null. Undefined is only a report that failed.
+  return last?.data === undefined ? before.data : last.data;
 }

@@ -55,65 +55,41 @@ const ONE: Record<Color, Color[]> = { white: ['white'], black: ['black'] };
  * Opening names per game come from Chess.com's own link in each PGN; nothing is guessed.
  */
 export function OpeningsPage({ params }: { params: URLSearchParams }) {
-  const [book, setBook] = useState<OpeningBook>({});
-  useEffect(() => void loadOpeningBook().then(setBook), []);
-  const data = useReport(heavy.openings, 'Openings page');
   const view: View = VIEWS.find((v) => v.id === params.get('view'))?.id ?? 'insights';
   const colorParam = params.get('color');
   const color: Color | '' = colorParam === 'white' || colorParam === 'black' ? colorParam : '';
   const timeClass: TimeClass | '' = TIME_CLASSES.find((t) => t === params.get('tc')) ?? '';
-  const line = params.get('line') ?? '';
-
-  if (!data)
-    return (
-      <Loading what="The Openings page" title={view === 'explorer' ? undefined : 'Openings'} />
-    );
-  return <Openings {...{ ...data, book, view, color, timeClass, line }} />;
+  const choice: Choice = { view, color, timeClass, line: params.get('line') ?? '' };
+  return view === 'insights' ? <Overview {...choice} /> : <EveryGame {...choice} />;
 }
 
-function Openings({
-  stats,
-  games: allGames,
-  book,
-  view,
-  color,
-  timeClass,
-  line,
-}: {
-  stats: GameStat[];
-  games: OpeningGame[];
-  book: OpeningBook;
+/** What the address of this page says. */
+interface Choice {
   view: View;
   color: Color | '';
   timeClass: TimeClass | '';
   line: string;
-}) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+}
 
-  /** What the address of this page says, with something changed. Empty values are left out. */
+/** The title, the three views and the filters. */
+function Top({ games, ...choice }: Choice & { games: number }) {
+  const { view, color, timeClass } = choice;
+  /** The address with something changed. Empty values are left out. */
   function paramsWith(change: Record<string, string>): Record<string, string> {
-    const all: Record<string, string> = { view, color, tc: timeClass, line, ...change };
+    const all: Record<string, string> = {
+      view,
+      color,
+      tc: timeClass,
+      line: choice.line,
+      ...change,
+    };
     return Object.fromEntries(Object.entries(all).filter(([, v]) => v));
   }
   // Filters replace the address, so Back leaves the page instead of undoing each filter.
   const setParam = (change: Record<string, string>) =>
     replaceParams('openings', paramsWith(change));
 
-  // The table and the highlights use the same filters, so every highlight is a row
-  // shown below and clicking it opens that row's details (D-073).
-  const { rows, highlights } = useMemo(() => {
-    const opts = { color: color || undefined, timeClass: timeClass || undefined };
-    return { rows: openingReport(stats, opts), highlights: openingHighlights(stats, opts) };
-  }, [stats, color, timeClass]);
-  const games = useMemo(
-    () => allGames.filter((g) => !timeClass || g.timeClass === timeClass),
-    [allGames, timeClass],
-  );
-
-  const named = stats.filter((g) => g.opening).length;
-  const selected = rows.find((r) => rowId(r) === selectedId) ?? null;
-
-  const top = (
+  return (
     <div className="openings-top">
       <h1>Openings</h1>
       <nav className="views" aria-label="Openings views">
@@ -129,7 +105,7 @@ function Openings({
           </a>
         ))}
       </nav>
-      {stats.length > 0 && (
+      {games > 0 && (
         <div className="filters progress-choices">
           <label className="inline-label">
             Playing as
@@ -157,6 +133,78 @@ function Openings({
       )}
     </div>
   );
+}
+
+const noGames = (
+  <NothingYet>Your openings will be listed here, with how each one goes for you.</NothingYet>
+);
+
+/** What to work on. The worker makes it, so the page needs no games for it (D-621). */
+function Overview(choice: Choice) {
+  const { color, timeClass } = choice;
+  const overview = useReport(heavy.openingOverview, 'Openings overview');
+  return (
+    <section>
+      <Top {...choice} games={overview?.games ?? 1} />
+      {!overview ? (
+        <Loading what="The Openings page" />
+      ) : !overview.games ? (
+        noGames
+      ) : (
+        <OpeningInsights
+          overview={overview}
+          colors={color ? ONE[color] : BOTH}
+          timeClass={timeClass}
+        />
+      )}
+    </section>
+  );
+}
+
+/** The two views that look into every game. */
+function EveryGame(choice: Choice) {
+  const [book, setBook] = useState<OpeningBook>({});
+  useEffect(() => void loadOpeningBook().then(setBook), []);
+  const data = useReport(heavy.openings, 'Openings page');
+  if (!data)
+    return (
+      <Loading
+        what="The Openings page"
+        title={choice.view === 'explorer' ? undefined : 'Openings'}
+      />
+    );
+  return <Openings {...{ ...data, book, choice }} />;
+}
+
+function Openings({
+  stats,
+  games: allGames,
+  book,
+  choice,
+}: {
+  stats: GameStat[];
+  games: OpeningGame[];
+  book: OpeningBook;
+  choice: Choice;
+}) {
+  const { view, color, timeClass, line } = choice;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  // The table and the highlights use the same filters, so every highlight is a row
+  // shown below and clicking it opens that row's details (D-073).
+  const { rows, highlights } = useMemo(() => {
+    const opts = { color: color || undefined, timeClass: timeClass || undefined };
+    return { rows: openingReport(stats, opts), highlights: openingHighlights(stats, opts) };
+  }, [stats, color, timeClass]);
+  const games = useMemo(
+    () => allGames.filter((g) => !timeClass || g.timeClass === timeClass),
+    [allGames, timeClass],
+  );
+
+  const named = stats.filter((g) => g.opening).length;
+  const selected = rows.find((r) => rowId(r) === selectedId) ?? null;
+
+  const top = <Top {...choice} games={stats.length} />;
   const exploring = view === 'explorer' && stats.length > 0;
 
   return (
@@ -164,7 +212,7 @@ function Openings({
       {!exploring && top}
 
       {!stats.length ? (
-        <NothingYet>Your openings will be listed here, with how each one goes for you.</NothingYet>
+        noGames
       ) : view === 'explorer' ? (
         <OpeningExplorer
           key={line}
@@ -175,8 +223,6 @@ function Openings({
           book={book}
           top={top}
         />
-      ) : view === 'insights' ? (
-        <OpeningInsights games={games} colors={color ? ONE[color] : BOTH} timeClass={timeClass} />
       ) : (
         <>
           <p className="muted small">

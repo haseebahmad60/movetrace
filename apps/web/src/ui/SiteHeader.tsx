@@ -8,6 +8,7 @@ import { minutesLeft, useAnalysisRun } from '../engine/run';
 import { useImportRun } from '../games/import-run';
 import { isApp } from '../install/install';
 import { useNewVersion } from '../install/new-version';
+import { useBackCloses } from './back-closes';
 import { reportError } from '../errors';
 import { hrefFor, MAIN_PAGES, menuPage, MORE_PAGES, type PageId } from './nav';
 import {
@@ -81,6 +82,23 @@ function DemoChip({ account, page }: { account: string; page: PageId }) {
   );
 }
 
+/**
+ * On a new device: the way to the puzzles of your account (D-630). Not for a player who has
+ * something here already. An account is optional, and Settings has the login too.
+ */
+function LoginChip({ page }: { page: PageId }) {
+  const nothingHere = useLiveQuery(async () => {
+    const signedIn = (await db.settings.get('syncSignedIn'))?.value === true;
+    return !signedIn && !(await db.accounts.count());
+  }, []);
+  if (!nothingHere || page === 'settings') return null;
+  return (
+    <a className="chip" href={hrefFor('settings', { section: 'account' })} data-testid="login-chip">
+      Log in
+    </a>
+  );
+}
+
 /** A tap on the page you are on goes to its top, as in most apps. */
 function toTop() {
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -121,9 +139,10 @@ function SiteNav({ page, due }: { page: PageId; due: number }) {
   );
 }
 
-/** The other pages. Escape, a click elsewhere and leaving it with Tab close it. */
+/** The other pages. Escape, Back, a click elsewhere and leaving it with Tab close it. */
 function MoreMenu({ at }: { at: PageId }) {
   const [open, setOpen] = useState(false);
+  useBackCloses(open, () => setOpen(false));
   const box = useRef<HTMLLIElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -249,6 +268,7 @@ export function SiteHeader({ page, gameId }: { page: PageId; gameId: string | nu
           </button>
         )}
         <DemoChip account={account} page={page} />
+        <LoginChip page={page} />
         <ProgressChip />
         <SyncChip />
         <AccountPicker account={account} />

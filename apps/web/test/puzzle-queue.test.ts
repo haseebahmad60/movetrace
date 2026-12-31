@@ -146,7 +146,10 @@ describe('the daily queue (D-081, D-220)', () => {
     const first = async (opts = {}) =>
       (await loadPuzzleQueue('shuffled', {}, { now: NOW, ...opts })).slice(0, 30).map(n);
     const recent = (list: number[]) => list.filter((i) => i >= 200).length;
-    expect(recent(await first())).toBeGreaterThan(18);
+    // Chance decides here too, so ten queues are counted. About 230 of the 300 are recent.
+    let found = 0;
+    for (let i = 0; i < 10; i++) found += recent(await first());
+    expect(found).toBeGreaterThan(180);
     expect((await loadHomeStart(NOW)).next!.id).toBe('chesscom:399:30');
     // "Worst first" means the worst ones, whenever that was.
     expect(recent(await first({ worstFirst: true }))).toBe(0);

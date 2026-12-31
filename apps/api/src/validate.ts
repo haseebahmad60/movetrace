@@ -1,5 +1,8 @@
 import type { FastifyReply } from 'fastify';
-import type { z } from 'zod';
+import { z } from 'zod';
+
+/** The last moment a Date can hold. A later number would crash the query, not fail the check. */
+export const millis = z.number().int().positive().max(8_640_000_000_000_000);
 
 /**
  * Checks a request body against a Zod schema. On failure, sends a 400 with a short list

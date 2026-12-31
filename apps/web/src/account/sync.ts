@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { fairMotifs, plainId, type ReviewState } from '@movetrace/core';
+import { fairMotifs, plainId, type ReviewState, type TrainingResults } from '@movetrace/core';
 import {
   countedGames,
   queueOldAnalyses,
@@ -9,6 +9,8 @@ import {
 } from './analyses';
 import { api, ApiError } from './api';
 import { stampAttempts } from './attempt-stamps';
+import { sendAllRepeats, skipOldRepeats, syncRepeats } from './repeats';
+import { haveResults, sendAllResults, sendResults, skipOldResults, takeResults } from './results';
 import {
   db,
   type PuzzleAttempt,
@@ -18,6 +20,7 @@ import {
   type StoredReview,
   type SyncItem,
 } from '../data/db';
+import { reportError } from '../errors';
 import { DEMO_ID } from '../games/demo-file';
 import { setPref } from '../settings/prefs';
 import { gameOfPuzzle, localGameIds, plyOfPuzzle, type LocalGameId } from './view-ids';
@@ -34,7 +37,7 @@ import { gameOfPuzzle, localGameIds, plyOfPuzzle, type LocalGameId } from './vie
  * and when the tab is hidden. Only one sync runs at a time, also across tabs.
  */
 
-export type SyncKind = 'game' | 'attempt' | 'review' | 'settings';
+export type SyncKind = 'game' | 'attempt' | 'review' | 'settings' | 'result';
 
 /** Wait this long after the last change before syncing, so a run of puzzles is one request. */
 export const AUTO_SYNC_DELAY_MS = 8_000;
@@ -52,13 +55,16 @@ export async function queueSync(kind: SyncKind, payload: unknown) {
   scheduleSync();
 }
 
+/** A drill, a game won back, a Lichess puzzle or a rating that changed here (D-629). */
+export const queueResults = (results: TrainingResults) => queueSync('result', results);
+
 export interface SyncResult {
   games: number;
   progress: number;
   /** Items the server could not take yet. They stay queued. */
   skipped: number;
   /** What came from the server: progress from other devices, or a whole restore. */
-  restored: { mistakes: number; reviews: number; attempts: number };
+  restored: { mistakes: number; reviews: number; attempts: number; results: boolean };
 }
 
 // ---------------------------------------------------------------------------
@@ -157,7 +163,14 @@ export async function lastLogin(): Promise<Login | null> {
  * (queueEverything or keepOut) nothing from before is sent.
  */
 export async function loggedInAs({ id, email }: Login): Promise<void> {
-  const tables = [db.settings, db.syncQueue, db.games, db.mistakes, db.serverAnalyses];
+  const tables = [
+    db.settings,
+    db.syncQueue,
+    db.games,
+    db.mistakes,
+    db.serverAnalyses,
+    db.positionEvals,
+  ];
   await db.transaction('rw', tables, async () => {
     const before = await lastLogin();
     await db.settings.put({ key: 'syncUser', value: { id, email } satisfies Login });
@@ -165,12 +178,19 @@ export async function loggedInAs({ id, email }: Login): Promise<void> {
     // The reminder was the choice of somebody else (D-615).
     setPref('reminder', 'off');
     await db.serverAnalyses.clear();
-    if (!(await db.games.count()) && !(await db.mistakes.count())) return;
+    if (!(await db.games.count()) && !(await db.mistakes.count()) && !(await haveResults())) return;
     await db.syncQueue.clear();
     await db.settings.put({ key: 'syncOther', value: before.email });
-    await skipOldAnalyses(id);
+    await skipOld(id);
   });
   await setSignedIn(true);
+}
+
+/** Notes that this account has what is here, although it was never sent. */
+async function skipOld(userId: string): Promise<void> {
+  await skipOldAnalyses(userId);
+  await skipOldResults(userId);
+  await skipOldRepeats(userId);
 }
 
 /** The email of an earlier login whose data is here and not in this account, or null. */
@@ -216,8 +236,10 @@ export async function queueEverything(): Promise<void> {
       reviews.filter((r) => here.has(r.puzzleId)).map(({ revision: _revision, ...r }) => r),
     );
     if (goal) await queue('settings', [{ dailyGoal: goal.value }]);
+    await sendAllResults();
     await db.settings.delete('syncOther');
   });
+  await sendAllRepeats();
   scheduleSync(1_000);
 }
 
@@ -271,9 +293,11 @@ async function runSync(): Promise<SyncResult> {
       games: 0,
       progress: 0,
       skipped: 0,
-      restored: { mistakes: 0, reviews: 0, attempts: 0 },
+      restored: { mistakes: 0, reviews: 0, attempts: 0, results: false },
     };
     const user = await lastLogin();
+    // The question whose data this is can be older than this version, which sends more (D-344).
+    if (user && (await dataOfOtherLogin())) await skipOld(user.id);
     const counted = user ? await countedGames(user.id) : [];
     await dropDemo();
     // Two passes: if the first skipped puzzles whose game wasn't sent, those games are
@@ -292,7 +316,14 @@ async function runSync(): Promise<SyncResult> {
     // Restored attempts without their puzzle's stamps got them here (D-074): send them back.
     if (pulled.stamped) await sendProgress();
     if (user && pulled.upToDate && (await queueOldAnalyses(user.id, counted))) await sendGames();
+    if (user && pulled.resultsKnown) result.progress += await sendResults(user.id);
     await takeAnalyses();
+    if (user && pulled.repeats !== undefined)
+      await syncRepeats(user.id, pulled.repeats).catch((err: unknown) => {
+        if (!(err instanceof ApiError) || err.status === 401) throw err;
+        // The server refuses them. They only save work, and everything else is synced.
+        reportError(err, 'Answers for repeated positions');
+      });
     const now = Date.now();
     await db.settings.put({ key: 'lastSyncedAt', value: now });
     failures = 0;
@@ -344,7 +375,7 @@ function describeError(err: unknown): string {
 }
 
 // ---------------------------------------------------------------------------
-// The three kinds of upload.
+// The uploads. Results have their own file (results.ts).
 
 /** Games first, because the server needs a puzzle's game before it can store its progress. */
 async function sendGames(): Promise<number> {
@@ -709,6 +740,12 @@ function toServerReview(r: ReviewState) {
 let timer: ReturnType<typeof setTimeout> | null = null;
 let failures = 0;
 
+/** Something new that isn't in the queue: the check of repeated positions found answers (D-631). */
+export function syncSoon() {
+  pullDue = true;
+  scheduleSync();
+}
+
 /** Syncs after `delayMs`, restarting the wait if called again (a debounce). */
 export function scheduleSync(delayMs = AUTO_SYNC_DELAY_MS) {
   if (!status.signedIn) return;
@@ -813,6 +850,10 @@ interface ServerChanges {
   analyses?: ServerAnalysis[];
   /** The server keeps the numbers of good moves (D-614). Missing from an older one. */
   goodMoves?: boolean;
+  /** Drills, games won back, Lichess puzzles, ratings (D-629). Missing from an older server. */
+  results?: TrainingResults;
+  /** The last upload of answers for repeated positions (D-631). Missing from an older server. */
+  repeats?: number;
   /** Where to go on next time. Only the server can read it. */
   cursor: string;
   /** False when this was the last page. */
@@ -853,16 +894,23 @@ async function accountsUnknown(): Promise<boolean> {
 }
 
 async function readChanges() {
-  const restored = { mistakes: 0, reviews: 0, attempts: 0 };
+  const restored = { mistakes: 0, reviews: 0, attempts: 0, results: false };
   const have = new Set<string>();
   let stamped = false;
   let accountsSent = true;
   let upToDate = true;
+  let resultsKnown = true;
+  let repeats: number | undefined;
   let done = brokeOffAt?.done ?? 0;
   let total = 0;
   for (let first = true, more = true; more; first = false) {
     const saved = (await db.settings.get('syncCursor'))?.value;
-    const query = new URLSearchParams({ limit: String(PULL_PAGE), archived: '1', analyses: '1' });
+    const query = new URLSearchParams({
+      limit: String(PULL_PAGE),
+      archived: '1',
+      analyses: '1',
+      results: '1',
+    });
     if (typeof saved === 'string') query.set('cursor', saved);
     if (first) query.set('count', '1');
     const page = await api<ServerChanges>('GET', `/sync/changes?${query}`);
@@ -870,9 +918,12 @@ async function readChanges() {
     restored.mistakes += added.mistakes;
     restored.reviews += added.reviews;
     restored.attempts += added.attempts;
+    restored.results ||= added.results;
     stamped ||= added.stamped;
     accountsSent &&= page.mistakes.every((m) => m.account !== undefined);
     upToDate &&= page.goodMoves === true;
+    resultsKnown &&= page.results !== undefined;
+    repeats = page.repeats;
     // The server counts the rows that are left.
     if (page.total !== undefined) total = done + page.total;
     done +=
@@ -886,7 +937,7 @@ async function readChanges() {
   pullDue = false;
   brokeOffAt = null;
   setStatus({ restoring: null });
-  return { restored, stamped, accountsSent, upToDate };
+  return { restored, stamped, accountsSent, upToDate, resultsKnown, repeats };
 }
 
 /** An attempt is the same one if it's for the same puzzle at the same moment. */
@@ -963,17 +1014,28 @@ async function applyChanges(page: ServerChanges, have: Set<string>) {
       page.attempts.filter((a) => a.kind === undefined).map((a) => localPuzzle(a).puzzleId),
     );
 
-    // The server's goal only fills in when this browser never set one.
-    if (!(await db.settings.get('dailyGoal')))
-      await db.settings.put({ key: 'dailyGoal', value: page.settings.dailyGoal });
+    await takeGoal(page.settings.dailyGoal);
+    const results = page.results ? await takeResults(page.results) : false;
     await db.settings.put({ key: 'syncCursor', value: page.cursor });
     return {
       mistakes: newMistakes,
       reviews: newReviews.filter((r) => !here.has(r.puzzleId)).length,
       attempts: newAttempts.length,
+      results,
       stamped: stamped.size > 0,
     };
   });
+}
+
+/**
+ * The goal of the account is the goal here (D-629). Not while one that was set here waits to be
+ * sent, and not before the player said whose goal this is (D-344).
+ */
+async function takeGoal(value: number) {
+  const waits = await db.syncQueue.filter((i) => i.kind === 'settings').count();
+  if (waits || (await dataOfOtherLogin())) return;
+  if ((await db.settings.get('dailyGoal'))?.value === value) return;
+  await db.settings.put({ key: 'dailyGoal', value });
 }
 
 /**

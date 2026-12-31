@@ -52,14 +52,17 @@ test('a shared game is imported and its review opens', async ({ page }) => {
 
   // Pasted on the Games page. Back skips the page in between.
   await page.goto('/#/games');
+  const byLink = main.getByRole('button', { name: 'Open by link' });
+  await byLink.click();
   const field = main.getByLabel('Link of a Chess.com game');
+  await expect(field).toBeFocused();
   await field.fill(games[0]!.url);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/open-games.png` });
   await main.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(games[0]!.url.split('/').pop()!));
   await expect(page).toHaveURL(/#\/review/);
   await page.goBack();
-  await expect(field).toBeVisible();
+  await expect(byLink).toBeVisible();
 });
 
 test('something without a game says so', async ({ page }) => {

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import {
   asksForRepeated,
+  dailyLength,
   isClearPuzzle,
   sessionLength,
   type MistakeFilter,
@@ -17,6 +18,7 @@ import { loadPuzzleQueue, type PuzzleOrder } from './puzzle-queue';
 import { EMPTY, puzzleAt, puzzleReducer, type PuzzleState } from './puzzle-state';
 import { judgeMove, nextStep, recordAttempt } from './puzzles';
 import { lastRepeated } from '../dejavu/repeated';
+import { loadProgress } from '../progress/progress';
 import { skipPuzzle } from './skips';
 import { flushSync } from '../account/sync';
 import { sanOf, useRefusedMove } from './puzzle-parts';
@@ -40,6 +42,8 @@ interface RunOptions {
 export function usePuzzleRun({ filter, session, first, order, onNew }: RunOptions) {
   const [state, dispatch] = useReducer(puzzleReducer, EMPTY);
   const { status, step, moveNo } = state;
+  /** Goes up when the player wants another set like the last one. */
+  const [round, setRound] = useState(0);
   const puzzle = puzzleAt(state);
   const upcoming = puzzleAt(state, 1);
   /** The wrong move on the board, for the moment before the piece goes back. */
@@ -71,12 +75,14 @@ export function usePuzzleRun({ filter, session, first, order, onNew }: RunOption
       // Which puzzles are deja vu: the answer of last time will do, so nothing waits for it.
       // Only a set of deja vu puzzles needs the newest one (D-470).
       const repeated = new Set(await (filter.dejaVu ? heavy.repeated() : lastRepeated()));
-      return loadPuzzleQueue(order, filter, {
-        first,
-        repeated,
-        ...(session && session !== 'daily' && { limit: sessionLength(session) }),
-        worstFirst: session === 'blunders',
-      });
+      const limit =
+        session === 'daily'
+          ? dailyLength((await loadProgress()).today)
+          : session
+            ? sessionLength(session)
+            : undefined;
+      const worstFirst = session === 'blunders';
+      return loadPuzzleQueue(order, filter, { first, repeated, limit, worstFirst });
     };
     load().then(
       (queue) => {
@@ -89,7 +95,7 @@ export function usePuzzleRun({ filter, session, first, order, onNew }: RunOption
     return () => {
       cancelled = true;
     };
-  }, [order, filter, session, first, newTurn]);
+  }, [order, filter, session, first, round, newTurn]);
 
   // A puzzle without its engine line gets one before it starts (preparePuzzle), so it is
   // as long as its idea. The next puzzle is prepared while this one is being solved. One that
@@ -192,6 +198,8 @@ export function usePuzzleRun({ filter, session, first, order, onNew }: RunOption
     refusedBoard,
     onMove,
     nextPuzzle,
+    /** Another set of the same kind, when one is done. */
+    again: () => setRound((n) => n + 1),
     showAnswer: () => {
       if (!puzzle) return;
       dispatch({ type: 'gaveUp' });

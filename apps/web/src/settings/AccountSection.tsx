@@ -15,8 +15,10 @@ import {
   syncedText,
   useLogin,
 } from '../account/login';
+import { accountsWithoutGames } from '../data/scope';
+import { FetchGames, WhereGamesAre } from '../games/FetchGames';
 import { hrefFor } from '../ui/nav';
-import { dataOfOtherLogin, lastLogin, syncNow, useSyncStatus } from '../account/sync';
+import { dataOfOtherLogin, lastLogin, syncNow, useRestoring, useSyncStatus } from '../account/sync';
 import { SyncDetails } from '../account/SyncStatus';
 import { focusSection, Question, Result, Row, Section, useAction } from './parts';
 
@@ -61,6 +63,7 @@ export function AccountSection({ params }: { params: URLSearchParams }) {
       {login.state === 'in' && (
         <>
           <OtherLoginQuestion email={login.user.email} />
+          <GamesToFetch />
           <LoggedIn email={login.user.email} />
           <Password user={login.user} />
           <OtherDevices others={login.user.otherSessions} />
@@ -262,6 +265,21 @@ function OtherLoginQuestion({ email }: { email: string }) {
       </div>
       <Result of={outcome} />
     </div>
+  );
+}
+
+/** The next step after the first login on a device: a login brings no games (D-630). */
+function GamesToFetch() {
+  const names = useLiveQuery(accountsWithoutGames, []);
+  const restoring = useRestoring();
+  if (restoring || !names?.length) return null;
+  return (
+    <Row
+      name="fetch-games"
+      title="Your games are not on this device yet"
+      help={<WhereGamesAre />}
+      control={<FetchGames names={names} />}
+    />
   );
 }
 

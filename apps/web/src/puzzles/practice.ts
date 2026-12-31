@@ -16,6 +16,7 @@ import {
   type PracticeTheme,
   type TacticCost,
 } from '@movetrace/core';
+import { queueResults } from '../account/sync';
 import { db } from '../data/db';
 import { reportError } from '../errors';
 import { heavy } from '../data/heavy';
@@ -27,8 +28,8 @@ import { newestGames, scopedGamesNewestFirst, scopedMistakes } from '../data/sco
  * loading the puzzle files, and keeping what was tried.
  *
  * One settings row, like the Deja vu drills. These are not attempts at the player's own
- * mistakes, so they change no XP, puzzle rating or review schedule. A backup carries them;
- * account sync does not.
+ * mistakes, so they change no XP, puzzle rating or review schedule. A backup and the account
+ * carry them (D-629).
  */
 export const PRACTICE_KEY = 'lichessPractice';
 
@@ -51,10 +52,14 @@ export async function savePractice(
   now = Date.now(),
 ): Promise<{ before: PracticeState; after: PracticeState }> {
   // A transaction, so two tabs can't overwrite each other's puzzles.
-  return db.transaction('rw', db.settings, db.games, async () => {
+  return db.transaction('rw', db.settings, db.games, db.syncQueue, async () => {
     const before = await loadPractice();
     const after = notePractice(before, puzzle, solved, usedHelp, now);
     await db.settings.put({ key: PRACTICE_KEY, value: after });
+    await queueResults({
+      lichess: { [puzzle.id]: after.done[puzzle.id]! },
+      ratings: { lichess: after.rating },
+    });
     return { before, after };
   });
 }

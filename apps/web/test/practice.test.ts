@@ -73,8 +73,11 @@ describe('Lichess practice', () => {
     expect(after.rating.rating).toBeGreaterThan(before.rating.rating);
     expect((await loadPractice()).done.x!.solved).toBe(true);
     expect(await db.attempts.count()).toBe(0);
-    expect(await db.syncQueue.count()).toBe(0);
     expect(await db.settings.get('puzzleRating')).toBeUndefined();
+    // The account gets the puzzle and the level on Lichess puzzles, and nothing else (D-629).
+    expect((await db.syncQueue.toArray()).map((i) => i.payload)).toEqual([
+      { lichess: { x: (await loadPractice()).done.x }, ratings: { lichess: after.rating } },
+    ]);
   });
 
   it('takes the answer without the engine, and explains a wrong move with it', async () => {

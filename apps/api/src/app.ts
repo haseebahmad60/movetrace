@@ -13,6 +13,7 @@ import { rateLimitStore } from './rate-limit';
 import { authRoutes } from './routes/auth';
 import { reminderRoutes } from './routes/reminder';
 import { statsRoutes } from './routes/stats';
+import { repeatsRoutes } from './routes/repeats';
 import { syncRoutes } from './routes/sync';
 
 /**
@@ -200,6 +201,7 @@ export async function buildApp({ db, config, logger = false, limits = LIMITS }: 
   app.get('/health', async () => ({ status: 'ok' }));
   authRoutes(app, db, config, limits);
   syncRoutes(app, db, limits);
+  repeatsRoutes(app, db, limits);
   statsRoutes(app, db);
   reminderRoutes(app, db, config);
 

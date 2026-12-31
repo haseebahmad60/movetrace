@@ -23,10 +23,11 @@ import { commonOpening, plural } from './text';
 import { NothingYet } from '../ui/NothingYet';
 import { checkIsNews, RepeatCheckNote } from './RepeatCheckNote';
 import './dejavu.css';
+import { useBackCloses } from '../ui/back-closes';
 import { go, hrefFor } from '../ui/nav';
 import type { PatternKind } from './dejavu';
 import type { DejaVuAsk, DejaVuLists } from './dejavu-lists';
-import { dejaVuForPage } from './dejavu-load';
+import { dejaVuForPage, lastLists } from './dejavu-load';
 import { useRepeats } from '../engine/repeat-run';
 import { useAnalysisRun } from '../engine/run';
 import { dataGeneration, useDataGeneration } from '../data/generation';
@@ -129,7 +130,8 @@ function findKey<T extends Ranked>(lines: Line<T>[], key: string): T | undefined
 interface Found extends Made {
   lists: DejaVuLists;
   asked: string;
-  generation: number;
+  /** Null for the lists of the last visit: new ones are on their way (D-620). */
+  generation: number | null;
   answers: number;
 }
 
@@ -175,6 +177,8 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   /** What the player picked, for an entry the lists leave out. Until then the first one is open. */
   const [picked, setPicked] = useState<Spot | StructureSpot | null>(null);
   const [drilling, setDrilling] = useState(drill !== undefined);
+  // A drill that another page opened: Back leads to that page, as always.
+  useBackCloses(drilling && drill === undefined, () => setDrilling(false));
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   /** The moves you repeat, checked in every game (D-520). New answers change `generation`. */
@@ -204,8 +208,17 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
       setError(null);
       const start = Date.now();
       const from = { asked, generation: dataGeneration(), answers };
+      const ask = JSON.parse(asked) as DejaVuAsk;
+      if (!found)
+        lastLists(ask).then(
+          (lists) =>
+            !cancelled &&
+            lists &&
+            setFound({ ...from, generation: null, lists, took: 0, readyAt: start }),
+          (err: unknown) => reportError(err, 'Deja vu page'),
+        );
       const lists = await dejaVuForPage(
-        JSON.parse(asked) as DejaVuAsk,
+        ask,
         (done, total) => !cancelled && setReading({ done, total }),
         () => !cancelled,
       );
@@ -215,7 +228,8 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
         setPicked(null);
         setPickedKey(null);
         setDrilling(false);
-      } else if (used.current && opened.current) {
+      } else if ((used.current || found?.generation === null) && opened.current) {
+        // Somebody works on this one, or reads it since the page opened.
         setPicked(opened.current);
         setPickedKey(opened.current.key);
       }

@@ -1,4 +1,5 @@
 import { reportError } from '../errors';
+import { lastAnswer } from './answers';
 import { dataGeneration } from './generation';
 import type { DejaVuAsk } from '../dejavu/dejavu-lists';
 import type { Job, JobInput, JobResult } from './heavy-jobs';
@@ -152,22 +153,27 @@ export class HeavyJobs {
 
 const jobs = new HeavyJobs();
 
+/** A loader that also knows what the job said last time (D-620). */
+const kept = <J extends Job>(job: J, run: () => Promise<JobResult<J>>) =>
+  Object.assign(run, { last: () => lastAnswer(job) });
+
 /** The loaders for useReport. Each is one function for good, so a page doesn't load twice. */
 export const heavy = {
-  numbers: () => jobs.run('numbers'),
+  numbers: kept('numbers', () => jobs.run('numbers')),
   plan: () => jobs.run('plan'),
-  week: () => jobs.run('week'),
+  week: kept('week', () => jobs.run('week')),
   comparison: () => jobs.run('comparison'),
-  carryOver: () => jobs.run('carryOver'),
+  carryOver: kept('carryOver', () => jobs.run('carryOver')),
   stats: () => jobs.run('stats'),
   playChanges: () => jobs.run('playChanges'),
   repeated: () => jobs.run('repeated'),
-  sessions: () => jobs.run('sessions'),
-  themes: () => jobs.run('themes'),
+  sessions: kept('sessions', () => jobs.run('sessions')),
+  themes: kept('themes', () => jobs.run('themes')),
   dejaVu: (ask: DejaVuAsk) => jobs.run('dejaVu', ask),
   openRepeats: () => jobs.run('openRepeats'),
   openings: () => jobs.run('openings'),
-  openingMistakes: () => jobs.run('openingMistakes'),
+  openingOverview: kept('openingOverview', () => jobs.run('openingOverview')),
+  openingMistakes: kept('openingMistakes', () => jobs.run('openingMistakes')),
   slippedGames: () => jobs.run('slippedGames'),
 };
 

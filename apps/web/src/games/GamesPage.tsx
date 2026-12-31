@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
+import { moveCount, openingFamily } from '@movetrace/core';
 import { AnalyzeBar } from './AnalyzeBar';
 import { GameFilters } from './GameFilters';
 import { ImportNewest } from './ImportNewest';
@@ -11,6 +12,7 @@ import { DeepScanLink, isLongGame } from '../review/DeepScanLink';
 import { NothingYet } from '../ui/NothingYet';
 import { Loading } from '../ui/Slow';
 import { day } from '../ui/dates';
+import { isTouch } from '../ui/screen-on';
 import { deepScannedGames } from '../engine/deep';
 import { DEFAULT_DEPTH } from '../engine/settings';
 import { ENGINE_NAME } from '../engine/engine';
@@ -22,10 +24,12 @@ import {
   type GameFilter,
 } from './game-filter';
 import { go, hrefFor, replaceParams, rowClick } from '../ui/nav';
-import { listGames, withScores, type GameRow } from '../progress/stats';
+import { withScores, type GameRow } from '../progress/stats';
+import { scopedGamesNewestFirst } from '../data/scope';
 import { useKept } from '../ui/visits';
 
 const PAGE_ROWS = 300;
+const FIRST_ROWS = 40;
 
 /** Accuracy bands for color: the same cut-offs many players know from Lichess reviews. */
 function accuracyClass(a: number): string {
@@ -36,7 +40,7 @@ function accuracyClass(a: number): string {
 
 export function GamesPage({ params }: { params: URLSearchParams }) {
   // In two steps: an analysis changes the second one only, game after game (D-532).
-  const games = useLiveQuery(listGames);
+  const games = useLiveQuery(scopedGamesNewestFirst);
   const all = useLiveQuery(() => games && withScores(games), [games]);
   const filter = useMemo(() => gameFilterFrom(params), [params]);
   const deepScanned = useLiveQuery(deepScannedGames, []);
@@ -68,7 +72,10 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
         <h1>Games</h1>
         <ImportNewest />
       </div>
-      <GamesLine games={all.length} analyzed={analyzed} />
+      <div className="games-top">
+        <GamesLine games={all.length} analyzed={analyzed} />
+        <LinkBox />
+      </div>
 
       <AnalyzeBar
         pending={waiting.filter((g) => matchesGame(filter, g, false))}
@@ -78,7 +85,6 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
       />
       <OfferOnOpen />
 
-      <OpenByLink />
       <GameFilters filter={filter} rows={all} onChange={show} />
       <GamesSummary
         rows={rows}
@@ -115,80 +121,7 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
             </tr>
           </thead>
           <tbody>
-            {rows.slice(0, shown).map((r) => (
-              <tr
-                key={r.game.id}
-                className="row-open"
-                onClick={rowClick(() => go('review', { game: r.game.id }))}
-              >
-                <td className="game-date">{day(r.game.playedAt)}</td>
-                <td className="game-type cap">{r.game.timeClass}</td>
-                <td className="game-opponent">
-                  <span
-                    className={`side side-${r.game.color}`}
-                    role="img"
-                    aria-label={`You had ${r.game.color}`}
-                    title={`You had ${r.game.color}`}
-                  />
-                  <span className="name" title={r.game.opponent}>
-                    {r.game.opponent}
-                  </span>
-                  {r.game.opponentRating !== null && (
-                    <span className="muted small rating"> {r.game.opponentRating}</span>
-                  )}
-                </td>
-                <td className="game-result">
-                  <span className={`result-${r.game.result} cap`}>{r.game.result}</span>
-                  {r.slipPly !== null && (
-                    <a
-                      className="slipped small"
-                      href={hrefFor('review', { game: r.game.id, ply: String(r.slipPly) })}
-                      title="Open the move where the win slipped"
-                    >
-                      was winning
-                    </a>
-                  )}
-                </td>
-                <td className="game-opening small">
-                  {r.opening ?? <span className="muted">Unknown</span>}
-                </td>
-                <td className="game-moves">{r.moves}</td>
-                {r.accuracy === null ? (
-                  <td className="game-accuracy muted" colSpan={2}>
-                    Not analyzed yet
-                  </td>
-                ) : (
-                  <>
-                    <td className="game-accuracy">
-                      <span className={accuracyClass(r.accuracy)}>{r.accuracy}%</span>
-                      {r.opponentAccuracy !== null && (
-                        <span className="muted small"> / {r.opponentAccuracy}%</span>
-                      )}
-                    </td>
-                    <td className="game-mistakes">
-                      <Mistakes row={r} />
-                    </td>
-                  </>
-                )}
-                <td className="game-links">
-                  <a
-                    href={hrefFor('review', { game: r.game.id })}
-                    aria-label={`Review the game against ${r.game.opponent}`}
-                  >
-                    Review
-                  </a>
-                  <a
-                    href={hrefFor('analysis', { game: r.game.id })}
-                    aria-label={`Analysis board for the game against ${r.game.opponent}`}
-                  >
-                    Analysis
-                  </a>
-                  {isLongGame(r) && (
-                    <DeepScanLink game={r.game} ready={!!deepScanned?.has(r.game.id)} />
-                  )}
-                </td>
-              </tr>
-            ))}
+            <GameLines rows={rows.slice(0, shown)} deepScanned={deepScanned} />
           </tbody>
         </table>
       </div>
@@ -201,6 +134,112 @@ export function GamesPage({ params }: { params: URLSearchParams }) {
         </p>
       )}
     </section>
+  );
+}
+
+/** The first screen at once, and the rest as soon as the browser has a moment. */
+function GameLines({
+  rows,
+  deepScanned,
+}: {
+  rows: readonly GameRow[];
+  deepScanned: ReadonlySet<string> | undefined;
+}) {
+  const drawn = useDeferredValue(rows.length, FIRST_ROWS);
+  return rows
+    .slice(0, drawn)
+    .map((r) => <GameLine key={r.game.id} row={r} deepScanned={!!deepScanned?.has(r.game.id)} />);
+}
+
+/**
+ * One game of the list. Its moves are read here, so only for the lines on the page. For all 4,900
+ * games that stopped a slow phone for most of a second.
+ */
+function GameLine({ row: r, deepScanned }: { row: GameRow; deepScanned: boolean }) {
+  const { game } = r;
+  const { moves, opening } = useMemo(
+    () => ({ moves: moveCount(game.pgn), opening: openingFamily(game.pgn) }),
+    [game.pgn],
+  );
+  return (
+    <tr className="row-open" onClick={rowClick(() => go('review', { game: game.id }))}>
+      <td className="game-date">{day(game.playedAt)}</td>
+      <td className="game-type cap">{game.timeClass}</td>
+      <td className="game-opponent">
+        <span
+          className={`side side-${game.color}`}
+          role="img"
+          aria-label={`You had ${game.color}`}
+          title={`You had ${game.color}`}
+        />
+        <span className="name" title={game.opponent}>
+          {game.opponent}
+        </span>
+        {game.opponentRating !== null && (
+          <span className="muted small rating"> {game.opponentRating}</span>
+        )}
+      </td>
+      <td className="game-result">
+        <span className={`result-${game.result} cap`}>{game.result}</span>
+        {r.slipPly !== null && (
+          <a
+            className="slipped small"
+            href={hrefFor('review', { game: game.id, ply: String(r.slipPly) })}
+            title="Open the move where the win slipped"
+          >
+            was winning
+          </a>
+        )}
+      </td>
+      <td className="game-opening small">{opening ?? <span className="muted">Unknown</span>}</td>
+      <td className="game-moves">{moves}</td>
+      {r.accuracy === null ? (
+        <td className="game-accuracy muted" colSpan={2}>
+          Not analyzed yet
+        </td>
+      ) : (
+        <>
+          <td className="game-accuracy">
+            <span className={accuracyClass(r.accuracy)}>{r.accuracy}%</span>
+            {r.opponentAccuracy !== null && (
+              <span className="muted small"> / {r.opponentAccuracy}%</span>
+            )}
+          </td>
+          <td className="game-mistakes">
+            <Mistakes row={r} />
+          </td>
+        </>
+      )}
+      <td className="game-links">
+        <a
+          href={hrefFor('review', { game: game.id })}
+          aria-label={`Review the game against ${game.opponent}`}
+        >
+          Review
+        </a>
+        <a
+          href={hrefFor('analysis', { game: game.id })}
+          aria-label={`Analysis board for the game against ${game.opponent}`}
+        >
+          Analysis
+        </a>
+        {isLongGame({ game, moves }) && <DeepScanLink game={game} ready={deepScanned} />}
+      </td>
+    </tr>
+  );
+}
+
+/**
+ * The field for the link of a game. On a phone it is one press away (D-625): a game is shared to
+ * the app there, and the list needs the room.
+ */
+function LinkBox() {
+  const [open, setOpen] = useState(!isTouch());
+  if (open) return <OpenByLink autoFocus={isTouch()} />;
+  return (
+    <button type="button" className="link-button small" onClick={() => setOpen(true)}>
+      Open by link
+    </button>
   );
 }
 

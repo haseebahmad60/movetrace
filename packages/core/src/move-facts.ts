@@ -74,6 +74,37 @@ export function isPassedPawn(chess: Chess, square: Square): boolean {
   });
 }
 
+/** A checkmate that the side to move can give right now, like "Qxf7". */
+const mateNow = (chess: Chess) =>
+  chess
+    .moves()
+    .find((san) => san.endsWith('#'))
+    ?.slice(0, -1);
+
+/** The position with the other side to move: what comes if this side does nothing. */
+function ifPassed(chess: Chess): Chess | null {
+  // A check has to be answered, so nobody can wait for what comes next.
+  if (chess.inCheck()) return null;
+  const f = chess.fen().split(' ');
+  f[1] = f[1] === 'w' ? 'b' : 'w';
+  f[3] = '-';
+  return new Chess(f.join(' '));
+}
+
+/** A checkmate in one that this move prepares, and one that it takes away (D-627). */
+function mateFacts(before: Chess, after: Chess): string[] {
+  // A check only puts the other side's threat off.
+  if (after.inCheck()) return [];
+  const theirs = ifPassed(before);
+  const stopped = theirs && mateNow(theirs);
+  const threat = mateNow(ifPassed(after)!);
+  return [
+    ...(stopped && !mateNow(after) ? [`stops the threat of checkmate with ${stopped}`] : []),
+    // One that could be given instead of this move is not news.
+    ...(threat && !mateNow(before) ? [`threatens checkmate with ${threat}`] : []),
+  ];
+}
+
 const and = (xs: string[]) =>
   xs.length < 2 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
 
@@ -119,6 +150,7 @@ export function moveFacts(
   if (m.san.startsWith('O-O')) facts.push('moves the king away from the center');
   if (inCheck && !m.captured) facts.push('gets out of check');
   if (chess.inCheck()) facts.push('gives check');
+  facts.push(...mateFacts(before, chess));
 
   // New threats by the moved piece, only when it stays there: not when it can simply be
   // taken, and not in the middle of a trade.

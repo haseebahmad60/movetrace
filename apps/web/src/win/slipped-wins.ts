@@ -5,7 +5,9 @@ import {
   winChanceAt,
   type Game,
   type PositionAnalysis,
+  type WonBack,
 } from '@movetrace/core';
+import { queueResults } from '../account/sync';
 import { db } from '../data/db';
 import { scopedGamesNewestFirst } from '../data/scope';
 
@@ -17,14 +19,7 @@ import { scopedGamesNewestFirst } from '../data/scope';
 
 const KEY = 'winBacks';
 
-/** What came out of playing a game on. */
-export interface WonBack {
-  /** When it was last won back. 0 when a closer look said that it never was a win. */
-  at: number;
-  /** At least once without a slip and without help. Then it is done. */
-  clean: boolean;
-}
-/** By game id, in one settings row. A backup carries it; account sync does not. */
+/** By game id, in one settings row. A backup and the account carry it (D-629). */
 export type WonBacks = Record<string, WonBack>;
 
 export async function loadWonBacks(): Promise<WonBacks> {
@@ -33,10 +28,11 @@ export async function loadWonBacks(): Promise<WonBacks> {
 
 /** Saves a game that was won back. A transaction, so two tabs can't overwrite each other. */
 export async function saveWonBack(gameId: string, clean: boolean, now = Date.now()): Promise<void> {
-  await db.transaction('rw', db.settings, async () => {
+  await db.transaction('rw', db.settings, db.syncQueue, async () => {
     const all = await loadWonBacks();
-    const value = { ...all, [gameId]: { at: now, clean: clean || !!all[gameId]?.clean } };
-    await db.settings.put({ key: KEY, value });
+    const wonBack = { at: now, clean: clean || !!all[gameId]?.clean };
+    await db.settings.put({ key: KEY, value: { ...all, [gameId]: wonBack } });
+    await queueResults({ winBacks: { [gameId]: wonBack } });
   });
 }
 

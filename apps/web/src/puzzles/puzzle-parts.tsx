@@ -141,6 +141,9 @@ export function PuzzleStatus({
   );
 }
 
+/** A queue this long has no end that anyone counts down to. It is only cut somewhere. */
+const ENDLESS = 100;
+
 /** "Puzzle 3 of 10", and in a longer puzzle which move. */
 export function PuzzleCount({
   no,
@@ -156,7 +159,8 @@ export function PuzzleCount({
   return (
     <>
       <span>
-        Puzzle {no} of {of}
+        Puzzle {no}
+        {of < ENDLESS && ` of ${of}`}
       </span>
       {moves > 1 && (
         <>

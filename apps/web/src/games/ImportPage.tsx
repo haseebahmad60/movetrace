@@ -5,7 +5,7 @@ import { estimateMinutes, nextBatch, DemoButton } from '../home/NextStep';
 import { OfferOnOpen } from './OfferOnOpen';
 import { RepeatCheckNote } from '../dejavu/RepeatCheckNote';
 import { timeAgo } from '../ui/dates';
-import { db } from '../data/db';
+import { db, type Account } from '../data/db';
 import { useRepeatCheck } from '../engine/repeat-run';
 import { startAnalysis, useAnalysisRun } from '../engine/run';
 import {
@@ -16,6 +16,7 @@ import {
   useImportRun,
 } from './import-run';
 import { ownAccounts, TIME_CLASSES } from './importer';
+import { WhereGamesAre } from './FetchGames';
 import { go, hrefFor } from '../ui/nav';
 import { scopedGamesNewestFirst, useScopeAccount } from '../data/scope';
 
@@ -26,6 +27,9 @@ export function ImportPage() {
     const counts = await Promise.all(names.map((n) => db.games.where('account').equals(n).count()));
     return new Map(names.map((n, i) => [n, counts[i]!]));
   }, []);
+  const countOf = (a: Account) => gameCounts?.get(a.username) ?? 0;
+  /** It came with a login, and its games were never fetched here (D-630). */
+  const neverHere = (a: Account) => a.lastImportedAt === null && !countOf(a);
   /** Null until the player types: then the account they imported last. */
   const [typed, setTyped] = useState<string | null>(null);
   const remembered = useLiveQuery(() => ownAccounts().then((a) => a[0]?.username ?? ''), []);
@@ -33,7 +37,7 @@ export function ImportPage() {
   const [classes, setClasses] = useState<TimeClass[]>([...TIME_CLASSES]);
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const { running: busy, message, failed, added, months } = useImportRun();
+  const { running: busy, account: reading, message, failed, added, months } = useImportRun();
   useEffect(() => clearImportResult, []);
   /** The games of the account that is shown: after an import, the imported one (D-360). */
   const scope = useScopeAccount();
@@ -79,7 +83,7 @@ export function ImportPage() {
     <section>
       <h1>Import games</h1>
 
-      {accounts && accounts.length > 0 && (
+      {accounts && gameCounts && accounts.length > 0 && (
         <div className="accounts" data-testid="accounts">
           <h2>Your accounts</h2>
           <ul className="list">
@@ -88,28 +92,30 @@ export function ImportPage() {
                 <span>
                   <strong>{a.username}</strong>{' '}
                   <span className="muted">
-                    {(gameCounts?.get(a.username) ?? 0).toLocaleString()} games,{' '}
+                    {!neverHere(a) && `${countOf(a).toLocaleString()} games, `}
                     {a.lastImportedAt
                       ? `last import ${timeAgo(a.lastImportedAt)}`
-                      : busy
+                      : reading === a.username
                         ? 'importing now'
-                        : gameCounts?.get(a.username)
-                          ? 'the last import stopped early, "Import newest games" gets the rest'
-                          : 'not imported in this browser yet'}
+                        : neverHere(a)
+                          ? 'not on this device yet'
+                          : 'the last import stopped early, "Import newest games" gets the rest'}
                   </span>
                 </span>
                 <span className="row">
+                  {!neverHere(a) && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`Import newest games of ${a.username}`}
+                      onClick={() => void startImportNewestOf(a.username)}
+                    >
+                      Import newest games
+                    </button>
+                  )}
                   <button
                     type="button"
-                    disabled={busy}
-                    aria-label={`Import newest games of ${a.username}`}
-                    onClick={() => void startImportNewestOf(a.username)}
-                  >
-                    Import newest games
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary"
+                    className={neverHere(a) ? undefined : 'secondary'}
                     disabled={busy}
                     aria-label={`Import all games of ${a.username}`}
                     onClick={() => void startImportAll(a.username)}
@@ -121,8 +127,13 @@ export function ImportPage() {
             ))}
           </ul>
           <p className="muted small">
-            Newest adds what you played since the last import. All goes back to your first game on
-            Chess.com, so use it once if older games are missing.
+            {accounts.every(neverHere) ? (
+              <>
+                The puzzles came with your login, the games didn&apos;t. <WhereGamesAre />
+              </>
+            ) : (
+              'Newest adds what you played since the last import. All goes back to your first game on Chess.com, so use it once if older games are missing.'
+            )}
           </p>
           {accounts.length > 1 && (
             <p className="muted small" data-testid="shown-account">

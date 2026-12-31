@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type * as ChessJs from '../apps/web/node_modules/chess.js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { expectDrawing } from './draw';
+import { board, main, play, solve } from './practice';
 
 // chess.js is a dependency of the web app, not of the root folder.
 const { Chess } = createRequire(new URL('../apps/web/package.json', import.meta.url))(
@@ -11,40 +12,29 @@ const { Chess } = createRequire(new URL('../apps/web/package.json', import.meta.
 
 // Puzzles from Lichess for weak spots (D-300 to D-302), with the files the app ships.
 
-const main = (page: Page) => page.getByRole('main');
-const board = (page: Page) => main(page).getByTestId('practice');
-
-async function play(page: Page, uci: string) {
-  const input = main(page).getByPlaceholder('e4 or Nf3');
-  await input.fill(uci);
-  await input.press('Enter');
-}
-
 /** A legal move that is neither the answer nor a checkmate. */
 function wrongMove(fen: string, best: string): string {
   const moves = new Chess(fen).moves({ verbose: true });
   return moves.find((m) => m.lan !== best && !m.san.includes('#'))!.lan;
 }
 
-/** Plays the answers until the puzzle is over. */
-async function solve(page: Page) {
-  const step = async () => {
-    const at = await board(page).getAttribute('data-status');
-    return at === 'solved' ? at : at === 'solving' && (await board(page).getAttribute('data-fen'));
-  };
-  let last: unknown = false;
-  for (;;) {
-    await expect.poll(async () => ![false, last].includes(await step())).toBe(true);
-    last = await step();
-    if (last === 'solved') return;
-    await play(page, (await board(page).getAttribute('data-best'))!);
-  }
-}
-
 // Off, so a solved puzzle stays on the page until the test goes on.
 test.beforeEach(({ page }) =>
   page.addInitScript(() => localStorage.setItem('movetrace:auto-next', 'off')),
 );
+
+test('one press of N opens the next puzzle, also while it counts down', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('movetrace:auto-next', 'on'));
+  await page.goto('/#/puzzles?lichess=fork');
+  for (const key of ['n', 'Enter']) {
+    await solve(page);
+    await expect(main(page).getByTestId('auto-next')).toContainText('Next one in a moment');
+    const id = await board(page).getAttribute('data-id');
+    await page.keyboard.press(key);
+    // By itself it takes three seconds.
+    await expect(board(page)).not.toHaveAttribute('data-id', id!, { timeout: 1_500 });
+  }
+});
 
 test('solve, miss and skip Lichess puzzles of a theme', async ({ page }) => {
   const errors: string[] = [];

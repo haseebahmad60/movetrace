@@ -31,10 +31,13 @@ export async function searchPositions(
   let failures = 0;
   try {
     for (let done = 0; done < keys.length && !signal.aborted; done += ROUND) {
-      const room = Math.max(1, opts.engines - enginesSearching());
+      // A sync can bring answers from another device meanwhile (D-631).
+      const round = keys.slice(done, done + ROUND);
+      const have = await db.positionEvals.bulkGet(round);
+      const todo = round.filter((_, k) => !have[k]);
+      const room = todo.length && Math.max(1, opts.engines - enginesSearching());
       while (engines.length > room) engines.pop()!.terminate();
       while (engines.length < room) engines.push(createEngine());
-      const todo = keys.slice(done, done + ROUND);
       const found: PositionEval[] = [];
       await Promise.all(
         engines.map(async (_, slot) => {

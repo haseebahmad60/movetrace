@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { drawBrush } from './draw';
 import { usePref } from '../settings/prefs';
 import { isPromotion, parseTypedMove, PROMOTION_PIECES, promotionUci } from './promotion';
+import { useBackCloses } from '../ui/back-closes';
+import { isTouch } from '../ui/screen-on';
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
@@ -230,6 +232,8 @@ export function Board({
   const picking = promotion && promotion.fen === fen && onMove ? promotion : null;
   const color = fen.split(' ')[1] === 'b' ? 'black' : 'white';
 
+  useBackCloses(!!picking, cancelPromotion);
+
   function cancelPromotion() {
     setPromotion(null);
     // Put the pawn back: chessground already moved it on the board.
@@ -308,9 +312,13 @@ function showBoard(board: Element, stage: Element) {
   stage.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
 }
 
+/** The player opened the box on a touch screen: it stays open until the app starts again. */
+let typesMoves = false;
+
 /**
  * A text box to type a move ("e4", "Nf3"), so the board works without a mouse and with a
- * screen reader. Every board you can move on has one.
+ * screen reader. Every board you can move on has one. On a touch screen it is one press away:
+ * a finger moves the pieces there, and the explanation needs the room (D-625).
  */
 export function MoveInput({
   fen,
@@ -326,6 +334,24 @@ export function MoveInput({
   /** The error belongs to the position it was made in; a new position clears it. */
   const [error, setError] = useState<{ fen: string; text: string } | null>(null);
   const shown = error && error.fen === fen ? error.text : null;
+  const [open, setOpen] = useState(autoFocus || typesMoves || !isTouch());
+  /** Just opened: the cursor goes into the box. */
+  const [asked, setAsked] = useState(false);
+
+  if (!open)
+    return (
+      <button
+        type="button"
+        className="link-button small move-input-show"
+        onClick={() => {
+          typesMoves = true;
+          setAsked(true);
+          setOpen(true);
+        }}
+      >
+        Type a move
+      </button>
+    );
   return (
     <form
       className="move-input"
@@ -347,7 +373,7 @@ export function MoveInput({
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="e4 or Nf3"
-          autoFocus={autoFocus}
+          autoFocus={autoFocus || asked}
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}

@@ -138,11 +138,14 @@ describe('removing a Chess.com account', () => {
     await queueSync('game', { gameId: 'chesscom:2' });
     // A checked position names no account, so it goes too (D-520).
     await db.positionEvals.put({ key: fen(2), eval: { cp: 5 }, bestUci: 'e1d1' });
+    // So does what the big sums said last time (D-620).
+    await db.answers.put({ key: 'dejaVu|', release: 'dev', at: 1, result: {} });
     await saveWonBack('chesscom:1', true, 5);
     await saveWonBack('chesscom:2', true, 5);
 
     await removeAccount('Ann');
     expect(await db.positionEvals.count()).toBe(0);
+    expect(await db.answers.count()).toBe(0);
     expect(Object.keys(await loadWonBacks())).toEqual(['chesscom:2']);
     const only = ['chesscom:2'];
     expect(await keys()).toEqual({
@@ -154,9 +157,9 @@ describe('removing a Chess.com account', () => {
       mistakes: ['chesscom:2:4'],
       reviews: ['chesscom:2:4'],
     });
-    expect((await db.syncQueue.toArray()).map((i) => i.payload)).toEqual([
-      { gameId: 'chesscom:2' },
-    ]);
+    // The server takes a game won back in any case, so those rows may stay (D-629).
+    const waiting = await db.syncQueue.filter((i) => i.kind !== 'result').toArray();
+    expect(waiting.map((i) => i.payload)).toEqual([{ gameId: 'chesscom:2' }]);
     expect(calls).toEqual([]); // Not logged in: nothing to ask the server.
   });
 

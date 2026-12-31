@@ -50,3 +50,29 @@ export function useAutoNext(solvedId: string | null, next: () => void) {
 }
 
 export type AutoNext = ReturnType<typeof useAutoNext>;
+
+/**
+ * N or Enter opens the next puzzle once this one is over (Nielsen heuristic 7).
+ * The same key press also stops the countdown above, and React then draws the page before the
+ * browser calls the next listener. A listener that is put up again with every drawing was gone
+ * at that moment, so the first press did nothing (D-626). This one stays while `over` does.
+ */
+export function useNextKey(over: boolean, next: () => void) {
+  const latest = useRef(next);
+  useEffect(() => {
+    latest.current = next;
+  });
+
+  useEffect(() => {
+    if (!over) return;
+    const onKey = (e: KeyboardEvent) => {
+      const at = e.target instanceof Element ? e.target : null;
+      // Typing a move of the line, or a letter to pick a theme, must not skip the puzzle.
+      if (at?.closest('.move-input, select')) return;
+      // Enter on a button or link (a move of the explanation) presses that instead.
+      if (/^n$/i.test(e.key) || (e.key === 'Enter' && !at?.closest('button, a'))) latest.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [over]);
+}

@@ -3,9 +3,11 @@
  * daily reminder while it is closed (D-615, learn note 124). The build turns this file into
  * /sw.js and fills in FILES and VERSION (see vite.config.ts).
  *
- * With a connection, the page itself always comes from the site, so nobody is stuck on an old
- * version. Everything a version needs is kept as one set: a new set replaces nothing until all
- * of its files are here.
+ * Everything a version needs is kept as one set: a new set replaces nothing until all of its
+ * files are here. The app starts from the newest set, so it doesn't wait for a connection
+ * (D-622). At every start the browser looks for a newer /sw.js by itself, and the page offers
+ * the new version when its set is here (install/new-version.ts). A reload asks the site first,
+ * so nobody is stuck on an old version.
  */
 
 /** Every file of this version. */
@@ -60,12 +62,15 @@ worker.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
   // Files in /assets have a hash of their content in the name, so a kept one is never old.
+  const file = url.pathname.startsWith('/assets/');
+  const start = request.mode === 'navigate' && url.pathname === '/' && !isReload(request);
   event.respondWith(
-    url.pathname.startsWith('/assets/')
-      ? kept(request).then((hit) => hit ?? fetch(request))
-      : fromSite(request),
+    file || start ? kept(request).then((hit) => hit ?? fromSite(request)) : fromSite(request),
   );
 });
+
+/** The browser wants the page fresh from the site then. */
+const isReload = ({ cache }: Request) => cache === 'no-cache' || cache === 'reload';
 
 /** The daily reminder. The browser starts this worker for it, also when no page is open. */
 worker.addEventListener('push', (event) => {
@@ -96,13 +101,13 @@ worker.addEventListener('notificationclick', (event) => {
   );
 });
 
-/** A connection that is there but doesn't answer: after this long, open the kept page. */
+/** A connection that is there but doesn't answer: after this long, a reload gets the kept page. */
 const SLOW_MS = 5_000;
 
 /**
  * The site's answer, or the kept file when there is none. A bad connection often gives no
- * error, only silence. Then a page that opens the app gets the kept one after 5 seconds
- * (D-324). It belongs to a complete set, so its files are here too.
+ * error, only silence. Then a page gets the kept one after 5 seconds (D-324). It belongs to a
+ * complete set, so its files are here too.
  */
 async function fromSite(request: Request): Promise<Response> {
   // What a phone shared stands behind the address (D-613). It is for the page, not for the site.

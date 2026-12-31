@@ -3,7 +3,7 @@ import { fromChessCom, type ChessComGame, type Game } from '@movetrace/core';
 import { db, type GameAnalysis } from '../src/data/db';
 import { BATCH, startAnalysis } from '../src/engine/run';
 import { ASK_AGAIN_MS, importOnOpen, watchOpening } from '../src/games/import-on-open';
-import { importRunning } from '../src/games/import-run';
+import { importRunning, startImportNewest } from '../src/games/import-run';
 import { setPref } from '../src/settings/prefs';
 
 vi.mock(import('../src/engine/run'), async (original) => ({
@@ -173,5 +173,13 @@ describe('when the app opens', () => {
     await change();
     await importOnOpen();
     expect(asked).toBe(0);
+  });
+});
+
+describe('an import by hand', () => {
+  it('runs once when the button is pressed twice', async () => {
+    const presses = [startImportNewest(['tester']), startImportNewest(['tester'])];
+    expect(importRunning()).toBe(true);
+    expect(await Promise.all(presses)).toEqual([2, null]);
   });
 });

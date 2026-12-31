@@ -224,7 +224,7 @@ describe('syncedText', () => {
     games: 0,
     progress: 0,
     skipped: 0,
-    restored: { mistakes: 0, reviews: 0, attempts: 0 },
+    restored: { mistakes: 0, reviews: 0, attempts: 0, results: false },
     ...more,
   });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dailyLength,
   recommendNext,
   sessionFilter,
   toSessionId,
@@ -47,6 +48,14 @@ describe('sessions', () => {
     expect(recommendNext(s, 'recent', { daily: 5 })?.session).toBe('daily');
     expect(recommendNext(s, 'daily', { daily: 5, time: 3, blunders: 9 })?.session).toBe('blunders');
     expect(recommendNext(s, 'daily', {})).toBeNull();
+  });
+
+  it('makes the daily review as long as what is missing to the goal (D-623)', () => {
+    expect(dailyLength({ solved: 0, goal: 5 })).toBe(5);
+    expect(dailyLength({ solved: 3, goal: 5 })).toBe(2);
+    // The goal is met: whoever wants more gets another round.
+    expect(dailyLength({ solved: 5, goal: 5 })).toBe(5);
+    expect(dailyLength({ solved: 8, goal: 5 })).toBe(5);
   });
 
   it('maps sessions to filters', () => {

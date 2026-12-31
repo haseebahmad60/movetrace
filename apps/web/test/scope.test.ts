@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Game } from '@movetrace/core';
-import { db, type StoredMistake } from '../src/data/db';
+import { db, type Account, type StoredMistake } from '../src/data/db';
 import {
+  accountsWithoutGames,
   chooseAccount,
   forgetScopeAccount,
   newestGames,
@@ -12,7 +13,7 @@ import {
   setScopeAccount,
   showImported,
 } from '../src/data/scope';
-import { loadGameRows } from '../src/progress/stats';
+import { loadGameRows, loadHomeStart } from '../src/progress/stats';
 
 const game = (id: string, account: string, playedAt: number): Game => ({
   id,
@@ -151,5 +152,53 @@ describe('which account is shown (D-360)', () => {
     ]);
     await chooseAccount();
     expect(scopeAccount()).toBe('me');
+  });
+});
+
+describe('games that a login did not bring (D-630)', () => {
+  const account = (username: string, over: Partial<Account> = {}): Account => ({
+    id: `chesscom:${username}`,
+    platform: 'chesscom',
+    username,
+    lastImportedAt: null,
+    ...over,
+  });
+  beforeEach(async () => {
+    await Promise.all(db.tables.map((t) => t.clear()));
+    await db.accounts.bulkPut([account('alice'), account('bob')]);
+  });
+  afterEach(forgetScopeAccount);
+
+  it('are those of own accounts that were never imported here', async () => {
+    await db.accounts.bulkPut([
+      account('demo', { sample: true }),
+      // An import that found nothing: the player chose dates without games, for example.
+      account('carol', { lastImportedAt: 5 }),
+      // An import that stopped halfway.
+      account('dave'),
+    ]);
+    await db.games.put(game('chesscom:4', 'dave', 4));
+    expect(await accountsWithoutGames()).toEqual(['alice', 'bob']);
+  });
+
+  it('start with the account on the page, and matter only when its games are missing', async () => {
+    setScopeAccount('bob');
+    expect(await accountsWithoutGames()).toEqual(['bob', 'alice']);
+    await db.games.put(game('chesscom:2', 'bob', 2));
+    expect(await accountsWithoutGames()).toEqual([]);
+    setScopeAccount('alice');
+    expect(await accountsWithoutGames()).toEqual(['alice']);
+  });
+
+  it('are named on the home page beside the next puzzle, until a game is here', async () => {
+    await db.mistakes.put({ ...mistake('chesscom:1'), account: 'alice', goodMoves: 1 });
+    expect(await loadHomeStart()).toMatchObject({
+      games: 0,
+      next: { id: 'chesscom:1:3' },
+      nextGame: null,
+      toFetch: ['alice', 'bob'],
+    });
+    await db.games.put(game('chesscom:1', 'alice', 1));
+    expect(await loadHomeStart()).toMatchObject({ games: 1, toFetch: [] });
   });
 });

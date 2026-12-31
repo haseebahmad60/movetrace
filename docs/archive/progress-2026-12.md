@@ -797,3 +797,12 @@ Live since Dec 30 with Haseeb's go (PR 63). The third phase of the plan for the 
 - The installed app stands in the share list on Android and Windows. Everywhere else the link is pasted on the Games page (D-613, note 123).
 - No change to the API or to any database.
 - Checked with unit tests, browser tests and a phone-sized screen. Not tried with the Chess.com app on a real phone.
+
+## One reminder a day (Dec 30)
+
+Live since Dec 30 with Haseeb's go (PR 64). The fourth and last phase of the plan for the app.
+
+- In Settings, Training, the player picks an hour. Then the device gets at most one message a day, only when puzzles are due and nobody practiced (D-614, D-615, note 124). It is off until someone turns it on.
+- New: table `reminders` and column `mistakes.good_moves` (migration 0013), route `/api/reminder`, and a function that Vercel starts once an hour. No new secret and no new package.
+- The signature was checked with Google's real push service. The first run on the live server, on the evening of Dec 30, worked and had nothing to send.
+- Not tried: a real message on a real device.

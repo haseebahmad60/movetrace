@@ -162,6 +162,40 @@ test('the moves you repeat are checked without analyzing a single game', async (
   await expect(main.getByTestId('repeat-check')).toHaveCount(0);
 });
 
+test('what one device found out about them, the next one takes from the account (D-631)', async ({
+  browser,
+}) => {
+  const laptop = await (await browser.newContext()).newPage();
+  const phone = await (await browser.newContext()).newPage();
+  // The phone has no engine, so everything it knows comes from the laptop.
+  await phone.route('**/engine/**', (route) => route.abort());
+  const fillIn = async (page: Page) => {
+    await page.goto('/#/settings');
+    await page.getByLabel('Email').fill('repeats@example.com');
+    await page.getByLabel(/^Password/).fill('correct horse battery');
+    return page.getByRole('main');
+  };
+  const expectTrap = async (page: Page) => {
+    const main = page.getByRole('main');
+    const list = main.getByTestId('dejavu-list').getByRole('list', { name: 'Repeated mistakes' });
+    await expect(list).toContainText('5. Nxf7', { timeout: 60_000 });
+    await expect(main.getByTestId('spot-why')).toContainText('best answer is Qxg2');
+  };
+
+  await load(laptop, { ...backup, analyses: [] });
+  await expectTrap(laptop);
+  await laptop.goto('/#/settings');
+  await laptop.getByRole('button', { name: 'New here? Create an account' }).click();
+  await (await fillIn(laptop)).getByRole('button', { name: 'Create account' }).click();
+  await expect(laptop.getByTestId('sync-chip')).toHaveText('Synced');
+
+  await (await fillIn(phone)).getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(phone.getByTestId('sync-chip')).toHaveText('Synced');
+  await load(phone, { ...backup, analyses: [] });
+  await expectTrap(phone);
+  await expect(phone.getByRole('main').getByTestId('repeat-check')).toHaveCount(0);
+});
+
 /** The same trap, after 3. a3 h6: another position, the same mistake (D-230). */
 const LATER = '1. e4 e5 2. Nf3 Nc6 3. a3 h6 4. Bc4 Nd4 5. Nxe5 Qg5 6. Nxf7 Qxg2';
 
@@ -302,6 +336,53 @@ test('the list and the filter box stay as they are while the entries change (D-5
   await filters.getByRole('button', { name: 'Reset filters' }).click();
   await expect(mistakes.getByRole('listitem')).toHaveCount(2);
   await expect(filters.getByLabel('Result')).toBeVisible();
+});
+
+test('the next visit shows the last lists at once, then the new ones (D-620)', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await load(page, twoMistakes());
+  const main = page.getByRole('main');
+  const filters = main.getByTestId('dejavu-filters');
+  await expect(filters).toContainText('10 of 10 games');
+  const title = await main.getByText(/^(Nxe5|d4) goes wrong here$/).innerText();
+
+  /** Takes a game away behind the app's back, once the worker has kept its answer. */
+  const takeOne = () =>
+    page.evaluate(
+      () =>
+        new Promise<boolean>((resolve, reject) => {
+          const open = indexedDB.open('movetrace');
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const tx = open.result.transaction(['answers', 'games'], 'readwrite');
+            const kept = tx.objectStore('answers').getKey('dejaVu|');
+            kept.onsuccess = () => {
+              if (kept.result) tx.objectStore('games').delete('chesscom:300010');
+            };
+            tx.oncomplete = () => {
+              open.result.close();
+              resolve(!!kept.result);
+            };
+          };
+        }),
+    );
+  await expect.poll(takeOne).toBe(true);
+
+  // Nothing can be worked out while the worker's file is on its way.
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route('**/heavy.worker*.js', async (route) => {
+    await arrived;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(main.getByText(title)).toBeVisible();
+  await expect(filters).toContainText('10 of 10 games');
+  await expectDrawing(page);
+  // The new lists come in without a click, and the position on the board stays.
+  arrive();
+  await expect(filters).toContainText('9 of 9 games');
+  await expect(main.getByText(title)).toBeVisible();
 });
 
 test('the phase buttons narrow pawn structures and positions down', async ({ page }) => {

@@ -274,7 +274,7 @@ One entry per technical decision: what we chose, why, and what else we looked at
 
 **Chose:** Six sessions in `packages/core/src/session.ts`: Daily review (the due queue), Tactical weakness (the top tactic in your weak spots), Recent mistakes (your last 20 analyzed games), Time pressure, Deja vu (mistakes in repeated positions or structures) and Blunder recovery (blunders, worst first). Each is a `MistakeFilter` in the address plus `session=<id>`, so it is a link. Sessions other than the daily review take at most 15 puzzles. At the end (or on "End session") `summarizeSession` gives attempted, correct, accuracy, time, and the tactics and phases of the misses; `recommendNext` suggests a tactic missed twice or more, else due puzzles, else the biggest other session. Every attempt still goes through `recordAttempt`, so spaced repetition and XP work exactly as before. The session cards sit below the board, so the puzzle stays first on the page.
 **Why:** The brief asks for structured sessions with a purpose and an end. Building them on the existing filter means no new storage and no new sync data.
-**Considered:** Storing sessions in the database (the summary is only useful right after the session; attempts are already stored); fixed-length daily review (a backlog of due puzzles is what the schedule asks for; the 300 cap still applies).
+**Considered:** Storing sessions in the database (the summary is only useful right after the session; attempts are already stored); fixed-length daily review (a backlog of due puzzles is what the schedule asks for; the 300 cap still applies). (Since D-623 the daily review ends at the daily goal.)
 
 ## D-045: Backups are one versioned JSON file, checked before anything is written
 
@@ -356,7 +356,7 @@ Also a real bug found by CI: chessground remembers where the board is and forget
 - Hint: rings the piece to move. One retry: the first wrong move is forgiven, the second fails and names the solution.
 - A solve with a hint or a retry counts as solved, but the review schedule treats it as a miss so it comes back soon.
 - Puzzle rating: Glicko-2 starting at 1500 (RD 350, provisional "?" above RD 110), as on Lichess. Score 1 clean, 0.5 with help, 0 failed. Only the first attempt at a puzzle is rated. Each puzzle's rating is estimated from the player's rating in that game, plus or minus for length, quiet moves, sacrifices, subtle tactics, mate in one and plain captures.
-- The rating lives in the browser's settings table and is not synced yet.
+- The rating lives in the browser's settings table and is not synced yet. (Since D-629 it is.)
   **Why:** Haseeb asked for themes, longer puzzles, a hint, a rating and a second chance, and pointed to Lichess. Lichess's puzzle code is open source and well tested, so we follow its ideas: themes from the solution line, Glicko-2, first attempt only.
   **Considered:** Starting at 1000 (Haseeb's suggestion; 1500 is the middle Glicko-2 is built around and corrects itself within about 15 puzzles). Rating puzzles from many players' results like Lichess (we have one player per browser, so we estimate). Ending long puzzles as soon as there is more than one good move, as Lichess does (it made almost every puzzle one move long, and we already accept every move that keeps the result). Scoring a hinted solve as 0 like Lichess (too harsh when every puzzle is the player's own mistake).
 
@@ -678,7 +678,7 @@ The sample is 1,080 games, 45 per band, from the start of the September, October
 **Chose:** A round is up to three moves from the position, with Stockfish answering. Each answer must lose less than 10 points (`goodAnswer`, the same limit that defines a slip), and a move that went wrong there in a game is never accepted. Three clean rounds in a row finish the drill; a miss or a hint starts the count again. Results are one settings row (`drills`), carried by backups.
 **Why:** Haseeb asked to replay a position until it is right several times.
 **Considered:** Saving rounds as puzzle attempts (three solves in one minute would inflate XP and push the puzzle toward retirement, D-082). A new database table (one small row is enough, and no database version is needed).
-**Trade-off:** Drill results are not synced to the account yet.
+**Trade-off:** Drill results are not synced to the account yet. (Since D-629 they are.)
 
 ## D-133: "Fixed" is decided by your games, not by the drill
 
@@ -1031,7 +1031,7 @@ The review also asked for sample sizes next to advice. The advice on the home pa
 ## D-280: The app opens without internet, with a small service worker of our own
 
 **Chose:** `apps/web/src/sw.ts`, about 100 lines. The build writes it to `/sw.js` with the list of this version's files. After the first visit the browser saves all of them (about 3 MB, the engine is most of it). The page always comes from the site when there is a connection. The saved page is used only when the request fails. Files in `/assets` come from the saved copy first. `/api` is never touched. This replaces D-069.
-**Why:** The data was already in the browser. Only the page was missing. The fear in D-069 and D-195 was being stuck on an old version, and "network first" for the page rules that out. The worker also helps with updates: it keeps the version before, so a tab that is still open finds its old files.
+**Why:** The data was already in the browser. Only the page was missing. The fear in D-069 and D-195 was being stuck on an old version, and "network first" for the page rules that out. (Since D-622 the app starts from the saved page, and a reload asks the site first.) The worker also helps with updates: it keeps the version before, so a tab that is still open finds its old files.
 **Safe updates:** A version is saved completely or not at all. If the page and the files belong to different versions in the middle of a deploy (D-202), nothing is saved and the browser tries again later. The saved answers keep their COOP/COEP headers.
 **Considered:** vite-plugin-pwa (it does far more than we need, and the rules above would still have to be configured and tested). Saving only what the player has opened (then a page they never visited fails offline, with no warning).
 **Trade-off:** On a very slow connection that doesn't fail, the page waits for the site as before. Each update downloads the changed files once more in the background. To remove the worker one day, publish a `/sw.js` that unregisters itself; only deleting the file is not a clean way out.
@@ -1054,7 +1054,7 @@ The review also asked for sample sizes next to advice. The advice on the home pa
 **Chose:** Lichess puzzles have their own page (`#/puzzles?lichess=fork`). Links to it are next to a weak spot, after a session, above the session list, and on the home page when nothing else waits. They give no XP, don't count for the daily goal, and change neither the puzzle rating nor any review date. The theme is the weak spot that costs the most (D-250). If no weak spot is clear, it is the tactic that cost the most points in the last 100 analyzed games, and the page says that this is not a weak spot.
 **Why:** The app is about the mistakes you repeat. If other puzzles gave the same XP, the easy way to a streak would be to never look at your own mistakes.
 **Considered:** Mixing them into the daily queue (then nobody knows which are their own). XP for them (above, and every server table for attempts expects a mistake behind each puzzle).
-**Trade-off:** Practice here is not synced to the account. A backup carries it, as with the Deja vu drills.
+**Trade-off:** Practice here is not synced to the account. A backup carries it, as with the Deja vu drills. (Since D-629 the account has both.)
 
 ## D-302: A level of its own on Lichess's scale
 
@@ -1097,6 +1097,7 @@ A wrong move is checked by the engine only to say why it is wrong. If the engine
 **Why:** A few page loads hung on Dec 23. We could not make it happen again, so no cause is proven. A bad connection often gives no error, and before this change such a page waited forever.
 **Considered:** Reloading by itself (if the cause is the connection, it would interrupt a load that is nearly done).
 **Trade-off:** With a very slow connection, an update can show one visit late.
+**Since D-622:** The 5 seconds only count for a reload. A normal start doesn't wait for the site at all.
 
 ## D-340: Settings is one page with six sections
 
@@ -1474,7 +1475,7 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Chose:** After an import the engine searches only the positions that two or more games share, and the position after each move played there. It uses the same depth as the analysis. The answers go into a new table, `positionEvals` (version 11 of the browser's database). Deja vu, the opening mistakes and the advice on the home page use them for games that aren't analyzed.
 **Why:** Deja vu gets better with every game, but an analysis takes hours. 874 games have 64,286 positions, about two hours of work on Haseeb's laptop. Only 1,346 of them come up in more than one game, and those took 154 seconds with one engine. We tried it with the games of two public players, 210 and 110 of them analyzed. The mistakes made in two or more games went from 2 to 12 and from 4 to 14. The verdict on a move was the same as in the full analysis for 99.9% of 2,169 moves.
 **Considered:** Analyzing more games by itself (hours, and a hot laptop). Lichess's free evaluations (openings only, and the player's positions would go to another site). Saving the answers as analyses (a game would look analyzed and have no mistakes).
-**Details:** 40 positions at a time are saved, so stopping loses little. An analysis or a puzzle that runs at the same moment gets the engines first. A Web Lock keeps two tabs from doing the same work. The table is a cache: it is not synced and not in backups, and removing an account empties it.
+**Details:** 40 positions at a time are saved, so stopping loses little. An analysis or a puzzle that runs at the same moment gets the engines first. A Web Lock keeps two tabs from doing the same work. The table is a cache: it is not in backups, and removing an account empties it. Since D-631 it goes to your other devices.
 **Trade-off:** Two things still need the whole analysis: mistakes in nearly the same position, and what a pawn structure costs. The page says so.
 
 ## D-521: Only games where the mistake was possible count
@@ -1762,7 +1763,7 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 **Why:** On a new device every game had to be analyzed again, hours of work for a phone. D-575 left this out because it reckoned with 100 MB for 5,000 games. Measured with 5,000 games in a real Postgres it is 7 MB with the index, because the results pack well (1.1 KB a game).
 **Rules:** Results are sent together with the mistakes they belong to, so they can't drift apart. When an older version of the app replaces the mistakes without results, the stored ones are deleted. A device takes results only after it has read the mistakes. An account may store 30 MB of them, about 25,000 games. When the database is nearly full, results are left out and the rest is still saved.
 **Considered:** The moves on the server too (more personal data and more room, and Chess.com has them for free). One row per position (400,000 rows for 5,000 games, and nobody asks for a single position). Packing in the browser (then the server would store bytes it can't check). Everything in `/sync/changes` (1,000 games are 3 MB, also for devices that already have them).
-**Trade-off:** Deep scans don't sync. A new device still has to import. Players who had an account before send their results once, after the update.
+**Trade-off:** Deep scans don't sync. A new device still has to import, which is one press since D-630. Players who had an account before send their results once, after the update.
 
 ## D-613: A shared Chess.com game opens in its review
 
@@ -1794,3 +1795,143 @@ Two new indexes made this fast enough. Removing 3,000 games took 2.2 seconds, be
 
 **Considered:** The package [web-push](https://www.npmjs.com/package/web-push) (it brings 16 other packages for what is about 100 lines with Node's own `crypto`, and the example in the standard is one of our tests). Vercel's older Cron Jobs ([once a day](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing) on the free plan, so one time zone would get it at the right hour). GitHub Actions on a timer (the secret would be in a second place, and [GitHub](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) can start late, skip a run, and turns it off after 60 days without a commit).
 **Trade-off:** Schedules are in beta, so they may change. A reminder comes up to 15 minutes after the hour. On an iPhone it works only in the installed app. Looking every hour wakes the free database, which uses about 15 of its 100 hours a month.
+
+## D-620: The last answer is shown at once
+
+**Chose:** The worker for the big sums keeps its last answers in the browser's database (table `answers`, version 14). Deja vu, "This week", the numbers on the home page, the training sessions, the puzzle themes and the Openings overview show the last answer first. The new one takes its place when it is ready.
+**Why:** An app that was closed starts from nothing, and on a phone that is every time. With Haseeb's 4,887 games Deja vu then took 4 seconds on our test computer, and 8 at half its speed, which is closer to a phone. In most cases nothing had changed since the last time.
+**Measured** (second start, same games, at half the speed of our test computer):
+
+| What                      | Before | Now   |
+| ------------------------- | ------ | ----- |
+| Deja vu                   | 8.1 s  | 0.8 s |
+| "This week"               | 11.0 s | 1.1 s |
+| Sizes of the sessions     | 8.8 s  | 0.8 s |
+| Repeated opening mistakes | 10.9 s | 0.7 s |
+| Openings overview         | 3.3 s  | 0.6 s |
+| Numbers on the home page  | 1.7 s  | 1.0 s |
+
+**Rules:** Only the answer to the question a page starts with is kept, not one for every filter. An answer from another version of the app is not used, because its form may differ. "This week" from yesterday is not used either: it counts other days. When new Deja vu lists arrive, the entry that is open stays open. Removing games removes the answers.
+**Considered:** Keeping an answer and not working it out again when nothing changed (a missed change would then stay wrong for good, and here it is right after some seconds). Only making the sums faster (D-529 to D-533 did that; with 5,000 games some seconds are left). Keeping the whole list of opening games (17 MB, reading it is as slow as the sum).
+**Trade-off:** For some seconds a page can show numbers from the last visit.
+
+## D-621: The Openings overview is worked out in the worker
+
+**Chose:** The worker finds the lines that go badly or well, the repertoire and the repeated mistakes, for all games and for each time control. The page gets only the rows it shows.
+**Why:** The page got every game from the worker, 17 MB with 5,000 games. Unpacking and counting them stopped the page for most of a second on a phone.
+**Details:** The table and the explorer still get every game, because there you can look into any of them. They are other views of the page, so they load only when you open them.
+**Considered:** Asking the worker again for each filter (a filter is a click, and a click should answer at once).
+
+## D-622: The app starts from its own copy
+
+**Chose:** The service worker answers a start with the newest complete set of files it has. The browser looks for a new version in the background. When all its files are here, the header offers "Update ready". A reload still asks the site first. This changes one rule of D-280.
+**Why:** The page came from the site at every start, although every other file was here already. With 300 ms of delay, as on a weak mobile connection, the first text came after 1.8 seconds. On a connection that is there but silent it took 5. Now it takes about 0.3 seconds on any of them.
+**Rules:** Only the page at `/` starts this way. A set counts only when it is complete, and it names its own files, so the page and its files always belong together. The fear in D-280 was being stuck on an old version. Three things rule that out: the browser fetches `/sw.js` again at a start, the page asks for a newer version after a minute and then every hour it is used (D-602), and a reload goes to the site.
+**Considered:** Asking the site and using the saved page after half a second (every start on a slow connection would wait that half second, and on a good one it gains nothing). Loading the new version by itself (it could cut off a puzzle).
+**Trade-off:** After a deploy, a player sees the old version until they press "Update ready" or start the app once more.
+
+## D-623: The daily review ends at the daily goal
+
+**Chose:** The daily review is as long as what is missing to today's goal. With the goal reached it is a goal long again. The home page's "Start training" is the same session. Its end says how the goal stands.
+**Why:** The panel said "Puzzle 1 of 300", because 300 is the most the queue holds. Nobody solves 300 puzzles in a day, so the end with the summary never came. A session needs an end you can reach. This replaces a sentence of D-044.
+**Considered:** All puzzles that are due (Haseeb has hundreds, and it is the same endless list). A fixed 15 like the other sessions (the player has picked a goal in Settings, and two numbers for the same thing would confuse).
+**Details:** Every third puzzle is still a review (D-220). The open queue without a session no longer says "of 300" either.
+
+## D-624: Back closes what is open
+
+**Chose:** On a phone, Back closes the menu, a question, the promotion picker, a drill, or a line you play out in the review. Only when nothing is open it leaves the page. In the installed app, pulling the page down no longer loads it again.
+**Why:** In an app, Back is the button people press to close something. Here it left the page and the puzzle with it. Pulling down is how you scroll up, and in the app one pull too many started it from nothing, in the middle of a puzzle.
+**How:** `useBackCloses` uses [CloseWatcher](https://developer.mozilla.org/en-US/docs/Web/API/CloseWatcher), which browsers made for this. One hook, used in six places. On a computer Escape does the same.
+**Considered:** An entry in the browser's history for every open menu (the usual trick; then Forward opens menus again, and our own scroll memory from D-473 would get in the way).
+**Trade-off:** Chrome has CloseWatcher since version 126, Firefox since 149, and Safari since 27.3, which came out this month. In older ones Back works as before. In a browser tab you can still pull to reload, because people know it from there.
+
+## D-625: A small screen belongs to what you came for
+
+**Chose:** Four changes for phones.
+
+- On its side, a phone shows the whole board, with the status, the buttons and the reasons in a column beside it. The menu moves into a slim header. The same goes for any window lower than about 480 pixels.
+- Upright, the review shows why a move was bad before the row of tools.
+- The filters of a list are one row you can push sideways. "Show all games" stays in sight.
+- Typing a move and pasting a link are one press away and no longer always there. On a computer nothing changes.
+
+**Why:** In a window as low as that of a Redmi Note 10 Pro on its side, the board began at pixel 147 of 370 and was cut off. On the Games page the first game began at pixel 720 of 830, so you saw filters and hardly a game. Now it begins at 558, and two games and a part of the third are in sight.
+**Considered:** Hiding the filters behind a button (D-475: you don't find what you don't see). Locking the app upright (some people hold it on its side). A smaller board so that everything fits upright (the board is what you came for).
+**Rules:** The media query in `BoardStage.tsx` and the ones in `board-stage.css` must name the same sizes, or the panel lands in the wrong place. `e2e/small-screen.spec.ts` checks three sizes.
+**Also:** The Games table may be 70rem wide on a computer. Then an opening's name fits in one line, and 245 of 300 rows are 41 pixels high. Before, they were 131.
+
+## D-626: One listener for N and Enter
+
+**Chose:** Both puzzle pages use `useNextKey`. It listens for as long as a puzzle is over.
+**Why:** While the countdown to the next puzzle ran, the first press of N only stopped the countdown. You had to press twice, after every solved puzzle. Two listeners heard the same key. The first one stopped the countdown, React drew the page, and that took the second listener away before the browser came to it.
+**Considered:** Changing the order of the two (it works until someone adds a third).
+
+## D-627: Explanations name a threat of checkmate
+
+**Chose:** If the better move threatens checkmate in one, or stops such a threat, the explanation says so: "Instead, Nb4 was better. It threatens checkmate with Nd3."
+**Why:** We played through 12 puzzles. In 3 of them that threat was the whole point, and the text only spoke of pawns. A sentence that leaves out the reason teaches the wrong thing.
+**How:** `mateFacts` lets the other side pass and looks for a move that is checkmate. It says nothing after a check, because then the other side can't pass, and nothing when the threat was there before the move.
+**Checked:** With python-chess, a chess library by other people, on 1,490 moves from 497 real mistakes. 60 such sentences, none wrong and none missing. 37 of the 497 mistakes now name a checkmate.
+**Considered:** Threats of mate in two (needs a search, and a sentence about it is hard to follow). Threats to win a piece (often the opponent has an answer, so the sentence would be half true).
+
+## D-628: A game's moves are read when its line is on the page
+
+**Chose:** Each line of the Games page works out its own opening name and number of moves. The first 40 lines are drawn first, the other 260 right after.
+**Why:** The page read the moves of all games before it drew the first line. With 4,887 games that took 0.7 seconds on a slow phone, at every visit.
+**Measured** (from the press to the first game): 344 to 217 ms on our test computer, 1,123 to 607 ms at a quarter of its speed. On a second visit 181 to 49 and 732 to 131. The longest time the page stood still went from 543 to 148 ms.
+**Considered:** Drawing only the lines in view while you scroll (a package or much code, and then the browser's own search finds only what is in view).
+
+## D-629: What you reach on one device counts on the others
+
+**Chose:** Drills, games won back, Lichess puzzles and both puzzle ratings go to the account. A device sends what is new there. The server puts it together with what the account has, and every device does the same with what it reads. Both use `mergeResults` in `packages/core`. The daily goal of the account now also reaches a device that had a goal already.
+**Why:** On a second device a finished drill came back, the home page asked for a game you had won back already, and both ratings started over from your game rating. Settings said that your progress follows you, and a part of it didn't.
+**Rules:** The outcome is the same in any order, and sending something twice changes nothing. So no device has to be the right one, and nobody has to ask the player.
+
+| What           | When two devices differ                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| Drill          | The newer round says how many clean ones there are in a row. A finished drill stays finished |
+| Game won back  | Clean on one device is clean. "It never was a win" stays, because that is about the position |
+| Lichess puzzle | The last try counts                                                                          |
+| Rating         | The one with more puzzles behind it                                                          |
+
+**Details:** The table `training_results` has one row per player and kind, with the whole list as JSON. A time from a clock that runs ahead counts as now. Games of the demo stay in the browser (D-571). In a browser where somebody else was logged in, nothing from before goes to your account until you say so (D-344). The rating there is made of both players' puzzles, so it stays there too.
+**Measured** in a real Postgres: 40 uploads at the same moment, and all 40 results were there. The longest lists the server takes (5,000 drills, 5,000 games, 3,000 Lichess puzzles) are 1.2 MB. Saving them takes 0.17 seconds and 134 KB of room, and one more puzzle after that 0.03 seconds.
+**Considered:** A row for each result (the lists are always read as a whole and have a limit, so it would only add pages, ids and a count). The last device wins (a drill on the phone would delete the one on the laptop). Working out the rating again from all attempts on each device (exact, but it starts from the ratings of your games, and a new device has no games yet).
+**Trade-off:** If you solve puzzles on two devices without a connection, the rating counts those of one device only. XP, the streak and the review dates count all of them. One new result makes the other devices read the whole list of its kind again.
+
+## D-630: A new device greets a player it doesn't know yet
+
+**Chose:** Three changes for the first minutes on a second device.
+
+- The first page has "Log in" at the top right, for as long as nobody has used Movetrace in this browser.
+- After the login, Settings shows a row that says "Your games are not on this device yet", with a button that fetches them. Every empty page has the same button and the same reason.
+- The home page shows the next puzzle as soon as the account's puzzles are here. It no longer explains what Movetrace is.
+
+**Why:** We logged in on a phone with an account that has thousands of puzzles. The first page only had "Try it with sample games" and "Import games". "Log in" was inside "More". After the login the home page still explained Movetrace to somebody who has used it for weeks, and the pages without games offered sample games.
+**Considered:** Fetching the games by itself after a login (D-346 and D-527: the first import stays a press, because it can load 50 MB over mobile data). Keeping the moves in the account too (D-612: more personal data, and Chess.com has them for free).
+**Also:** A page without games no longer starts the worker for the big sums. A first visit loads 1,134 kB instead of 1,428, unpacked.
+
+## D-631: The answers for repeated positions go to the account
+
+**Chose:** A sync sends what the engine said about the positions you repeat (D-520), and takes what your other devices found. The server keeps one packed row per upload, with up to 1,000 positions (`repeated_positions`). Every sync says which upload was the last one, so a device asks for answers only when there are new ones.
+**Why:** The check runs on every device. For Haseeb's 4,887 games it is 6,446 positions. That took six and a half minutes on our test computer, and a phone is slower and gets warm. The laptop has the same answers, because the same engine searches equally deep.
+**Measured** with these games on two browsers: the laptop sends 7 uploads of 110 KB, each in 0.03 seconds. The phone reads all answers in two requests, 720 KB together, and never starts its engine. In a real Postgres, 40 uploads at the same moment took 0.3 seconds, and nothing was missing.
+**Rules:** An account may keep 5 MB, about 200,000 positions. Without room the server drops the upload and says nothing, because every device can find the answers itself. Each upload names its depth, so a later version of the app can search deeper and leave the old answers alone. What was found while somebody else was logged in stays in the browser (D-344). Deleting one Chess.com account deletes all answers, because they don't say whose games they are from.
+**Considered:** One row per position (6,446 rows with keys of 60 letters, and nobody asks for a single one). One row per player with everything in it (each new answer would write half a megabyte again). Positions of all players in one table (a second player would find the common openings ready, but then the table shows what others play, and one wrong answer would reach everyone).
+**Trade-off:** Two devices that search at the same moment both send the same positions. They take the room twice and do no harm.
+
+## D-632: Our own reader for the positions of a game
+
+**Chose:** `quickKeys` reads the moves of a game and writes down the key of every position, without chess.js. If anything is unusual, such as a game from a set-up position, it returns nothing and chess.js reads that game.
+**Why:** Before Deja vu, the openings and the advice can say anything about new games, each game is played through once. For 4,887 games that was half a minute on our test computer and more than one on a phone, with "Looking through your games" on the page. We measured where the time goes: chess.js lists every legal move to find out which one "Nf3" is, and does so for 320,000 moves. In a game that was played the moves are legal already. The only question is which knight went to f3, and for that it is enough to look back from f3.
+**Measured** (all 4,887 games new, until the list is there):
+
+|                                      | chess.js   | Now    |
+| ------------------------------------ | ---------- | ------ |
+| Our test computer                    | 32.8 s     | 5.2 s  |
+| The same at about a quarter of speed | about 70 s | 13.3 s |
+| Per move, reading alone              | 100 µs     | 3 µs   |
+
+**Checked:** The keys are the same, letter by letter, in all 4,889 games Haseeb has played (321,718 positions) and in 2,713 random games (508,409 positions) with castling, promotions, pawns taken in passing and pinned pieces.
+**Rules:** One wrong key would put a position where it doesn't belong, so the reader has to be sure. Each move must fit exactly one piece and may not leave the king in check. Otherwise it gives up on that game.
+**Considered:** Another chess package (one more dependency for 200 lines, and its keys would have to match those of chess.js anyway). Reading several games at once in more workers (a phone would still do all that work, only hotter). Getting the positions from the server (the moves aren't there, D-612).
+**Trade-off:** We own a piece of chess logic that chess.js also has. The test with random games runs with every change and compares both.

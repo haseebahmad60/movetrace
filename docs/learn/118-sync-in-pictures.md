@@ -52,6 +52,11 @@ sequenceDiagram
     A-->>S: rows, new cursor, more
     S->>DB: write the rows and the cursor (one transaction)
   end
+
+  opt a drill, a game won back, a Lichess puzzle or a rating is new here (note 128)
+    S->>A: POST /sync/results
+    A->>PG: lock the user, merge with what is stored
+  end
 ```
 
 Sending comes before reading. Work that exists only in this browser is what could get lost.
@@ -85,15 +90,17 @@ Turn the order around and the result is the same. That is the answer to "which c
 
 ## What each kind of data does when two devices disagree
 
-| Data              | Rule                                                      | Where it is decided                           |
-| ----------------- | --------------------------------------------------------- | --------------------------------------------- |
-| Attempts          | A log. Both are kept, the same one only once              | Unique index on user, puzzle and time         |
-| Reviews           | By revision. Built apart: the more careful state          | `settleReview`, `mergeReviews`                |
-| Mistakes          | The newer analysis of the game wins as a whole            | `analyzedAt` in `/sync/games`, `takeNewer`    |
-| Daily goal        | The last one sent wins                                    | `PUT /settings`                               |
-| Games and engines | Not synced. Import again, or move a backup file (note 23) | They would be the biggest part of the storage |
+| Data               | Rule                                                      | Where it is decided                        |
+| ------------------ | --------------------------------------------------------- | ------------------------------------------ |
+| Attempts           | A log. Both are kept, the same one only once              | Unique index on user, puzzle and time      |
+| Reviews            | By revision. Built apart: the more careful state          | `settleReview`, `mergeReviews`             |
+| Mistakes           | The newer analysis of the game wins as a whole            | `analyzedAt` in `/sync/games`, `takeNewer` |
+| Daily goal         | The last one sent wins                                    | `PUT /settings`                            |
+| Engine results     | They go with the analysis they belong to (note 122)       | `game_analyses`, `takeAnalyses`            |
+| Drills and more    | Merged field by field, the same in any order (note 128)   | `mergeResults`                             |
+| Moves of the games | Not synced. Import again, or move a backup file (note 23) | Chess.com has them                         |
 
-"Newer analysis" does compare the clocks of two devices, the one place that still does. D-273 says why that is acceptable there.
+Two of these compare the clocks of two devices: "newer analysis" (D-273 says why that is acceptable) and "newer round" of a drill. A clock that runs ahead can't do much there, because the server turns a time in the future into now.
 
 ## Could it be simpler?
 
@@ -109,7 +116,7 @@ So we kept what works.
 
 1. `apps/web/src/account/sync.ts`: `runSync`, then `sendGames`, `sendProgress` and `readChanges`
 2. `apps/api/src/routes/sync.ts`: `nextRevision`, `settleReview`, then the routes in the order of the picture
-3. `packages/core/src/scheduler.ts`: `mergeReviews`
+3. `packages/core/src/scheduler.ts`: `mergeReviews`, and `packages/core/src/results.ts`: `mergeResults`
 4. `apps/api/test/sync-changes.test.ts` and `e2e/sync.spec.ts`
 
 ## Common mistakes

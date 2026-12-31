@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { isClearPuzzle, explainMistake, MOTIF_LABEL, type MoveStep } from '@movetrace/core';
 import type { StoredMistake } from '../data/db';
 import { ensureLines, hasLines } from '../puzzles/explain';
+import { useBackCloses } from '../ui/back-closes';
 import { hrefFor } from '../ui/nav';
 import { Board } from '../board/Board';
 import { BoardStage, useRoomBesideBoard } from '../board/BoardStage';
@@ -89,6 +90,10 @@ export function MistakeDetail({
   const next = steps[at + 1];
 
   const engine = useLiveEngine(fen, playing);
+  useBackCloses(playing || walk.active, () => {
+    playOut.stop();
+    walk.stop();
+  });
 
   // The arrow keys work at once, without a click on the board first.
   const root = useRef<HTMLDivElement>(null);

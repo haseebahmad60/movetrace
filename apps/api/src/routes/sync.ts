@@ -33,15 +33,14 @@ import {
   mistakeTags,
   puzzleAttempts,
   puzzleReviews,
+  repeatedPositions,
   syncRevision,
   tags,
   users,
 } from '../db/schema';
-import type { Limits } from '../limits';
-import { parseBody } from '../validate';
-
-/** The last moment a Date can hold. A later number would crash the query, not fail the check. */
-const millis = z.number().int().positive().max(8_640_000_000_000_000);
+import { roomFor, type Limits } from '../limits';
+import { byKind, changedResults, forgetWonBacks, resultsSchema, saveResults } from '../results';
+import { millis, parseBody } from '../validate';
 
 const settingsSchema = z.object({
   dailyGoal: z
@@ -188,7 +187,10 @@ function stampFill(a: {
  * it a device could read revision 8, miss a 7 that is saved a moment later, and never ask
  * for it again.
  */
-async function nextRevision(tx: Pick<Db, 'select' | 'execute'>, userId: string): Promise<number> {
+export async function nextRevision(
+  tx: Pick<Db, 'select' | 'execute'>,
+  userId: string,
+): Promise<number> {
   await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
   const res = (await tx.execute(
     sql`SELECT nextval(${syncRevision.seqName!}::regclass)::int AS revision`,
@@ -248,6 +250,8 @@ const cursorSchema = z.object({
   attempts: position,
   /** Cursors from before D-612 don't have it. */
   analyses: position.default(START),
+  /** Only a revision: a page always has all of them (D-629). Older cursors don't have it. */
+  results: z.number().int().min(0).max(2_147_483_647).default(0),
 });
 type Cursor = z.infer<typeof cursorSchema>;
 
@@ -260,6 +264,8 @@ const changesQuery = z.object({
   archived: z.literal('1').optional(),
   /** "1" also tells which games have an analysis here (D-612). */
   analyses: z.literal('1').optional(),
+  /** "1" also gives drills, games won back, Lichess puzzles and ratings (D-629). */
+  results: z.literal('1').optional(),
 });
 
 /** Which analyses to send, as "id,id,id". */
@@ -286,6 +292,7 @@ function readCursor(text: string | undefined, userId: string): Cursor {
     reviews: START,
     attempts: START,
     analyses: START,
+    results: 0,
   };
   if (!text) return start;
   try {
@@ -473,11 +480,17 @@ async function accountState(db: Db, userId: string) {
     .select({ platform: chessAccounts.platform, username: chessAccounts.username })
     .from(chessAccounts)
     .where(and(eq(chessAccounts.userId, userId), isNull(chessAccounts.removedAt)));
-  const [settings] = await db
-    .select({ dailyGoal: users.dailyGoal })
+  const [user] = await db
+    .select({
+      dailyGoal: users.dailyGoal,
+      // The last upload of answers for repeated positions (D-631). They are read separately.
+      repeats: sql<number>`coalesce((
+        SELECT max(${repeatedPositions.revision}) FROM ${repeatedPositions}
+        WHERE ${repeatedPositions.userId} = ${users.id}), 0)::int`,
+    })
     .from(users)
     .where(eq(users.id, userId));
-  return { accounts, settings };
+  return { accounts, settings: { dailyGoal: user!.dailyGoal }, repeats: user!.repeats };
 }
 
 async function countChanges(
@@ -524,21 +537,6 @@ async function storedByUser(tx: Pick<Db, '$count'>, userId: string) {
       sql`${mistakes.gameId} IN (SELECT ${games.id} FROM ${games} WHERE ${ofUser})`,
     ),
   };
-}
-
-/**
- * How many more bytes of engine results this user may store. None when the free database is
- * nearly full: puzzles and progress need the room, and a device can analyze a game itself.
- */
-async function roomForAnalyses(tx: Pick<Db, 'select'>, userId: string, limits: Limits) {
-  const [row] = await tx
-    .select({
-      used: sql<number>`coalesce(sum(octet_length(${gameAnalyses.data})), 0)::int`,
-      full: sql<boolean>`pg_database_size(current_database()) > ${limits.databaseBytes}`,
-    })
-    .from(gameAnalyses)
-    .where(eq(gameAnalyses.userId, userId));
-  return row!.full ? 0 : limits.analysisBytes - row!.used;
 }
 
 const FULL = { error: 'Your account is full, so nothing more can be saved in it.' };
@@ -604,7 +602,9 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
         ).map((g) => [g.platformGameId, g]),
       );
       const outdated: (typeof games.$inferSelect)[] = [];
-      let room = body.games.some((g) => g.analysis) ? await roomForAnalyses(tx, userId, limits) : 0;
+      let room = body.games.some((g) => g.analysis)
+        ? await roomFor(tx, gameAnalyses, userId, limits.analysisBytes, limits)
+        : 0;
 
       for (const g of body.games) {
         const before = stored.get(g.platformGameId);
@@ -944,6 +944,7 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
       : await selectAttempts(db, userId, cursor.attempts).limit(limit);
 
     const analysesNow = mistakesLeft ? [] : analysisRows;
+    const resultRows = query.results ? await changedResults(db, userId, cursor.results) : [];
 
     const last = (rows: { id: string; revision: number }[], before: Position): Position => {
       const row = rows.at(-1);
@@ -970,12 +971,14 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
           analyzedAt: a.analyzedAt.getTime(),
         })),
       }),
+      ...(query.results && { results: byKind(resultRows) }),
       cursor: writeCursor({
         userId,
         mistakes: last(mistakeRows, cursor.mistakes),
         reviews: last(reviewRows, cursor.reviews),
         attempts: last(attemptRows, cursor.attempts),
         analyses: last(analysesNow, cursor.analyses),
+        results: Math.max(cursor.results, ...resultRows.map((r) => r.revision)),
       }),
       more: mistakesLeft || [reviewRows, attemptRows, analysesNow].some((r) => r.length === limit),
       ...(total !== undefined && { total }),
@@ -983,6 +986,21 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
       // good moves only to a server that keeps them (D-614).
       goodMoves: true,
     };
+  });
+
+  /**
+   * What a player reached on a device besides the attempts: drills, games won back, Lichess
+   * puzzles and ratings (D-629). The device sends what is new there, and it is put together
+   * with what the account has.
+   */
+  app.post('/api/sync/results', { onRequest: requireUser }, async (req, reply) => {
+    const body = parseBody(resultsSchema, req.body, reply);
+    if (!body) return;
+    const userId = req.user!.id;
+    await db.transaction(async (tx) =>
+      saveResults(tx, userId, await nextRevision(tx, userId), body),
+    );
+    return reply.code(204).send();
   });
 
   /** The engine's results for the games a device asks for, at most 100 (D-612). */
@@ -1083,6 +1101,13 @@ export function syncRoutes(app: FastifyInstance, db: Db, limits: Limits) {
         .set({ archivedAt: new Date(), revision })
         .where(and(inArray(mistakes.gameId, itsGames), isNull(mistakes.archivedAt)));
       await tx.delete(gameAnalyses).where(inArray(gameAnalyses.gameId, itsGames));
+      // They don't say whose games they are from. The devices find the others' again.
+      await tx.delete(repeatedPositions).where(eq(repeatedPositions.userId, userId));
+      await forgetWonBacks(
+        tx,
+        userId,
+        removed.map((g) => `chesscom:${g.platformGameId}`),
+      );
       if (await tx.$count(games, itsGame))
         await tx
           .update(chessAccounts)

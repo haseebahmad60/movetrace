@@ -78,6 +78,21 @@ export async function chooseAccount(): Promise<void> {
   if (most > 0 && current === null) setScopeAccount(names[counts.indexOf(most)]!);
 }
 
+/**
+ * Own accounts whose games are not in this browser: they came with a login, which brings the
+ * puzzles and no games (D-630). The account on the page comes first. When that one has its
+ * games, there is nothing to say.
+ */
+export async function accountsWithoutGames(): Promise<string[]> {
+  const names: string[] = [];
+  for (const { username, lastImportedAt, sample } of await db.accounts.toArray())
+    if (!sample && lastImportedAt === null)
+      if (!(await db.games.where('account').equals(username).count())) names.push(username);
+  const shown = scopeAccount();
+  if (!shown) return names;
+  return names.includes(shown) ? [shown, ...names.filter((n) => n !== shown)] : [];
+}
+
 export function useScopeAccount(): string {
   return useSyncExternalStore((l) => {
     listeners.add(l);

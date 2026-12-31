@@ -35,7 +35,7 @@ The way out is a question: which positions does Deja vu really need? Only the on
 - **Is a quick check as good as an analysis?** The depth is the same (14). We compared both on 2,169 moves, and the verdict was the same for 99.9% of them.
 - **`analyzed` is not the same as "has scores".** A checked game has scores for a few positions. Pages that average over whole games must still ask for `analyzed`, or a game would count as perfect because only its good moves were checked.
 - **Two tabs.** Both would start the check. They take turns with the Web Lock `movetrace-repeat-check`, and the second one finds nothing left to do.
-- **Why is it not in the backup?** It can be worked out again in minutes. A backup should hold what can't.
+- **Why is it not in the backup?** It can be worked out again in minutes. A backup should hold what can't. With an account, your other devices get the answers through the sync (D-631, note 129).
 - **"4 of 6 games", not "4 of 203".** Nearly the same position came up in 203 games. In most of them the usual move was fine. Those games say nothing about the mistake, so they don't count.
 
 ## Common mistakes

@@ -77,7 +77,7 @@ export async function checkLogin(): Promise<void> {
 export function syncedText({ restored, games, progress }: SyncResult): string {
   const parts: string[] = [];
   if (restored.mistakes) parts.push(`Got ${count(restored.mistakes, 'puzzle')} from your account.`);
-  else if (restored.attempts || restored.reviews)
+  else if (restored.attempts || restored.reviews || restored.results)
     parts.push('Got your newest progress from your account.');
   if (games) parts.push(`Saved ${count(games, 'game')} to your account.`);
   else if (progress) parts.push('Saved your progress to your account.');

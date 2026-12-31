@@ -83,6 +83,13 @@
   box-sizing: border-box;
 }
 
+/* In the installed app, pulling down at the top would start it again in the middle of a puzzle. */
+@media (display-mode: standalone) {
+  html {
+    overscroll-behavior-y: contain;
+  }
+}
+
 body {
   margin: 0;
   /* The page may reach under the edges of a phone (viewport-fit in index.html), which the bar at
@@ -657,21 +664,43 @@ p.error {
   font-weight: 600;
 }
 
+/* On a phone one row that you push sideways, so the list starts on the first screen (D-625). The
+   edge of the screen cuts one of them off, which says that there are more. */
 @media (max-width: 44rem) {
   .filters.bare {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* Holds the hidden names inside too, which would make the page as wide as the row. */
+    position: relative;
+    flex-wrap: nowrap;
+    /* Up to the edges, and with room for the ring around the one in focus. */
+    margin: 0.5rem -1rem;
+    padding: 0.25rem 1rem;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
-  .filters.bare select,
-  .filters.bare input[type='search'] {
-    width: 100%;
+  .filters.bare > * {
+    flex: none;
   }
 
-  /* An odd number of filters: the last one takes the whole row. */
-  .filters.bare label:nth-child(odd):last-of-type {
-    grid-column: 1 / -1;
+  /* A list is as wide as its longest name, and some openings have a very long one. */
+  .filters.bare select {
+    max-width: 12rem;
   }
+
+  /* The way back to the whole list stays in sight. */
+  .filters.bare > .nav-link,
+  .filters.bare > .nav-link:hover:not(:disabled) {
+    position: sticky;
+    right: calc(-1rem - 1px);
+    background: var(--bg);
+    box-shadow: -0.5rem 0 0.5rem var(--bg);
+  }
+}
+
+/* The games list has nine columns. With this width an opening's name fits in one line, and twice
+   as many games on the screen (D-625). */
+.main.table-page {
+  max-width: 70rem;
 }
 
 /* What the list below adds up to (D-510). */
@@ -1249,6 +1278,11 @@ label.check {
     min-height: 44px;
   }
 
+  /* Inside a text, where 44px would tear the lines apart. */
+  button.link-button {
+    min-height: 1.75rem;
+  }
+
   .move {
     min-height: 40px;
     min-width: 40px;
@@ -1517,6 +1551,13 @@ label.check {
 .main.wide {
   max-width: none;
   padding-top: 0.75rem;
+}
+
+/* A phone on its side: the height goes to the board. */
+@media (min-width: 40rem) and (max-height: 30rem) {
+  .main.wide {
+    padding: 0.5rem 1rem 1rem;
+  }
 }
 
 .player-strip {
@@ -2473,6 +2514,7 @@ button.question:hover:not(:disabled) {
   display: flex;
   flex-wrap: wrap;
   gap: 0 0.75rem;
+  align-items: baseline;
 }
 
 .insight-track {
@@ -2810,8 +2852,29 @@ button.link-button:hover:not(:disabled) {
 .open-by-link {
   display: flex;
   gap: 0.5rem;
-  max-width: 28rem;
-  margin: 0.75rem 0;
+  flex: 0 1 25rem;
+}
+
+/* As high as the filters. */
+.games-top .open-by-link input,
+.games-top .open-by-link button {
+  margin: 0;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.875rem;
+}
+
+/* How many games there are, and the way to a single one. */
+.games-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-top: 0.4rem;
+}
+
+.games-top .games-line {
+  margin: 0;
 }
 
 .open-by-link input {

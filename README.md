@@ -4,7 +4,7 @@
 
 Movetrace finds the mistakes in your own Chess.com games, turns them into puzzles, and brings them back on a schedule until you get them right. Free, with no limit.
 
-Its "Deja vu" view shows the mistakes you repeat, in the positions you reach again and again. Stockfish runs in your browser, so your games and their analysis stay there. With an account, puzzles and progress sync between devices.
+Its "Deja vu" view shows the mistakes you repeat, in the positions you reach again and again. Stockfish runs in your browser, and without an account everything stays there. With one, your puzzles, your progress and what the engine found follow you to every device.
 
 ![Movetrace: the sample games open in Deja vu, a repeated mistake is drilled on the board, and a puzzle from one of the games is solved](docs/demo.gif)
 
@@ -95,7 +95,7 @@ With games of your own:
 2. On **Games**, set the number to 10 and press **Analyze 10 games**. Each game takes 5 to 20 seconds, depending on your CPU. You can use the other pages meanwhile.
 3. **Puzzles** asks for the moves you missed: drag a piece, or type the move. **Mistakes** lists everything the engine found, with filters.
 4. **Deja vu** needs more games. Import 100 or more: the moves you repeat are checked in all of them, also in the ones you have not analyzed.
-5. On **Settings**, create an account to sync your progress. Open the app in another browser, log in, and your puzzles come back.
+5. On **Settings**, create an account to sync your progress. Open the app in another browser, log in, and your puzzles come back. One press on "Import your games" gets the rest.
 
 The engine needs a recent desktop browser. A laptop works best; phones are slow at analysis.
 

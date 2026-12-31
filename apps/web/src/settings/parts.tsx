@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '../account/api';
+import { useBackCloses } from '../ui/back-closes';
 
 /*
  * What the sections of Settings are made of (D-340). A section is a list of rows: what a
@@ -174,7 +175,7 @@ export function Result({ of }: { of: Outcome | null }) {
 /**
  * Asks before something that can't be undone. It is part of the page and not a browser dialog,
  * so there is room to say what goes and what stays. It takes the focus (its field, if it has
- * one), Escape closes it, and the focus goes back to the button that opened it.
+ * one), Escape and Back close it, and the focus goes back to the button that opened it.
  */
 export function Question({
   name,
@@ -188,6 +189,7 @@ export function Question({
   children: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  useBackCloses(true, onCancel);
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     (box.current?.querySelector('input') ?? box.current)?.focus();

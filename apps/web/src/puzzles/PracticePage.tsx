@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   capturedBy,
   isPracticeTheme,
@@ -20,7 +20,7 @@ import {
   sanOf,
   SolveButtons,
 } from './puzzle-parts';
-import { useAutoNext } from './useAutoNext';
+import { useAutoNext, useNextKey } from './useAutoNext';
 import { useLineWalk, type LineWalk } from '../board/useLineWalk';
 import { lineHere } from '../board/line-walk';
 import { PRACTICE_SET, usePractice, type PracticePhase } from './usePractice';
@@ -117,18 +117,7 @@ function PracticeSet({ theme, topics }: { theme: PracticeTheme; topics?: Practic
   };
   const auto = useAutoNext(phase === 'solved' ? (puzzle?.id ?? null) : null, next);
 
-  // Keyboard: N or Enter for the next puzzle, as on the page with your own puzzles.
-  useEffect(() => {
-    if (!over) return;
-    const onKey = (e: KeyboardEvent) => {
-      const onControl = e.target instanceof Element && e.target.closest('button, a, select');
-      // Typing a move of the line, or a letter to pick a theme, must not skip the puzzle.
-      if (e.target instanceof Element && e.target.closest('.move-input, select')) return;
-      if (e.key === 'n' || e.key === 'N' || (e.key === 'Enter' && !onControl)) next();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+  useNextKey(over, next);
 
   const level = p.results.at(-1)?.after;
   const why = whyText(theme, topics);

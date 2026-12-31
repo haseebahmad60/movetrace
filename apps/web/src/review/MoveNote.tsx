@@ -92,12 +92,12 @@ export function MoveNote({
   const error = ERROR_LABELS.includes(move.label);
   return (
     <div className="move-note" data-testid="move-note">
+      <Sentences comment={{ ...comment, sentences: comment.sentences.slice(1) }} list={error} />
       {error && move.bestUci && (
         <button type="button" className="secondary" onClick={onTry} data-testid="try-move">
           Try a better move
         </button>
       )}
-      <Sentences comment={{ ...comment, sentences: comment.sentences.slice(1) }} list={error} />
       {error && <ErrorLines move={move} shown={shown} onShow={onShow} onPlay={onPlay} />}
       {!error && shown && (
         <>

@@ -1,12 +1,16 @@
 import { useSyncExternalStore } from 'react';
 
 /*
- * An installed app can stay open for days, and has no reload button on a phone. So when the
- * player comes back to it, it asks the site at most once an hour whether there is a new version
- * (D-602). The header then offers it. The player decides when, so no puzzle is cut off.
+ * The app starts from its own copy (D-622). Meanwhile the browser fetches a newer version, if
+ * there is one, and its service worker takes over when every file is here. An installed app can
+ * also stay open for days, and has no reload button on a phone. So when the player comes back
+ * to it, it asks the site at most once an hour (D-602). In both cases the header offers the new
+ * version. The player decides when, so no puzzle is cut off.
  */
 
-export const CHECK_EVERY_MS = 60 * 60_000;
+const CHECK_EVERY_MS = 60 * 60_000;
+/** A new version that could not be kept, for example on a full disk, is offered after this. */
+const FIRST_CHECK_MS = 60_000;
 
 let found = false;
 const listeners = new Set<() => void>();
@@ -28,6 +32,7 @@ const myFiles = () =>
     .filter((path) => path.startsWith('/assets/'));
 
 async function check() {
+  if (found) return;
   try {
     // The service worker never answers this address itself, so it is always the site's.
     const response = await fetch('/sw.js', { cache: 'no-store' });
@@ -41,10 +46,12 @@ async function check() {
 
 export function watchForNewVersion() {
   if (!import.meta.env.PROD) return;
+  // The first worker of all takes over too. It belongs to this page, so nothing is offered.
+  navigator.serviceWorker?.addEventListener('controllerchange', () => void check());
+  window.setTimeout(() => void check(), FIRST_CHECK_MS);
   let last = Date.now();
   const back = () => {
-    if (found || document.visibilityState !== 'visible' || Date.now() - last < CHECK_EVERY_MS)
-      return;
+    if (document.visibilityState !== 'visible' || Date.now() - last < CHECK_EVERY_MS) return;
     last = Date.now();
     void check();
   };

@@ -1,5 +1,6 @@
 import { fillKeyCache } from './dejavu';
 import type { DejaVuAsk, DejaVuLists } from './dejavu-lists';
+import { isFirstQuestion, lastAnswer } from '../data/answers';
 import { dataGeneration } from '../data/generation';
 import { heavy } from '../data/heavy';
 import { loadMoveTests } from './move-tests';
@@ -32,4 +33,17 @@ export async function dejaVuForPage(
     });
   }
   return kept.lists;
+}
+
+/**
+ * The lists of the last visit, for a page that has nothing to show yet (D-620). Undefined when
+ * the filters ask for others. A link to a drill is answered too, if its mistake is listed.
+ */
+export async function lastLists({ drill, ...ask }: DejaVuAsk): Promise<DejaVuLists | undefined> {
+  const lists = isFirstQuestion('dejaVu', [ask]) ? await lastAnswer('dejaVu') : undefined;
+  if (!lists || !drill) return lists;
+  const linked = lists.all.positions
+    .flatMap((l) => [l.lead, ...l.also])
+    .find((s) => s.slips > 1 && s.positions.some((p) => p.key === drill));
+  return linked && { ...lists, linked };
 }

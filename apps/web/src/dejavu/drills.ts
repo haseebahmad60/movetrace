@@ -1,10 +1,11 @@
 import { drillRound, type DrillState, type Spot } from '@movetrace/core';
+import { queueResults } from '../account/sync';
 import { db } from '../data/db';
 
 /*
  * Drill results per position (D-132), one settings row: { "<color>|<position key>": state }.
  * They are not puzzle attempts, so they change no XP, rating or review schedule. A backup
- * carries them; account sync does not.
+ * and the account carry them (D-629).
  */
 const KEY = 'drills';
 
@@ -38,10 +39,11 @@ export async function saveDrillRound(
   clean: boolean,
   now = Date.now(),
 ): Promise<DrillState> {
-  return db.transaction('rw', db.settings, async () => {
+  return db.transaction('rw', db.settings, db.syncQueue, async () => {
     const all = await loadDrills();
     const next = drillRound(drillOf(all, spot) ?? undefined, clean, now);
     await db.settings.put({ key: KEY, value: { ...all, [spot.key]: next } });
+    await queueResults({ drills: { [spot.key]: next } });
     return next;
   });
 }

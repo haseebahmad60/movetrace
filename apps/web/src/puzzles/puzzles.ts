@@ -25,7 +25,7 @@ import {
 import { db } from '../data/db';
 import { Engine } from '../engine/engine';
 import { startFromGames } from './puzzle-queue';
-import { queueSync } from '../account/sync';
+import { queueResults, queueSync } from '../account/sync';
 
 /*
  * Solving a puzzle: judging the moves with the engine, the opponent's answers, and saving
@@ -255,7 +255,7 @@ async function firstAttempts(start: Rating): Promise<FirstAttempt[]> {
  * 2. store the attempt, with the moves the player completed,
  * 3. update the review schedule,
  * 4. update the puzzle rating (first attempts only, like Lichess),
- * 5. queue the attempt and the review for sync.
+ * 5. queue the attempt, the review and the rating for sync.
  * Either all of it is saved or none of it. IndexedDB runs read-write transactions on the
  * same tables one after another, also across tabs, so two tabs finishing the same puzzle
  * at once can't both count as the first attempt.
@@ -312,6 +312,7 @@ export async function recordAttempt(
     if (after) await db.settings.put({ key: RATING_KEY, value: after });
     await queueSync('attempt', attempt);
     if (!early) await queueSync('review', next);
+    if (after) await queueResults({ ratings: { puzzles: after } });
     return { review: next, early, xp, rating: after ? { before, after } : null };
   });
 }

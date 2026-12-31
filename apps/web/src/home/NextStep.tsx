@@ -23,6 +23,7 @@ import type { StoredMistake } from '../data/db';
 import { doneToday, isWeakness, planHref, type Plan } from './plan';
 import { usePref } from '../settings/prefs';
 import { loadProgress } from '../progress/progress';
+import { FetchGames, WhereGamesAre } from '../games/FetchGames';
 import type { SlippedGame } from '../win/slipped-wins';
 import type { HomeStart } from '../progress/stats';
 import '../board/board-colors.css';
@@ -298,7 +299,7 @@ function DailyStep({
 }) {
   const color = m.fenBefore.split(' ')[1] === 'b' ? 'black' : 'white';
   const side = color === 'black' ? 'Black' : 'White';
-  const first = { first: m.id };
+  const training = { session: 'daily', first: m.id };
   const move = Math.floor(m.ply / 2) + 1;
   return (
     <Felt
@@ -307,10 +308,10 @@ function DailyStep({
         fen: m.fenBefore,
         color,
         label: `Start training with this position. ${side} to move.`,
-        href: hrefFor('puzzles', first),
+        href: hrefFor('puzzles', training),
       }}
       actions={
-        <button type="button" className="big" onClick={() => go('puzzles', first)}>
+        <button type="button" className="big" onClick={() => go('puzzles', training)}>
           Start training
         </button>
       }
@@ -337,6 +338,16 @@ function DailyStep({
           : `You went wrong here on move ${move}.`}
       </p>
     </Felt>
+  );
+}
+
+/** What a login brings to a new device, and what it doesn't (D-630). */
+export function WhatIsMissing() {
+  return (
+    <p>
+      Your puzzles and progress came with your account. Deja vu, Openings, Progress and the game
+      reviews need your games too. <WhereGamesAre />
+    </p>
   );
 }
 
@@ -383,7 +394,15 @@ export function NextStep({
     );
   }
 
-  if (!o.games)
+  // After a login on a new device (D-630).
+  if (!advice && o.toFetch.length)
+    return (
+      <Felt title="Get your games" actions={<FetchGames names={o.toFetch} className="big" />}>
+        <WhatIsMissing />
+      </Felt>
+    );
+
+  if (!advice && !o.games)
     return (
       <Felt
         title="Train on the mistakes you keep making"
