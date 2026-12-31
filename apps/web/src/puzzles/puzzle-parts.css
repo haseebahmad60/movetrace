@@ -148,6 +148,21 @@
   margin: 0;
 }
 
+.play-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.play-actions > label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  /* Tall enough for a finger. */
+  min-height: 2.25rem;
+  margin: 0;
+}
+
 .next-puzzle {
   display: grid;
   gap: 0.5rem;

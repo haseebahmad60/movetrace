@@ -1040,3 +1040,11 @@ Then that search stops and the real one starts. The answers are kept by position
 
 **Q: You end some searches early. How do you know the result is the same?**
 I had 531 moves with verdicts from an earlier accuracy check. I ran the rule on all of them: not one verdict changed when a move already loses more than 30 points at depth 12. Depth 12 for everything would have changed 59 (D-634).
+
+## Playing both sides in the review
+
+**Q: You let the user play the opponent's moves too. How much new engine work is that?**
+None. To judge a move, the engine searches the position after it. That gives the opponent's best move and their win chance, which is all that is needed to judge the opponent's next move (`otherSide` in `playout.ts`, D-650).
+
+**Q: What if the user flips the switch while the engine is still searching?**
+The code reads the switch when the answer arrives, not when the search starts. Each turn then stores whether it is open, so later changes of the switch can't confuse whose turn it is.

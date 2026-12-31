@@ -1994,3 +1994,11 @@ The numbers now are D-633 to D-636 together. 0.6 seconds of the answer is a paus
 **Why:** Haseeb wanted only his rapid games analyzed and found no way. There was one: the filter of the Games list also decided what "Analyze" takes (D-443). But nothing said so, on a phone it is below the button, and the home page didn't follow it. He has 2,214 rapid games among 4,883, so without it more than half of the time goes into other games.
 **Considered:** Only a hint at the filter (the home page would still take every game). Checkboxes for several kinds at once (more to read, for a case nobody asked for).
 **Trade-off:** The check of repeated positions for Deja vu still looks at all games. It is separate from the analysis.
+
+## D-650: Playing both sides from a position in the review
+
+**Chose:** When you play on from a position, a switch "Play both sides" makes the other side's moves yours too. The engine still judges every move and names its own choice for the other side, but it doesn't play it. Switching it on takes the engine's last reply off the board, so you can put another one there. Switching it off lets the engine answer your last move. The browser remembers the switch. While you play a line of the engine, a button "Play both sides" does the same from that position.
+**Why:** Haseeb wrote on Dec 31 that he wants to try the moves his opponent could have played, not only the engine's best one. A person across the board often plays something else, and the question is then "what do I do against that?".
+**Considered:** Only a button "Another reply" for one move (a second press for every move of a longer idea). A list of the engine's three best replies to pick from (still the engine's moves, and a slower search). Sending him to the analysis board, where both sides can be moved already (it says nothing about each move, and you leave the review).
+**Trade-off:** With the switch on, the better move no longer starts the engine's line, because that line answers by itself. "Play these moves yourself" still does.
+**Also fixed:** While the engine was thinking, a piece could be moved and started a new try from the game's position. The board now waits.

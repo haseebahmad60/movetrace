@@ -69,6 +69,10 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 - Only the web app changed. No new package, no database change, no new route.
 - Measured on a slowed-down computer, not on his phone.
 
+## Waiting for Haseeb's go
+
+**Play both sides in the review** (D-650, note 140). He asked on Dec 31 to play the opponent's moves himself instead of always getting the engine's best one. A switch under the board does that, also on the Mistakes page. Only the web app changed. No new package, no database change.
+
 ## Next
 
 - Haseeb tries the app on his phone (Android, Redmi Note 10 Pro) when he has time: an analysis with a locked phone, the login with the results of the laptop, a game shared from the Chess.com app, a daily reminder, and the phone on its side. The [report of Dec 30](https://claude.ai/artifact/Bg6WjLrGFh25qrncQQhikN) ends with a list for this. Not known until then: what exactly the Chess.com app shares, and if a real reminder arrives while Chrome is closed.
