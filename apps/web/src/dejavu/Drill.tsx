@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { DRILL_MOVES, DRILL_ROUNDS, lineSteps, type Spot } from '@movetrace/core';
+import { DRILL_MOVES, lineSteps, type Spot } from '@movetrace/core';
 import { day } from '../ui/dates';
 import { drillOf, loadDrills } from './drills';
 import { Board, MoveInput } from '../board/Board';
@@ -29,10 +29,9 @@ export function Drill({
   const roomBeside = useRoomBesideBoard();
   const saved = useLiveQuery(() => loadDrills().then((all) => drillOf(all, spot)), [spot.key]);
   const roundDone = d.phase === 'round-done';
-  const finished = roundDone && d.state !== null && d.state.clean >= DRILL_ROUNDS;
-  // Before the first round ends, rounds from an earlier visit still count.
-  const before = saved && saved.clean < DRILL_ROUNDS ? saved.clean : 0;
-  const cleanRounds = roundDone && d.state ? d.state.clean : before;
+  const finished = roundDone && d.state !== null && d.state.clean >= d.positionCount;
+  /** Positions that went right. They are asked in order, so the ones before this one did. */
+  const right = roundDone && d.state ? d.state.clean : d.positionNo - 1;
   const open = d.phase === 'find' || d.phase === 'wrong';
   const san = (uci: string) => lineSteps(d.step.fen, [uci])[0]?.san ?? uci;
   const you = spot.color === 'white' ? 'White' : 'Black';
@@ -41,15 +40,15 @@ export function Drill({
     <BoardStatus side={spot.color} tone="right" title="Drill done">
       Movetrace tells you when you reach this in a new game.
     </BoardStatus>
-  ) : roundDone && d.clean ? (
-    <BoardStatus side={spot.color} tone="right" title="Clean round">
-      {d.positionCount > 1
-        ? 'Next, another position where you went wrong.'
-        : 'Every move by yourself. Once more.'}
+  ) : roundDone && !d.missed ? (
+    <BoardStatus side={spot.color} tone="right" title="Right!">
+      Next, another position where you went wrong.
     </BoardStatus>
   ) : roundDone ? (
-    <BoardStatus side={spot.color} tone="helped" title="Round finished">
-      With a miss or a hint, so the count starts again.
+    <BoardStatus side={spot.color} tone="helped" title="Almost done">
+      {d.missed === 1
+        ? 'One move needed help. Play only that one again.'
+        : `${d.missed} moves needed help. Play only those again.`}
     </BoardStatus>
   ) : d.phase === 'wrong' && d.tried && d.help === 'none' ? (
     <BoardStatus
@@ -67,7 +66,7 @@ export function Drill({
   ) : (
     <BoardStatus
       side={spot.color}
-      title={d.moves === 0 ? `Find a good move for ${you}` : 'Your turn again'}
+      title={d.moves === 0 || d.retrying ? `Find a good move for ${you}` : 'Your turn again'}
     >
       {d.phase === 'checking' ? (
         <span className="status-wait">Checking your move...</span>
@@ -83,7 +82,9 @@ export function Drill({
             </span>
           )}
           <span>
-            Move {d.moves + 1} of up to {DRILL_MOVES}
+            {d.retrying
+              ? 'This one needed help before'
+              : `Move ${d.moves + 1} of up to ${DRILL_MOVES}`}
           </span>
         </>
       )}
@@ -128,7 +129,7 @@ export function Drill({
               onClick={d.nextRound}
               data-testid="drill-next"
             >
-              {finished ? 'Drill it again' : 'Next round'}
+              {finished ? 'Drill it again' : d.missed ? 'Try again' : 'Next position'}
             </button>
           ) : (
             <button
@@ -136,7 +137,7 @@ export function Drill({
               className="secondary"
               onClick={d.showHelp}
               disabled={!open || d.help === 'answer'}
-              title="Then this round doesn't count as clean"
+              title="The drill asks this move once more later"
             >
               {d.help === 'none' ? 'Hint' : 'Show the move'}
             </button>
@@ -160,14 +161,16 @@ export function Drill({
           data-best={d.step.bestUci}
         >
           {roomBeside && status}
-          <p className="drill-rounds" data-testid="drill-rounds">
-            <span aria-hidden="true">
-              {Array.from({ length: DRILL_ROUNDS }, (_, i) => (
-                <span key={i} className={i < cleanRounds ? 'visit visit-right' : 'visit'} />
-              ))}
-            </span>{' '}
-            {cleanRounds} of {DRILL_ROUNDS} clean rounds in a row
-          </p>
+          {(d.positionCount > 1 || roundDone) && (
+            <p className="drill-rounds" data-testid="drill-rounds">
+              <span aria-hidden="true">
+                {Array.from({ length: d.positionCount }, (_, i) => (
+                  <span key={i} className={i < right ? 'visit visit-right' : 'visit'} />
+                ))}
+              </span>{' '}
+              {right} of {plural(d.positionCount, 'position')} right
+            </p>
+          )}
           {d.moves === 0 && !roundDone && spot.habit && !d.tried && (
             <p>In your games you went wrong with {spot.habit.san}.</p>
           )}
@@ -179,10 +182,7 @@ export function Drill({
           )}
           {!roundDone && <MoveInput fen={d.step.fen} onMove={(uci) => void d.answer(uci)} />}
           {saved?.doneAt && !finished && (
-            <p className="muted small">
-              You finished this drill on {day(saved.doneAt)}, after {plural(saved.rounds, 'round')}{' '}
-              in all.
-            </p>
+            <p className="muted small">You finished this drill on {day(saved.doneAt)}.</p>
           )}
         </div>
       }

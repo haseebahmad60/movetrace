@@ -12,7 +12,7 @@ Before, these stayed in the browser where you made them. A second device asked y
 
 Two devices have different lists. Which one is right?
 
-For attempts this is easy. They are a log, so the account keeps both. A drill is not a log. It is a state: "2 clean rounds in a row, the last one at 18:05". Two states need a rule that makes one out of them.
+For attempts this is easy. They are a log, so the account keeps both. A drill is not a log. It is a state: "2 positions right, the last one at 18:05". Two states need a rule that makes one out of them.
 
 Our rules have three properties, and they are the whole trick:
 
@@ -48,7 +48,7 @@ An example. You finished a drill on the phone at 17:00. On the laptop, which doe
 | Last round   | 17:00 | 18:00  | 18:00    |
 | Done at      | 17:00 | never  | 17:00    |
 
-The miss is newer, so the row of clean rounds starts again. The drill still counts as done. It comes back only if you make the mistake in a new game.
+The newer state wins, so the count starts again. (Since D-640 a miss only sets the count to 0 when a finished drill is done again.) The drill still counts as done. It comes back only if you make the mistake in a new game.
 
 ## Step by step
 

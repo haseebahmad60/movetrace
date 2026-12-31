@@ -61,6 +61,7 @@ export function SpotView({
   const [chosen, setChosen] = useState(fresh);
   const { at, allMoves } = chosen.key === spot.key ? chosen : fresh;
   const many = spot.positions.length;
+  const drilled = drillPositions(spot).length;
   const here = spot.positions[Math.min(at, many - 1)]!;
   const fen = here.fen;
   const engine = useLiveEngine(fen);
@@ -118,11 +119,11 @@ export function SpotView({
         </EngineBoard>
       }
       actions={
-        drillPositions(spot).length > 0 && (
+        drilled > 0 && (
           <button type="button" className="big-button" onClick={onDrill} data-testid="drill-start">
             {drill?.doneAt
               ? 'Drill it again'
-              : many > 1
+              : drilled > 1
                 ? 'Drill these positions'
                 : 'Drill this position'}
           </button>

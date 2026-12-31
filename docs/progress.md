@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 65 is live since Dec 31. The work of these days is described in the [diary](archive/progress-2026-12.md).
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 67 is live since Dec 31. The work of these days is described in the [diary](archive/progress-2026-12.md).
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. What Claude can do is done and live. The rest needs Haseeb, see below.
@@ -54,7 +54,13 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 - Puzzle difficulty is an estimate. It is not measured on many players.
 - Sign-up says when an email already has an account.
 
-## Waiting for Haseeb's go
+## Live since Dec 31, 18:00 UTC
+
+**Only rapid games, and drills without repeating** (D-640, D-641, note 135). He asked for both on Dec 31.
+
+- A choice beside every "Analyze" button: all time controls, or only one. The browser remembers it.
+- A drill in Deja vu is done after one right round. A miss brings back only that move.
+- No new package, no database change.
 
 **Quick answers on a phone** (D-633 to D-637, note 131). On Dec 31 Haseeb wrote that checking a move and the opponent's answer take long on his phone, and that Deja vu lags.
 

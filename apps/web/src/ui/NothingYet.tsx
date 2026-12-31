@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import type { TimeClass } from '@movetrace/core';
 import { startAnalysis, useAnalysisRun } from '../engine/run';
 import { go } from './nav';
+import { usePref } from '../settings/prefs';
+import { AnalyzeOnly, gamesOfKind, ofKind } from '../games/AnalyzeOnly';
 import { loadHomeStart } from '../progress/stats';
 import { estimateMinutes, nextBatch, DemoButton } from '../home/NextStep';
 import { FetchGames, WhereGamesAre } from '../games/FetchGames';
@@ -22,10 +24,11 @@ export function NothingYet({
 }) {
   const start = useLiveQuery(() => loadHomeStart(), []);
   const run = useAnalysisRun();
+  const chosen = usePref('analyzeOnly');
   if (!start) return null;
-  const pending = start.pending.filter((g) => !timeClass || g.timeClass === timeClass);
+  const kind = timeClass ?? chosen;
+  const pending = ofKind(start.pending, kind);
   const batch = pending.slice(0, nextBatch(start.analyzed));
-  const games = (n: number) => `${timeClass ? `${timeClass} ` : ''}${n === 1 ? 'game' : 'games'}`;
   return (
     <div className="panel nothing-yet" data-testid="nothing-yet">
       <p>{children}</p>
@@ -58,8 +61,8 @@ export function NothingYet({
       ) : batch.length ? (
         <>
           <p className="muted">
-            {pending.length} {games(pending.length)} {pending.length === 1 ? 'is' : 'are'} waiting
-            for analysis.{' '}
+            {gamesOfKind(pending.length, kind)} {pending.length === 1 ? 'is' : 'are'} waiting for
+            analysis.{' '}
             {batch.length < pending.length ? `The newest ${batch.length} take` : 'That takes'} about{' '}
             {estimateMinutes(batch.length)} min.
           </p>
@@ -71,13 +74,17 @@ export function NothingYet({
             }}
           >
             Analyze {batch.length < pending.length && 'the newest '}
-            {batch.length} {games(batch.length)}
+            {gamesOfKind(batch.length, kind)}
           </button>
+          {!timeClass && <AnalyzeOnly waiting={start.pending} />}
         </>
       ) : (
-        <button type="button" onClick={() => go('import')}>
-          Import more games
-        </button>
+        <div className="row">
+          <button type="button" onClick={() => go('import')}>
+            Import more games
+          </button>
+          {!timeClass && <AnalyzeOnly waiting={start.pending} />}
+        </div>
       )}
     </div>
   );

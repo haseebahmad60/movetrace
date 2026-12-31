@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { usePref } from '../settings/prefs';
+import { AnalyzeOnly, gamesOfKind, ofKind } from './AnalyzeOnly';
 import type { Game } from '@movetrace/core';
 import { day } from '../ui/dates';
 import { useDeepScan } from '../engine/deep';
@@ -20,9 +22,10 @@ function duration(ms: number): string {
  * found. One small box above the list (D-475).
  */
 export function AnalyzeBar({
-  pending,
+  pending: waiting,
   analyzed,
   filtered,
+  oneKind,
   recheck,
 }: {
   /** The games of the list that still wait, newest first. */
@@ -30,11 +33,16 @@ export function AnalyzeBar({
   /** How many games are analyzed in all: the first run is a short one. */
   analyzed: number;
   filtered: boolean;
+  /** The list shows one time control already, so that one counts. */
+  oneKind: boolean;
   /** Games whose mistakes can change with today's rules. */
   recheck: Game[];
 }) {
   const { running, progress: p } = useAnalysisRun();
   const deep = useDeepScan();
+  const chosenKind = usePref('analyzeOnly');
+  const kind = oneKind ? 'all' : chosenKind;
+  const pending = ofKind(waiting, kind);
   /** What is typed in the box, null until then. A text, so it can be empty while you type. */
   const [chosen, setChosen] = useState<string | null>(null);
   const standard = nextBatch(analyzed);
@@ -45,7 +53,7 @@ export function AnalyzeBar({
   /** A run that found mistakes: training on them comes before the next games. */
   const found = !running && !!p?.mistakes;
 
-  if (!running && !p && !pending.length && !recheck.length) return null;
+  if (!running && !p && !waiting.length && !recheck.length) return null;
   return (
     <div className="panel analyze-bar">
       {p && (
@@ -76,7 +84,7 @@ export function AnalyzeBar({
               <ul>
                 {p.failures.map((f) => (
                   <li key={f.gameId}>
-                    <FailedGame id={f.gameId} games={pending} />: {f.message}
+                    <FailedGame id={f.gameId} games={waiting} />: {f.message}
                   </li>
                 ))}
               </ul>
@@ -98,36 +106,44 @@ export function AnalyzeBar({
           Stop
         </button>
       ) : (
-        pending.length > 0 && (
+        waiting.length > 0 && (
           <div className="analyze-choice">
             <p>
               <strong>
-                {pending.length} {filtered && 'of these '}
-                {pending.length === 1 ? 'game is' : 'games are'} waiting for analysis.
+                {filtered && pending.length > 0 && 'In this list, '}
+                {pending.length ? gamesOfKind(pending.length, kind) : `No ${kind} games`}{' '}
+                {pending.length === 1 ? 'is' : 'are'} waiting for analysis.
               </strong>{' '}
-              <span className="muted">
-                {batch < pending.length
-                  ? `The newest ${batch} take about ${estimateMinutes(batch)} min.`
-                  : `That takes about ${estimateMinutes(batch)} min.`}
-              </span>
+              {batch > 0 && (
+                <span className="muted">
+                  {batch < pending.length
+                    ? `The newest ${batch} take about ${estimateMinutes(batch)} min.`
+                    : `That takes about ${estimateMinutes(batch)} min.`}
+                </span>
+              )}
             </p>
             <span className="row">
-              <input
-                type="number"
-                aria-label="Games to analyze (newest first)"
-                title="How many games, newest first"
-                min={1}
-                max={pending.length}
-                value={chosen ?? standard}
-                onChange={(e) => setChosen(e.target.value)}
-              />
-              <button
-                type="button"
-                className={found ? 'secondary' : undefined}
-                onClick={() => startAnalysis(pending.slice(0, limit))}
-              >
-                Analyze {count(batch, 'game')}
-              </button>
+              {!oneKind && <AnalyzeOnly waiting={waiting} />}
+              {batch > 0 && (
+                <>
+                  <input
+                    type="number"
+                    aria-label="Games to analyze (newest first)"
+                    title="How many games, newest first"
+                    min={1}
+                    max={pending.length}
+                    value={chosen ?? standard}
+                    onChange={(e) => setChosen(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className={found ? 'secondary' : undefined}
+                    onClick={() => startAnalysis(pending.slice(0, limit))}
+                  >
+                    Analyze {gamesOfKind(batch, kind)}
+                  </button>
+                </>
+              )}
             </span>
           </div>
         )

@@ -81,7 +81,7 @@ async function load(page: Page, data: object = backup) {
   await page.goto('/#/dejavu');
 }
 
-test('deja vu shows the habit, the better move and a drill that remembers rounds', async ({
+test('deja vu shows the habit, the better move and a drill that asks only for what was missed', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -134,16 +134,16 @@ test('deja vu shows the habit, the better move and a drill that remembers rounds
     }
   }
   await round();
-  await expect(main.getByTestId('drill-rounds')).toContainText('0 of 3');
-  for (const n of [1, 2]) {
-    await main.getByTestId('drill-next').click();
-    await round();
-    await expect(main.getByTestId('drill-rounds')).toContainText(`${n} of 3`);
-  }
-  // Clean rounds are kept when the page is left halfway.
-  await page.reload();
-  await main.getByTestId('drill-start').click();
-  await expect(main.getByTestId('drill-rounds')).toContainText('2 of 3');
+  // Only the missed move comes back, not the ones that went right (D-640).
+  await expect(main.getByText('One move needed help. Play only that one again.')).toBeVisible();
+  await main.getByTestId('drill-next').click();
+  await expect(main.getByText('This one needed help before')).toBeVisible();
+  await move.fill('Nxd4');
+  await move.press('Enter');
+  await expect(drill).toContainText('Drill done', { timeout: 60_000 });
+
+  // Without a miss, one time is enough.
+  await main.getByTestId('drill-next').click();
   await round();
   await expect(drill).toContainText('Drill done');
   await main.getByRole('button', { name: 'Go back' }).click();
@@ -199,7 +199,7 @@ test('what one device found out about them, the next one takes from the account 
 /** The same trap, after 3. a3 h6: another position, the same mistake (D-230). */
 const LATER = '1. e4 e5 2. Nf3 Nc6 3. a3 h6 4. Bc4 Nd4 5. Nxe5 Qg5 6. Nxf7 Qxg2';
 
-test('the same mistake in two nearly equal positions is one entry, and both are drilled', async ({
+test('the same mistake in two nearly equal positions is one entry, and the drill asks each answer once', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -213,7 +213,8 @@ test('the same mistake in two nearly equal positions is one entry, and both are 
         ...analysis(later),
         positions: Array.from({ length: 13 }, (_, i) => ({
           eval: { cp: i > 8 ? -250 : 30 },
-          bestUci: i === 8 ? 'f3d4' : null,
+          // Another good move than in the first position, and the same answer to the mistake.
+          bestUci: i === 8 ? 'c2c3' : i === 9 ? 'd8g5' : null,
         })),
       },
     ],
@@ -238,6 +239,11 @@ test('the same mistake in two nearly equal positions is one entry, and both are 
     await expect(drill).toHaveAttribute('data-step', String(i + 1), { timeout: 60_000 });
   }
   await main.getByTestId('drill-next').click();
+  await expect(drill).toContainText('Position 2 of 2');
+  // Left halfway, it goes on at the second position.
+  await page.reload();
+  await main.getByTestId('drill-start').click();
+  await expect(main.getByTestId('drill-rounds')).toContainText('1 of 2 positions right');
   await expect(drill).toContainText('Position 2 of 2');
 });
 
