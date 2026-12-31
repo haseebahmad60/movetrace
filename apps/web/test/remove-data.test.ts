@@ -73,13 +73,25 @@ async function add(g: Game, ply: number) {
   await db.analyses.put({ gameId: g.id, depth: 14, positions: [], analyzedAt: 1, ms: 1 });
   await db.gameKeys.put({ gameId: g.id, keys: [g.account] });
   await db.gameReviews.put({ gameId: g.id, analyzedAt: 1, seconds: [] });
+  await db.brilliants.put({ gameId: g.id, analyzedAt: 1, plies: [ply], seconds: {} });
   await db.reviews.put(review(`${g.id}:${ply}`));
   await db.attempts.add(attempt(`${g.id}:${ply}`));
 }
 const keys = async () =>
   Object.fromEntries(
     await Promise.all(
-      (['accounts', 'games', 'analyses', 'gameKeys', 'gameReviews', 'mistakes', 'reviews'] as const)
+      (
+        [
+          'accounts',
+          'games',
+          'analyses',
+          'gameKeys',
+          'gameReviews',
+          'brilliants',
+          'mistakes',
+          'reviews',
+        ] as const
+      )
         .map((t) => db.table(t))
         .map(async (t) => [t.name, (await t.toCollection().primaryKeys()).map(String).sort()]),
     ),
@@ -154,6 +166,7 @@ describe('removing a Chess.com account', () => {
       analyses: only,
       gameKeys: only,
       gameReviews: only,
+      brilliants: only,
       mistakes: ['chesscom:2:4'],
       reviews: ['chesscom:2:4'],
     });
@@ -196,6 +209,7 @@ describe('removing a Chess.com account', () => {
       analyses: only,
       gameKeys: only,
       gameReviews: only,
+      brilliants: only,
       mistakes: ['chesscom:7:3'],
       reviews: ['chesscom:7:3'],
     });

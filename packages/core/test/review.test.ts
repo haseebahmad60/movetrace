@@ -92,6 +92,17 @@ describe('isSacrifice', () => {
     expect(isSacrifice(FEN, 'd2d4')).toBe(false);
     expect(isSacrifice(FEN, 'c4b5')).toBe(false);
   });
+
+  it('is not a piece that nobody may take (D-645)', () => {
+    // The knight on g5 guards f7, so the king can't take the bishop. Without it the king can.
+    const guarded = 'rnbqkb1r/pppp1ppp/8/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 1';
+    expect(isSacrifice(guarded, 'c4f7')).toBe(false);
+    expect(isSacrifice(guarded.replace('4p1N1', '4p3'), 'c4f7')).toBe(true);
+    // The pawn on e6 would take on d5, but it shields its king from the rook on e1.
+    const pinned = '4k3/8/4p3/8/8/2N5/8/4R1K1 w - - 0 1';
+    expect(isSacrifice(pinned, 'c3d5')).toBe(false);
+    expect(isSacrifice(pinned.replace('4R1K1', '6K1'), 'c3d5')).toBe(true);
+  });
 });
 
 describe('great moves', () => {

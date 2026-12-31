@@ -153,7 +153,8 @@ function cpFor(e: Eval, mover: Color, sideToMoveIsMover: boolean): number {
 /**
  * A sacrifice: the move leaves a knight, bishop, rook or queen where the opponent can take
  * it and come out ahead, either with a cheaper piece or because nothing defends it. A
- * capture of something worth as much is a trade, not a sacrifice.
+ * capture of something worth as much is a trade, not a sacrifice. Only pieces that may really
+ * take it count (D-645): a king can't take a defended piece, and a pinned piece can't move.
  */
 export function isSacrifice(fenBefore: string, uci: string): boolean {
   const chess = new Chess(fenBefore);
@@ -170,9 +171,11 @@ export function isSacrifice(fenBefore: string, uci: string): boolean {
   const value = PIECE_VALUE[uci[4] ?? piece.type]!;
   if (captured && PIECE_VALUE[captured.type]! >= value) return false;
   const them = piece.color === 'w' ? 'b' : 'w';
-  const attackers = chess.attackers(to as never, them);
-  if (!attackers.length) return false;
-  const cheapest = Math.min(...attackers.map((sq) => PIECE_VALUE[chess.get(sq)!.type]!));
+  // Quick, and it settles most moves. The legal moves take longer.
+  if (!chess.isAttacked(to as never, them)) return false;
+  const takers = chess.moves({ verbose: true }).filter((m) => m.to === to);
+  if (!takers.length) return false;
+  const cheapest = Math.min(...takers.map((m) => PIECE_VALUE[m.piece]!));
   const defended = chess.isAttacked(to as never, piece.color);
   return cheapest < value || !defended;
 }
@@ -197,6 +200,27 @@ export function needsSecond(
     return false;
   const cp = cpFor(before.eval, sideToMove(p.fenBefore), true);
   return Math.abs(cp) < DECIDED_CP && new Chess(p.fenBefore).moves().length > 1;
+}
+
+/** After a brilliant move you don't stand badly. */
+const BRILLIANT_WIN = 45;
+
+/**
+ * Everything a brilliant move needs, except that it beats the second choice (D-645). About one
+ * move in 200 gets this far, so few positions need another search.
+ */
+export function maybeBrilliant(
+  p: GamePly,
+  before: PositionAnalysis,
+  after: PositionAnalysis,
+  previous: GamePly | undefined,
+): boolean {
+  return (
+    p.uci === before.bestUci &&
+    winPercent(cpFor(after.eval, sideToMove(p.fenBefore), false)) >= BRILLIANT_WIN &&
+    isSacrifice(p.fenBefore, p.uci) &&
+    needsSecond(p, before, previous)
+  );
 }
 
 /** The win chance (0-100) the best move keeps over the second-best, for the side to move. */
@@ -234,8 +258,7 @@ function labelMove(
     const second = before.second;
     if (second && needsSecond(p, before, previous)) {
       const gap = gapToSecond(p.fenBefore, before.eval, second.eval);
-      if (gap >= BRILLIANT_GAP && winAfter >= 45 && isSacrifice(p.fenBefore, p.uci))
-        return 'brilliant';
+      if (gap >= BRILLIANT_GAP && maybeBrilliant(p, before, after, previous)) return 'brilliant';
       if (gap >= GREAT_GAP) return 'great';
     }
     return 'best';

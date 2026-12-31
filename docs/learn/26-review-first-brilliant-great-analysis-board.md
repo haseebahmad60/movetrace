@@ -3,6 +3,7 @@
 Decision D-052. Builds on note 25.
 
 > Steps 1 to 3 changed with D-551: the review uses the saved analysis and asks for the second-best move only where a label needs it (note 109).
+> Since D-645 a sacrifice counts only when the opponent may legally take the piece (note 136).
 
 ## What changed and why
 
