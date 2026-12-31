@@ -111,11 +111,14 @@ export function MistakeDetail({
     setAt(-1);
     playOut.begin(
       {
-        fen: m.fenBefore,
-        ply: m.ply,
-        bestUci: m.bestUci,
-        expectedWin: m.winBefore,
-        mistakeUci: m.playedUci,
+        step: {
+          fen: m.fenBefore,
+          ply: m.ply,
+          bestUci: m.bestUci,
+          expectedWin: m.winBefore,
+          mistakeUci: m.playedUci,
+        },
+        you: orientation,
       },
       uci,
     );
@@ -244,7 +247,7 @@ export function MistakeDetail({
           <>
             {roomBeside && status}
             {playing ? (
-              <PlayDetails playOut={playOut} gameWin={m.winAfter} mine />
+              <PlayDetails playOut={playOut} gameWin={m.winAfter} />
             ) : walk.active ? (
               <LineMoves walk={walk} />
             ) : (

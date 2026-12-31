@@ -45,7 +45,14 @@ export function LineStatus({ walk }: { walk: LineWalk }) {
   );
 }
 
-export function LineButtons({ walk }: { walk: LineWalk }) {
+export function LineButtons({
+  walk,
+  onBoth,
+}: {
+  walk: LineWalk;
+  /** Leaves the line, to choose the moves of both sides (D-650). Only where that is possible. */
+  onBoth?: () => void;
+}) {
   return (
     <div className="action-row">
       {walk.finished ? (
@@ -61,6 +68,17 @@ export function LineButtons({ walk }: { walk: LineWalk }) {
           data-testid="line-show"
         >
           Show the move
+        </button>
+      )}
+      {onBoth && (
+        <button
+          type="button"
+          className="secondary"
+          onClick={onBoth}
+          title="Choose the other side's moves yourself"
+          data-testid="line-both"
+        >
+          Play both sides
         </button>
       )}
       <button type="button" className="secondary" onClick={walk.stop} data-testid="line-stop">

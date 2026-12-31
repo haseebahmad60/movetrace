@@ -14,6 +14,7 @@ import {
   type ReviewedMove,
   firstMoverOf,
   moverOf,
+  sideToMove,
 } from '@movetrace/core';
 import { Board } from '../board/Board';
 import { BoardStage, useRoomBesideBoard } from '../board/BoardStage';
@@ -32,7 +33,8 @@ import { useLineWalk } from '../board/useLineWalk';
 import { usePlayOut } from '../board/usePlayOut';
 import { db } from '../data/db';
 import { type GameReviewAnalysis } from '../engine/review';
-import { lineHere, type WalkLine } from '../board/line-walk';
+import { fenAt, lineHere, type WalkLine } from '../board/line-walk';
+import { pref, setPref } from '../settings/prefs';
 import { useBackCloses } from '../ui/back-closes';
 import { go as goTo, hrefFor } from '../ui/nav';
 import { useKept } from '../ui/visits';
@@ -158,12 +160,15 @@ export function ReviewView({
     clear();
     playOut.begin(
       {
-        fen: m.fenBefore,
-        ply: m.ply,
-        bestUci: m.bestUci ?? '',
-        expectedWin: m.winBefore,
-        // Only an error is refused when you play it again.
-        ...(ERROR_LABELS.includes(m.label) && { mistakeUci: m.uci }),
+        step: {
+          fen: m.fenBefore,
+          ply: m.ply,
+          bestUci: m.bestUci ?? '',
+          expectedWin: m.winBefore,
+          // Only an error is refused when you play it again.
+          ...(ERROR_LABELS.includes(m.label) && { mistakeUci: m.uci }),
+        },
+        you,
       },
       uci,
     );
@@ -171,6 +176,37 @@ export function ReviewView({
   function playLine(line: ReviewLine, done = 0, uci?: string) {
     clear();
     walk.begin(line, done, uci);
+  }
+  /**
+   * Plays on freely from a position of a move's line, `done` moves in (D-650). The line has no
+   * score for each of its moves, but good moves keep the one it starts with.
+   */
+  function leaveLine(m: ReviewedMove, line: ReviewLine, done: number, uci?: string) {
+    if (done === 0) return tryMove(m, uci);
+    const fen = fenAt(line, done);
+    const win = line.id === 'best' ? m.winBefore : m.winAfter;
+    clear();
+    playOut.begin(
+      {
+        step: {
+          fen,
+          ply: m.ply + done,
+          bestUci: line.steps[done]?.uci ?? '',
+          expectedWin: sideToMove(fen) === m.color ? win : 100 - win,
+        },
+        you,
+        lastMove: line.steps[done - 1]!.uci,
+      },
+      uci,
+    );
+  }
+  /** From playing a line to choosing the moves of both sides, at the other side's turn. */
+  function playBoth(m: ReviewedMove) {
+    const { line, done, yourTurn } = walk;
+    if (!line) return;
+    setPref('bothSides', 'on');
+    // The answer that is on the board already is the move you want to choose.
+    leaveLine(m, line, yourTurn ? Math.max(0, done - 1) : done);
   }
 
   const move =
@@ -245,13 +281,17 @@ export function ReviewView({
     ],
   );
 
+  /** You play on from a position before which nothing of the game was changed. */
+  const fromGame = playOut.start?.fen === move?.fenBefore;
+  const leftGameLine =
+    !!playOut.start && !fromGame && playLines[1]?.steps.some((s) => s.fen === playOut.start!.fen);
   // An engine line keeps the score it was found with: the better line that of the position
   // before the move, the other one that of the position after it.
   const evalAt = !move
     ? view === 'moves'
       ? 0
       : review.moves.length
-    : onLine?.line === 'best' || view === 'learn' || playOut.active
+    : onLine?.line === 'best' || view === 'learn' || (playOut.active && !leftGameLine)
       ? onLine?.line === 'game' && onLine.index >= 0
         ? move.ply + 1
         : move.ply
@@ -290,9 +330,14 @@ export function ReviewView({
     if (upcoming?.uci === uci) return go(at + 1);
     const here = lineHere(playable, board.fen, uci);
     const fits = here && here.line.steps[here.done]!.uci === uci;
-    if (here && (fits || !upcoming)) return playLine(here.line, here.done, uci);
+    const both = pref('bothSides') === 'on';
+    if (here && (fits || !upcoming))
+      return both && move
+        ? leaveLine(move, here.line, here.done, uci)
+        : playLine(here.line, here.done, uci);
     if (!upcoming) return;
     setAt(at + 1);
+    if (both) return tryMove(upcoming, uci);
     const best = reviewLines(upcoming)[0]!;
     if (best.steps[0]?.uci === uci) playLine(best, 0, uci);
     else tryMove(upcoming, uci);
@@ -322,7 +367,11 @@ export function ReviewView({
 
   const boardStatus =
     playOut.active && move ? (
-      <PlayStatus playOut={playOut} playedSan={played} mine={move.color === you} />
+      <PlayStatus
+        playOut={playOut}
+        playedSan={fromGame ? played : null}
+        mine={move.color === you}
+      />
     ) : walk.active ? (
       <LineStatus walk={walk} />
     ) : view === 'learn' ? (
@@ -349,7 +398,7 @@ export function ReviewView({
     playOut.active && move ? (
       <PlayButtons playOut={playOut} />
     ) : walk.active ? (
-      <LineButtons walk={walk} />
+      <LineButtons walk={walk} onBoth={move ? () => playBoth(move) : undefined} />
     ) : view === 'learn' ? (
       <LearnButtons
         learn={{
@@ -432,14 +481,15 @@ export function ReviewView({
               badge={walk.badge ?? board.badge}
               hint={asking && learn.hint ? (move?.bestUci?.slice(0, 2) ?? null) : null}
               onMove={
-                playOut.onMove ??
-                (asking && learn.status !== 'checking' && !learn.refusedBoard
-                  ? (uci) => void learn.answer(uci)
-                  : walk.active
-                    ? walk.onMove
-                    : canFollow
-                      ? follow
-                      : undefined)
+                playOut.active
+                  ? playOut.onMove
+                  : asking && learn.status !== 'checking' && !learn.refusedBoard
+                    ? (uci) => void learn.answer(uci)
+                    : walk.active
+                      ? walk.onMove
+                      : canFollow
+                        ? follow
+                        : undefined
               }
               label={board.label}
             />
@@ -482,11 +532,7 @@ export function ReviewView({
             {view === 'moves' && (
               <>
                 {move && playOut.active ? (
-                  <PlayDetails
-                    playOut={playOut}
-                    gameWin={move.winAfter}
-                    mine={move.color === you}
-                  />
+                  <PlayDetails playOut={playOut} gameWin={fromGame ? move.winAfter : null} />
                 ) : walk.active ? (
                   <LineMoves walk={walk} />
                 ) : (
@@ -519,16 +565,20 @@ export function ReviewView({
 
             {view === 'learn' && (
               <>
-                <LearnDetails
-                  learn={learn}
-                  walk={walk}
-                  onPlay={() => playLine(playLines[0]!)}
-                  errors={errors}
-                  comment={comment}
-                  shown={shown}
-                  onShow={setShown}
-                  onReview={open}
-                />
+                {playOut.active ? (
+                  <PlayDetails playOut={playOut} gameWin={null} />
+                ) : (
+                  <LearnDetails
+                    learn={learn}
+                    walk={walk}
+                    onPlay={() => playLine(playLines[0]!)}
+                    errors={errors}
+                    comment={comment}
+                    shown={shown}
+                    onShow={setShown}
+                    onReview={open}
+                  />
+                )}
                 {!roomBeside && tools}
               </>
             )}

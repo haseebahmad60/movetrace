@@ -98,7 +98,13 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await expect(review.getByTestId('line-played')).toBeVisible();
   // The other side answers by itself.
   await expect(walk).toContainText('Your turn');
-  await review.getByTestId('line-stop').click();
+  // Another answer than the line's: White's better move stands, and Black's answer is yours to
+  // choose (D-650).
+  await review.getByTestId('line-both').click();
+  await expect(review.getByTestId('play-panel')).toContainText('Play a move for Black');
+  await expect(review.getByTestId('play-both')).toBeChecked();
+  await review.getByTestId('play-both').uncheck();
+  await review.getByTestId('play-stop').click();
   await expect(title).toHaveText(error);
 
   // The game's next move, played on the board, goes on in the game (D-381).
@@ -110,6 +116,24 @@ test('review a game: story, key moves, engine lines, and learn from your mistake
   await expect(review.getByTestId('play-panel').getByTestId('play-reply')).toBeVisible({
     timeout: 30_000,
   });
+  // The engine's reply comes off the board when you play both sides, and yours goes there (D-650).
+  const play = review.getByTestId('play-panel');
+  const both = review.getByTestId('play-both');
+  await both.check();
+  await expect(play.getByTestId('play-open')).toContainText('Now move for White');
+  await drag(wrap, 'b2b4', 'black');
+  await expect(play).toContainText('b4');
+  await expect(play.getByTestId('play-open')).toContainText('Your turn again', {
+    timeout: 30_000,
+  });
+  await shot(page, 'both-laptop');
+  await drag(wrap, 'a5b4', 'black');
+  await expect(play.getByTestId('play-open')).toContainText('Now move for White', {
+    timeout: 30_000,
+  });
+  // Off again, the engine answers your last move.
+  await both.uncheck();
+  await expect(play.getByTestId('play-reply')).toContainText('Your turn again');
   await review.getByTestId('play-stop').click();
   await review.getByRole('button', { name: 'First position' }).click();
   for (let i = 0; i < 10 && !(await lines.count()); i++) {

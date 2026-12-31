@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Engine, type WorkerLike } from '../src/engine/engine';
-import { answerMove } from '../src/board/playout';
+import { answerMove, otherSide } from '../src/board/playout';
 import { setPuzzleEngine } from '../src/puzzles/check-engine';
 import { play } from '../src/puzzles/puzzles';
 
@@ -53,6 +53,26 @@ describe('answerMove (D-181)', () => {
     expect(a.why.join(' ')).toMatch(/taking your pawn on d2/);
     expect(a.reply).toBe('d8d2');
     expect(a.next).not.toBeNull();
+  });
+
+  it('hands the other side its turn, judged from their side (D-650)', async () => {
+    const after = play(FEN, 'e1e2').fen();
+    const own = play(after, 'd8d2').fen();
+    script({
+      [after]: { cp: -100, pv: 'e8e7 e2e3' },
+      [own]: { cp: 900, pv: 'e2d2' },
+    });
+    const a = await answerMove(step, 'e1e2');
+    const theirs = otherSide(step, after, a)!;
+    expect(theirs).toEqual({ fen: after, ply: 41, bestUci: 'e8e7', expectedWin: 100 - a.win });
+    // Black gives the queen for a pawn: a mistake of Black, and White gets the next turn.
+    const b = await answerMove(theirs, 'd8d2');
+    expect(b).toMatchObject({ good: false, close: false, reply: 'e2d2' });
+    expect(b.win).toBeLessThan(theirs.expectedWin);
+    expect(otherSide(theirs, own, b)).toMatchObject({ ply: 42, bestUci: 'e2d2' });
+    expect(otherSide(theirs, own, b)!.expectedWin).toBeGreaterThan(90);
+    // Nothing is left to play after the end of the game.
+    expect(otherSide(theirs, own, { ...b, reply: null })).toBeNull();
   });
 
   it('never accepts the move from the game', async () => {
