@@ -167,6 +167,7 @@ export function PuzzlesPage({
   const boardFen =
     walk.fen ??
     shown?.steps[shown.index]!.fen ??
+    state.answered ??
     (status === 'failed' || solving || !played ? step.fen : play(step.fen, played).fen());
   /** The line on the board, or the engine's: a piece moved after the puzzle goes on with it. */
   const lines: WalkLine[] = over
@@ -227,7 +228,7 @@ export function PuzzlesPage({
                 ? null
                 : (state.lastMove ?? (moveNo === 1 ? (intro?.move?.uci ?? null) : null)),
             badge:
-              (status === 'replying' || status === 'solved') && played && !shown
+              (status === 'replying' || status === 'solved') && played && !shown && !state.answered
                 ? { square: played.slice(2, 4), text: '✓', fill: RIGHT_FILL }
                 : null,
             arrow: status === 'failed' && !shown ? step.bestUci : null,

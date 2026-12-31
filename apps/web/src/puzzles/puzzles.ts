@@ -23,7 +23,7 @@ import {
   type Rating,
 } from '@movetrace/core';
 import { db } from '../data/db';
-import { Engine } from '../engine/engine';
+import { checkPosition, thinkAhead, type Search } from './check-engine';
 import { startFromGames } from './puzzle-queue';
 import { queueResults, queueSync } from '../account/sync';
 
@@ -31,26 +31,6 @@ import { queueResults, queueSync } from '../account/sync';
  * Solving a puzzle: judging the moves with the engine, the opponent's answers, and saving
  * the result. Which puzzles to do is in puzzle-queue.ts.
  */
-
-/** One engine kept for checking answers and playing replies. Created on first use. */
-let engine: Engine | null = null;
-/**
- * Deeper than the analysis (D-190). In a test with 437 moves, 41 of the 244 accepted at depth
- * 12 were weak according to a stronger engine, and 26 of 241 at depth 16. A check takes
- * about a quarter of a second instead of a twentieth.
- */
-export const CHECK_DEPTH = 16;
-
-/** For tests: check moves with a given engine (a fake worker) instead of Stockfish. */
-export function setPuzzleEngine(e: Engine | null) {
-  engine = e;
-}
-
-export function puzzleEngine(): Engine {
-  // A crashed or hung engine is replaced on the next move instead of failing every puzzle.
-  if (!engine || engine.dead) engine = new Engine();
-  return engine;
-}
 
 /** Plays a UCI move on a FEN and returns the chess.js game after it. */
 export function play(fen: string, uci: string): Chess {
@@ -114,6 +94,13 @@ export type Verdict =
   { correct: true } | { correct: false; close: boolean; inGame: boolean; why: string[] };
 
 /**
+ * A move that loses more than this at this depth is wrong, and the check ends there. In 531
+ * judged moves no verdict changed, and a blunder is found with an eighth of the work (D-634).
+ */
+const CLEAR_DEPTH = 12;
+const CLEAR_DROP = 30;
+
+/**
  * Is this move a correct answer at this step? The engine's best move always is, and so is
  * any checkmate. Any other move is checked with the engine: correct if it is nearly as good
  * (goodAnswer in core), measured against this step's own baseline, not the first
@@ -121,13 +108,21 @@ export type Verdict =
  * The move played in the game is never correct and never close (D-083): two searches of the
  * same position can disagree, and a real mistake must not pass because of that.
  */
-export async function judgeMove(step: LineStep, uci: string): Promise<Verdict> {
+export async function judgeMove(
+  step: LineStep,
+  uci: string,
+  search: Search = checkPosition,
+): Promise<Verdict> {
   if (uci === step.bestUci) return { correct: true };
   const chess = play(step.fen, uci);
   if (chess.isCheckmate()) return { correct: true };
   const mover = sideToMove(step.fen);
   const inGame = uci === step.mistakeUci;
-  const { eval: moveEval, pv } = await puzzleEngine().analyze(chess.fen(), CHECK_DEPTH);
+  const { eval: moveEval, pv } = await search(
+    chess.fen(),
+    (soFar) =>
+      soFar.depth >= CLEAR_DEPTH && step.expectedWin - winFor(soFar.eval, mover) > CLEAR_DROP,
+  );
   if (!inGame && goodAnswer(mover, step.expectedWin, moveEval)) return { correct: true };
   const why = explainWrongMove({
     fen: step.fen,
@@ -161,6 +156,14 @@ export async function nextStep(
   played: string,
   movesDone: number,
   maxMoves: number,
+  {
+    search = checkPosition,
+    onReply,
+  }: {
+    search?: Search;
+    /** Called at once when the reply is known before the next question is. */
+    onReply?: (reply: string, fen: string) => void;
+  } = {},
 ): Promise<{
   reply: string;
   next: LineStep;
@@ -169,20 +172,20 @@ export async function nextStep(
   const after = play(step.fen, played);
   if (after.isGameOver()) return null;
   const line = step.line?.[0] === played && step.line.length > 2 ? step.line.slice(2) : null;
-  const reply = line
-    ? step.line![1]!
-    : (await puzzleEngine().analyze(after.fen(), CHECK_DEPTH)).bestUci;
+  const reply = line ? step.line![1]! : (await search(after.fen())).bestUci;
   if (!reply) return null;
   const afterReply = play(after.fen(), reply);
   if (afterReply.isGameOver()) return null;
   const fen = afterReply.fen();
-  const { bestUci, eval: ev } = await puzzleEngine().analyze(fen, CHECK_DEPTH);
+  if (line) onReply?.(reply, fen);
+  const { bestUci, eval: ev } = await search(fen);
   if (!bestUci) return null;
   const mover = afterReply.turn() === 'w' ? 'white' : 'black';
   const ply = step.ply + 2;
   if (line) {
     const next = { fen, ply, expectedWin: stepBaseline(ev, mover) };
-    const stored = line[0] === bestUci ? null : await judgeMove({ ...next, bestUci }, line[0]!);
+    const stored =
+      line[0] === bestUci ? null : await judgeMove({ ...next, bestUci }, line[0]!, search);
     const holds = !stored || stored.correct || stored.close;
     if (holds) return { reply, next: { ...next, bestUci: line[0]!, line } };
     return { reply, next: { ...next, bestUci } };
@@ -191,6 +194,16 @@ export async function nextStep(
   if (!go) return null;
   return { reply, next: { fen, ply, bestUci, expectedWin: go.expectedWin } };
 }
+
+/**
+ * While the player thinks: the reply to the right move and the question after it, then what is
+ * wrong with the move from the game, the most likely mistake (D-635). Returns how to end it.
+ */
+export const prepareStep = (step: LineStep, movesDone: number, maxMoves: number) =>
+  thinkAhead(async (search) => {
+    if (step.bestUci) await nextStep(step, step.bestUci, movesDone, maxMoves, { search });
+    if (step.mistakeUci) await judgeMove(step, step.mistakeUci, search);
+  });
 
 const RATING_KEY = 'puzzleRating';
 /**

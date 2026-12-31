@@ -6,6 +6,7 @@ import {
   type Eval,
   type PositionHistory,
 } from '@movetrace/core';
+import { playerAsks, playerDone, whenPlayerNeeds } from './player-first';
 import { engineSpoke, searchEnds, searchStarts } from './work-clock';
 
 export const ENGINE_URL = '/engine/stockfish-19-lite-single.js';
@@ -66,6 +67,11 @@ export interface EngineOptions {
   moveTimeoutMs?: number;
   /** How many lines to search. 2 for the game review, which needs the second-best move. */
   multiPv?: number;
+  /**
+   * Who waits for the answers (D-633). While a 'player' engine searches, every 'background'
+   * engine rests, and also while the player touches the page. Others take no part in this.
+   */
+  worksFor?: 'player' | 'background';
 }
 
 /**
@@ -89,10 +95,12 @@ export class Engine {
   private deadReason: EngineError | null = null;
   private readonly moveTimeoutMs: number;
   private readonly multiPv: number;
+  private readonly worksFor: EngineOptions['worksFor'];
 
   constructor(opts: EngineOptions = {}) {
     this.moveTimeoutMs = opts.moveTimeoutMs ?? MOVE_TIMEOUT_MS;
     this.multiPv = opts.multiPv ?? 1;
+    this.worksFor = opts.worksFor;
     const initTimeout = opts.initTimeoutMs ?? INIT_TIMEOUT_MS;
     try {
       this.worker = (opts.createWorker ?? (() => new Worker(ENGINE_URL)))();
@@ -223,42 +231,43 @@ export class Engine {
     /** Stop after this many positions, also before `depth`. */
     nodes?: number,
   ): Promise<EngineResult> {
-    return this.enqueue(() => {
-      searchStarts();
-      return this.guarded<EngineResult>(this.moveTimeoutMs, 'analysis', (resolve) => {
-        let last: Eval | null = null;
-        let pv: string[] = [];
-        let second: { uci: string; eval: Eval } | null = null;
-        this.lineHandler = (line) => {
-          const any = parseInfoAnyLine(line);
-          if (any?.multipv === 2 && any.pv.length)
-            second = { uci: any.pv[0]!, eval: toWhiteView(any.score, fen) };
-          const info = any?.multipv === 1 ? any : null;
-          if (info) {
-            last = info.score;
-            if (info.pv.length) pv = info.pv;
-            if (onInfo && info.pv.length)
-              onInfo({
-                eval: toWhiteView(info.score, fen),
-                bestUci: info.pv[0]!,
-                pv: info.pv.slice(0, LINE_LENGTH),
-                depth: info.depth,
-              });
-          }
-          const best = parseBestMove(line);
-          if (best === undefined) return;
-          // With no legal move Stockfish still sends "score mate 0" (checkmate)
-          // or "score cp 0" (stalemate) first, so `last` is normally set.
-          resolve({
-            eval: toWhiteView(last ?? { cp: 0 }, fen),
-            bestUci: best,
-            pv: !best ? [] : pv[0] === best ? pv.slice(0, LINE_LENGTH) : [best],
-            ...(second ? { second } : {}),
-          });
-        };
-        this.search(fen, depth, history, nodes);
-      }).finally(searchEnds);
-    });
+    return this.enqueue(() =>
+      this.inTurn(() =>
+        this.guarded<EngineResult>(this.moveTimeoutMs, 'analysis', (resolve) => {
+          let last: Eval | null = null;
+          let pv: string[] = [];
+          let second: { uci: string; eval: Eval } | null = null;
+          this.lineHandler = (line) => {
+            const any = parseInfoAnyLine(line);
+            if (any?.multipv === 2 && any.pv.length)
+              second = { uci: any.pv[0]!, eval: toWhiteView(any.score, fen) };
+            const info = any?.multipv === 1 ? any : null;
+            if (info) {
+              last = info.score;
+              if (info.pv.length) pv = info.pv;
+              if (onInfo && info.pv.length)
+                onInfo({
+                  eval: toWhiteView(info.score, fen),
+                  bestUci: info.pv[0]!,
+                  pv: info.pv.slice(0, LINE_LENGTH),
+                  depth: info.depth,
+                });
+            }
+            const best = parseBestMove(line);
+            if (best === undefined) return;
+            // With no legal move Stockfish still sends "score mate 0" (checkmate)
+            // or "score cp 0" (stalemate) first, so `last` is normally set.
+            resolve({
+              eval: toWhiteView(last ?? { cp: 0 }, fen),
+              bestUci: best,
+              pv: !best ? [] : pv[0] === best ? pv.slice(0, LINE_LENGTH) : [best],
+              ...(second ? { second } : {}),
+            });
+          };
+          this.search(fen, depth, history, nodes);
+        }),
+      ),
+    );
   }
 
   /** The `count` best moves of a position, best first. Fewer when there are fewer legal moves. */
@@ -268,21 +277,56 @@ export class Engine {
     count: number,
     history?: PositionHistory,
   ): Promise<EngineLine[]> {
-    return this.enqueue(() => {
-      searchStarts();
-      return this.guarded<EngineLine[]>(this.moveTimeoutMs, 'analysis', (resolve) => {
-        const lines: EngineLine[] = [];
-        this.lineHandler = (line) => {
-          const info = parseInfoAnyLine(line);
-          if (info?.pv.length)
-            lines[info.multipv - 1] = { uci: info.pv[0]!, eval: toWhiteView(info.score, fen) };
-          if (parseBestMove(line) === undefined) return;
-          this.worker.postMessage(`setoption name MultiPV value ${this.multiPv}`);
-          resolve(lines.filter(Boolean));
-        };
-        this.worker.postMessage(`setoption name MultiPV value ${count}`);
-        this.search(fen, depth, history);
-      }).finally(searchEnds);
+    return this.enqueue(() =>
+      this.inTurn(() =>
+        this.guarded<EngineLine[]>(this.moveTimeoutMs, 'analysis', (resolve) => {
+          const lines: EngineLine[] = [];
+          this.lineHandler = (line) => {
+            const info = parseInfoAnyLine(line);
+            if (info?.pv.length)
+              lines[info.multipv - 1] = { uci: info.pv[0]!, eval: toWhiteView(info.score, fen) };
+            if (parseBestMove(line) === undefined) return;
+            this.worker.postMessage(`setoption name MultiPV value ${this.multiPv}`);
+            resolve(lines.filter(Boolean));
+          };
+          this.worker.postMessage(`setoption name MultiPV value ${count}`);
+          this.search(fen, depth, history);
+        }),
+      ),
+    );
+  }
+
+  /**
+   * Runs one search when it is this engine's turn. A background engine that has to stop throws
+   * the half answer away and searches again later. That is quick: it remembers what it saw.
+   */
+  private async inTurn<T>(search: () => Promise<T>): Promise<T> {
+    searchStarts();
+    const answered = this.worksFor === 'player' ? playerAsks() : undefined;
+    try {
+      if (this.worksFor !== 'background') return await search();
+      for (;;) {
+        await this.rest();
+        let stopped = false;
+        const ignore = whenPlayerNeeds(() => {
+          stopped = true;
+          this.stop();
+        });
+        const result = await search().finally(ignore);
+        if (!stopped) return result;
+      }
+    } finally {
+      answered?.();
+      searchEnds();
+    }
+  }
+
+  /** Waits until the player needs nothing. Ends at once when the engine is stopped. */
+  private rest(): Promise<void> {
+    if (this.deadReason) return Promise.reject(this.deadReason);
+    return new Promise((resolve, reject) => {
+      this.failCurrent = reject;
+      void playerDone().then(resolve);
     });
   }
 

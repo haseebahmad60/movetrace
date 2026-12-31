@@ -7,7 +7,7 @@ import {
   winFor,
   type PositionHistory,
 } from '@movetrace/core';
-import { CHECK_DEPTH, puzzleEngine } from '../puzzles/puzzles';
+import { CHECK_DEPTH, puzzleEngine } from '../puzzles/check-engine';
 
 /*
  * Playing a won position on against Stockfish (D-525): is the player still winning after a

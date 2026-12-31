@@ -39,7 +39,7 @@ async function check(createEngine?: () => Engine): Promise<void> {
     import('./engine'),
     import('./good-moves'),
   ]);
-  const make = createEngine ?? (() => new Engine());
+  const make = createEngine ?? (() => new Engine({ worksFor: 'background' }));
   let engine = make();
   let failures = 0;
   let found: { id: string; bestUci: string; goodMoves: number }[] = [];

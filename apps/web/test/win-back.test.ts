@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Game } from '@movetrace/core';
 import { db } from '../src/data/db';
 import { Engine, type WorkerLike } from '../src/engine/engine';
-import { setPuzzleEngine } from '../src/puzzles/puzzles';
+import { setPuzzleEngine } from '../src/puzzles/check-engine';
 import {
   gameForToday,
   gameToOpen,

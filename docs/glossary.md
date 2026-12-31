@@ -749,3 +749,13 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Disambiguation**: The extra letter in a move when two pieces could go to the same square: "Nbd2" is the knight from the b file. It is left out when one of the two is pinned.
 
 **Fallback**: The slower or simpler way that takes over when the first one can't do it. `quickKeys` gives a game it doesn't understand to chess.js.
+
+**Contention**: Several programs want the same thing at once, here the processor of a phone. Each gets a part, so the one you wait for is slow (D-633, note 131).
+
+**Preemption**: Stopping work in the middle because something more important came. Our background engines stop when you move a piece.
+
+**Speculative work**: Doing something before anybody asks, because it will probably be needed. While you think, the engine searches the position after the right move (D-635).
+
+**Hash table (of an engine)**: Where Stockfish keeps the positions it has seen. A search that was stopped is quick the second time because of it.
+
+**content-visibility**: A CSS rule that lets the browser skip what is off the screen until you scroll to it (D-637).

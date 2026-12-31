@@ -40,7 +40,7 @@ export function openTests(spots: readonly Spot[]): MoveTest[] {
 export async function runMoveTests(
   todo: readonly MoveTest[],
   signal: AbortSignal,
-  createEngine: () => Engine = () => new Engine(),
+  createEngine: () => Engine = () => new Engine({ worksFor: 'background' }),
 ): Promise<MoveTests | null> {
   const engine = createEngine();
   const stop = () => engine.terminate();

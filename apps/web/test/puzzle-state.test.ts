@@ -43,9 +43,12 @@ describe('the state of the Puzzles page (D-553)', () => {
       second,
       { type: 'moved', uci: 'g1f3' },
       { type: 'accepted', uci: 'g1f3', last: true },
-      { type: 'finished', solved: true, clean: true, outcome },
+      { type: 'finished', solved: true, clean: true },
     );
-    expect(done).toMatchObject({ status: 'solved', streak: 1, outcome, problem: null });
+    // The player sees at once that it is right. What it was worth follows (D-636).
+    expect(done).toMatchObject({ status: 'solved', streak: 1, outcome: null, problem: null });
+    const saved = run(done, { type: 'saved', outcome });
+    expect(saved).toMatchObject({ status: 'solved', streak: 1, outcome, problem: null });
     expect(done.line).toEqual(['e2e4', 'e7e5', 'g1f3']);
   });
 
@@ -61,6 +64,28 @@ describe('the state of the Puzzles page (D-553)', () => {
     expect(once).toMatchObject({ status: 'solving', wrong: 1, played: null, refused: wrong });
     // The second one stays on the board until the result is saved.
     expect(run(once, ...refuse(wrong))).toMatchObject({ status: 'checking', wrong: 2 });
+  });
+
+  it('shows the answer while the next question is still being worked out (D-635)', () => {
+    const replying = run(
+      loaded,
+      { type: 'moved', uci: 'e2e4' },
+      { type: 'accepted', uci: 'e2e4', last: false },
+    );
+    const answer: PuzzleAction = { type: 'answered', reply: 'e7e5', fen: 'after the reply' };
+    const answered = run(replying, answer);
+    expect(answered).toMatchObject({
+      status: 'replying',
+      lastMove: 'e7e5',
+      answered: 'after the reply',
+    });
+    const second = run(answered, { type: 'replied', reply: 'e7e5', next });
+    expect(second).toMatchObject({ status: 'solving', moveNo: 2, answered: null, step: next });
+    expect(second.line).toEqual(['e2e4', 'e7e5']);
+    // An engine that broke first took the move back, so there is nothing to answer.
+    const broken = run(replying, { type: 'engineFailed' });
+    expect(run(broken, answer)).toBe(broken);
+    expect(run(answered, { type: 'engineFailed' })).toMatchObject({ answered: null });
   });
 
   it('takes the move back when the engine breaks', () => {
@@ -81,10 +106,14 @@ describe('the state of the Puzzles page (D-553)', () => {
   });
 
   it('ends the row of clean solves after a hint, and says when nothing was saved', () => {
-    const clean: PuzzleAction = { type: 'finished', solved: true, clean: true, outcome };
+    const clean: PuzzleAction = { type: 'finished', solved: true, clean: true };
     const helped = run(loaded, clean, { type: 'next', session: false }, { type: 'hinted' });
     expect(helped).toMatchObject({ streak: 1, hint: 'e2', helped: true });
-    const after = run(helped, { type: 'finished', solved: true, clean: false, outcome: null });
+    const after = run(
+      helped,
+      { type: 'finished', solved: true, clean: false },
+      { type: 'saved', outcome: null },
+    );
     expect(after.streak).toBe(0);
     expect(after.problem).toMatch(/couldn't be saved/);
   });
@@ -95,7 +124,8 @@ describe('the state of the Puzzles page (D-553)', () => {
       { type: 'hinted' },
       { type: 'moved', uci: 'g1f3' },
       { type: 'refused', move: wrong },
-      { type: 'finished', solved: false, clean: false, outcome },
+      { type: 'finished', solved: false, clean: false },
+      { type: 'saved', outcome },
       { type: 'next', session: false },
     );
     const fresh = run(loaded, { type: 'next', session: false });

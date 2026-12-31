@@ -1,5 +1,6 @@
 import { sideToMove, winFor, type Eval } from '@movetrace/core';
-import { CHECK_DEPTH, judgeMove, play, puzzleEngine, type LineStep } from '../puzzles/puzzles';
+import { checkPosition } from '../puzzles/check-engine';
+import { judgeMove, play, type LineStep } from '../puzzles/puzzles';
 
 /** What the engine says to one move, and what it plays back. */
 export interface Answer {
@@ -48,7 +49,7 @@ export async function answerMove(step: LineStep, uci: string): Promise<Answer> {
       next: null,
       end: 'draw',
     };
-  const { eval: score, bestUci, pv } = await puzzleEngine().analyze(after.fen(), CHECK_DEPTH);
+  const { eval: score, bestUci, pv } = await checkPosition(after.fen());
   const win = winFor(score, sideToMove(step.fen));
   if (!bestUci)
     return { good: verdict.correct, why, win, eval: score, reply: null, next: null, end: null };

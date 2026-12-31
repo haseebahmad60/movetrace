@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../src/data/db';
 import { Engine, type WorkerLike } from '../src/engine/engine';
 import { judgePractice, loadPractice, nextPractice, savePractice } from '../src/puzzles/practice';
-import { setPuzzleEngine } from '../src/puzzles/puzzles';
+import { setPuzzleEngine } from '../src/puzzles/check-engine';
 
 /** A pretend Stockfish: the score of each position, from the side to move's view. */
 class FakeWorker implements WorkerLike {
