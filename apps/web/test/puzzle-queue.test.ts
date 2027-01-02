@@ -6,7 +6,7 @@ import type { Engine } from '../src/engine/engine';
 import { checkOldPuzzles } from '../src/engine/puzzle-check';
 import { JOBS } from '../src/data/heavy-jobs';
 import { replayKeys } from '../src/data/keys';
-import { loadPuzzleQueue, nextReview } from '../src/puzzles/puzzle-queue';
+import { loadPuzzleQueue, nextReview, type PuzzleShow } from '../src/puzzles/puzzle-queue';
 import { recordAttempt } from '../src/puzzles/puzzles';
 import { findRepeated, lastRepeated } from '../src/dejavu/repeated';
 import { forgetScopeAccount, setScopeAccount } from '../src/data/scope';
@@ -15,6 +15,15 @@ import { loadHomeStart } from '../src/progress/stats';
 import { resetSyncForTests } from '../src/account/sync';
 
 const START = '4k3/8/8/8/8/8/R7/1R2K3 w - - 0 1';
+
+/** Another board for every number, so that no two of them count as the same puzzle (D-654). */
+function boardOf(n: number): string {
+  const row = (digit: number) => {
+    const piece = '.pPnNbBQR'[digit % 9]!;
+    return digit % 9 ? `2${piece.repeat(5)}1` : '8';
+  };
+  return `4k3/8/${row(Math.floor(n / 81))}/${row(Math.floor(n / 9))}/${row(n)}/8/R7/1R2K3 w - - 0 1`;
+}
 
 function mistake(over: Partial<StoredMistake> = {}): StoredMistake {
   return {
@@ -58,6 +67,7 @@ describe('the daily queue (D-081, D-220)', () => {
           gameId: `chesscom:${i}`,
           drop: i < reviewed ? 20 : 60,
           positionKey: `p${i}`,
+          fenBefore: boardOf(i),
         }),
       ),
     );
@@ -71,14 +81,19 @@ describe('the daily queue (D-081, D-220)', () => {
   const isReview = (id: string, reviewed: number) => Number(id.split(':')[1]) < reviewed;
 
   it('says when the next puzzle comes back once all are done (D-478)', async () => {
-    expect(await nextReview()).toEqual({ puzzles: 0, dueAt: null });
+    expect(await nextReview()).toEqual({ puzzles: 0, due: 0, dueAt: null });
     const review = (n: number, over: object) => ({
       ...newReviewState(`chesscom:${n}:30`, NOW),
       ...over,
     });
     await db.mistakes.bulkAdd(
       [1, 2, 3].map((n) =>
-        mistake({ id: `chesscom:${n}:30`, gameId: `chesscom:${n}`, positionKey: `p${n}` }),
+        mistake({
+          id: `chesscom:${n}:30`,
+          gameId: `chesscom:${n}`,
+          positionKey: `p${n}`,
+          fenBefore: boardOf(n),
+        }),
       ),
     );
     await db.reviews.bulkAdd([
@@ -86,15 +101,16 @@ describe('the daily queue (D-081, D-220)', () => {
       review(2, { dueAt: NOW + 2 * DAY }),
       review(3, { dueAt: NOW + DAY, retired: true }),
     ]);
-    expect(await loadPuzzleQueue('shuffled', {}, { now: NOW })).toEqual([]);
-    expect(await nextReview()).toEqual({ puzzles: 3, dueAt: NOW + 2 * DAY });
+    expect(await loadPuzzleQueue('newest', {}, { now: NOW })).toEqual([]);
+    expect(await nextReview(NOW)).toEqual({ puzzles: 3, due: 0, dueAt: NOW + 2 * DAY });
+    expect((await nextReview(NOW + 2 * DAY)).due).toBe(1);
     await db.reviews.toCollection().modify({ retired: true });
-    expect(await nextReview()).toEqual({ puzzles: 3, dueAt: null });
+    expect(await nextReview(NOW)).toEqual({ puzzles: 3, due: 0, dueAt: null });
   });
 
   it('mixes due reviews into a 400-puzzle backlog, one in every third place', async () => {
     await seed(9, NOW - 1);
-    const q = await loadPuzzleQueue('shuffled', {}, { now: NOW });
+    const q = await loadPuzzleQueue('newest', {}, { now: NOW });
     expect(q).toHaveLength(300);
     expect(q.slice(0, 27).filter((p) => isReview(p.id, 9))).toHaveLength(9);
     expect(q.slice(0, 2).some((p) => isReview(p.id, 9))).toBe(false);
@@ -107,18 +123,18 @@ describe('the daily queue (D-081, D-220)', () => {
   it('starts with the puzzle the home page shows, once, and only while it waits', async () => {
     await seed(9, NOW - 1);
     const first = (await loadHomeStart(NOW)).next!.id;
-    const q = await loadPuzzleQueue('shuffled', {}, { now: NOW, first });
+    const q = await loadPuzzleQueue('newest', {}, { now: NOW, first });
     expect(q[0]!.id).toBe(first);
     expect(q).toHaveLength(300);
     expect(new Set(q.map((p) => p.id)).size).toBe(300);
 
     // Solved since: the old address no longer pulls it to the front.
     await db.reviews.put({ ...newReviewState(first, NOW), dueAt: NOW + DAY });
-    const later = await loadPuzzleQueue('shuffled', {}, { now: NOW, first });
+    const later = await loadPuzzleQueue('newest', {}, { now: NOW, first });
     expect(later.some((p) => p.id === first)).toBe(false);
   });
 
-  it('starts with mistakes from recent games, and keeps the reviews as they are (D-526)', async () => {
+  it('starts with the newest games (D-653)', async () => {
     const game = (i: number, account = 'ann') => ({
       id: `chesscom:${i}`,
       platform: 'chesscom' as const,
@@ -143,34 +159,40 @@ describe('the daily queue (D-081, D-220)', () => {
       m.drop = Number(m.gameId.split(':')[1]) < 100 ? 90 : 30;
     });
     const n = (p: { id: string }) => Number(p.id.split(':')[1]);
-    const first = async (opts = {}) =>
-      (await loadPuzzleQueue('shuffled', {}, { now: NOW, ...opts })).slice(0, 30).map(n);
-    const recent = (list: number[]) => list.filter((i) => i >= 200).length;
-    // Chance decides here too, so ten queues are counted. About 230 of the 300 are recent.
-    let found = 0;
-    for (let i = 0; i < 10; i++) found += recent(await first());
-    expect(found).toBeGreaterThan(180);
+    const load = async (opts = {}) =>
+      (await loadPuzzleQueue('newest', {}, { now: NOW, ...opts })).map(n);
+    const newest = Array.from({ length: 300 }, (_, i) => 399 - i);
+    expect(await load()).toEqual(newest);
     expect((await loadHomeStart(NOW)).next!.id).toBe('chesscom:399:30');
+    expect((await loadPuzzleQueue('grouped', {}, { now: NOW })).map(n)).toEqual(newest);
     // "Worst first" means the worst ones, whenever that was.
-    expect(recent(await first({ worstFirst: true }))).toBe(0);
-    // Made again in the last game, an old mistake is fresh.
-    await db.mistakes.update('chesscom:399:30', { positionKey: 'p5' });
-    expect((await loadHomeStart(NOW)).next!.id).toBe('chesscom:5:30');
-    // Only the games of the chosen account count: for Bob, game 0 is the newest one.
+    expect((await load({ worstFirst: true }))[0]).toBeLessThan(100);
+    // An old mistake made again in the last game is shown from that game.
+    await db.mistakes.update('chesscom:399:30', { positionKey: 'p5', fenBefore: boardOf(5) });
+    expect((await load())[0]).toBe(399);
+    // Only the games of the chosen account count: for Ann, game 0 is the newest one.
     await db.games.where('playedAt').above(0).modify({ account: 'bob' });
     await db.mistakes.toCollection().modify((m) => {
       m.account = m.gameId === 'chesscom:0' ? 'ann' : 'bob';
     });
     setScopeAccount('ann');
-    expect((await loadPuzzleQueue('shuffled', {}, { now: NOW }))[0]!.weight).toBe(90);
-    setScopeAccount('bob');
-    const old = (await loadPuzzleQueue('shuffled', {}, { now: NOW, first: 'chesscom:99:30' }))[0]!;
-    expect(old.weight).toBeCloseTo(90 * 0.5 ** 3, 5);
-    // Once tried, the schedule decides and not the age.
-    await db.reviews.put({ ...newReviewState(old.id, NOW - DAY), dueAt: NOW - 1 });
-    const q = await loadPuzzleQueue('shuffled', {}, { now: NOW });
-    expect(q.find((p) => p.id === old.id)!.weight).toBe(90);
+    expect(await load()).toEqual([0]);
     forgetScopeAccount();
+  });
+
+  it('only new puzzles, only repeats, or both (D-652)', async () => {
+    await seed(9, NOW - 1);
+    const load = (show: PuzzleShow, filter = {}, now = NOW) =>
+      loadPuzzleQueue('newest', filter, { now, show });
+    expect((await load('new')).some((p) => isReview(p.id, 9))).toBe(false);
+    expect((await load('repeats')).map((p) => p.tried)).toEqual(Array(9).fill(true));
+    expect((await load('mixed')).filter((p) => p.tried)).toHaveLength(9);
+    expect((await load('new', { phase: 'endgame' })).some((p) => p.tried)).toBe(false);
+    // All tried: nothing in the open queue, but a picked theme still has its puzzles.
+    await db.mistakes.bulkDelete(Array.from({ length: 391 }, (_, i) => `chesscom:${i + 9}:30`));
+    expect(await load('new')).toEqual([]);
+    expect(await load('new', { phase: 'endgame' })).toHaveLength(9);
+    expect((await nextReview(NOW)).due).toBe(9);
   });
 
   it('shows the most expensive new mistake on the home page, else the most overdue review', async () => {
@@ -188,15 +210,15 @@ describe('the daily queue (D-081, D-220)', () => {
 
   it('leaves out puzzles that are not due yet, except as extra practice at the end', async () => {
     await seed(5, NOW + DAY);
-    const daily = await loadPuzzleQueue('shuffled', {}, { now: NOW });
+    const daily = await loadPuzzleQueue('newest', {}, { now: NOW });
     expect(daily.some((p) => isReview(p.id, 5))).toBe(false);
 
     await db.mistakes.bulkDelete(Array.from({ length: 390 }, (_, i) => `chesscom:${i + 10}:30`));
-    const practice = await loadPuzzleQueue('shuffled', { phase: 'endgame' }, { now: NOW });
+    const practice = await loadPuzzleQueue('newest', { phase: 'endgame' }, { now: NOW });
     expect(practice).toHaveLength(10);
     expect(practice.slice(0, 5).some((p) => isReview(p.id, 5))).toBe(false);
     const worst = await loadPuzzleQueue(
-      'shuffled',
+      'newest',
       { phase: 'endgame' },
       { now: NOW, worstFirst: true, limit: 5 },
     );
@@ -206,15 +228,17 @@ describe('the daily queue (D-081, D-220)', () => {
   it('shows one position once, also when it was a mistake in several games', async () => {
     await seed(0, NOW);
     await db.mistakes.toCollection().modify((m) => {
-      m.positionKey = `p${Number(m.gameId.split(':')[1]) % 40}`;
+      const n = Number(m.gameId.split(':')[1]) % 40;
+      m.positionKey = `p${n}`;
+      m.fenBefore = boardOf(n);
     });
-    const q = await loadPuzzleQueue('shuffled', {}, { now: NOW });
+    const q = await loadPuzzleQueue('newest', {}, { now: NOW });
     expect(q).toHaveLength(40);
     expect((await loadHomeStart(NOW)).waiting).toEqual({ due: 0, fresh: 40 });
 
     // Solved once: the same position from the other games stays away too.
     await db.reviews.put({ ...newReviewState(q[0]!.id, NOW), dueAt: NOW + DAY });
-    expect(await loadPuzzleQueue('shuffled', {}, { now: NOW })).toHaveLength(39);
+    expect(await loadPuzzleQueue('newest', {}, { now: NOW })).toHaveLength(39);
   });
 
   it('moves a skipped puzzle to the end for a day, even with its own address', async () => {
@@ -222,19 +246,19 @@ describe('the daily queue (D-081, D-220)', () => {
     await db.mistakes.bulkDelete(Array.from({ length: 380 }, (_, i) => `chesscom:${i + 20}:30`));
     const first = 'chesscom:3:30';
     await skipPuzzle(first, NOW);
-    const q = await loadPuzzleQueue('shuffled', {}, { now: NOW, first });
+    const q = await loadPuzzleQueue('newest', {}, { now: NOW, first });
     expect(q).toHaveLength(20);
     expect(q.at(-1)!.id).toBe(first);
-    const worst = await loadPuzzleQueue('shuffled', {}, { now: NOW, worstFirst: true });
+    const worst = await loadPuzzleQueue('newest', {}, { now: NOW, worstFirst: true });
     expect(worst.at(-1)!.id).toBe(first);
-    const tomorrow = await loadPuzzleQueue('shuffled', {}, { now: NOW + DAY, first });
+    const tomorrow = await loadPuzzleQueue('newest', {}, { now: NOW + DAY, first });
     expect(tomorrow[0]!.id).toBe(first);
   });
 
   it('a practice set leaves out what was tried today, until nothing else is left', async () => {
     await seed(0, Date.now());
     await db.mistakes.bulkDelete(Array.from({ length: 397 }, (_, i) => `chesscom:${i + 3}:30`));
-    const load = () => loadPuzzleQueue('shuffled', { phase: 'endgame' });
+    const load = () => loadPuzzleQueue('newest', { phase: 'endgame' });
     const all = await load();
     expect(all).toHaveLength(3);
     await recordAttempt(all[0]!.build(), true, 5);
@@ -246,13 +270,13 @@ describe('the daily queue (D-081, D-220)', () => {
 
   it('a missed puzzle is not back until tomorrow', async () => {
     await seed(0, Date.now());
-    const [p] = await loadPuzzleQueue('shuffled');
+    const [p] = await loadPuzzleQueue('newest');
     await recordAttempt(p!.build(), false, 5);
     const soon = Date.now() + DAY / 2;
-    const again = await loadPuzzleQueue('shuffled', {}, { now: soon });
+    const again = await loadPuzzleQueue('newest', {}, { now: soon });
     expect(again.some((x) => x.id === p!.id)).toBe(false);
     expect(
-      (await loadPuzzleQueue('shuffled', {}, { now: Date.now() + DAY + 1 }))
+      (await loadPuzzleQueue('newest', {}, { now: Date.now() + DAY + 1 }))
         .slice(0, 3)
         .some((x) => x.id === p!.id),
     ).toBe(true);
@@ -311,6 +335,7 @@ describe('opening the puzzles at once (D-470)', () => {
           ply: 10,
           positionKey: n < 4 ? fens[10]! : 'elsewhere',
           structureKey: n < 4 ? 'same' : 'another',
+          fenBefore: boardOf(n < 4 ? 1 : 4),
         }),
       ),
     );
@@ -329,21 +354,20 @@ describe('opening the puzzles at once (D-470)', () => {
   it('marks them, doubles their weight and finds them with the deja vu filter', async () => {
     await repeatedGames();
     const repeated = new Set(await findRepeated());
-    const q = await loadPuzzleQueue('shuffled', {}, { repeated });
+    const q = await loadPuzzleQueue('newest', {}, { repeated });
     // One per position: the three games with the same one are one puzzle.
-    // Rounded, because one game back is a little less than new (D-526).
     expect(q.map((p) => [p.dejaVu, Math.round(p.weight)]).sort()).toEqual([
       [false, 25],
       [true, 50],
     ]);
-    const only = await loadPuzzleQueue('shuffled', { dejaVu: true }, { repeated });
+    const only = await loadPuzzleQueue('newest', { dejaVu: true }, { repeated });
     expect(only.map((p) => p.dejaVu)).toEqual([true]);
-    expect(await loadPuzzleQueue('shuffled', { dejaVu: true })).toHaveLength(0);
+    expect(await loadPuzzleQueue('newest', { dejaVu: true })).toHaveLength(0);
   });
 
   it('builds a puzzle only when it is asked for, and once', async () => {
     await repeatedGames();
-    const q = await loadPuzzleQueue('shuffled');
+    const q = await loadPuzzleQueue('newest');
     const last = q.find((p) => p.gameId === 'chesscom:4')!;
     const puzzle = last.build();
     expect(puzzle).toMatchObject({ id: last.id, solutionUci: 'a2a7', tried: false, weight: 25 });
@@ -364,10 +388,10 @@ describe('opening the puzzles at once (D-470)', () => {
   it('reads the games only for a filter that asks about them', async () => {
     await repeatedGames();
     const all = vi.spyOn(db.games, 'toArray');
-    await loadPuzzleQueue('shuffled', { phase: 'endgame' });
+    await loadPuzzleQueue('newest', { phase: 'endgame' });
     expect(all).not.toHaveBeenCalled();
-    expect(await loadPuzzleQueue('shuffled', { timeClass: 'blitz' })).toHaveLength(0);
-    expect(await loadPuzzleQueue('shuffled', { timeClass: 'rapid' })).toHaveLength(2);
+    expect(await loadPuzzleQueue('newest', { timeClass: 'blitz' })).toHaveLength(0);
+    expect(await loadPuzzleQueue('newest', { timeClass: 'rapid' })).toHaveLength(2);
     expect(all).toHaveBeenCalledTimes(2);
     all.mockRestore();
   });
@@ -376,10 +400,16 @@ describe('opening the puzzles at once (D-470)', () => {
 describe('one clear answer (D-550)', () => {
   const add = (n: number, over: Partial<StoredMistake>) =>
     db.mistakes.add(
-      mistake({ id: `chesscom:${n}:30`, gameId: `chesscom:${n}`, positionKey: `p${n}`, ...over }),
+      mistake({
+        id: `chesscom:${n}:30`,
+        gameId: `chesscom:${n}`,
+        positionKey: `p${n}`,
+        fenBefore: boardOf(n),
+        ...over,
+      }),
     );
   const ids = async (filter = {}) =>
-    (await loadPuzzleQueue('shuffled', filter)).map((p) => p.gameId).sort();
+    (await loadPuzzleQueue('newest', filter)).map((p) => p.gameId).sort();
 
   it('leaves out mistakes where many moves are right, unless there is nothing else', async () => {
     await add(1, { goodMoves: 1 });
@@ -394,7 +424,7 @@ describe('one clear answer (D-550)', () => {
     await add(1, { goodMoves: 1 });
     await add(2, { goodMoves: 4 });
     const repeated = new Set(['chesscom:1:30', 'chesscom:2:30']);
-    const queue = await loadPuzzleQueue('shuffled', { dejaVu: true }, { repeated });
+    const queue = await loadPuzzleQueue('newest', { dejaVu: true }, { repeated });
     expect(queue).toHaveLength(2);
   });
 

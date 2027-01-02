@@ -1,22 +1,21 @@
 import {
   asksForRepeated,
   countWaiting,
-  freshness,
+  distinctPuzzles,
+  gamesSince,
   groupedByGame,
   isEmptyFilter,
   markDejaVu,
   matchesFilter,
   mixReviewsAndNew,
-  onePerPosition,
+  newestFirst,
   openingFamily,
   puzzleFromMistake,
   puzzleStage,
   puzzleThemes,
-  sampleWeighted,
   sessionFilter,
   sessionLength,
   SESSIONS,
-  shuffledOrder,
   startRating,
   type FilterContext,
   type Game,
@@ -37,7 +36,13 @@ import { REST_MS, skippedPuzzles } from './skips';
  * engine, so the counts can run in the worker, away from the page (heavy-jobs.ts, D-470).
  */
 
-export type PuzzleOrder = 'shuffled' | 'grouped';
+export type PuzzleOrder = 'newest' | 'grouped';
+
+/**
+ * Which puzzles may come (D-652): `new` only ones never tried, `mixed` also reviews that are
+ * due in every third place, `repeats` only those reviews.
+ */
+export type PuzzleShow = 'new' | 'mixed' | 'repeats';
 
 /**
  * A puzzle in the queue. Building one reads its position with chess.js, which takes some
@@ -70,8 +75,9 @@ const asksAboutGames = (f: MistakeFilter) => !!(f.opening || f.recent || f.timeC
 /** Facts the puzzle filters need, loaded once per queue. */
 async function puzzleContext(filters: MistakeFilter[], repeated: ReadonlySet<string>, now: number) {
   const withGames = filters.some(asksAboutGames);
-  const [mistakes, reviews, games, analyzed] = await Promise.all([
+  const [mistakes, gameIds, reviews, games, analyzed] = await Promise.all([
     scopedMistakes(),
+    scopedGameIdsNewestFirst(),
     db.reviews.toArray(),
     withGames ? scopedGames() : ([] as Game[]),
     withGames ? db.analyses.toCollection().primaryKeys() : [],
@@ -96,6 +102,7 @@ async function puzzleContext(filters: MistakeFilter[], repeated: ReadonlySet<str
   };
   return {
     mistakes,
+    since: gamesSince(gameIds),
     ...(await restingPuzzles(mistakes, now)),
     reviews: new Map(reviews.map((r) => [r.puzzleId, r])),
     ctx,
@@ -111,32 +118,38 @@ type PuzzleContext = Awaited<ReturnType<typeof puzzleContext>>;
  */
 function choose(c: PuzzleContext, filter: MistakeFilter, now: number): StoredMistake[] {
   if (isEmptyFilter(filter))
-    return onePerPosition(c.mistakes, c.reviews).filter((m) =>
+    return distinctPuzzles(c.mistakes, c.reviews, c.since).filter((m) =>
       ['due', 'new'].includes(puzzleStage(c.reviews.get(m.id), now)),
     );
   const ctx = c.ctx(filter);
   const all = c.mistakes.filter((m) => matchesFilter(m, filter, ctx));
-  const clear = onePerPosition(all, c.reviews, asksForRepeated(filter));
+  const clear = distinctPuzzles(all, c.reviews, c.since, asksForRepeated(filter));
   // Asked for just these (one game, one position), better a vague puzzle than none (D-550).
-  const matching = clear.length ? clear : onePerPosition(all, c.reviews, true);
+  const matching = clear.length ? clear : distinctPuzzles(all, c.reviews, c.since, true);
   const open = matching.filter((m) => !c.reviews.get(m.id)?.retired);
   const rested = open.filter((m) => !c.practiced.has(m.positionKey));
   return rested.length ? rested : open.length ? open : matching;
 }
 
 /**
- * For an empty daily queue: how many puzzles there are at all, and when the next one comes
- * back. Null when every puzzle is retired.
+ * For an empty daily queue: how many puzzles there are at all, how many repeats are due, and
+ * when the next one comes back. Null when every puzzle is retired.
  */
-export async function nextReview(): Promise<{ puzzles: number; dueAt: number | null }> {
+export async function nextReview(
+  now = Date.now(),
+): Promise<{ puzzles: number; due: number; dueAt: number | null }> {
   const [mistakes, saved] = await Promise.all([scopedMistakes(), db.reviews.toArray()]);
   const reviews = new Map(saved.map((r) => [r.puzzleId, r]));
-  const puzzles = onePerPosition(mistakes, reviews);
+  const puzzles = distinctPuzzles(mistakes, reviews);
   const open = puzzles.flatMap((m) => {
     const r = reviews.get(m.id);
     return r && !r.retired ? [r.dueAt] : [];
   });
-  return { puzzles: puzzles.length, dueAt: open.length ? Math.min(...open) : null };
+  return {
+    puzzles: puzzles.length,
+    due: open.filter((at) => at <= now).length,
+    dueAt: open.length ? Math.min(...open) : null,
+  };
 }
 
 /** The most puzzles loaded at once. Nobody solves 300 in a sitting. */
@@ -147,6 +160,8 @@ export interface QueueOptions {
   limit?: number;
   /** Most damaging first instead of the usual order (the blunder recovery session). */
   worstFirst?: boolean;
+  /** New ones, repeats, or both. */
+  show?: PuzzleShow;
   /** The id of a puzzle to put in front, if it is waiting. */
   first?: string | null;
   /** The puzzles from repeated positions and structures (repeated.ts). */
@@ -155,12 +170,12 @@ export interface QueueOptions {
 }
 
 /**
- * Puzzles to do now: new ones, with a review that is due in every third place (D-220).
- * Mistakes from repeated positions or structures are marked and weighted up (D-028), and new
- * ones from long ago are weighted down (D-526).
- * With a filter (a weak spot, a tactic, a deja vu pattern, one game), only those puzzles,
- * due or not, so they can be practiced any time; those not due yet come last, the soonest
- * due first. Retired ones join only if nothing else matches (decision D-041).
+ * Puzzles to do now: new ones, from the newest games first (D-653). `mixed` puts a review that
+ * is due in every third place (D-220). Mistakes from repeated positions or structures are
+ * marked, and come before others of their game (D-028).
+ * With a filter (a weak spot, a tactic, a deja vu pattern, one game), only those puzzles. Once
+ * all of them were tried they can be practiced any time; those not due yet come last, the
+ * soonest due first. Retired ones join only if nothing else matches (decision D-041).
  * A puzzle skipped within the last day goes to the very end.
  */
 export async function loadPuzzleQueue(
@@ -168,22 +183,14 @@ export async function loadPuzzleQueue(
   filter: MistakeFilter = {},
   opts: QueueOptions = {},
 ): Promise<QueuedPuzzle[]> {
-  const now = opts.now ?? Date.now();
-  const repeated = opts.repeated ?? new Set<string>();
-  const [c, gameIds] = await Promise.all([
-    puzzleContext([filter], repeated, now),
-    scopedGameIdsNewestFirst(),
-  ]);
-  const fade = freshness(c.mistakes, gameIds);
-  // How old a mistake is matters only while its puzzle is new. After that the schedule decides.
-  const weight = (m: StoredMistake) =>
-    opts.worstFirst || c.reviews.has(m.id) ? m.drop : m.drop * fade(m.positionKey);
+  const { now = Date.now(), show = 'mixed', repeated = new Set<string>() } = opts;
+  const c = await puzzleContext([filter], repeated, now);
   const all = markDejaVu(
     choose(c, filter, now).map((m) => ({
       id: m.id,
       gameId: m.gameId,
       ply: m.ply,
-      weight: weight(m),
+      weight: m.drop,
       dejaVu: false,
       m,
     })),
@@ -192,10 +199,17 @@ export async function loadPuzzleQueue(
   type Waiting = (typeof all)[number];
   const limit = opts.limit ?? SESSION_SIZE;
   const stage = (x: Waiting) => puzzleStage(c.reviews.get(x.id), now);
-  const skipped = all.filter((x) => c.skipped.has(x.id));
-  const open = all.filter((x) => !c.skipped.has(x.id));
+  const isNew = (x: Waiting) => stage(x) === 'new';
+  const wanted = () => {
+    if (show === 'repeats') return all.filter((x) => stage(x) === 'due');
+    // Who picked a theme or a game still gets its puzzles when none of them is new.
+    if (show === 'new' && (isEmptyFilter(filter) || all.some(isNew))) return all.filter(isNew);
+    return all;
+  };
+  const skipped = wanted().filter((x) => c.skipped.has(x.id));
+  const open = wanted().filter((x) => !c.skipped.has(x.id));
   const reviews = open.filter((x) => stage(x) === 'due');
-  const fresh = open.filter((x) => stage(x) === 'new');
+  const fresh = open.filter(isNew);
   // Tried before and not due yet, or retired: only extra practice, so they come last.
   const extra = open.filter((x) => ['early', 'retired'].includes(stage(x)));
 
@@ -204,17 +218,17 @@ export async function loadPuzzleQueue(
       const byWeight = (list: Waiting[]) => list.sort((a, b) => b.weight - a.weight);
       return [...byWeight([...reviews, ...fresh]), ...byWeight(extra), ...byWeight(skipped)];
     }
-    // A big backlog is cut to one session's worth: the most overdue reviews, and new puzzles
-    // picked by weight: serious mistakes from recent games first. The rest wait for next time.
+    // A big backlog is cut to one session's worth: the most overdue reviews, and the new
+    // puzzles from the newest games. The rest wait for next time.
     const dueAt = (x: Waiting) => c.reviews.get(x.id)!.dueAt;
     const overdue = reviews.sort((a, b) => dueAt(a) - dueAt(b)).slice(0, limit);
     const arrange = (list: Waiting[]) =>
-      order === 'shuffled' ? shuffledOrder(list, Math.random) : groupedByGame(list);
-    const first = arrange(overdue);
-    const second = arrange(sampleWeighted(fresh, limit, Math.random));
+      order === 'newest' ? newestFirst(list, c.since, limit) : groupedByGame(list, c.since);
     // Grouped order keeps each game's puzzles together, so it can't mix the two lists.
     const main = (
-      order === 'shuffled' ? mixReviewsAndNew(first, second) : [...first, ...second]
+      order === 'newest'
+        ? mixReviewsAndNew(overdue, arrange(fresh))
+        : [...arrange(overdue), ...arrange(fresh)]
     ).slice(0, limit);
     // Extra practice takes the ones next in line for a review, so it isn't the same few again.
     const soonest = extra.sort((a, b) => dueAt(a) - dueAt(b)).slice(0, limit - main.length);
@@ -257,18 +271,15 @@ export async function sessionChoices(focus: MistakeFilter | null = null, now = D
   const counts: Partial<Record<SessionId, number>> = {};
   SESSIONS.forEach((s, i) => {
     const filter = filters[i];
-    if (s.id !== 'daily' && !filter) {
-      counts[s.id] = 0;
-      return;
-    }
-    const n = choose(c, filter ?? {}, now).length;
-    counts[s.id] = s.id === 'daily' ? n : Math.min(n, sessionLength(s.id));
+    counts[s.id] = filter ? Math.min(choose(c, filter, now).length, sessionLength(s.id)) : 0;
   });
   const daily = countWaiting(
-    onePerPosition(c.mistakes, c.reviews).map((m) => m.id),
+    distinctPuzzles(c.mistakes, c.reviews, c.since).map((m) => m.id),
     c.reviews,
     now,
   );
+  counts.daily = daily.fresh;
+  counts.repeats = Math.min(daily.due, sessionLength('repeats'));
   return { counts, daily };
 }
 
@@ -281,7 +292,7 @@ const COUNT_SLICE_MS = 30;
 export async function themeCounts(): Promise<Map<PuzzleTheme, number>> {
   const [all, saved] = await Promise.all([scopedMistakes(), db.reviews.toArray()]);
   const reviews = new Map(saved.map((r) => [r.puzzleId, r]));
-  const mistakes = onePerPosition(all, reviews);
+  const mistakes = distinctPuzzles(all, reviews);
   const counts = new Map<PuzzleTheme, number>();
   let sliceStart = performance.now();
   for (const m of mistakes) {

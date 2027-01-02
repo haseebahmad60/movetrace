@@ -193,7 +193,9 @@ test('a reminder is turned on, shows itself, leads to the puzzles, and is turned
       new me.NotificationEvent('notificationclick', { notification: notification! }),
     );
   });
-  await expect(page).toHaveURL(/#\/puzzles$/);
+  await expect(page).toHaveURL(/#\/puzzles\?session=repeats$/);
+  await expect(main.getByTestId('session-summary')).toContainText('Repeats: nothing waiting');
+  await main.getByRole('button', { name: 'Back to puzzles' }).click();
   await expect(main.getByTestId('all-done')).toBeVisible();
   await expect(main.getByRole('link', { name: 'remind you' })).toHaveCount(0);
   expect(await messages()).toEqual([]);

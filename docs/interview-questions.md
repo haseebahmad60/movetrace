@@ -42,8 +42,8 @@ Because the same material loss matters differently depending on the position. Go
 **Q: How do you detect a fork?**
 Replay the mistake, play the opponent's best reply, then check whether the piece that moved attacks two or more of our pieces that are each worth more than it (or the king), using chess.js's `attackers()`. It's a one-move heuristic, not a full tactical proof. `isFork` in `packages/core/src/motifs.ts`.
 
-**Q: How do you build a shuffled puzzle list where two puzzles from the same game are at least 10 apart?**
-Greedy construction with a look-ahead (`shuffledOrder` in `packages/core/src/puzzles.ts`). At each step, drop puzzles whose game was used in the last 10 picks, then pick one at random weighted by severity. Pure random picks can leave several puzzles of one game for the end, so a look-ahead first places any game that needs `(k - 1) * 11 + 1` of the remaining slots. It's the same idea as the "rearrange a string so equal letters are k apart" problem. Tested over 30 seeds with uneven games.
+**Q: How do you build a puzzle list where two puzzles from the same game are at least 10 apart?**
+Greedy construction with a look-ahead (`newestFirst` in `packages/core/src/puzzles.ts`; until D-653 the same idea with a random order). At each step, drop puzzles whose game was used in the last 10 picks, then take the one from the newest game. Simple picks can leave several puzzles of one game for the end, so a look-ahead first places any game that needs `(k - 1) * 11 + 1` of the remaining slots. It's the same idea as the "rearrange a string so equal letters are k apart" problem. Tested over 30 seeds with uneven games.
 
 **Q: Explain your spaced repetition scheduler.**
 A simplified SM-2 (`packages/core/src/scheduler.ts`). Success: interval goes 1 day, 3 days, then previous x ease, and ease rises 0.1. Failure: back in 1 day, streak reset, ease drops 0.2 (minimum 1.3). Four successes in a row retire the puzzle. It's a pure function that returns a new state, so it's easy to test with fixed timestamps.
@@ -61,7 +61,7 @@ The length comes from the engine's stored line (`maxPuzzleMoves`, D-170): to the
 I measured before changing the rule: 202 real mistakes, replayed with the old code. 22 of 86 longer puzzles ended after the first move because the position already counted as won, and 39 puzzles ended after one move although their line needed more. So the fix was to read the length from the line, not to raise a limit. D-170.
 
 **Q: How do the deja vu positions feed into training?**
-Each mistake has a position key and a pawn-structure key. If either, prefixed with the player's color, is a pattern seen in 3 or more games, `markDejaVu` doubles the puzzle's weight. The weighted shuffle then shows it more often. The Deja vu page can also open a practice set for one pattern. Decision D-028.
+Each mistake has a position key and a pawn-structure key. If either, prefixed with the player's color, is a pattern seen in 3 or more games, `markDejaVu` marks the puzzle. The puzzle then says that you reach this position often, and the Deja vu page can open a practice set for one pattern. Until D-653 those puzzles also came earlier. Now the newest games come first. Decision D-028.
 
 **Q: How do you explain a chess mistake without making things up?**
 Everything comes from the engine's line and the board. The analysis keeps Stockfish's principal variation; `explainMistake` plays it with chess.js and measures facts: what the reply captures and whether it was defended, the material swing over the line, whether it ends in mate. If the line wins no material, it says the loss is positional instead of inventing a reason. `packages/core/src/explain.ts`, D-040.
@@ -297,7 +297,7 @@ Lichess's published method. Each move's accuracy comes from the drop in the move
 Eight pages and two URL parameters. A hash router is about 50 lines: parse `location.hash`, listen for `hashchange`, expose it with `useSyncExternalStore`. Hash URLs need no server rewrites on Cloudflare Pages. If the app grew nested layouts or data loading per route, I'd switch to React Router. Decision D-033.
 
 **Q: A user said puzzles "take forever to load". How did you find and fix it?**
-I reproduced it with 2,000 games and 3,500 mistakes in a Playwright test and timed each step. The shuffle (`shuffledOrder` in `packages/core/src/puzzles.ts`) recounted puzzles per game inside its loop, so it was cubic and never finished. I made the counts incremental, capped a session at 300 puzzles picked by weight, and cached each game's position keys so deja vu doesn't replay every PGN on each visit; the replay that's left runs in a Web Worker. Load time went from over 2 minutes to under 1 second. A test now guards the shuffle's speed. Decision D-035.
+I reproduced it with 2,000 games and 3,500 mistakes in a Playwright test and timed each step. The shuffle (at that time `shuffledOrder` in `packages/core/src/puzzles.ts`) recounted puzzles per game inside its loop, so it was cubic and never finished. I made the counts incremental, capped a session at 300 puzzles picked by weight, and cached each game's position keys so deja vu doesn't replay every PGN on each visit; the replay that's left runs in a Web Worker. Load time went from over 2 minutes to under 1 second. A test now guards the shuffle's speed. Decision D-035.
 
 **Q: How does Sign in with Google work, and why not Google's ready-made button?**
 Authorization code flow on the server (`apps/api/src/routes/google.ts`). Start sets a random state in a cookie and redirects to Google. The callback checks the state, swaps the code for an ID token directly with Google, checks issuer, audience, expiry and verified email, then logs the user in with our normal session. Google's button loads a script into the page, and our page is cross-origin isolated for Stockfish, which blocks it. Decision D-036.
@@ -384,7 +384,7 @@ An absolutely positioned screen-reader caption inside the table was placed again
 Put the choice in one module that every loader reads (scope.ts), and re-mount the page when it changes by putting it in a React `key`. The trade-off is that the page's own state resets, which is fine for a rare action like switching accounts (D-078).
 
 **Q: Every unit test passed, but spaced repetition didn't work. How?**
-The schedule set the right dates and the shuffle was fair. But the queue mixed due reviews with hundreds of new puzzles and picked by severity, so with 541 mistakes only 0.4 of 15 due reviews came up in the next 15 puzzles. I found it by simulating a session. The fix keeps two lists and mixes them (`mixReviewsAndNew`), and the test checks what the player sees: how many reviews are in the first puzzles (D-081). The first mix, 3 reviews to 1 new puzzle, turned out to be too much, so now it is 1 to 2 (D-220).
+The schedule set the right dates and the shuffle was fair. But the queue mixed due reviews with hundreds of new puzzles and picked by severity, so with 541 mistakes only 0.4 of 15 due reviews came up in the next 15 puzzles. I found it by simulating a session. The fix keeps two lists and mixes them (`mixReviewsAndNew`), and the test checks what the player sees: how many reviews are in the first puzzles (D-081). The first mix, 3 reviews to 1 new puzzle, turned out to be too much, so it became 1 to 2 (D-220). Since D-652 that mix is a setting, and new puzzles alone are the default.
 
 **Q: Why refuse a move by rule when you have an engine to judge it?**
 The mistake was found at depth 14 and answers were checked at depth 12 then (16 now), and 3 of 88 real mistakes passed the shallower check. The app already knows that move was wrong, so it uses that instead of asking again with less information (D-083).
@@ -490,7 +490,7 @@ Three reasons. The visitor's address doesn't go to another company. Our COEP hea
 I followed one puzzle through the code: what makes it due, what orders the queue, and what happens on a miss or a skip. There was no single bug. A miss was due again after 10 minutes, due puzzles went first, a skip was not saved, and one position from two games was two puzzles. Each rule looked fine alone. Together they repeated. The tests now check what the player sees: a missed puzzle is not in the queue for the next 12 hours (D-220).
 
 **Q: The auto-next timer calls a function from an old render. Why is that a problem, and what did you do?**
-A React function remembers the values from the render that made it. After 3 seconds the queue may have changed, because the next puzzle gets its engine line in the background. `useAutoNext` keeps the newest function in a ref and the timer calls that one.
+A React function remembers the values from the render that made it. After 1.5 seconds the queue may have changed, because the next puzzle gets its engine line in the background. `useAutoNext` keeps the newest function in a ref and the timer calls that one.
 
 ## Deja vu, round two
 
@@ -560,7 +560,7 @@ No. The change matters only in games that come back to a position, about 1 in 13
 The file name contains a hash of the content, so browsers keep it until it changes. Our code changes often, React does not. Together they would both be downloaded after each update (`vite.config.ts`, D-276).
 
 **Q: A reviewer showed you a slow function. Why didn't you make it faster?**
-I measured it where the app uses it. `shuffledOrder` is slow for 10,000 items, but the app never gives it more than 300. Faster code would have been harder to read and nobody would notice (D-277).
+I measured it where the app uses it. The ordering function (then `shuffledOrder`) is slow for 10,000 items, but the app never gives it more than 300. Faster code would have been harder to read and nobody would notice (D-277).
 
 **Q: Why store a line of moves as text and not in its own table?**
 It is always read and written as a whole, with its mistake. Nobody asks the database for "all lines with Nf3 in third place". A table would add a join and many small rows for nothing (`best_line`, D-278).
@@ -801,7 +801,7 @@ Because the data said that nearly everyone makes one. In real games the two play
 In one row of the settings table, keyed by game (`winBacks` in `slipped-wins.ts`). It is a small list, it is always read as a whole, and backups already carry settings. The write runs in a transaction, because two tabs could overwrite each other. Since D-629 the list also goes to the account, where it is one row of JSON.
 
 **Q: How do you decide which new puzzle comes next?**
-By chance, but not an even one. Each puzzle has a weight: the win chance the mistake cost, halved for every 100 games played since then (`freshness` in `packages/core/src/puzzles.ts`, D-526). A puzzle with twice the weight is twice as likely to come next. A fixed order would always show the same worst game first, and pure chance would ignore how serious a mistake was.
+The newest analyzed game comes first, and in one game the most expensive mistake (`newestFirst` in `packages/core/src/puzzles.ts`, D-653). Two puzzles of one game stay 10 apart. Before, it was chance with weights: newer and worse mistakes were more likely. That was fair, but the user wanted to train last night's games tonight, and an order that he can predict is easier to trust.
 
 **Q: How do you pick 300 out of 3,000 items by weight without a slow loop?**
 Each item gets the key `log(random) / weight`, and the 300 largest keys win. That is the method of Efraimidis and Spirakis. It needs one pass and one sort. The usual formula is `random ^ (1 / weight)`. For tiny weights that number is too small for a computer and becomes 0, so I take the logarithm, which keeps the same order (`sampleWeighted`).
@@ -1054,3 +1054,17 @@ None. To judge a move, the engine searches the position after it. That gives the
 
 **Q: What if the user flips the switch while the engine is still searching?**
 The code reads the switch when the answer arrives, not when the search starts. Each turn then stores whether it is open, so later changes of the switch can't confuse whose turn it is.
+
+## New puzzles and the offline app
+
+**Q: Your app worked in flight mode, and a user still said it is stuck without internet. What was it?**
+A connection that is on but carries nothing. In flight mode a request fails at once and the service worker takes the saved copy. On dead Wi-Fi the request just waits. The engine's file was still asked from the site first, so no move could be judged. I found it with a small server that accepts requests and never answers. Now every file of the installed version comes from the saved copy (`sw.ts`, D-651).
+
+**Q: Cache first is risky, because users can be stuck on old files. Why not here?**
+Every version has its own cache with a complete list of files. The worker looks for a new version in the background, saves all of it, and then offers it. So a page always gets files of one version.
+
+**Q: Spaced repetition needs repeats, and the user hates repeats. What did you do?**
+I separated them. The normal queue has only new puzzles, and the due ones are in a session with its own name. So a repeat is something you choose and not something that happens to you. Whoever likes the mix can turn it on (D-652).
+
+**Q: How do you know that two puzzles are "the same"?**
+First by the position key. That missed puzzles from the same opening with one pawn moved. So now also: same side, same best move, and at most 4 squares different (`distinctPuzzles` in `scheduler.ts`, D-654). It is a rule about the board, so the same idea on another board is still a new puzzle.

@@ -10,7 +10,7 @@ import type { Phase } from './phase';
  * schedule exactly as before.
  */
 
-export type SessionId = 'daily' | 'focus' | 'recent' | 'time' | 'dejavu' | 'blunders';
+export type SessionId = 'daily' | 'repeats' | 'focus' | 'recent' | 'time' | 'dejavu' | 'blunders';
 
 export interface SessionDef {
   id: SessionId;
@@ -21,8 +21,13 @@ export interface SessionDef {
 export const SESSIONS: readonly SessionDef[] = [
   {
     id: 'daily',
-    title: 'Daily review',
-    description: 'Due reviews, with new puzzles mixed in.',
+    title: 'Daily puzzles',
+    description: 'From your newest games, up to your daily goal.',
+  },
+  {
+    id: 'repeats',
+    title: 'Repeats',
+    description: 'Puzzles you did before, when it is time to see them again.',
   },
   {
     id: 'focus',
@@ -51,11 +56,11 @@ export const SESSIONS: readonly SessionDef[] = [
   },
 ];
 
-/** Puzzles in one structured session. The daily review is as long as the daily goal instead. */
+/** Puzzles in one structured session. The daily puzzles are as many as the daily goal instead. */
 export const SESSION_LENGTH = 15;
 export const RECENT_GAMES = 20;
 
-/** The filter behind a session. Null for the daily review (the due queue), and for the
+/** The filter behind a session. Null for the daily puzzles, the repeats, and for the
  * training priority when no weakness is clear. */
 export function sessionFilter(id: SessionId, focus: MistakeFilter | null): MistakeFilter | null {
   switch (id) {
@@ -79,7 +84,7 @@ export const FOCUS_LENGTH = 10;
 export const sessionLength = (id: SessionId) => (id === 'focus' ? FOCUS_LENGTH : SESSION_LENGTH);
 
 /**
- * Puzzles in the daily review (D-623): as many as are missing to today's goal. Once the goal is
+ * How many daily puzzles (D-623): as many as are missing to today's goal. Once the goal is
  * met, another round is as long as the goal.
  */
 export const dailyLength = ({ solved, goal }: { solved: number; goal: number }) =>
@@ -150,7 +155,7 @@ export interface Recommendation {
 /**
  * What to train next, from what just happened:
  * 1. A tactic you missed twice or more in this session: drill that tactic.
- * 2. Otherwise, the daily review (unless this was the daily review).
+ * 2. Otherwise, the daily puzzles (unless this was the daily puzzles).
  * 3. Otherwise, the session with the most puzzles available that you didn't just do.
  * Null when there's nothing left to suggest.
  */
@@ -171,13 +176,14 @@ export function recommendNext(
     return {
       session: 'daily',
       filter: null,
-      reason: `Daily review: ${available.daily} ${available.daily === 1 ? 'puzzle' : 'puzzles'} waiting.`,
+      reason: `Daily puzzles: ${available.daily} ${available.daily === 1 ? 'puzzle' : 'puzzles'} waiting.`,
     };
   }
   const options = SESSIONS.filter((s) => s.id !== current && s.id !== 'daily')
     .map((s) => ({ id: s.id, n: available[s.id] ?? 0 }))
     .filter((x) => x.n > 0)
-    .sort((a, b) => b.n - a.n);
+    // Repeats only when there is nothing else: most players want new ones (D-652).
+    .sort((a, b) => Number(a.id === 'repeats') - Number(b.id === 'repeats') || b.n - a.n);
   const pick = options[0];
   if (!pick) return null;
   const def = SESSIONS.find((s) => s.id === pick.id)!;

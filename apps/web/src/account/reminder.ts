@@ -67,7 +67,7 @@ export function Reminder() {
   useEffect(() => {
     const worker = navigator.serviceWorker;
     const onMessage = ({ data }: MessageEvent) => {
-      if (data === 'puzzles') go('puzzles');
+      if (data === 'puzzles') go('puzzles', { session: 'repeats' });
     };
     worker?.addEventListener('message', onMessage);
     return () => worker?.removeEventListener('message', onMessage);

@@ -186,7 +186,7 @@ function Later({ advice, onShow }: { advice: Advice; onShow: () => void }) {
 /** Beside another first step: the puzzles that wait. */
 const DailyButton = () => (
   <button type="button" className="secondary" onClick={() => go('puzzles', { session: 'daily' })}>
-    Daily review
+    Daily puzzles
   </button>
 );
 
@@ -305,7 +305,8 @@ function DailyStep({
 }) {
   const color = m.fenBefore.split(' ')[1] === 'b' ? 'black' : 'white';
   const side = color === 'black' ? 'Black' : 'White';
-  const training = { session: 'daily', first: m.id };
+  // Only repeats are left: then those are the training (D-652).
+  const training = { session: o.waiting.fresh ? 'daily' : 'repeats', first: m.id };
   const move = Math.floor(m.ply / 2) + 1;
   return (
     <Felt
@@ -332,7 +333,7 @@ function DailyStep({
                   ? 'Comparing you with your opponents to find what to work on...'
                   : plan && isWeakness(plan)
                     ? `Today's ${FOCUS_LENGTH} for "${plan.priority.insight.title}" are done. This is your daily training.`
-                    : 'Nothing stands out right now, so your worst mistakes from recent games come first.'}
+                    : 'Nothing stands out right now, so your newest games come first.'}
               </p>
             ))}
         </>

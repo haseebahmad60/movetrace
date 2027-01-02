@@ -31,9 +31,11 @@ test('a puzzle says why a move is wrong and explains itself at the end', async (
   await analyzeMonth(page);
   await openPage(page, 'Puzzles');
   // Not all 8 serious mistakes are puzzles: the ones with many good moves are left out (D-550).
-  await expect(main.getByTestId('sessions')).toContainText(/\d+ new puzzles/);
+  await expect(main.getByTestId('sessions')).toContainText(/Daily puzzles\d+ puzzles/);
   const total = Number(
-    /(\d+) new puzzles/.exec((await main.getByTestId('sessions').textContent()) ?? '')?.[1],
+    /Daily puzzles(\d+) puzzles/.exec(
+      (await main.getByTestId('sessions').textContent()) ?? '',
+    )?.[1],
   );
   expect(total).toBeGreaterThanOrEqual(3);
   expect(total).toBeLessThan(8);

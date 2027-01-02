@@ -1,8 +1,8 @@
 import {
   countWaiting,
-  onePerPosition,
+  distinctPuzzles,
   firstMoverOf,
-  freshness,
+  gamesSince,
   hasRepetition,
   moverOf,
   gameAccuracy,
@@ -69,7 +69,7 @@ export interface HomeStart {
   scorePct: number | null;
   /** Reviews that are due, and puzzles never tried (D-081). */
   waiting: Waiting;
-  /** The puzzle to start with: an expensive new one, else the most overdue review. */
+  /** The puzzle to start with: the newest game's worst one, else the most overdue review. */
   next: StoredMistake | null;
   /** The game that puzzle is from. */
   nextGame: Game | null;
@@ -97,13 +97,10 @@ async function homeStart(
   now: number,
 ): Promise<HomeStart> {
   const reviewed = new Map((await db.reviews.toArray()).map((r) => [r.puzzleId, r]));
-  const puzzles = onePerPosition(mistakes, reviewed);
+  const since = gamesSince(games.map((g) => g.id));
+  const puzzles = distinctPuzzles(mistakes, reviewed, since);
   const scoreAvg = avg(games.map((g) => (g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0)));
-  const fade = freshness(
-    mistakes,
-    games.map((g) => g.id),
-  );
-  const next = nextPuzzle(puzzles, reviewed, await skippedPuzzles(now), now, fade);
+  const next = nextPuzzle(puzzles, reviewed, await skippedPuzzles(now), now, since);
   const pending = games.filter((g) => !analyzed.has(g.id));
   return {
     games: games.length,
@@ -306,8 +303,8 @@ export async function brilliantTotals(
 export const loadGameRows = async () => withScores(await scopedGamesNewestFirst());
 
 /**
- * The puzzle on the home page: the new one that weighs most, by what it cost and how fresh it
- * is (D-526), else the most overdue review (D-220). One skipped today only when nothing else
+ * The puzzle on the home page: the new one that cost the most in the newest game
+ * that has one (D-653), like in the queue, else the most overdue review (D-220). One skipped today only when nothing else
  * waits.
  */
 export function nextPuzzle(
@@ -315,15 +312,16 @@ export function nextPuzzle(
   reviews: ReadonlyMap<string, ReviewState>,
   skipped: ReadonlySet<string>,
   now: number,
-  fade: (positionKey: string) => number,
+  since: (gameId: string) => number,
 ): StoredMistake | null {
   const stage = (m: StoredMistake) => puzzleStage(reviews.get(m.id), now);
   const waiting = puzzles.filter((m) => ['due', 'new'].includes(stage(m)));
   const unskipped = waiting.filter((m) => !skipped.has(m.id));
   const from = unskipped.length ? unskipped : waiting;
   const fresh = from.filter((m) => stage(m) === 'new');
-  const weight = (m: StoredMistake) => m.drop * fade(m.positionKey);
-  if (fresh.length) return fresh.reduce((a, b) => (weight(b) > weight(a) ? b : a));
+  const first = (a: StoredMistake, b: StoredMistake) =>
+    since(a.gameId) - since(b.gameId) || b.drop - a.drop;
+  if (fresh.length) return fresh.reduce((a, b) => (first(a, b) <= 0 ? a : b));
   const dueAt = (m: StoredMistake) => reviews.get(m.id)!.dueAt;
   return from.length ? from.reduce((a, b) => (dueAt(b) < dueAt(a) ? b : a)) : null;
 }

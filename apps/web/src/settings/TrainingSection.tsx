@@ -21,8 +21,8 @@ export function TrainingSection() {
         title="Puzzles a day"
         help={
           <>
-            Your daily goal. The daily review is that long, and your streak is the number of days in
-            a row that you meet it.
+            Your daily goal. You get that many daily puzzles, and your streak is the number of days
+            in a row that you meet it.
             {/* Past days are counted with the new goal too. Better to see that here than to
                 miss a streak on the home page. */}
             {progress && best > 0 && (
@@ -47,7 +47,7 @@ export function TrainingSection() {
         name="auto-next-setting"
         field
         title="Auto-next after a solve"
-        help="The next puzzle comes by itself after three seconds. After a mistake the page waits, so you can read why."
+        help="The next puzzle comes by itself a moment later. After a mistake the page waits, so you can read why."
         control={
           <Switch
             name="auto-next-setting"

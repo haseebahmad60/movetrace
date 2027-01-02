@@ -19,15 +19,22 @@ import {
   useScopeAccount,
 } from '../data/scope';
 import { useRestoring } from '../account/sync';
+import { pref, usePref } from '../settings/prefs';
 import { NavIcon } from './nav-icons';
 import { ProgressChip } from '../progress/ProgressChip';
 import { SyncChip } from '../account/SyncStatus';
 import './site-header.css';
 
-/** Puzzles whose review is due, for the badge on Puzzles. New ones wait without a hurry. */
+/**
+ * Puzzles whose review is due, for the badge on Puzzles. Only for a player who wants repeats
+ * between the new ones (D-652). It counts again after every puzzle, so it reads the mistakes
+ * that were tried and not all of them (D-655): those stopped a phone at each solve.
+ */
 async function reviewsDue(now = Date.now()) {
-  const [mistakes, saved] = await Promise.all([scopedMistakes(), db.reviews.toArray()]);
+  if (pref('repeats') === 'off') return 0;
+  const saved = await db.reviews.toArray();
   const reviews = new Map(saved.map((x) => [x.puzzleId, x]));
+  const mistakes = await scopedMistakes([...reviews.keys()]);
   const ids = onePerPosition(mistakes, reviews).map((m) => m.id);
   return countWaiting(ids, reviews, now).due;
 }
@@ -218,7 +225,8 @@ export function SiteHeader({ page, gameId }: { page: PageId; gameId: string | nu
   const repeats = useRepeatCheck();
   const account = useScopeAccount();
   const paused = useRestoring();
-  const due = useLiveQuery(() => (paused ? 0 : reviewsDue()), [account, paused]) ?? 0;
+  const mixed = usePref('repeats');
+  const due = useLiveQuery(() => (paused ? 0 : reviewsDue()), [account, paused, mixed]) ?? 0;
   const importing = useImportRun().running;
   const newVersion = useNewVersion();
   // A reload would stop these, so the offer waits until they are done.

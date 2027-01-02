@@ -1,7 +1,7 @@
 import {
   DEFAULT_DAILY_GOAL,
   maxPuzzleMoves,
-  onePerPosition,
+  distinctPuzzles,
   progressOf,
   puzzleStage,
   type Progress,
@@ -58,7 +58,7 @@ export async function loadProgress(now = Date.now()): Promise<Progress> {
   });
 }
 
-/** Where the player's own mistakes stand, one per position like in the puzzle queue. */
+/** Where the player's own mistakes stand, each once like in the puzzle queue. */
 export interface Learned {
   /** Solved often enough in a row, so they don't come back. */
   learned: number;
@@ -72,7 +72,7 @@ export async function loadLearned(): Promise<Learned> {
   const [mistakes, reviews] = await Promise.all([scopedMistakes(), db.reviews.toArray()]);
   const reviewed = new Map(reviews.map((r) => [r.puzzleId, r]));
   const out: Learned = { learned: 0, learning: 0, waiting: 0 };
-  for (const m of onePerPosition(mistakes, reviewed)) {
+  for (const m of distinctPuzzles(mistakes, reviewed)) {
     const stage = puzzleStage(reviewed.get(m.id), 0);
     if (stage === 'retired') out.learned++;
     else if (stage === 'new') out.waiting++;

@@ -1,5 +1,7 @@
 # 104. Fresh mistakes first
 
+> Changed on Jan 2, 2027: the newest games come strictly first now, not only more likely. `freshness` is gone. See [note 141](141-new-puzzles-from-the-phone.md).
+
 Decision D-526. Read notes 08 (puzzles) and 54 (the queue) first.
 
 ## What it does

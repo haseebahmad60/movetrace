@@ -14,6 +14,8 @@ const fork = (n: number, over: Partial<StoredMistake> = {}) =>
     gameId: `chesscom:${n}`,
     ply: 6,
     positionKey: `p${n}`,
+    fenBefore: `8/8 w ${n}`,
+    bestUci: `a${n}b${n}`,
     motifs: ['fork'],
     drop: 20 + n,
     account: 'one',

@@ -12,6 +12,7 @@ import { heavy } from '../data/heavy';
 import { go } from '../ui/nav';
 import type { PuzzleOrder } from './puzzle-queue';
 import { useReport } from '../data/report';
+import { setPref, usePref, type PrefValue } from '../settings/prefs';
 import { SessionPicker } from './TrainingSessions';
 
 /** Which puzzles to do, and in what order. */
@@ -24,6 +25,7 @@ export function PuzzleChoices({
   order: PuzzleOrder;
   onOrder: (order: PuzzleOrder) => void;
 }) {
+  const repeats = usePref('repeats');
   const counts = useReport(heavy.themes, 'Puzzle themes');
   const pickTheme = (theme: PuzzleTheme | undefined) =>
     go('puzzles', filterToParams({ ...filter, theme }));
@@ -48,8 +50,19 @@ export function PuzzleChoices({
         <label>
           Order
           <select value={order} onChange={(e) => onOrder(e.target.value as PuzzleOrder)}>
-            <option value="shuffled">Shuffled</option>
+            <option value="newest">Newest games first</option>
             <option value="grouped">Grouped by game</option>
+          </select>
+        </label>
+        <label>
+          Repeats
+          <select
+            data-testid="repeats-choice"
+            value={repeats}
+            onChange={(e) => setPref('repeats', e.target.value as PrefValue<'repeats'>)}
+          >
+            <option value="off">Only new puzzles</option>
+            <option value="on">Mix in puzzles I did</option>
           </select>
         </label>
       </div>

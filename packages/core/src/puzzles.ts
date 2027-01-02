@@ -1,7 +1,6 @@
 import { winPercent, forColor, toCentipawns, type Color, type Eval } from './eval';
 import { MISTAKE_DROP, type MistakeKind } from './classify';
 import type { Mistake } from './mistakes';
-import type { Rng } from './random';
 import type { RuleDraw } from './repetition';
 import { INACCURACY_DROP } from './review';
 import {
@@ -31,7 +30,7 @@ export interface Puzzle {
   /** That move ended the game in a draw by this rule (D-274). */
   drawnBy?: RuleDraw;
   kind: MistakeKind;
-  /** How much win chance the real move lost (the queue also counts how fresh it is, D-526). */
+  /** How much win chance the real move lost. */
   weight: number;
   /** Win chance (0-100) for the side to move with the best move: the first step's baseline. */
   bestWin: number;
@@ -54,7 +53,7 @@ export interface Puzzle {
   rating: number;
 }
 
-/** Deja vu puzzles count this many times as much in the shuffled order (decision D-028). */
+/** Deja vu puzzles count this many times as much as others of their game (D-028). */
 export const DEJA_VU_BOOST = 2;
 
 /**
@@ -70,27 +69,13 @@ export function markDejaVu<T extends Pick<Puzzle, 'id' | 'weight' | 'dejaVu'>>(
   );
 }
 
-/** A mistake that is this many games old counts half as much as one from the last game. */
-export const FADE_GAMES = 100;
-
 /**
- * How fresh a mistake is, from 1 down to 0 (D-526). New puzzles are picked by what they cost
- * times this, so they show how the player plays now. A position is as fresh as the last game
- * in which it went wrong. A game that isn't here counts as older than all of them.
- *
- * `gameIds` are the player's games, newest first, also the ones without a mistake.
+ * How many games the player has played since each game: 0 for the last one (D-653). A game that
+ * isn't here counts as older than all of them. `gameIds` are the player's games, newest first.
  */
-export function freshness(
-  mistakes: readonly Pick<Mistake, 'gameId' | 'positionKey'>[],
-  gameIds: readonly string[],
-): (positionKey: string) => number {
-  const gamesSince = new Map(gameIds.map((id, i) => [id, i]));
-  const last = new Map<string, number>();
-  for (const m of mistakes) {
-    const since = gamesSince.get(m.gameId) ?? gameIds.length;
-    last.set(m.positionKey, Math.min(since, last.get(m.positionKey) ?? since));
-  }
-  return (key) => 0.5 ** ((last.get(key) ?? gameIds.length) / FADE_GAMES);
+export function gamesSince(gameIds: readonly string[]): (gameId: string) => number {
+  const since = new Map(gameIds.map((id, i) => [id, i]));
+  return (id) => since.get(id) ?? gameIds.length;
 }
 
 /**
@@ -124,57 +109,41 @@ export function puzzleFromMistake(
   };
 }
 
+/** At least this many other puzzles between two from the same game. */
+export const GAME_GAP = 10;
+
 /**
- * Shuffled order, weighted by severity, with no two puzzles from the same game
- * within `gap` puzzles of each other.
- *
- * Step by step:
- * 1. Look at the puzzles not yet placed.
- * 2. Keep those whose game is not among the last `gap` games placed.
- * 3. Look ahead: a game with k puzzles left needs at least (k - 1) * (gap + 1) + 1 more
- *    slots to keep its gap. When some games get close to that limit, place the one
- *    with the most puzzles left first.
- *    Without this, pure random picks can leave several puzzles of one game for the
- *    very end, where they would have to sit next to each other.
- * 4. Pick one at random, with chance proportional to its weight (a 40-point blunder is
- *    twice as likely to come next as a 20-point mistake).
- * 5. If no puzzle passes step 2 (a few games with many puzzles each), take one from
- *    the game that was placed longest ago, so the gap is as big as it can be.
+ * New puzzles in the order to show them (D-653): each place takes the newest game that is not
+ * among the last `gap` puzzles, and from that game the mistake that cost the most. So a player
+ * who has just analyzed some games starts with those, and two puzzles from one game are still
+ * far apart. When only recent games are left, the one used longest ago is next.
  */
-export function shuffledOrder<T extends Pick<Puzzle, 'gameId' | 'weight'>>(
-  puzzles: T[],
-  rng: Rng,
-  gap = 10,
+export function newestFirst<T extends Pick<Puzzle, 'gameId' | 'weight'>>(
+  puzzles: readonly T[],
+  since: (gameId: string) => number,
+  limit = Infinity,
+  gap = GAME_GAP,
 ): T[] {
-  const left = [...puzzles];
+  const byGame = new Map<string, T[]>();
+  for (const p of puzzles) byGame.set(p.gameId, [...(byGame.get(p.gameId) ?? []), p]);
+  const games = [...byGame]
+    .sort(([a], [b]) => since(a) - since(b))
+    .map(([id, list]) => ({ id, left: list.sort((a, b) => b.weight - a.weight), last: -Infinity }));
   const out: T[] = [];
-  // Kept up to date as puzzles are picked, so each step is one pass over `left`
-  // (the first version recounted inside the loop and took minutes for 3,000 puzzles).
-  const leftInGame = new Map<string, number>();
-  for (const p of left) leftInGame.set(p.gameId, (leftInGame.get(p.gameId) ?? 0) + 1);
-  const lastSeen = new Map<string, number>();
-  const need = (p: T) => (leftInGame.get(p.gameId)! - 1) * (gap + 1) + 1;
-  while (left.length) {
-    const recent = new Set(out.slice(-gap).map((p) => p.gameId));
-    let pool = left.filter((p) => !recent.has(p.gameId));
-    const tight = pool.filter((p) => need(p) + (gap + 1) >= left.length);
-    if (tight.length) {
-      let most = 0;
-      for (const p of tight) most = Math.max(most, need(p));
-      pool = tight.filter((p) => need(p) === most);
-    }
-    if (!pool.length) {
-      // Every remaining game is recent. Pick from the one used furthest back.
-      const seen = (g: string) => lastSeen.get(g) ?? -1;
-      let oldest = Infinity;
-      for (const p of left) oldest = Math.min(oldest, seen(p.gameId));
-      pool = left.filter((p) => seen(p.gameId) === oldest);
-    }
-    const pick = weightedPick(pool, rng);
-    lastSeen.set(pick.gameId, out.length);
-    out.push(pick);
-    leftInGame.set(pick.gameId, leftInGame.get(pick.gameId)! - 1);
-    left.splice(left.indexOf(pick), 1);
+  let waiting = puzzles.length;
+  while (games.length && out.length < limit) {
+    const free = games.filter((g) => out.length - g.last > gap);
+    // A game with k puzzles needs (k - 1) * (gap + 1) + 1 places. When hardly more are left, it
+    // goes first, or its puzzles would stand close together at the end.
+    const need = (g: (typeof games)[number]) => (g.left.length - 1) * (gap + 1) + 1;
+    const tight = free.filter((g) => need(g) + gap + 1 >= waiting);
+    const game = tight.length
+      ? tight.reduce((a, b) => (need(b) > need(a) ? b : a))
+      : (free[0] ?? games.reduce((a, b) => (b.last < a.last ? b : a)));
+    out.push(game.left.shift()!);
+    waiting--;
+    game.last = out.length - 1;
+    if (!game.left.length) games.splice(games.indexOf(game), 1);
   }
   return out;
 }
@@ -194,7 +163,7 @@ export const REVIEW_EVERY = 3;
 export function mixReviewsAndNew<T extends { gameId: string }>(
   reviews: readonly T[],
   fresh: readonly T[],
-  gap = 10,
+  gap = GAME_GAP,
 ): T[] {
   const lists: [T[], T[]] = [[...reviews], [...fresh]];
   const out: T[] = [];
@@ -216,44 +185,15 @@ export function mixReviewsAndNew<T extends { gameId: string }>(
   return out;
 }
 
-/**
- * A random sample of n items, heavier ones more likely (Efraimidis and Spirakis: each item
- * gets the key u^(1/weight) and the n largest keys win; here its logarithm, which stays exact
- * for tiny weights). One pass and a sort, so it's fast for any size. Used to cut a big backlog
- * of new puzzles down to one session.
- */
-export function sampleWeighted<T extends { weight: number }>(items: T[], n: number, rng: Rng): T[] {
-  if (items.length <= n) return [...items];
-  return items
-    .map((item) => ({ item, key: Math.log(rng()) / item.weight }))
-    .sort((a, b) => b.key - a.key)
-    .slice(0, n)
-    .map((x) => x.item);
-}
-
-function weightedPick<T extends { weight: number }>(items: T[], rng: Rng): T {
-  const total = items.reduce((s, p) => s + p.weight, 0);
-  let r = rng() * total;
-  for (const p of items) {
-    r -= p.weight;
-    if (r <= 0) return p;
-  }
-  return items[items.length - 1]!;
-}
-
-/**
- * Grouped order: all puzzles of one game together, in move order. Games with the
- * most total damage come first, so the worst games get reviewed first.
- */
-export function groupedByGame<T extends Pick<Puzzle, 'gameId' | 'weight' | 'ply'>>(
-  puzzles: T[],
+/** Grouped order: all puzzles of one game together, in move order. The newest game comes first. */
+export function groupedByGame<T extends Pick<Puzzle, 'gameId' | 'ply'>>(
+  puzzles: readonly T[],
+  since: (gameId: string) => number,
 ): T[] {
-  const games = new Map<string, T[]>();
-  for (const p of puzzles) games.set(p.gameId, [...(games.get(p.gameId) ?? []), p]);
-  const total = (list: T[]) => list.reduce((s, p) => s + p.weight, 0);
-  return [...games.values()]
-    .sort((a, b) => total(b) - total(a))
-    .flatMap((list) => [...list].sort((a, b) => a.ply - b.ply));
+  return [...puzzles].sort(
+    (a, b) =>
+      since(a.gameId) - since(b.gameId) || a.gameId.localeCompare(b.gameId) || a.ply - b.ply,
+  );
 }
 
 export type Outcome = 'win' | 'draw' | 'loss';

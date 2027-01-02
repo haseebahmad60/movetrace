@@ -13,6 +13,8 @@ const PREFS = {
   moveDots: { key: 'movetrace:move-dots', values: ['on', 'off'] },
   /** The next puzzle by itself after a solve (D-221). */
   autoNext: { key: 'movetrace:auto-next', values: ['on', 'off'] },
+  /** Puzzles done before, between the new ones (D-652). */
+  repeats: { key: 'movetrace:repeats', values: ['off', 'on'] },
   /** In a position you play on from, the other side's moves are yours too (D-650). */
   bothSides: { key: 'movetrace:both-sides', values: ['off', 'on'] },
   /** The engine's score and best line beside a board (D-050). */

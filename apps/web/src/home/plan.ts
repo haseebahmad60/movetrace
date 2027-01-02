@@ -1,9 +1,9 @@
 import {
   FOCUS_LENGTH,
   filterToParams,
-  freshness,
+  gamesSince,
   matchesFilter,
-  onePerPosition,
+  distinctPuzzles,
   type MistakeFilter,
   type Priority,
   type WeaknessTrend,
@@ -66,6 +66,7 @@ export async function loadPractice(filter: MistakeFilter, now: number): Promise<
   const mistakes = all.filter((m) => matchesFilter(m, filter));
   if (!mistakes.length) return null;
   const reviewed = new Map(reviews.map((r) => [r.puzzleId, r]));
+  const since = gamesSince(gameIds);
   const ids = new Set(mistakes.map((m) => m.id));
   const tries = attempts
     .filter((a) => ids.has(a.puzzleId))
@@ -74,13 +75,8 @@ export async function loadPractice(filter: MistakeFilter, now: number): Promise<
   const midnight = new Date(now).setHours(0, 0, 0, 0);
   return {
     first:
-      nextPuzzle(
-        onePerPosition(mistakes, reviewed),
-        reviewed,
-        skipped,
-        now,
-        freshness(all, gameIds),
-      ) ?? mistakes.reduce((a, b) => (b.drop > a.drop ? b : a)),
+      nextPuzzle(distinctPuzzles(mistakes, reviewed, since), reviewed, skipped, now, since) ??
+      mistakes.reduce((a, b) => (b.drop > a.drop ? b : a)),
     today: tries.filter((t) => t >= midnight).length,
     tries: tries.length,
     since: tries.length >= MIN_TRIES ? tries[0]! : null,

@@ -4,7 +4,7 @@ import { db } from '../data/db';
 import { openingMove } from './puzzles';
 
 /** How long the position before the opponent's last move shows before it is played. */
-const INTRO_MS = 500;
+const INTRO_MS = 300;
 
 /** The opponent's move that led to a puzzle. */
 export interface Intro {

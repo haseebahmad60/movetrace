@@ -14,7 +14,7 @@ import { db } from '../data/db';
 import { reportError } from '../errors';
 import { needsEngine, preparePuzzle } from './explain';
 import { heavy } from '../data/heavy';
-import { loadPuzzleQueue, type PuzzleOrder } from './puzzle-queue';
+import { loadPuzzleQueue, type PuzzleOrder, type PuzzleShow } from './puzzle-queue';
 import { EMPTY, puzzleAt, puzzleReducer, type PuzzleState } from './puzzle-state';
 import { useStopAhead } from './check-engine';
 import { judgeMove, nextStep, prepareStep, recordAttempt } from './puzzles';
@@ -22,16 +22,18 @@ import { lastRepeated } from '../dejavu/repeated';
 import { loadProgress } from '../progress/progress';
 import { skipPuzzle } from './skips';
 import { flushSync } from '../account/sync';
-import { sanOf, useRefusedMove } from './puzzle-parts';
+import { buzz, sanOf, useRefusedMove } from './puzzle-parts';
+import { pref } from '../settings/prefs';
 
 /** A right move stays on the board at least this long before the opponent answers. */
-const REPLY_MS = 600;
+const REPLY_MS = 350;
 
 interface RunOptions {
   filter: MistakeFilter;
   session: SessionId | null;
   first: string | null;
   order: PuzzleOrder;
+  show: PuzzleShow;
   /** Called with every puzzle that comes on the board. */
   onNew: () => void;
 }
@@ -40,7 +42,7 @@ interface RunOptions {
  * A run through the puzzle queue: loads it, asks the engine, saves the results. What the page
  * knows is in the reducer (puzzle-state.ts); here is everything that takes time.
  */
-export function usePuzzleRun({ filter, session, first, order, onNew }: RunOptions) {
+export function usePuzzleRun({ filter, session, first, order, show, onNew }: RunOptions) {
   const [state, dispatch] = useReducer(puzzleReducer, EMPTY);
   const { status, step, moveNo } = state;
   /** Goes up when the player wants another set like the last one. */
@@ -83,7 +85,7 @@ export function usePuzzleRun({ filter, session, first, order, onNew }: RunOption
             ? sessionLength(session)
             : undefined;
       const worstFirst = session === 'blunders';
-      return loadPuzzleQueue(order, filter, { first, repeated, limit, worstFirst });
+      return loadPuzzleQueue(order, filter, { first, repeated, limit, worstFirst, show });
     };
     load().then(
       (queue) => {
@@ -96,7 +98,7 @@ export function usePuzzleRun({ filter, session, first, order, onNew }: RunOption
     return () => {
       cancelled = true;
     };
-  }, [order, filter, session, first, round, newTurn]);
+  }, [order, show, filter, session, first, round, newTurn]);
 
   // A puzzle without its engine line gets one before it starts (preparePuzzle), so it is
   // as long as its idea. The next puzzle is prepared while this one is being solved. One that
@@ -172,11 +174,15 @@ export function usePuzzleRun({ filter, session, first, order, onNew }: RunOption
       if (!verdict.correct) {
         dispatch({ type: 'refused', move: { san: sanOf(step.fen, uci), ...verdict } });
         showRefused(step.fen, uci, verdict.close);
+        if (!verdict.close) buzz('wrong');
+        // Who leaves now has still seen it, so it isn't the first one again next time (D-652).
+        if (!verdict.close && !state.wrong) void skipPuzzle(puzzle.id).catch(() => undefined);
         const over = !verdict.close && state.wrong > 0;
         return over ? finish(puzzle, false, true, moveNo - 1) : undefined;
       }
       const last = moveNo >= puzzle.moves;
       dispatch({ type: 'accepted', uci, last });
+      if (last) buzz();
       if (last) return finish(puzzle, true, usedHelp, moveNo);
       const shown = new Promise((resolve) => setTimeout(resolve, REPLY_MS));
       const onReply = (reply: string, fen: string) =>
@@ -238,6 +244,7 @@ function describeSchedule(r: ReviewState, early: boolean): string {
       ? 'Extra practice: this one is already retired.'
       : `Solved ${r.successStreak} reviews in a row, so this one is retired.`;
   if (early) return `Extra practice: its next review is still due ${when}.`;
-  if (r.intervalDays) return `It comes back ${when}.`;
-  return 'You will see it again tomorrow.';
+  const where = pref('repeats') === 'on' ? '' : ' under Repeats';
+  if (r.intervalDays) return `It comes back${where} ${when}.`;
+  return `You will see it again tomorrow${where}.`;
 }

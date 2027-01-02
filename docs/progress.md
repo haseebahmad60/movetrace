@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 69 is live since Dec 31. The work of these days is described in the [diary](archive/progress-2026-12.md).
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 69 is live since Dec 31, 2026. The work of these days is described in the [diary](archive/progress-2026-12.md).
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. What Claude can do is done and live. The rest needs Haseeb, see below.
@@ -39,7 +39,6 @@ Checked against the code: the decision log has 237 entries, not 534, because the
 
 - Password reset by email (needs the same email service as point 6).
 - Read Lichess games and PGN files. CLAUDE.md leaves Lichess out for now.
-- "Don't show this puzzle again".
 - Split the next two big files: `sync.ts` (1,057 lines) and `DejaVuPage.tsx` (718).
 - Remove `/api/sync/state`, which is only for pages opened before Dec 23.
 
@@ -54,32 +53,15 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 - Puzzle difficulty is an estimate. It is not measured on many players.
 - Sign-up says when an email already has an account.
 
-## Live since Dec 31, 18:00 UTC
+## Waiting for Haseeb's go: new puzzles and the offline app (Jan 2)
 
-**Only rapid games, and drills without repeating** (D-640, D-641, note 135). He asked for both on Dec 31.
+He wrote on Jan 2 that the phone app is stuck and slow without internet, that puzzles repeat, and that he wants them from his newest games. D-651 to D-656, note 141. How other puzzle apps do it: [puzzle-apps-review.md](archive/puzzle-apps-review.md).
 
-- A choice beside every "Analyze" button: all time controls, or only one. The browser remembers it.
-- A drill in Deja vu is done after one right round. A miss brings back only that move.
-- No new package, no database change.
-
-**Quick answers on a phone** (D-633 to D-637, note 131). On Dec 31 Haseeb wrote that checking a move and the opponent's answer take long on his phone, and that Deja vu lags.
-
-- The cause: up to six engines went on in the background, started by Deja vu or an analysis. They stop now while the player waits or touches the page.
-- The next answer is worked out while the player thinks, a clear blunder is refused early, and the result shows before it is saved.
+- On a connection without internet every puzzle move failed after 30 seconds. Now all files come from the phone's copy, and a move takes under half a second in our test.
+- Only new puzzles, newest games first. Nearly equal ones count as one. The ones you did are in "Repeats", or mixed in again with a setting.
+- Less waiting between puzzles, and Lichess puzzles near the player's level work offline.
 - Only the web app changed. No new package, no database change, no new route.
-- Measured on a slowed-down computer, not on his phone.
-
-## Live since Dec 31, 19:00 UTC
-
-**A mark on games with a brilliant move** (D-645, D-646, note 136). He asked for it on Dec 31, and for the total in Insights.
-
-- A "!!" in the Games list says who played it and opens that move. A filter shows only those games. Insights has the total.
-- The review no longer calls a move brilliant when the opponent can't legally take the piece.
-- Games analyzed before are looked through in the background the first time you open Games or Insights.
-- New: version 15 of the browser's database (table `brilliants`, only a cache). No new package, nothing on the server.
-- Tried with the demo games and two public players. Not tried with Haseeb's own games or on a real phone.
-
-**Play both sides in the review** (D-650, note 140). He asked on Dec 31 to play the opponent's moves himself instead of always getting the engine's best one. A switch under the board does that, also on the Mistakes page. Only the web app changed. No new package, no database change.
+- Measured on a computer that imitates a phone, not on his phone.
 
 ## Next
 
