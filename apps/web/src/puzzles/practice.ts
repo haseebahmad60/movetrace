@@ -4,6 +4,7 @@ import {
   notePractice,
   parsePractice,
   pickPractice,
+  PRACTICE_THEMES,
   practiceBands,
   practiceStart,
   practiceTarget,
@@ -67,9 +68,26 @@ export async function savePractice(
 
 const files = new Map<string, Promise<PracticePuzzle[]>>();
 
+const fileOf = (theme: PracticeTheme, band: number) => `/lichess-puzzles/${theme}-${band}.csv`;
+
+/**
+ * Brings the files for the player's level to this device, so there are new puzzles without
+ * internet too (D-656). About 400 KB, once. The service worker keeps them and answers from there
+ * the next time. Not on a connection where the player saves data.
+ */
+export async function keepPracticeFiles(): Promise<void> {
+  if (!navigator.serviceWorker?.controller || navigator.onLine === false) return;
+  const { connection } = navigator as { connection?: { saveData?: boolean } };
+  if (connection?.saveData || !(await db.games.count())) return;
+  const { rating } = await loadPractice();
+  for (const theme of PRACTICE_THEMES)
+    for (const band of practiceBands(practiceTarget(rating.rating, theme)))
+      await fetch(fileOf(theme, band));
+}
+
 /** One puzzle file, kept while the tab is open. A failed download is tried again next time. */
 function loadFile(theme: PracticeTheme, band: number): Promise<PracticePuzzle[]> {
-  const url = `/lichess-puzzles/${theme}-${band}.csv`;
+  const url = fileOf(theme, band);
   let file = files.get(url);
   if (!file) {
     file = fetch(url).then(async (res) => {
@@ -94,7 +112,10 @@ export async function nextPractice(
 ): Promise<PracticePuzzle | null> {
   const { rating, done } = await loadPractice();
   const target = practiceTarget(rating.rating, theme);
-  const pool = await Promise.all(practiceBands(target).map((band) => loadFile(theme, band)));
+  const loaded = await Promise.allSettled(practiceBands(target).map((b) => loadFile(theme, b)));
+  const pool = loaded.flatMap((x) => (x.status === 'fulfilled' ? [x.value] : []));
+  // Without internet, one of the two files may be here.
+  if (!pool.length) throw (loaded[0] as PromiseRejectedResult).reason;
   const open = pool.flat().filter((p) => !without.has(p.id));
   return pickPractice(open, done, target, again, now, Math.random);
 }

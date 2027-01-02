@@ -1,7 +1,14 @@
 import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
+import type * as ChessJs from '../apps/web/node_modules/chess.js';
 import { expect, test, type Page } from '@playwright/test';
 import { openPage } from './nav';
+
+// chess.js is a dependency of the web app, not of the root folder.
+const { Chess } = createRequire(new URL('../apps/web/package.json', import.meta.url))(
+  'chess.js',
+) as typeof ChessJs;
 
 // The app opens and works without internet once it was open before (D-280).
 test.use({ serviceWorkers: 'allow' });
@@ -103,6 +110,68 @@ test('starts from its own copy, and offers a new version when it is here (D-622)
   await page.goto('about:blank');
   await page.goto(site);
   await expect(page.getByText('The newer version')).toBeVisible();
+  server.close();
+});
+
+test('puzzles work on a connection without internet, also the ones from Lichess (D-651, D-656)', async ({
+  page,
+  baseURL,
+}) => {
+  // Wi-Fi that is on, but where nothing ever answers: worse for an app than no connection.
+  let silent = false;
+  const server = createServer((request, response) => {
+    if (silent) return;
+    void (async () => {
+      const answer = await fetch(new URL(request.url!, baseURL));
+      response.statusCode = answer.status;
+      for (const name of [
+        'Content-Type',
+        'Cross-Origin-Opener-Policy',
+        'Cross-Origin-Embedder-Policy',
+      ]) {
+        const value = answer.headers.get(name);
+        if (value) response.setHeader(name, value);
+      }
+      response.end(Buffer.from(await answer.arrayBuffer()));
+    })();
+  });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const site = `http://localhost:${(server.address() as AddressInfo).port}/`;
+  await page.goto(site);
+  const main = page.getByRole('main');
+  await main.getByTestId('try-sample').click();
+  await expect(main.getByTestId('spot')).toBeVisible({ timeout: 30_000 });
+  await savedForOffline(page);
+  // The Lichess puzzles come a little after the next start.
+  await page.reload();
+  const files = () =>
+    page.evaluate(async () => {
+      const cache = await caches.open('lichess-puzzles-1');
+      return (await cache.keys()).filter((r) => r.url.includes('/fork-')).length;
+    });
+  await expect.poll(files, { timeout: 60_000 }).toBe(2);
+
+  silent = true;
+  await page.goto('about:blank');
+  await page.goto(`${site}#/puzzles`);
+  const puzzle = main.getByTestId('puzzle');
+  await expect(puzzle).toHaveAttribute('data-status', 'solving');
+  // A move that isn't the answer needs the engine, whose files come from the phone too.
+  const fen = (await puzzle.getAttribute('data-fen'))!;
+  const best = await puzzle.getAttribute('data-best');
+  const other = new Chess(fen).moves({ verbose: true }).find((m) => m.lan !== best)!;
+  await main.getByLabel(/type a move/i).fill(other.lan);
+  await main.getByLabel(/type a move/i).press('Enter');
+  const judged = async () =>
+    (await main.getByTestId('try-again').isVisible()) ||
+    (await puzzle.getAttribute('data-fen')) !== fen ||
+    (await puzzle.getAttribute('data-status')) === 'solved';
+  await expect.poll(judged, { timeout: 20_000 }).toBe(true);
+  await expect(main).not.toContainText('did not answer');
+
+  await page.goto(`${site}#/puzzles?lichess=fork`);
+  await expect(main.getByTestId('practice')).toHaveAttribute('data-status', 'solving');
+  server.closeAllConnections();
   server.close();
 });
 

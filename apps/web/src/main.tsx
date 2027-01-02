@@ -59,6 +59,11 @@ window.setTimeout(() => {
     .catch((err: unknown) => reportError(err, 'Check of old puzzles'));
 }, 5_000);
 
+// Puzzles from Lichess for when there is no internet (D-656). What fails waits for the next start.
+window.setTimeout(() => {
+  import('./puzzles/practice').then((m) => m.keepPracticeFiles()).catch(() => undefined);
+}, 15_000);
+
 createRoot(root).render(
   <StrictMode>
     <App />

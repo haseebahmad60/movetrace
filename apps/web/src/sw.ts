@@ -5,7 +5,7 @@
  *
  * Everything a version needs is kept as one set: a new set replaces nothing until all of its
  * files are here. The app starts from the newest set, so it doesn't wait for a connection
- * (D-622). At every start the browser looks for a newer /sw.js by itself, and the page offers
+ * (D-622), and every file of it comes from there, the engine too (D-651). At every start the browser looks for a newer /sw.js by itself, and the page offers
  * the new version when its set is here (install/new-version.ts). A reload asks the site first,
  * so nobody is stuck on an old version.
  */
@@ -20,6 +20,8 @@ const PREFIX = 'movetrace-';
 const CACHE = PREFIX + VERSION;
 /** The version before stays too: a tab opened before an update still needs its files (D-195). */
 const KEEP = 2;
+/** The Lichess puzzles that this device got. They are not part of a version (D-656). */
+const LICHESS = 'lichess-puzzles-1';
 /** When each set was complete. In the cache itself, because names are not in order of age. */
 const STAMP = '/sw-saved-at';
 
@@ -38,6 +40,7 @@ worker.addEventListener('install', (event) => {
         throw new Error('The page belongs to another version');
       }
       await cache.put(STAMP, new Response(String(Date.now())));
+      sets = undefined;
       await worker.skipWaiting();
     })(),
   );
@@ -46,8 +49,8 @@ worker.addEventListener('install', (event) => {
 worker.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const sets = await completeSets();
-      const keep = sets.slice(0, KEEP);
+      sets = undefined;
+      const keep = (await completeSets()).slice(0, KEEP).map((s) => s.name);
       const names = (await caches.keys()).filter((n) => n.startsWith(PREFIX));
       await Promise.all(names.filter((n) => !keep.includes(n)).map((n) => caches.delete(n)));
       await worker.clients.claim();
@@ -61,13 +64,27 @@ worker.addEventListener('fetch', (event) => {
   // The account and other sites are never kept here.
   if (request.method !== 'GET' || url.origin !== location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
-  // Files in /assets have a hash of their content in the name, so a kept one is never old.
-  const file = url.pathname.startsWith('/assets/');
-  const start = request.mode === 'navigate' && url.pathname === '/' && !isReload(request);
+  if (url.pathname.startsWith('/lichess-puzzles/')) return event.respondWith(lichess(request));
+  // Files in /assets have a hash of their content in the name, so a kept one is never old. The
+  // others belong to the set. Asking the site for them froze the puzzles on a phone that had a
+  // connection without internet: the engine was here, and the page waited for it (D-651).
+  const file = url.pathname.startsWith('/assets/') || FILES.includes(url.pathname);
+  const fresh = request.mode === 'navigate' && (url.pathname !== '/' || isReload(request));
   event.respondWith(
-    file || start ? kept(request).then((hit) => hit ?? fromSite(request)) : fromSite(request),
+    file && !fresh ? kept(request).then((hit) => hit ?? fromSite(request)) : fromSite(request),
   );
 });
+
+/** A file of Lichess puzzles: kept the first time, because it never changes. */
+async function lichess(request: Request): Promise<Response> {
+  const cache = await caches.open(LICHESS);
+  const hit = await cache.match(request, { ignoreVary: true });
+  if (hit) return hit;
+  const answer = await fetch(request);
+  // A full disk must not take the puzzles away from a player who is online.
+  if (answer.ok) await cache.put(request, answer.clone()).catch(() => undefined);
+  return answer;
+}
 
 /** The browser wants the page fresh from the site then. */
 const isReload = ({ cache }: Request) => cache === 'no-cache' || cache === 'reload';
@@ -87,13 +104,13 @@ worker.addEventListener('push', (event) => {
   event.waitUntil(worker.registration.showNotification(title, options));
 });
 
-/** To the puzzles: in the window that was used last, or in a new one. */
+/** To the repeats, which the message is about: in the window that was used last, or in a new one. */
 worker.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil(
     (async () => {
       const [open] = await worker.clients.matchAll({ type: 'window' });
-      if (!open) return worker.clients.openWindow('/#/puzzles');
+      if (!open) return worker.clients.openWindow('/#/puzzles?session=repeats');
       // The page goes there itself (account/reminder.ts). It knows if it is there already.
       open.postMessage('puzzles');
       return open.focus();
@@ -102,11 +119,11 @@ worker.addEventListener('notificationclick', (event) => {
 });
 
 /** A connection that is there but doesn't answer: after this long, a reload gets the kept page. */
-const SLOW_MS = 5_000;
+const SLOW_MS = 3_000;
 
 /**
  * The site's answer, or the kept file when there is none. A bad connection often gives no
- * error, only silence. Then a page gets the kept one after 5 seconds (D-324). It belongs to a
+ * error, only silence. Then a page gets the kept one after 3 seconds (D-324). It belongs to a
  * complete set, so its files are here too.
  */
 async function fromSite(request: Request): Promise<Response> {
@@ -130,15 +147,34 @@ async function fromSite(request: Request): Promise<Response> {
   }
 }
 
-/** The names of the complete sets, newest first. */
-async function completeSets(): Promise<string[]> {
-  const found: { name: string; at: number }[] = [];
+interface FileSet {
+  name: string;
+  files: Cache;
+  at: number;
+}
+/** Kept while this worker runs: looking for the sets again for every file costs a phone time. */
+let sets: Promise<FileSet[]> | undefined;
+
+/** The complete sets, newest first. */
+function completeSets(): Promise<FileSet[]> {
+  sets ??= findSets().then((found) => {
+    // Nothing is saved yet: look again next time.
+    if (!found.length) sets = undefined;
+    return found;
+  });
+  sets.catch(() => (sets = undefined));
+  return sets;
+}
+
+async function findSets(): Promise<FileSet[]> {
+  const found: FileSet[] = [];
   for (const name of await caches.keys()) {
     if (!name.startsWith(PREFIX)) continue;
-    const stamp = await (await caches.open(name)).match(STAMP);
-    if (stamp) found.push({ name, at: Number(await stamp.text()) });
+    const files = await caches.open(name);
+    const stamp = await files.match(STAMP);
+    if (stamp) found.push({ name, files, at: Number(await stamp.text()) });
   }
-  return found.sort((a, b) => b.at - a.at).map((s) => s.name);
+  return found.sort((a, b) => b.at - a.at);
 }
 
 /**
@@ -146,10 +182,8 @@ async function completeSets(): Promise<string[]> {
  * neither does the server's Vary header: a script tag sends other headers than our download did.
  */
 async function kept(request: Request): Promise<Response | undefined> {
-  for (const name of await completeSets()) {
-    const hit = await (
-      await caches.open(name)
-    ).match(request, { ignoreSearch: true, ignoreVary: true });
+  for (const { files } of await completeSets()) {
+    const hit = await files.match(request, { ignoreSearch: true, ignoreVary: true });
     if (hit) return hit;
   }
   return undefined;

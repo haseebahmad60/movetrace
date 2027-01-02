@@ -26,7 +26,7 @@ const siteFetch = async (r: Request | string): Promise<Response> => {
 
 const cacheOf = (files: Map<string, Response>) => ({
   match: async (r: Request | string) => files.get(pathOf(r))?.clone(),
-  put: async (r: string, response: Response) => void files.set(pathOf(r), response),
+  put: async (r: Request | string, response: Response) => void files.set(pathOf(r), response),
   addAll: async (list: Request[]) => {
     const got = await Promise.all(list.map(async (r) => [pathOf(r), await siteFetch(r)] as const));
     if (got.some(([, r]) => !r.ok)) throw new TypeError('Request failed');
@@ -167,7 +167,7 @@ describe('service worker (D-280)', () => {
     expect(requested).toEqual(['/']);
   });
 
-  it('a reload at a site that never answers: the saved page after 5 seconds (D-324)', async () => {
+  it('a reload at a site that never answers: the saved page after 3 seconds (D-324)', async () => {
     const w = await deployAndStart(1);
     vi.stubGlobal('fetch', () => new Promise(() => {}));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -178,7 +178,7 @@ describe('service worker (D-280)', () => {
     };
     const page = open('/');
     const unknown = open('/privacy.html');
-    await vi.advanceTimersByTimeAsync(4_900);
+    await vi.advanceTimersByTimeAsync(2_900);
     expect(page()).toBeNull();
     await vi.advanceTimersByTimeAsync(200);
     vi.useRealTimers();
@@ -202,6 +202,31 @@ describe('service worker (D-280)', () => {
     });
     expect(await w.get('/?shared-text=secret', RELOAD, 'navigate')).toContain('page 1');
     expect(asked).toEqual(['/']);
+  });
+
+  it('a connection without internet: the engine comes from the saved set at once (D-651)', async () => {
+    const w = await deployAndStart(1);
+    vi.stubGlobal('fetch', () => new Promise(() => {}));
+    expect(await w.get('/engine/engine.wasm')).toBe('engine 1');
+    expect(await w.get('/assets/app-1.js')).toBe('app 1');
+  });
+
+  it('looks for the saved sets once, not for every file', async () => {
+    const w = await deployAndStart(1);
+    const keys = vi.spyOn(caches, 'keys');
+    for (let i = 0; i < 5; i++) await w.get('/assets/app-1.js');
+    expect(keys.mock.calls.length).toBeLessThan(2);
+  });
+
+  it('keeps the Lichess puzzles it got, through updates too (D-656)', async () => {
+    const w = await deployAndStart(1);
+    site['/lichess-puzzles/fork-1400.csv'] = 'forks';
+    expect(await w.get('/lichess-puzzles/fork-1400.csv')).toBe('forks');
+    await deployAndStart(2);
+    const third = await deployAndStart(3);
+    online = false;
+    expect(await third.get('/lichess-puzzles/fork-1400.csv')).toBe('forks');
+    await expect(third.get('/lichess-puzzles/pin-1400.csv')).rejects.toThrow('Failed to fetch');
   });
 
   it('hashed files come from the saved set without asking the site', async () => {
@@ -268,7 +293,7 @@ describe('the daily reminder (D-615)', () => {
   it('opens the puzzles: in the window that is open, else in a new one', async () => {
     const w = await deployAndStart(1);
     await w.tap();
-    expect(did).toEqual(['close', 'open /#/puzzles']);
+    expect(did).toEqual(['close', 'open /#/puzzles?session=repeats']);
     did = [];
     const page = (name: string) => ({
       postMessage: (m: string) => did.push(`${name} ${m}`),
