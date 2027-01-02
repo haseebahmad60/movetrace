@@ -5,9 +5,10 @@
  *
  * Everything a version needs is kept as one set: a new set replaces nothing until all of its
  * files are here. The app starts from the newest set, so it doesn't wait for a connection
- * (D-622), and every file of it comes from there, the engine too (D-651). At every start the browser looks for a newer /sw.js by itself, and the page offers
- * the new version when its set is here (install/new-version.ts). A reload asks the site first,
- * so nobody is stuck on an old version.
+ * (D-622), and every file of it comes from there, the engine too (D-651). At every start the
+ * browser looks for a newer /sw.js by itself, and the page offers the new version when its set
+ * is here (install/new-version.ts). A reload asks the site first, so nobody is stuck on an old
+ * version.
  */
 
 /** Every file of this version. */
