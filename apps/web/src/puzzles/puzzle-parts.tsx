@@ -3,6 +3,7 @@ import { clockText, pliesFromPgn, type Game, type MoveLabel, type Puzzle } from 
 import { day } from '../ui/dates';
 import { usePref } from '../settings/prefs';
 import { play } from './puzzles';
+import { isTouch } from '../ui/screen-on';
 import { ICON } from '../review/labels';
 import { AUTO_NEXT_MS, type AutoNext } from './useAutoNext';
 import './puzzle-parts.css';
@@ -17,6 +18,11 @@ import './puzzle-parts.css';
 export const RIGHT_FILL = '#2f6b4f';
 const CLOSE_FILL = '#a8701a';
 const WRONG_FILL = '#a93a29';
+
+/** A short buzz with the verdict, where a finger moves the pieces: the hand may be in the way. */
+export function buzz(verdict: 'right' | 'wrong' = 'right') {
+  if (isTouch()) navigator.vibrate?.(verdict === 'right' ? 15 : [30, 50, 30]);
+}
 
 export type Tone = 'ask' | 'right' | 'helped' | 'close' | 'wrong';
 

@@ -36,7 +36,8 @@ import { helpUsed, usePuzzleRun } from './usePuzzleRun';
 import { lineHere, type WalkLine } from '../board/line-walk';
 import { chessComLink } from '../ui/links';
 import { go } from '../ui/nav';
-import type { PuzzleOrder } from './puzzle-queue';
+import type { PuzzleOrder, PuzzleShow } from './puzzle-queue';
+import { usePref } from '../settings/prefs';
 import { loadPuzzleRating, play } from './puzzles';
 
 export interface PuzzlesPageProps {
@@ -61,12 +62,14 @@ export function PuzzlesPage({
   session = null,
   first = null,
 }: PuzzlesPageProps) {
-  const [order, setOrder] = useState<PuzzleOrder>('shuffled');
+  const [order, setOrder] = useState<PuzzleOrder>('newest');
   /** The last move was typed: then the box has the cursor on the next puzzle too. */
   const [typing, setTyping] = useState(false);
   /** After the puzzle: playing one of the lines on the board (D-380). */
   const walk = useLineWalk();
-  const run = usePuzzleRun({ filter, session, first, order, onNew: walk.stop });
+  const mixed = usePref('repeats') === 'on';
+  const show: PuzzleShow = session === 'repeats' ? 'repeats' : mixed ? 'mixed' : 'new';
+  const run = usePuzzleRun({ filter, session, first, order, show, onNew: walk.stop });
   const { state, dispatch, puzzle, preparing, refusedBoard, onMove, nextPuzzle } = run;
   const { queue, index, status, step, moveNo, played, shown, results, ended } = state;
   const { game, intro } = usePuzzleGame(puzzle, preparing);
@@ -139,11 +142,7 @@ export function PuzzlesPage({
         {queue.length || focus ? (
           <>
             <div className="panel">
-              <p>
-                {queue.length
-                  ? 'That was the last one. Solved puzzles come back after 1 day, 3 days, then longer.'
-                  : 'No puzzle fits this choice.'}
-              </p>
+              <p>{queue.length ? 'That was the last one.' : 'No puzzle fits this choice.'}</p>
               <LichessMore filter={filter} />
               <button type="button" className="secondary" onClick={() => go('overview')}>
                 What should I do next?

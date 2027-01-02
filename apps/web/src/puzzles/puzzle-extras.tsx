@@ -19,7 +19,7 @@ import { NothingYet } from '../ui/NothingYet';
 
 /** The daily queue is empty: every puzzle is done for now, or there are none at all yet. */
 export function NothingDue({ choices }: { choices: ReactNode }) {
-  const next = useLiveQuery(nextReview, []);
+  const next = useLiveQuery(() => nextReview(), []);
   const { signedIn } = useSyncStatus();
   const noReminder = usePref('reminder') === 'off';
   if (!next) return null;
@@ -34,10 +34,13 @@ export function NothingDue({ choices }: { choices: ReactNode }) {
     <>
       <div className="panel nothing-yet" data-testid="all-done">
         <p>
-          <strong>All done for now.</strong>{' '}
-          {next.dueAt === null
-            ? 'You know every puzzle, so none comes back.'
-            : `The next puzzle comes back ${dueIn(next.dueAt)}.`}
+          <strong>{next.due ? 'You did every new puzzle.' : 'All done for now.'}</strong>{' '}
+          {next.due
+            ? `${next.due} you did before ${next.due === 1 ? 'is' : 'are'} due again.`
+            : next.dueAt === null
+              ? 'You know every puzzle, so none comes back.'
+              : `The next puzzle comes back ${dueIn(next.dueAt)}.`}{' '}
+          Analyze more games for new ones.
         </p>
         <p className="muted">
           A solved puzzle comes back after 1 day, then 3 days, then longer, until you solved it in 4
@@ -49,7 +52,16 @@ export function NothingDue({ choices }: { choices: ReactNode }) {
             puzzles are due.
           </p>
         )}
-        <button type="button" onClick={() => go('puzzles', { lichess: 'auto' })}>
+        {next.due > 0 && (
+          <button type="button" onClick={() => go('puzzles', { session: 'repeats' })}>
+            Do the repeats
+          </button>
+        )}{' '}
+        <button
+          type="button"
+          className={next.due ? 'secondary' : undefined}
+          onClick={() => go('puzzles', { lichess: 'auto' })}
+        >
           Practice with Lichess puzzles
         </button>
       </div>

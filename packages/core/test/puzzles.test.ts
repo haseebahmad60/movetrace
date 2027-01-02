@@ -5,14 +5,13 @@ import {
   DEJA_VU_BOOST,
   groupedByGame,
   mixReviewsAndNew,
-  freshness,
-  sampleWeighted,
+  gamesSince,
   keepsResult,
   markDejaVu,
   outcomeOf,
   continueLine,
   stepBaseline,
-  shuffledOrder,
+  newestFirst,
   type Puzzle,
   closeAnswer,
   goodAnswer,
@@ -48,70 +47,64 @@ function minGapBetweenSameGame(order: { gameId: string }[]): number {
   return min;
 }
 
-describe('shuffledOrder', () => {
-  it('keeps every puzzle exactly once', () => {
+describe('newestFirst (D-653)', () => {
+  /** g0 is the newest game, as in `puzzles`. */
+  const since = (id: string) => Number(id.slice(1));
+
+  it('starts with the newest games, each with its most expensive mistake', () => {
+    const order = newestFirst(puzzles(200, 2), since);
+    expect(order.slice(0, 11).map((p) => p.gameId)).toEqual(
+      Array.from({ length: 11 }, (_, i) => `g${i}`),
+    );
+    // Then the newest game may come again, and not an older one.
+    expect(order[11]!.gameId).toBe('g0');
+    expect(order[0]!.weight).toBeGreaterThanOrEqual(order[11]!.weight);
+  });
+
+  it('keeps every puzzle exactly once, or stops at the limit', () => {
     const list = puzzles(15, 3);
-    const order = shuffledOrder(list, seededRng(1));
-    expect(order).toHaveLength(list.length);
+    const order = newestFirst(list, since);
     expect(new Set(order.map((p) => p.id)).size).toBe(list.length);
+    expect(order).toHaveLength(list.length);
+    expect(newestFirst(list, since, 7)).toEqual(order.slice(0, 7));
   });
 
-  it('puts more than 10 puzzles between two from the same game when possible', () => {
-    // 15 games x 3 puzzles: there are always enough other games to keep the gap.
-    for (const seed of [1, 2, 3, 4, 5]) {
-      const order = shuffledOrder(puzzles(15, 3), seededRng(seed));
-      expect(minGapBetweenSameGame(order)).toBeGreaterThan(10);
-    }
-  });
-
-  it('keeps the gap with uneven games (1 to 4 puzzles each) over many seeds', () => {
+  it('puts 10 puzzles between two from the same game when possible', () => {
+    expect(minGapBetweenSameGame(newestFirst(puzzles(15, 3), since))).toBeGreaterThan(10);
     for (let seed = 1; seed <= 30; seed++) {
       const rng = seededRng(seed * 101);
       const list = [];
-      for (let g = 0; g < 40; g++) {
-        const n = 1 + Math.floor(rng() * 4);
-        for (let i = 0; i < n; i++) {
+      for (let g = 0; g < 40; g++)
+        for (let i = 0, n = 1 + Math.floor(rng() * 4); i < n; i++)
           list.push({ id: `g${g}:${i}`, gameId: `g${g}`, weight: 20 + rng() * 40, ply: i });
-        }
-      }
-      expect(minGapBetweenSameGame(shuffledOrder(list, seededRng(seed)))).toBeGreaterThan(10);
+      expect(minGapBetweenSameGame(newestFirst(list, since))).toBeGreaterThan(10);
     }
   });
 
   it('spreads puzzles as far apart as it can when there are too few games', () => {
-    // 3 games x 4 puzzles: the best possible gap is 3.
-    const order = shuffledOrder(puzzles(3, 4), seededRng(7));
-    expect(minGapBetweenSameGame(order)).toBe(3);
+    expect(minGapBetweenSameGame(newestFirst(puzzles(3, 4), since))).toBe(3);
   });
 
-  it('is repeatable with the same seed', () => {
-    const a = shuffledOrder(puzzles(12, 2), seededRng(42)).map((p) => p.id);
-    const b = shuffledOrder(puzzles(12, 2), seededRng(42)).map((p) => p.id);
-    expect(a).toEqual(b);
-  });
-
-  it('tends to show heavier puzzles first', () => {
-    const list = [
-      { id: 'heavy', gameId: 'a', weight: 90, ply: 0 },
-      { id: 'light', gameId: 'b', weight: 10, ply: 0 },
-    ];
-    let heavyFirst = 0;
-    for (let seed = 0; seed < 200; seed++) {
-      if (shuffledOrder(list, seededRng(seed))[0]!.id === 'heavy') heavyFirst++;
-    }
-    expect(heavyFirst).toBeGreaterThan(150);
+  it('is quick with thousands of games, and a game that is not here comes last', () => {
+    const list = [{ id: 'x', gameId: 'gone', weight: 99, ply: 0 }, ...puzzles(5000, 2)];
+    const age = gamesSince(Array.from({ length: 5000 }, (_, i) => `g${i}`));
+    const start = Date.now();
+    expect(newestFirst(list, age, 300).some((p) => p.id === 'x')).toBe(false);
+    expect(Date.now() - start).toBeLessThan(1500);
+    expect([age('g0'), age('g7'), age('gone')]).toEqual([0, 7, 5000]);
   });
 });
 
 describe('groupedByGame', () => {
-  it('keeps games together, worst game first, in move order', () => {
+  it('keeps games together, newest game first, in move order', () => {
     const list = [
       { id: 'a2', gameId: 'a', weight: 20, ply: 30 },
       { id: 'b1', gameId: 'b', weight: 50, ply: 10 },
       { id: 'a1', gameId: 'a', weight: 20, ply: 12 },
       { id: 'b2', gameId: 'b', weight: 40, ply: 40 },
     ];
-    expect(groupedByGame(list).map((p) => p.id)).toEqual(['b1', 'b2', 'a1', 'a2']);
+    const since = gamesSince(['b', 'a']);
+    expect(groupedByGame(list, since).map((p) => p.id)).toEqual(['b1', 'b2', 'a1', 'a2']);
   });
 });
 
@@ -236,80 +229,6 @@ describe('markDejaVu', () => {
   it('does not change the input', () => {
     markDejaVu(list, () => true);
     expect(list[0]!.weight).toBe(30);
-  });
-});
-
-describe('shuffledOrder at scale', () => {
-  it('orders a 300-puzzle session from many games in well under a second', () => {
-    const many = Array.from({ length: 300 }, (_, i) => ({
-      gameId: `g${i % 150}`,
-      weight: 1 + (i % 7),
-    }));
-    let seed = 1;
-    const rng = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-    const start = Date.now();
-    const out = shuffledOrder(many, rng);
-    expect(Date.now() - start).toBeLessThan(1000);
-    expect(out).toHaveLength(300);
-    for (let i = 1; i < out.length; i++) {
-      const recent = out.slice(Math.max(0, i - 10), i).map((p) => p.gameId);
-      expect(recent).not.toContain(out[i]!.gameId);
-    }
-  });
-});
-
-describe('sampleWeighted', () => {
-  const items = Array.from({ length: 1000 }, (_, i) => ({ id: i, weight: i < 10 ? 1000 : 1 }));
-  let seed = 7;
-  const rng = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-
-  it('returns everything when there are fewer items than asked for', () => {
-    expect(sampleWeighted(items.slice(0, 5), 10, rng)).toHaveLength(5);
-  });
-
-  it('returns n distinct items, favoring heavy ones', () => {
-    const out = sampleWeighted(items, 50, rng);
-    expect(out).toHaveLength(50);
-    expect(new Set(out.map((p) => p.id)).size).toBe(50);
-    expect(out.filter((p) => p.id < 10).length).toBeGreaterThanOrEqual(8);
-  });
-});
-
-describe('freshness (D-526)', () => {
-  const ids = Array.from({ length: 300 }, (_, i) => `g${i}`);
-  const m = (gameId: string, positionKey = gameId) => ({ gameId, positionKey });
-
-  it('counts half as much for every 100 games played since', () => {
-    const fade = freshness([m('g0'), m('g100'), m('g200')], ids);
-    expect([fade('g0'), fade('g100'), fade('g200')]).toEqual([1, 0.5, 0.25]);
-  });
-
-  it('takes the last game in which the position went wrong', () => {
-    const fade = freshness([m('g250', 'p'), m('g100', 'p'), m('g200', 'p')], ids);
-    expect(fade('p')).toBe(0.5);
-  });
-
-  it('treats a game that is not here as older than all of them', () => {
-    const fade = freshness([m('gone')], ids);
-    expect(fade('gone')).toBe(0.125);
-    // Without any game nothing is older than the rest.
-    expect(freshness([m('gone')], [])('gone')).toBe(1);
-  });
-
-  it('picks by it, also far below a weight of 1', () => {
-    let seed = 11;
-    const rng = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-    const items = [0.02, 0.02, 0.0001, 0.0001].map((weight, i) => ({ gameId: `g${i}`, weight }));
-    let heavy = 0;
-    for (let n = 0; n < 100; n++) {
-      if (sampleWeighted(items, 1, rng)[0]!.weight === 0.02) heavy++;
-      if (shuffledOrder(items, rng)[0]!.weight === 0.02) heavy++;
-    }
-    expect(heavy).toBeGreaterThan(190);
-    // Four equal ones each win about a quarter of the time, not the first one nearly always.
-    const light = [0, 1, 2, 3].map((id) => ({ id, weight: 0.0001 }));
-    const wins = Array.from({ length: 200 }, () => sampleWeighted(light, 1, rng)[0]!.id);
-    expect(wins.filter((id) => id === 0).length).toBeLessThan(80);
   });
 });
 

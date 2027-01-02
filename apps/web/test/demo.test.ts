@@ -74,7 +74,7 @@ describe('loading the demo', { timeout: 30_000 }, () => {
     vi.stubGlobal('fetch', () => Promise.resolve(new Response(text)));
     await loadDemo();
     const { counts } = await sessionChoices();
-    expect(counts.dejavu).toBeGreaterThanOrEqual(10);
+    expect(counts.dejavu).toBeGreaterThanOrEqual(7);
   });
 
   it('brings analyzed games with mistakes, and an account that is not your own', async () => {

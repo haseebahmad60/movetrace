@@ -6,6 +6,7 @@ import {
   mergeReviews,
   MIN_EASE,
   newReviewState,
+  distinctPuzzles,
   onePerPosition,
   puzzleStage,
   RETIRE_AFTER,
@@ -148,6 +149,45 @@ describe('onePerPosition (D-220)', () => {
     expect(onePerPosition(list, later)[0]!.id).toBe('a');
     const retired = new Map([state('a', { dueAt: T0 + DAY }), state('b', { retired: true })]);
     expect(onePerPosition(list, retired)[0]!.id).toBe('b');
+  });
+});
+
+describe('distinctPuzzles (D-654)', () => {
+  const board = (fen: string) => `${fen} w - - 0 1`;
+  /** The same attack, with Black's rook pawn on a7 or a6, and a board that is clearly another. */
+  const A7 = board('r1bq1rk1/ppp2ppp/2np1n2/2b1p1N1/2B1P3/2NP4/PPP2PPP/R1BQK2R');
+  const A6 = board('r1bq1rk1/1pp2ppp/p1np1n2/2b1p1N1/2B1P3/2NP4/PPP2PPP/R1BQK2R');
+  const OTHER = board('6k1/5ppp/8/8/8/8/5PPP/3RK3');
+  const at = (gameId: string, fenBefore: string, bestUci = 'd1h5', drop = 30) => ({
+    id: `${gameId}:1`,
+    gameId,
+    fenBefore,
+    bestUci,
+    positionKey: fenBefore.split(' ')[0]!,
+    drop,
+  });
+  const since = (id: string) => ['new', 'mid', 'old'].indexOf(id);
+  const ids = (list: { id: string }[]) => list.map((m) => m.id).sort();
+
+  it('keeps one of nearly the same boards that ask for the same move: the newest', () => {
+    const list = [at('old', A7, 'd1h5', 90), at('new', A6), at('mid', OTHER)];
+    expect(ids(distinctPuzzles(list, new Map(), since))).toEqual(['mid:1', 'new:1']);
+  });
+
+  it('keeps both when the answer is another move', () => {
+    const list = [at('old', A7), at('new', A6, 'g5f7')];
+    expect(distinctPuzzles(list, new Map(), since)).toHaveLength(2);
+  });
+
+  it('a tried one stays, and keeps new ones like it away', () => {
+    const list = [at('old', A7), at('new', A6)];
+    const tried = new Map([['old:1', newReviewState('old:1', T0)]]);
+    expect(ids(distinctPuzzles(list, tried, since))).toEqual(['old:1']);
+  });
+
+  it('of the same position in several games, the newest one stands for all', () => {
+    const list = [at('old', A7, 'd1h5', 90), at('new', A7)];
+    expect(ids(distinctPuzzles(list, new Map(), since))).toEqual(['new:1']);
   });
 });
 

@@ -165,8 +165,8 @@ describe(`with ${GAMES} analyzed games`, () => {
 
   it('builds the deja vu-aware puzzle queue', async () => {
     // The first call replays every game once for deja vu keys; later calls use the cache.
-    const first = await timed('loadPuzzleQueue (first)', () => loadPuzzleQueue('shuffled'));
-    const again = await timed('loadPuzzleQueue (again)', () => loadPuzzleQueue('shuffled'));
+    const first = await timed('loadPuzzleQueue (first)', () => loadPuzzleQueue('newest'));
+    const again = await timed('loadPuzzleQueue (again)', () => loadPuzzleQueue('newest'));
     expect(first.length).toBeGreaterThan(0);
     expect(again.length).toBe(first.length);
   }, 60_000);

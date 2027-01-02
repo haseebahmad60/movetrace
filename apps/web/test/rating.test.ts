@@ -118,7 +118,14 @@ describe('ratingText', () => {
 describe('loadLearned (D-392)', () => {
   it('counts one puzzle per position, by where it stands', async () => {
     const mistake = (n: number, positionKey: string) =>
-      ({ id: `chesscom:${n}:1`, gameId: `chesscom:${n}`, positionKey, drop: 30 }) as StoredMistake;
+      ({
+        id: `chesscom:${n}:1`,
+        gameId: `chesscom:${n}`,
+        positionKey,
+        fenBefore: '8 w',
+        bestUci: positionKey,
+        drop: 30,
+      }) as StoredMistake;
     const review = (n: number, retired: boolean) => ({
       puzzleId: `chesscom:${n}:1`,
       dueAt: 9_999,

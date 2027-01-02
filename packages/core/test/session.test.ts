@@ -48,9 +48,12 @@ describe('sessions', () => {
     expect(recommendNext(s, 'recent', { daily: 5 })?.session).toBe('daily');
     expect(recommendNext(s, 'daily', { daily: 5, time: 3, blunders: 9 })?.session).toBe('blunders');
     expect(recommendNext(s, 'daily', {})).toBeNull();
+    // Repeats only when nothing else is left (D-652).
+    expect(recommendNext(s, 'daily', { repeats: 15, time: 3 })?.session).toBe('time');
+    expect(recommendNext(s, 'daily', { repeats: 15 })?.session).toBe('repeats');
   });
 
-  it('makes the daily review as long as what is missing to the goal (D-623)', () => {
+  it('gives as many daily puzzles as are missing to the goal (D-623)', () => {
     expect(dailyLength({ solved: 0, goal: 5 })).toBe(5);
     expect(dailyLength({ solved: 3, goal: 5 })).toBe(2);
     // The goal is met: whoever wants more gets another round.

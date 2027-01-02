@@ -21,14 +21,21 @@ import { LichessMore } from './LichessMore';
 import { planText } from '../home/plan-text';
 import { loadProgress } from '../progress/progress';
 import { plural } from '../dejavu/text';
+import { usePref } from '../settings/prefs';
 
 /** Opens a training session: its id and its filter go in the address. */
 export function startSession(id: SessionId, focus: MistakeFilter | null) {
   go('puzzles', { session: id, ...filterToParams(sessionFilter(id, focus) ?? {}) });
 }
 
-/** The three that are always in sight (D-573). The others are for a day with more time. */
-const FIRST: readonly SessionId[] = ['daily', 'focus', 'dejavu'];
+/** The ones that are always in sight (D-573). The others are for a day with more time. */
+const FIRST: readonly SessionId[] = ['daily', 'repeats', 'focus', 'dejavu'];
+
+/** The counts as this player trains: with repeats mixed in, the daily puzzles have both. */
+const countsFor = (
+  { counts, daily }: Awaited<ReturnType<typeof heavy.sessions>>,
+  mixed: boolean,
+) => (mixed ? { ...counts, daily: daily.due + daily.fresh } : counts);
 
 /**
  * The training sessions, each with how many puzzles it has right now. A session is a short set
@@ -38,14 +45,16 @@ const FIRST: readonly SessionId[] = ['daily', 'focus', 'dejavu'];
 export function SessionPicker() {
   const choices = useReport(heavy.sessions, 'Training sessions');
   const today = useLiveQuery(() => loadProgress(), [])?.today;
+  const mixed = usePref('repeats') === 'on';
+  const counts = choices && countsFor(choices, mixed);
   const row = (s: SessionDef) => {
-    const waiting = choices?.counts[s.id];
+    const waiting = counts?.[s.id];
     const n =
       s.id === 'daily' && waiting && today ? Math.min(waiting, dailyLength(today)) : waiting;
     // The priority can also be one repeated mistake: then it opens that drill.
     const plan = s.id === 'focus' ? choices?.plan : null;
     const about =
-      s.id === 'daily' && n
+      s.id === 'daily' && n && mixed
         ? `${describeWaiting(choices!.daily)}.`
         : plan
           ? `${planText(plan).title}.`
@@ -126,10 +135,11 @@ export function SessionEnd({
   const title = SESSIONS.find((s) => s.id === session)?.title ?? 'Session';
   const [next, setNext] = useState<ReturnType<typeof recommendNext> | undefined>(undefined);
   const [focus, setFocus] = useState<MistakeFilter | null>(null);
-  /** Is there anything left for another daily review? Until it is counted, there probably is. */
+  /** Is there anything left for more daily puzzles? Until it is counted, there probably is. */
   const [more, setMore] = useState(true);
-  // The daily review ends at the daily goal, so its summary says how that stands (D-623).
+  // The daily puzzles end at the daily goal, so their summary says how that stands (D-623).
   const today = useLiveQuery(() => loadProgress(), [])?.today;
+  const mixed = usePref('repeats') === 'on';
   const daily = session === 'daily' && !empty ? today : undefined;
   const missing = daily ? daily.goal - daily.solved : 0;
 
@@ -138,13 +148,14 @@ export function SessionEnd({
     void heavy.sessions().then((c) => {
       if (cancelled) return;
       setFocus(c.focus);
-      setNext(recommendNext(summary, session, c.counts));
-      setMore(!!c.counts.daily);
+      const counts = countsFor(c, mixed);
+      setNext(recommendNext(summary, session, counts));
+      setMore(!!counts.daily);
     });
     return () => {
       cancelled = true;
     };
-  }, [summary, session]);
+  }, [summary, session, mixed]);
 
   return (
     <div className="card" data-testid="session-summary">
@@ -186,7 +197,8 @@ export function SessionEnd({
           )}
           {summary.incorrect > 0 && (
             <p className="muted small">
-              The ones you missed come back tomorrow, between new puzzles.
+              The ones you missed come back tomorrow, {mixed ? 'between new puzzles' : 'in Repeats'}
+              .
             </p>
           )}
         </>

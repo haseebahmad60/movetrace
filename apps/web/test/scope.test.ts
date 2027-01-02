@@ -34,7 +34,16 @@ const game = (id: string, account: string, playedAt: number): Game => ({
 });
 
 const mistake = (gameId: string): StoredMistake =>
-  ({ id: `${gameId}:3`, gameId, ply: 3, kind: 'blunder', motifs: [] }) as unknown as StoredMistake;
+  ({
+    id: `${gameId}:3`,
+    gameId,
+    ply: 3,
+    kind: 'blunder',
+    motifs: [],
+    positionKey: gameId,
+    fenBefore: '8 w',
+    bestUci: gameId,
+  }) as unknown as StoredMistake;
 
 describe('account filter (D-078)', () => {
   beforeEach(async () => {

@@ -126,10 +126,13 @@ export async function scopedGameIdsNewestFirst(): Promise<string[]> {
 /**
  * The mistakes of the chosen account. One that the server sent says whose it is, so it counts
  * without its game too (D-361). Only a mistake with neither shows under "All accounts" alone.
+ * `only` reads just the ones with these ids.
  */
-export async function scopedMistakes(): Promise<StoredMistake[]> {
+export async function scopedMistakes(only?: readonly string[]): Promise<StoredMistake[]> {
   const a = scopeAccount();
-  const all = await db.mistakes.toArray();
+  const all = only
+    ? (await db.mistakes.bulkGet([...only])).filter((m) => m !== undefined)
+    : await db.mistakes.toArray();
   if (!a) return all;
   const ids = new Set<string>(await db.games.where('account').equals(a).primaryKeys());
   return all.filter((m) => (m.account ? m.account === a : ids.has(m.gameId)));

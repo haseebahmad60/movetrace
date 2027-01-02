@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { explainMistake, type MoveStep } from '@movetrace/core';
 import { db, type StoredMistake } from '../data/db';
 import { ensureLines, hasLines } from './explain';
@@ -57,8 +57,9 @@ export function PuzzleExplanation({
     };
   }, [puzzleId]);
 
-  if (!mistake) return null;
-  const e = explainMistake(mistake);
+  // Plays through both lines, which a phone feels. This draws again with every press (D-655).
+  const e = useMemo(() => mistake && explainMistake(mistake), [mistake]);
+  if (!mistake || !e) return null;
   const better = e.bestLine?.steps ?? (e.best ? [e.best] : []);
   const game = e.played ? [e.played, ...(e.refutation?.steps ?? [])] : [];
 

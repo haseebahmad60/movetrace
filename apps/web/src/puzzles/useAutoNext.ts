@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { setPref, usePref } from '../settings/prefs';
 
 /** Long enough to read the success message, short enough to keep the pace. */
-export const AUTO_NEXT_MS = 3000;
+export const AUTO_NEXT_MS = 1500;
 
 /**
  * Goes to the next puzzle by itself after a solve (D-221). `solvedId` is the puzzle just

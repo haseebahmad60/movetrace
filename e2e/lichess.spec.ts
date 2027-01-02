@@ -31,8 +31,8 @@ test('one press of N opens the next puzzle, also while it counts down', async ({
     await expect(main(page).getByTestId('auto-next')).toContainText('Next one in a moment');
     const id = await board(page).getAttribute('data-id');
     await page.keyboard.press(key);
-    // By itself it takes three seconds.
-    await expect(board(page)).not.toHaveAttribute('data-id', id!, { timeout: 1_500 });
+    // By itself it takes a second and a half.
+    await expect(board(page)).not.toHaveAttribute('data-id', id!, { timeout: 1_200 });
   }
 });
 

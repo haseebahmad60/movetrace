@@ -23,7 +23,7 @@ async function solve(page: Page) {
   }
 }
 
-test('the daily review ends at the daily goal', async ({ page }) => {
+test('the daily puzzles end at the daily goal', async ({ page }) => {
   // Off, so a solved puzzle stays on the page until the test goes on.
   await page.addInitScript(() => localStorage.setItem('movetrace:auto-next', 'off'));
   await page.goto('/');
@@ -39,7 +39,7 @@ test('the daily review ends at the daily goal', async ({ page }) => {
   await expect(main(page).getByText('Puzzle 1', { exact: true })).toBeVisible();
   const daily = main(page)
     .getByTestId('sessions')
-    .getByRole('button', { name: /^Daily review/ });
+    .getByRole('button', { name: /^Daily puzzles/ });
   await expect(daily).toContainText('3 puzzles');
   await daily.click();
   await expect(main(page).getByText('Puzzle 1 of 3', { exact: true })).toBeVisible();
@@ -51,7 +51,7 @@ test('the daily review ends at the daily goal', async ({ page }) => {
   await main(page).getByRole('button', { name: 'Finish the session' }).click();
 
   const end = main(page).getByTestId('session-summary');
-  await expect(end).toContainText('Daily review: done');
+  await expect(end).toContainText('Daily puzzles: done');
   await expect(end).toContainText('You solved 2 of 3 puzzles');
   await expect(end).toContainText('1 more puzzle solved and you meet your goal for today.');
   await end.getByRole('button', { name: 'Keep going' }).click();
