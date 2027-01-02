@@ -1,5 +1,7 @@
 # 08. Puzzles and spaced repetition
 
+> Changed on Jan 2, 2027: the queue shows only new puzzles now, newest games first, and the ones you did are under "Repeats". See [note 141](141-new-puzzles-from-the-phone.md).
+
 > Changed later: the rule for a right answer and the weak spots are now in [note 51](51-honest-numbers-and-recovery.md).
 
 ## What it does

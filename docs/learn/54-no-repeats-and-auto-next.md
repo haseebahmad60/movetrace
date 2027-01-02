@@ -1,5 +1,7 @@
 # 54. No repeated puzzles, and auto-next
 
+> Changed on Jan 2, 2027: the mix of new puzzles and repeats is a setting now, and off by default. See [note 141](141-new-puzzles-from-the-phone.md).
+
 Decisions D-220, D-221 and D-626.
 
 ## What it does

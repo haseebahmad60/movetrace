@@ -1,5 +1,7 @@
 # 18. Fast puzzles, the Settings page, and Sign in with Google
 
+> Changed on Jan 2, 2027: `shuffledOrder` is `newestFirst` now. See [note 141](141-new-puzzles-from-the-phone.md).
+
 Haseeb tried the live app with his 2,154 games and reported three things: puzzles took forever to load, account settings were hard to find, and there was no Google sign-in.
 
 ## Part 1: why puzzles were slow

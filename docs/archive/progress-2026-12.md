@@ -820,3 +820,30 @@ Live since Dec 31 with Haseeb's go (PR 65, D-620 to D-632, learn notes 126 to 13
 - New: version 14 of the browser's database (table `answers`, only a cache). On the server two tables (`training_results` and `repeated_positions`, migrations 0014 and 0015, which only add) and three routes (`POST /api/sync/results`, `POST` and `GET /api/sync/repeats`). No new package.
 - Checked before the merge: 670 tests in core, 546 in the web app, 213 in the API, 80 browser tests, 15 pages in 12 window sizes, and the change from the old version to the new one and back on one kept database.
 - Not tried on a real phone. Everybody's first sync with the new version is still to come: no test account is ever made on the live site.
+
+## Phone speed, drills, brilliant moves and both sides (Dec 31)
+
+PRs 66 to 69, all live since Dec 31 with Haseeb's go.
+
+**Only rapid games, and drills without repeating** (D-640, D-641, note 135). He asked for both on Dec 31.
+
+- A choice beside every "Analyze" button: all time controls, or only one. The browser remembers it.
+- A drill in Deja vu is done after one right round. A miss brings back only that move.
+- No new package, no database change.
+
+**Quick answers on a phone** (D-633 to D-637, note 131). On Dec 31 Haseeb wrote that checking a move and the opponent's answer take long on his phone, and that Deja vu lags.
+
+- The cause: up to six engines went on in the background, started by Deja vu or an analysis. They stop now while the player waits or touches the page.
+- The next answer is worked out while the player thinks, a clear blunder is refused early, and the result shows before it is saved.
+- Only the web app changed. No new package, no database change, no new route.
+- Measured on a slowed-down computer, not on his phone.
+
+**A mark on games with a brilliant move** (D-645, D-646, note 136). He asked for it on Dec 31, and for the total in Insights.
+
+- A "!!" in the Games list says who played it and opens that move. A filter shows only those games. Insights has the total.
+- The review no longer calls a move brilliant when the opponent can't legally take the piece.
+- Games analyzed before are looked through in the background the first time you open Games or Insights.
+- New: version 15 of the browser's database (table `brilliants`, only a cache). No new package, nothing on the server.
+- Tried with the demo games and two public players. Not tried with Haseeb's own games or on a real phone.
+
+**Play both sides in the review** (D-650, note 140). He asked on Dec 31 to play the opponent's moves himself instead of always getting the engine's best one. A switch under the board does that, also on the Mistakes page. Only the web app changed. No new package, no database change.

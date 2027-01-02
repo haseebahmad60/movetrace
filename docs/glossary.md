@@ -759,3 +759,9 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Hash table (of an engine)**: Where Stockfish keeps the positions it has seen. A search that was stopped is quick the second time because of it.
 
 **content-visibility**: A CSS rule that lets the browser skip what is off the screen until you scroll to it (D-637).
+
+**Lie-fi**: A connection that looks fine and carries nothing, as with Wi-Fi without internet. Worse for an app than no connection, because every request waits (D-651, note 141).
+
+**Cache first**: Take the saved copy and don't ask the site at all. Right for files that never change under the same version.
+
+**Repeats**: Puzzles you did before that are due again. They have a session of their own, so the normal queue only shows new ones (D-652).

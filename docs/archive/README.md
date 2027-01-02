@@ -15,5 +15,6 @@ Finished plans, old reviews and the diary of December 2026. Nothing here is kept
 | [progress-review.md](progress-review.md)         | Dec 24: why the rating answers "Are you improving?" and accuracy can't |
 | [ux-review.md](ux-review.md)                     | Dec 24: speed, menu and layout                                         |
 | [site-and-app-review.md](site-and-app-review.md) | Dec 30: the site and the installed app, with 4,887 real games          |
+| [puzzle-apps-review.md](puzzle-apps-review.md)   | Jan 2: how other puzzle apps do it, and what we took                   |
 
 What is true now: [progress.md](../progress.md), [top-decisions.md](../top-decisions.md) and [final-summary.md](../final-summary.md). How accurate the engine is has its own page, [accuracy-check.md](../accuracy-check.md).

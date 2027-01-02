@@ -2017,3 +2017,44 @@ The numbers now are D-633 to D-636 together. 0.6 seconds of the answer is a paus
 **Considered:** Only a button "Another reply" for one move (a second press for every move of a longer idea). A list of the engine's three best replies to pick from (still the engine's moves, and a slower search). Sending him to the analysis board, where both sides can be moved already (it says nothing about each move, and you leave the review).
 **Trade-off:** With the switch on, the better move no longer starts the engine's line, because that line answers by itself. "Play these moves yourself" still does.
 **Also fixed:** While the engine was thinking, a piece could be moved and started a new try from the game's position. The board now waits.
+
+## D-651: Every file of the app comes from the phone's copy first
+
+**Chose:** The service worker answers from its saved copy for every file of the installed version, not only for the start page and `/assets/`. That includes the chess engine, the icons and the demo. A reload still asks the site first, but gets the saved copy after 3 seconds instead of 5.
+**Why:** Haseeb wrote on Jan 2 that the app is stuck and slow without internet. In flight mode it was fine. But on Wi-Fi or mobile data that is on and carries nothing, the engine's file was asked from the site, and the site never answered. Every puzzle move ended after 30 seconds with "The engine did not answer".
+**Measured** on a computer with a server that stays silent: before, no move was ever judged. Now a move takes 0.04 to 0.4 seconds, the same as in flight mode.
+**Safe because** every version has its own set of files, and a new version brings a whole new set. An old engine can't meet a new page.
+**Considered:** A short timeout for the engine only (every start would still wait for it).
+
+## D-652: New puzzles by default, the ones you did in "Repeats"
+
+**Chose:** The queue, the daily puzzles and each theme give puzzles you haven't tried. Once you tried one, right or wrong, it moves to a session of its own, "Repeats", when it is due again. A theme shows tried ones only when it has no new ones left. A setting, "Mix in puzzles I did", brings back the old mix, where every third puzzle is a repeat. A wrong try counts at once, so leaving the puzzle and coming back doesn't show it again. The number at "Puzzles" in the menu shows only with the mix on. The daily reminder opens Repeats.
+**Why:** Haseeb wrote that the same puzzles come again and again and that it annoys him. It was no bug: D-220 mixed a due one in at every third place. Anki, the best known app for spaced repetition, also lets you choose whether new cards and repeats are mixed.
+**Changes:** D-220 and the order of D-623. The schedule itself (1 day, 3 days, longer) is the same.
+**Trade-off:** Repeating is what makes a mistake stick, and now it takes one press more. The home page suggests Repeats when nothing new is left.
+**Considered:** Never showing a solved puzzle again (then nobody finds out if the lesson stuck). A button "Don't show again" on each puzzle (work for the player, for every puzzle).
+
+## D-653: The newest games first
+
+**Chose:** New puzzles come from the newest analyzed games. In one game the most expensive mistake comes first, and two puzzles of one game stay 10 apart, as before. Grouped by game also starts with the newest game. When a position happened in several games, the newest one is shown.
+**Why:** Haseeb asked for it. He remembers last night's game, and a mistake from it says more about how he plays now. Users of another app that makes puzzles from your games ask for the same thing.
+**Changes:** D-526, where newer games were only more likely. `freshness`, `shuffledOrder` and the weights by chance are gone. Mistakes you repeat no longer jump ahead; Deja vu is the page for them.
+**Considered:** A date filter (one more thing to set, and most people want "newest" anyway).
+
+## D-654: Two nearly equal puzzles count as one
+
+**Chose:** Puzzles with the same side, the same best move and at most 4 squares of difference are one puzzle. The newest one is shown. If you did one, the others don't count as new. Deja vu already uses this rule (`squaresApart`, D-232).
+**Why:** After an opening he plays often, the same mistake makes a puzzle per game, with one pawn on another square. The position key says they are different. For the player it is the same puzzle again.
+**Limit:** It compares the board and the move, not the idea. The same fork in a different position is still a new puzzle.
+
+## D-655: Less waiting between two puzzles
+
+**Chose:** The next puzzle comes 1.5 seconds after a solve, not 3. The opponent's move shows after 0.3 seconds and the reply after 0.35. The count in the menu reads only the puzzles you tried, not all your mistakes, after each answer. The explanation is worked out once, not for each redraw. A phone gives a short buzz for right and a double one for wrong.
+**Measured** with 2,700 analyzed games and a page slowed down 4 times: the page was busy for 3.3 seconds while a puzzle was solved, now 1.9. Not measured on his phone.
+**Considered:** Writing the app again with native tools, as Lichess did. That is months of work, and the slow parts were in our own code.
+
+## D-656: Lichess puzzles for flights and trains
+
+**Chose:** Some seconds after the start, the app saves the Lichess puzzles near the player's level, about 400 KB, once. It doesn't do that with the phone's data saver on, or before there are games. If only one of two files of a theme is there, it uses that one.
+**Why:** His own puzzles worked offline, the Lichess ones didn't, unless the same file was opened before. The well-known puzzle apps for travelling have everything on the phone.
+**Considered:** All 20,665 puzzles with the app's files (2 MB for everyone, most of it far from their level).

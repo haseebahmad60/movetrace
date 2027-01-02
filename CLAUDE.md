@@ -28,7 +28,7 @@ Do not change any of this without an entry in docs/decisions.md.
 1. Import from Chess.com: several accounts, filter by time control and date, respect rate limits.
 2. Stockfish analysis in a Web Worker. Score mistakes by drop in win probability. Skip decided positions (beyond about +6/-6). Mark blunders, mistakes and missed wins.
 3. Tag each mistake by phase, clock time left, and motifs: hanging piece, fork, missed mate, back rank.
-4. Puzzles from serious mistakes and missed wins, weighted by severity. Shuffled order (no two puzzles from the same game within 10) and grouped by game. Spaced repetition, retire after repeated success, accept every move that keeps the result.
+4. Puzzles from serious mistakes and missed wins, newest games first (no two puzzles from the same game within 10, D-653) or grouped by game. Puzzles done before come only under Repeats (D-652). Spaced repetition, retire after repeated success, accept every move that keeps the result.
 5. Deja vu: repeated positions (FEN without move counters) and pawn structures, with the player's record.
 6. Accounts and sync. Log every puzzle attempt in puzzle_attempts.
 7. A "Buy me a coffee" link in the footer and settings page. Just a link.

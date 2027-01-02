@@ -1,5 +1,7 @@
 # 36. Puzzle feedback and reviews that come back
 
+> Changed on Jan 2, 2027: puzzles you did are under "Repeats" now, and the queue shows the newest games first. See [note 141](141-new-puzzles-from-the-phone.md).
+
 > Changed later: the rule for a right answer and the weak spots are now in [note 51](51-honest-numbers-and-recovery.md).
 > The order of the queue changed again in [note 54](54-no-repeats-and-auto-next.md): new puzzles lead, and every third one is a review.
 
