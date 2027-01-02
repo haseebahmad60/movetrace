@@ -39,6 +39,8 @@ export interface MistakeFilter {
   clock?: ClockBucket;
   /** Only mistakes from games of this time control. */
   timeClass?: TimeClass;
+  /** Only mistakes from this move of the game on (D-659). */
+  fromMove?: number;
 }
 
 /**
@@ -57,6 +59,9 @@ export interface FilterContext {
   timeClassOf?: (gameId: string) => TimeClass | null;
 }
 
+/** Ply 0 and 1 are move 1. */
+export const moveNumber = (ply: number) => Math.floor(ply / 2) + 1;
+
 export function matchesFilter(m: Mistake, f: MistakeFilter, ctx: FilterContext = {}): boolean {
   if (f.motif && !m.motifs.includes(f.motif)) return false;
   if (f.phase && m.phase !== f.phase) return false;
@@ -71,6 +76,7 @@ export function matchesFilter(m: Mistake, f: MistakeFilter, ctx: FilterContext =
   if (f.dejaVu && !ctx.isDejaVu?.(m)) return false;
   if (f.theme && !puzzleThemes(m).includes(f.theme)) return false;
   if (f.clock && (m.clockBefore == null || clockBucket(m.clockBefore) !== f.clock)) return false;
+  if (f.fromMove && moveNumber(m.ply) < f.fromMove) return false;
   if (f.timeClass && ctx.timeClassOf?.(m.gameId) !== f.timeClass) return false;
   return true;
 }
@@ -101,6 +107,7 @@ export function filterToParams(f: MistakeFilter): Record<string, string> {
   if (f.theme) out.theme = f.theme;
   if (f.clock) out.clock = f.clock;
   if (f.timeClass) out.tc = f.timeClass;
+  if (f.fromMove) out.from = String(f.fromMove);
   return out;
 }
 
@@ -133,6 +140,8 @@ export function filterFromParams(p: { get(name: string): string | null }): Mista
   if (clock && isClockBucket(clock)) f.clock = clock;
   const tc = p.get('tc');
   if (tc && (TIME_CLASSES as readonly string[]).includes(tc)) f.timeClass = tc as TimeClass;
+  const from = Number(p.get('from'));
+  if (Number.isInteger(from) && from > 1 && from <= 100) f.fromMove = from;
   return f;
 }
 
@@ -155,6 +164,7 @@ export function describeFilter(f: MistakeFilter): string {
     noun = `${noun} from one deja vu ${f.pattern.kind === 'positions' ? 'position' : 'pawn structure'}`;
   const where: string[] = [];
   if (f.phase) where.push(`in the ${f.phase}`);
+  if (f.fromMove) where.push(`from move ${f.fromMove} on`);
   if (f.opening) where.push(`in the ${f.opening}`);
   if (f.gameId) where.push('from one game');
   if (f.recent) where.push(`from your last ${f.recent} games`);

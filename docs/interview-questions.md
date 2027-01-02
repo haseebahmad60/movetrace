@@ -1068,3 +1068,11 @@ I separated them. The normal queue has only new puzzles, and the due ones are in
 
 **Q: How do you know that two puzzles are "the same"?**
 First by the position key. That missed puzzles from the same opening with one pawn moved. So now also: same side, same best move, and at most 4 squares different (`distinctPuzzles` in `scheduler.ts`, D-654). It is a rule about the board, so the same idea on another board is still a new puzzle.
+
+## What Deja vu shows first
+
+**Q: Your ranking was correct, and the user still found it childish. Why?**
+It added up the loss over all games. The first moves come up in every game, so small slips there won. I measured it: 47 of 49 repeated mistakes were in the first 8 moves, while most mistakes happen later. The sum was right but answered the wrong question. Now `weightOf` ranks by the loss each time, with limits on how much repetition counts.
+
+**Q: Why not simply hide the early moves?**
+Then the list would be nearly empty, because positions rarely repeat after move 8. Later mistakes needed another meaning of "the same", so `sameKind` groups them by tactic.

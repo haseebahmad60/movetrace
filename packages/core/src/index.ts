@@ -51,6 +51,7 @@ export * from './play-changes';
 export * from './rating-sites';
 export * from './spots';
 export * from './same-mistake';
+export * from './same-kind';
 export * from './repeat-check';
 export * from './opening-mistakes';
 export * from './redact';

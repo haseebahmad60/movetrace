@@ -1,8 +1,11 @@
 import {
+  byWork,
   filterGames,
   findSpots,
   findStructures,
+  isEarlyTrifle,
   mergeLines,
+  sameKind,
   SPOT_DEFAULTS,
   spotAt,
   spotNews,
@@ -10,6 +13,8 @@ import {
   type DejaVuFilter,
   type DejaVuGame,
   type Line,
+  type Mistake,
+  type MistakeGroup,
   type Phase,
   type Spot,
   type SpotNews,
@@ -32,7 +37,7 @@ import { loadMoveTests } from './move-tests';
  * last.
  */
 const spotCache = new WeakMap<DejaVuGame[], { newest: string | undefined; spots: Spot[] }>();
-export async function repeatedSpots(games: DejaVuGame[]): Promise<Spot[]> {
+export async function allSpots(games: DejaVuGame[]): Promise<Spot[]> {
   const tests = await loadMoveTests();
   const newest = [...tests.keys()].at(-1);
   const kept = spotCache.get(games);
@@ -42,17 +47,23 @@ export async function repeatedSpots(games: DejaVuGame[]): Promise<Spot[]> {
   return spots;
 }
 
+/** Those worth the player's time: without the small slips of the first 5 moves (D-657). */
+export const repeatedSpots = async (games: DejaVuGame[]): Promise<Spot[]> =>
+  (await allSpots(games)).filter((s) => !s.slips || !isEarlyTrifle(s));
+
 export interface PhaseLines {
   positions: Line<Spot>[];
+  /** The tactics that go wrong again and again later in the game (D-659). */
+  kinds: MistakeGroup[];
   structures: Line<StructureSpot>[];
 }
 
 /**
- * The lists for some of the games: one entry per line, costliest first (D-130, D-131), for the
+ * The lists for some of the games: one entry per line, the worst first (D-131, D-658), for the
  * whole game and for each phase (D-160).
  */
 export async function dejaVuLines(
-  data: Pick<DejaVuData, 'games'>,
+  data: Pick<DejaVuData, 'games' | 'mistakes'>,
   filter: DejaVuFilter,
   minGames = SPOT_DEFAULTS.minGames,
 ) {
@@ -60,17 +71,19 @@ export async function dejaVuLines(
   const games = everything ? data.games : filterGames(data.games, filter);
   // A mistake made twice is listed too, unless only common positions are asked for (D-522).
   const twice = minGames <= SPOT_DEFAULTS.minGames;
-  const spots = (await repeatedSpots(games)).filter(
-    (s) => s.games >= minGames || (twice && s.slips > 1),
-  );
+  const spots = (await repeatedSpots(games))
+    .filter((s) => s.games >= minGames || (twice && s.slips > 1))
+    .sort(byWork);
+  const analyzed = games.filter((g) => g.analyzed);
+  const kinds = (of: readonly Mistake[]) => sameKind(of, analyzed);
   const byPhase = (phase?: Phase): PhaseLines => ({
     positions: mergeLines(phase ? spots.filter((s) => spotPhase(s) === phase) : spots),
+    kinds: kinds(phase ? data.mistakes.filter((m) => m.phase === phase) : data.mistakes),
     structures: mergeLines(findStructures(games, { ...SPOT_DEFAULTS, minGames }, phase)),
   });
   return {
-    spots,
     games: games.length,
-    analyzed: games.filter((g) => g.analyzed).length,
+    analyzed: analyzed.length,
     all: byPhase(),
     opening: byPhase('opening'),
     middlegame: byPhase('middlegame'),
@@ -117,7 +130,7 @@ export interface DejaVuAsk {
 /** Everything the page shows. */
 export interface DejaVuLists
   extends
-    Omit<Awaited<ReturnType<typeof dejaVuLines>>, 'spots'>,
+    Awaited<ReturnType<typeof dejaVuLines>>,
     Pick<DejaVuData, 'mistakeKeys' | 'skippedGames'> {
   /** The opening of each game, also of those the filters leave out. */
   openingOf: Map<string, string | null>;
@@ -132,7 +145,9 @@ export async function loadDejaVuLists({
   drill,
 }: DejaVuAsk): Promise<DejaVuLists> {
   const data = await loadDejaVu();
-  const { spots, ...lines } = await dejaVuLines(data, filter, minGames);
+  const lines = await dejaVuLines(data, filter, minGames);
+  // A link from the Openings page can name a small slip of the first moves, which is not listed.
+  const spots = drill ? await allSpots(data.games) : [];
   return {
     ...lines,
     mistakeKeys: data.mistakeKeys,

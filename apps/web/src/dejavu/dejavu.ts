@@ -27,6 +27,8 @@ export interface DejaVuData {
     positions: string | null;
     structures: string | null;
   }[];
+  /** The mistakes themselves, to group them by tactic (D-659). */
+  mistakes: StoredMistake[];
   /** The player's color in each game, for building mistake keys. */
   colorOf: Map<string, DejaVuGame['color']>;
   /** Games whose positions could not be read this time (the worker failed twice). */
@@ -266,5 +268,5 @@ async function compute(
     positions: mistakeKey(m, 'positions', colorOf),
     structures: mistakeKey(m, 'structures', colorOf),
   }));
-  return { games: list, mistakeKeys, colorOf, skippedGames };
+  return { games: list, mistakeKeys, mistakes, colorOf, skippedGames };
 }

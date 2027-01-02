@@ -63,6 +63,9 @@ describe('matchesFilter', () => {
     expect(matchesFilter(base, { recent: 20 }, { recentGameIds: new Set() })).toBe(false);
     expect(matchesFilter(base, { dejaVu: true }, { isDejaVu: () => true })).toBe(true);
     expect(matchesFilter(base, { dejaVu: true })).toBe(false);
+    // Ply 15 is Black's move 8, ply 16 White's move 9.
+    expect(matchesFilter({ ...base, ply: 15 }, { fromMove: 9 })).toBe(false);
+    expect(matchesFilter({ ...base, ply: 16 }, { fromMove: 9 })).toBe(true);
     // Without the context the opening can't be known, so it doesn't match.
     expect(matchesFilter(base, { opening: 'Sicilian Defense' })).toBe(false);
   });
@@ -91,6 +94,7 @@ describe('filter in the address bar', () => {
       pattern: { kind: 'positions', key: 'white|x' },
       recent: 20,
       dejaVu: true,
+      fromMove: 9,
     };
     expect(filterFromParams({ get: (k) => filterToParams(f)[k] ?? null })).toEqual(f);
   });

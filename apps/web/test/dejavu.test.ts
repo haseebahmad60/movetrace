@@ -12,7 +12,7 @@ import {
   setKeysWorkerFactory,
   type KeysWorker,
 } from '../src/dejavu/dejavu';
-import { dejaVuLines, loadDejaVuLists, loadImportNews } from '../src/dejavu/dejavu-lists';
+import { allSpots, dejaVuLines, loadDejaVuLists, loadImportNews } from '../src/dejavu/dejavu-lists';
 import { dejaVuForPage } from '../src/dejavu/dejavu-load';
 import { dataGeneration } from '../src/data/generation';
 import { replayKeys } from '../src/data/keys';
@@ -306,6 +306,40 @@ describe('what positions cost, and news after an import (D-130, D-133)', () => {
     expect([...middlegame.positions, ...endgame.positions]).toEqual([]);
     const black = await dejaVuLines(await loadDejaVu(), { color: 'black' });
     expect(black.all.positions).toEqual([]);
+  });
+
+  it('leaves small slips of the first moves out, and still opens a link to one (D-657)', async () => {
+    restore = workers().restore;
+    for (const id of ['1', '2', '3']) {
+      await add(id, TRAP);
+      const analysis = (await db.analyses.get(`chesscom:${id}`))!;
+      // 60 to -60 is 11 points of win chance.
+      for (const p of analysis.positions) if (p.eval.cp === -200) p.eval = { cp: -60 };
+      await db.analyses.put(analysis);
+    }
+    const ask = { filter: {}, minGames: 3 };
+    const lists = await loadDejaVuLists(ask);
+    expect(lists.all.positions.filter((l) => l.lead.slips)).toEqual([]);
+    const spot = (await allSpots((await loadDejaVu()).games)).find((s) => s.slips)!;
+    const linked = await loadDejaVuLists({ ...ask, drill: spot.key });
+    expect(linked.linked).toMatchObject({ key: spot.key, slips: 3 });
+  });
+
+  it('groups later mistakes of analyzed games by tactic, for each phase (D-659)', async () => {
+    restore = workers().restore;
+    for (const id of ['1', '2', '3']) await add(id, GOOD);
+    await db.games.put(game('4', GOOD));
+    await db.mistakes.bulkPut(
+      ['1', '2', '3', '4'].map((id) => ({
+        ...mistake(`chesscom:${id}`, 30, 'k'),
+        phase: 'middlegame' as const,
+        motifs: ['fork' as const],
+      })),
+    );
+    const { all, opening, middlegame } = await dejaVuLines(await loadDejaVu(), {});
+    expect(all.kinds).toMatchObject([{ motif: 'fork', games: 3, count: 3 }]);
+    expect(middlegame.kinds).toEqual(all.kinds);
+    expect(opening.kinds).toEqual([]);
   });
 
   it('says whether a new game repeated the mistake, and nothing on the first import', async () => {

@@ -15,6 +15,20 @@ test('the demo opens in Deja vu with a repeated mistake, and leaves without a tr
   const again = /went wrong in (\d+)/i.exec((await main.innerText()).replace(/\s+/g, ' '));
   expect(Number(again?.[1])).toBeGreaterThanOrEqual(5);
 
+  // Later in the game the same position hardly comes back, but the same tactic does (D-659).
+  await main.getByRole('button', { name: 'Tactics', exact: true }).click();
+  const kind = main.getByTestId('kind');
+  await expect(kind.getByTestId('kind-summary')).toContainText(
+    /went wrong in \d+ of your 150 analyzed games, from move 9 on/,
+  );
+  await expect(kind.getByTestId('kind-switch')).toContainText('1 of');
+  const why = await kind.getByTestId('kind-why').innerText();
+  await kind.getByRole('button', { name: 'Next position' }).click();
+  await expect(kind.getByTestId('kind-why')).not.toHaveText(why);
+  await main.getByRole('button', { name: 'Practice these as puzzles' }).click();
+  await expect(page).toHaveURL(/motif=\w+&from=9/);
+  await expect(main.getByTestId('puzzle')).toHaveAttribute('data-status', 'solving');
+
   // The header says whose games these are, on every page.
   const chip = page.getByTestId('demo-chip');
   await expect(chip).toContainText('Import yours');

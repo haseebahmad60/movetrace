@@ -847,3 +847,15 @@ PRs 66 to 69, all live since Dec 31 with Haseeb's go.
 - Tried with the demo games and two public players. Not tried with Haseeb's own games or on a real phone.
 
 **Play both sides in the review** (D-650, note 140). He asked on Dec 31 to play the opponent's moves himself instead of always getting the engine's best one. A switch under the board does that, also on the Mistakes page. Only the web app changed. No new package, no database change.
+
+## New puzzles and the offline app (Jan 2, PR 70)
+
+Live since Jan 2, 2027 with Haseeb's go.
+
+He wrote on Jan 2 that the phone app is stuck and slow without internet, that puzzles repeat, and that he wants them from his newest games. D-651 to D-656, note 141. How other puzzle apps do it: [puzzle-apps-review.md](archive/puzzle-apps-review.md).
+
+- On a connection without internet every puzzle move failed after 30 seconds. Now all files come from the phone's copy, and a move takes under half a second in our test.
+- Only new puzzles, newest games first. Nearly equal ones count as one. The ones you did are in "Repeats", or mixed in again with a setting.
+- Less waiting between puzzles, and Lichess puzzles near the player's level work offline.
+- Only the web app changed. No new package, no database change, no new route.
+- Measured on a computer that imitates a phone, not on his phone.

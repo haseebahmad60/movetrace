@@ -765,3 +765,7 @@ Terms you might meet in this project, one or two lines each. Alphabetical. New t
 **Cache first**: Take the saved copy and don't ask the site at all. Right for files that never change under the same version.
 
 **Repeats**: Puzzles you did before that are due again. They have a session of their own, so the normal queue only shows new ones (D-652).
+
+**Weight (Deja vu)**: How far up a repeated mistake belongs: what it loses each time, how often, how recently, and your own results with it (D-658).
+
+**Early trifle**: A small slip in the first 5 moves that doesn't hurt your results. Only the Openings page lists it (D-657).

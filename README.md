@@ -32,7 +32,7 @@ The idea, the priorities and the testing on real games are by Haseeb Ahmad, a so
 3. **Explain** each mistake with the engine's own line, which you can replay on the board. A tactic such as a fork or a pin is named only when that line proves it.
 4. **Review** a game: its story, a comment on every move, accuracy per phase, time per move, and "Learn from your mistakes", which asks you to find the better move.
 5. **Puzzles** from your own mistakes, on a schedule. Any move that is about as good as the best one counts. After a wrong move you read why, and at the end you see both lines.
-6. **Deja vu** ranks the mistakes you repeat in the same or nearly the same position by the points they cost you. You can drill each one against Stockfish, and after an import it says whether you played it right this time.
+6. **Deja vu** ranks the mistakes you repeat in the same or nearly the same position, and groups later ones by tactic. You can drill each one against Stockfish, and after an import it says whether you played it right this time.
 7. **Openings** has your results, the mistakes you repeat, and an explorer with your games, Lichess players and masters.
 8. **Win it back** puts you back into games you were winning and didn't win.
 9. **Progress** answers "Are you improving?" from your rating, next to how far luck alone would move it. Insights and Tutor compare you with your opponents and with Lichess players of about your level.
