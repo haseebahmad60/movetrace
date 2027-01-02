@@ -8,6 +8,7 @@ import {
   drillRound,
   findSpots,
   findStructures,
+  isEarlyTrifle,
   mergeLines,
   spotPhase,
   moveDrops,
@@ -167,6 +168,84 @@ describe('findSpots', () => {
     const open = findSpots([right(1), right(2), wrong(3, 12)], opts)[0]!;
     expect([fixed, open].sort(byCost)[0]).toBe(fixed);
     expect([fixed, open].sort(byWork)[0]).toBe(open);
+  });
+});
+
+describe('what the page shows, and in which order (D-657, D-658)', () => {
+  // The same slip at move 3 (ply 4), in a position every game reaches.
+  const early = (id: number, drop: number) =>
+    game(id, '1. e4 e5 2. Nf3 Nc6 3. a3 d6 4. a4 h6 *', { 4: drop });
+  const spotOf = (games: DejaVuGame[], ply: number) =>
+    findSpots(games, opts).find((s) => s.ply === ply)!;
+
+  it('calls a small slip in the first 5 moves a trifle, and no other one', () => {
+    expect(
+      isEarlyTrifle(
+        spotOf(
+          [1, 2, 3].map((n) => early(n, 12)),
+          4,
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      isEarlyTrifle(
+        spotOf(
+          [1, 2, 3].map((n) => early(n, 20)),
+          4,
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      isEarlyTrifle(
+        spotOf(
+          [1, 2, 3].map((n) => wrong(n, 12)),
+          10,
+        ),
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps a small slip that the player really loses games with', () => {
+    const five = [1, 2, 3, 4, 5].map((n) => early(n, 12));
+    expect(isEarlyTrifle(spotOf(five, 4))).toBe(false);
+    const won = five.map((g, i) => (i < 2 ? { ...g, result: 'win' as const } : g));
+    expect(isEarlyTrifle(spotOf(won, 4))).toBe(true);
+  });
+
+  it('puts the worst mistake first, not the most common one', () => {
+    const common = Array.from({ length: 9 }, (_, n) => early(n, 21));
+    const spots = findSpots([...common, wrong(20, 45), wrong(21, 45)], {
+      ...opts,
+      wrongTwice: true,
+    });
+    expect([...spots].sort(byCost)[0]!.ply).toBe(4);
+    expect([...spots].sort(byWork)[0]!.ply).toBe(10);
+  });
+
+  it('counts a mistake less the more games came after it, but never nothing', () => {
+    const old = [wrong(1, 40), wrong(2, 40), right(3)];
+    const after = (n: number) =>
+      spotOf([...old, ...Array.from({ length: n }, (_, i) => game(100 + i, '1. d4 d5 *'))], 10)
+        .weight;
+    // The last slip is one game back, so 199 more make 200.
+    expect(after(199) / after(0)).toBeCloseTo(0.5, 1);
+    expect(after(2000) / after(0)).toBeCloseTo(0.25, 2);
+  });
+
+  it('counts half what scores as well as the better move, from 20 games each', () => {
+    const play = (n: number, better: GameResult) => {
+      const ends = { 'Ng5 O-O 7. O-O h6': 'draw', 'O-O O-O 7. Re1 a6': better } as const;
+      return Object.entries(ends).flatMap(([end, result], k) =>
+        Array.from({ length: n }, (_, i) => {
+          const pgn = `${LINE} 6. ${end} *`;
+          const best = pliesFromPgn(pgn).map(() => 'e1g1');
+          return game(k * 100 + i, pgn, k ? {} : { 10: 24 }, { result, best });
+        }),
+      );
+    };
+    const weight = (n: number, better: GameResult) => spotOf(play(n, better), 10).weight;
+    expect(weight(20, 'loss') / weight(20, 'win')).toBeCloseTo(0.5, 5);
+    expect(weight(19, 'loss') / weight(19, 'win')).toBeCloseTo(1, 5);
   });
 });
 

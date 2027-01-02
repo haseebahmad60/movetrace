@@ -4,7 +4,7 @@ Where things stand now. A new session starts by reading CLAUDE.md, then this fil
 
 ## Where we are
 
-**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 69 is live since Dec 31, 2026. The work of these days is described in the [diary](archive/progress-2026-12.md).
+**Live at https://movetrace-54w.pages.dev** (web app on Cloudflare Pages, API on Vercel, database on Neon). Everything up to PR 70 is live since Jan 2, 2027. The work of these days is described in the [diary](archive/progress-2026-12.md).
 
 - The MVP and its gates A to D passed on Dec 16. Plan v2 (longer puzzles, XP) and plan v3 (Deja vu for all games, Win it back, faster analysis) are done.
 - On Dec 29 Haseeb shared an outside review with 11 ranked points. What Claude can do is done and live. The rest needs Haseeb, see below.
@@ -53,15 +53,14 @@ Measured and not worth building: endgame tables (D-460), and three ideas for a f
 - Puzzle difficulty is an estimate. It is not measured on many players.
 - Sign-up says when an email already has an account.
 
-## Waiting for Haseeb's go: new puzzles and the offline app (Jan 2)
+## Waiting for Haseeb's go: a better Deja vu (Jan 2)
 
-He wrote on Jan 2 that the phone app is stuck and slow without internet, that puzzles repeat, and that he wants them from his newest games. D-651 to D-656, note 141. How other puzzle apps do it: [puzzle-apps-review.md](archive/puzzle-apps-review.md).
+He wrote that Deja vu shows mistakes from the very first moves, which look childish, and chose all three changes. D-657 to D-659, note 142.
 
-- On a connection without internet every puzzle move failed after 30 seconds. Now all files come from the phone's copy, and a move takes under half a second in our test.
-- Only new puzzles, newest games first. Nearly equal ones count as one. The ones you did are in "Repeats", or mixed in again with a setting.
-- Less waiting between puzzles, and Lichess puzzles near the player's level work offline.
-- Only the web app changed. No new package, no database change, no new route.
-- Measured on a computer that imitates a phone, not on his phone.
+- Small slips of the first 5 moves are only on the Openings page.
+- What matters most comes first: the loss each time, not the sum over all games.
+- A new view, "Tactics", groups mistakes from move 9 on.
+- Only the web app changed. No new package, no database change, no new route. Tried with the demo and two public players, not with his own games.
 
 ## Next
 

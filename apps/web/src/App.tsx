@@ -116,7 +116,7 @@ export function App() {
           key={query}
           opening={params.get('opening') ?? undefined}
           drill={params.get('drill') ?? undefined}
-          onPractice={(pattern) => go('puzzles', filterToParams({ pattern }))}
+          onPractice={(filter) => go('puzzles', filterToParams(filter))}
         />
       );
       break;

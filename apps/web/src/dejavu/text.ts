@@ -1,5 +1,7 @@
 import {
+  averageLoss,
   moveName,
+  scoresAsWell,
   type Spot,
   type SpotGroup,
   type SpotStatus,
@@ -45,6 +47,9 @@ export function points(cost: number): string {
   return `${shown} ${shown === '1.0' ? 'point' : 'points'}`;
 }
 
+/** "−23%": the win chance the mistake loses each time, which is what the list is sorted by. */
+export const eachTime = (s: Pick<Spot, 'visits'>) => `−${Math.round(averageLoss(s))}%`;
+
 /** "12 games", or how many of them the engine has looked at when it isn't all of them. */
 export const checkedGames = ({ games, analyzed }: Pick<Spot, 'games' | 'analyzed'>) =>
   `${plural(analyzed, 'game')}${analyzed < games ? ' Stockfish has checked' : ''}`;
@@ -53,21 +58,18 @@ export const checkedGames = ({ games, analyzed }: Pick<Spot, 'games' | 'analyzed
 export const wentWrong = (s: Pick<Spot, 'slips' | 'games' | 'status'>) =>
   `Went wrong in ${s.slips} of ${plural(s.games, 'game')}${s.status === 'improving' ? ` · ${STATUS_TEXT.improving}` : ''}`;
 
-/** With fewer games, a score is mostly luck. */
-const ENOUGH_GAMES = 20;
-
 /**
  * What the cost means next to the player's own results (D-534). A wrong move can score as well
  * as the better one for a long time, when opponents miss the answer. The table of moves shows
  * it, so the page says it too, with the numbers of that table.
  */
 export function resultsNote(
-  { habit, moves }: Pick<Spot, 'habit' | 'moves'>,
+  spot: Pick<Spot, 'habit' | 'moves'>,
   better: string | undefined,
 ): string | null {
-  const [usual, best] = [habit?.san, better].map((san) => moves.find((m) => m.san === san));
-  if (!usual || !best || Math.min(usual.games, best.games) < ENOUGH_GAMES) return null;
-  if (usual.scorePct < best.scorePct) return null;
+  const found = scoresAsWell(spot, better);
+  if (!found) return null;
+  const { usual, best } = found;
   return `Your results don't show it so far: you score ${usual.scorePct}% with ${usual.san} and ${best.scorePct}% with ${best.san}.`;
 }
 

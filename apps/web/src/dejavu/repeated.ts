@@ -1,7 +1,7 @@
 import { repeatedPositions, repeatedStructures } from '@movetrace/core';
 import { db } from '../data/db';
 import { loadDejaVu, mistakeKey } from './dejavu';
-import { repeatedSpots } from './dejavu-lists';
+import { allSpots } from './dejavu-lists';
 import { scopeAccount, scopedMistakes } from '../data/scope';
 
 /*
@@ -24,10 +24,10 @@ export async function findRepeated(): Promise<string[]> {
   const [{ games, colorOf }, mistakes] = await Promise.all([loadDejaVu(), scopedMistakes()]);
   const patterns = [...repeatedPositions(games, []), ...repeatedStructures(games, [])];
   const repeated = new Set(patterns.map((p) => p.key));
-  // And every mistake the Deja vu page lists, also at move 4 or in nearly the same position
+  // And every mistake made twice, also at move 4 or in nearly the same position
   // (D-576).
   const listed = new Set(
-    (await repeatedSpots(games))
+    (await allSpots(games))
       .filter((s) => s.slips > 1)
       .flatMap((s) => s.visits.filter((v) => v.slip).map((v) => `${v.gameId}:${v.ply}`)),
   );

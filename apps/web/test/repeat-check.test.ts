@@ -169,7 +169,7 @@ describe('Deja vu for games that are not analyzed (D-520)', () => {
   it('finds the mistake that repeats after a check, and has nothing left to check', async () => {
     await db.games.bulkPut(GAMES);
     const before = await dejaVuLines(await loadDejaVu(), {});
-    expect(before.spots.every((s) => s.status === 'unknown')).toBe(true);
+    expect(before.all.positions.every((l) => l.lead.status === 'unknown')).toBe(true);
 
     const e = fakeEngines(score);
     engines.create = e.create;
@@ -181,9 +181,10 @@ describe('Deja vu for games that are not analyzed (D-520)', () => {
     expect(await homeStamp()).not.toBe(stamp);
 
     resetDejaVuCache();
-    const { spots, analyzed } = await dejaVuLines(await loadDejaVu(), {});
-    expect(spots[0]).toMatchObject({ ply: 10, games: 3, slips: 3, status: 'open' });
-    expect(spots[0]!.habit!.san).toBe('Ng5');
+    const { all, analyzed } = await dejaVuLines(await loadDejaVu(), {});
+    const { lead } = all.positions[0]!;
+    expect(lead).toMatchObject({ ply: 10, games: 3, slips: 3, status: 'open' });
+    expect(lead.habit!.san).toBe('Ng5');
     expect(analyzed).toBe(0);
     expect(new Set(e.seen).size).toBe(e.seen.length);
     expect((await JOBS.openRepeats()).keys).toEqual([]);

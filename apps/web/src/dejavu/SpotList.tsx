@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { SPOT_GROUPS, spotGroup, type Line, type Ranked, type Spot } from '@movetrace/core';
-import { commonOpening, GROUP_TEXT, moveNo, plural, points, wentWrong } from './text';
+import { commonOpening, eachTime, GROUP_TEXT, moveNo, plural, points, wentWrong } from './text';
 
 interface ListProps {
   lines: Line<Ranked>[];
   selected: string;
   onSelect: (x: Ranked) => void;
   openingOf: ReadonlyMap<string, string | null>;
+  /** Show all the points lost here, not what the mistake loses each time. */
+  totals?: boolean;
 }
 
 /**
@@ -49,7 +51,7 @@ export function SpotGroups({ lines, ...rest }: Omit<ListProps, 'lines'> & { line
  * Beside the board the list scrolls by itself. "Next mistake" and the way back from a drill open
  * an entry that can be far down in it, so the list goes there.
  */
-function useInSight(selected: string) {
+export function useInSight(selected: string) {
   const row = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const box = row.current?.closest('.stage-side-card');
@@ -70,6 +72,7 @@ export function SpotList({
   onSelect,
   openingOf,
   label,
+  totals,
 }: ListProps & { label: string }) {
   const openRow = useInSight(selected);
   return (
@@ -94,7 +97,14 @@ export function SpotList({
                     : `Move ${Math.floor(lead.ply / 2) + 1}`}
                 </strong>
                 <span className="muted small">as {lead.color}</span>
-                {lead.cost > 0 && <span className="spot-cost">−{points(lead.cost)}</span>}
+                {lead.cost > 0 && (
+                  <span
+                    className="spot-cost"
+                    title={spot && !totals ? 'Win chance lost each time' : 'Points lost in all'}
+                  >
+                    {spot && !totals ? eachTime(spot) : `−${points(lead.cost)}`}
+                  </span>
+                )}
               </span>
               {opening && <span className="small spot-opening">{opening}</span>}
               <span className="muted small">

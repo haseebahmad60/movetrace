@@ -1,9 +1,10 @@
-import { DECIDED_CP } from './classify';
+import { DECIDED_CP, MISTAKE_DROP } from './classify';
 import { dejaVuKey, type DejaVuGame, type Record3 } from './deja-vu';
 import { winPercent, type Color } from './eval';
 import type { GameResult } from './game';
 import { isPlayersTurn } from './opening-explorer';
 import { gamePhase, type Phase } from './phase';
+import { gamesSince } from './puzzles';
 import { INACCURACY_DROP } from './review';
 import { sameMistakes, type MoveTest, type MoveTests } from './same-mistake';
 import { structureKey } from './structure-key';
@@ -194,6 +195,8 @@ export interface Spot extends Ranked {
   streak: number;
   /** Nearly the same positions that may belong here too, once the engine has answered (D-241). */
   untested: MoveTest[];
+  /** How far up on the page it belongs (D-658): see `weightOf`. */
+  weight: number;
 }
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
@@ -298,7 +301,70 @@ export function findSpots(
     .filter((m) => listed(m.visits))
     .map((m) => ({ spot: makeSpot(m.color, m.visits, m.untested), keys: m.slipKeys }));
   const covered = new Set(near.flatMap((n) => [...n.keys]));
-  return [...exact.filter((s) => !covered.has(s.key)), ...near.map((n) => n.spot)].sort(byCost);
+  const since = gamesSince(
+    [...games].sort((a, b) => (b.playedAt ?? 0) - (a.playedAt ?? 0)).map((g) => g.id),
+  );
+  return [...exact.filter((s) => !covered.has(s.key)), ...near.map((n) => n.spot)]
+    .map((s) => ({ ...s, weight: weightOf(s, since) }))
+    .sort(byCost);
+}
+
+/** The win chance a slip here loses, on average. */
+export function averageLoss(s: Pick<Spot, 'visits'>): number {
+  const drops = s.visits.flatMap((v) => (v.slip ? [v.drop!] : []));
+  return drops.length ? mean(drops) : 0;
+}
+
+/**
+ * A small slip in the first 5 moves (D-657). These positions come up in the most games, so
+ * small slips there filled the page. The Openings page lists them. Two things are worth a place
+ * in Deja vu at any move: what loses as much as a mistake (MISTAKE_DROP), and a usual move the
+ * player really loses games with.
+ */
+export function isEarlyTrifle({ ply, visits, habit }: Pick<Spot, 'ply' | 'visits' | 'habit'>) {
+  if (ply >= SPOT_DEFAULTS.minPly || averageLoss({ visits }) >= MISTAKE_DROP) return false;
+  return !habit || habit.games < HURTS_GAMES || habit.scorePct >= HURTS_SCORE;
+}
+
+/** A score under this, over at least so many games, says that a small slip does hurt. */
+const HURTS_SCORE = 40;
+const HURTS_GAMES = 5;
+
+/** After this many games without it, a mistake counts half. */
+const HALF_AFTER = 200;
+/** An old mistake never counts less than this. */
+const OLDEST = 0.25;
+/** Repeating a mistake raises it on the page up to this many times. */
+const ENOUGH_TIMES = 5;
+/** With fewer games, a score is mostly luck. */
+const ENOUGH_GAMES = 20;
+
+/**
+ * The player's results with the usual mistake and with the better move, when the mistake
+ * scores at least as well (D-534). Null otherwise, or with too few games to say.
+ */
+export function scoresAsWell(
+  { habit, moves }: Pick<Spot, 'habit' | 'moves'>,
+  better: string | undefined,
+): { usual: SpotMove; best: SpotMove } | null {
+  const [usual, best] = [habit?.san, better].map((san) => moves.find((m) => m.san === san));
+  if (!usual || !best || Math.min(usual.games, best.games) < ENOUGH_GAMES) return null;
+  return usual.scorePct < best.scorePct ? null : { usual, best };
+}
+
+/**
+ * How much a mistake matters now (D-658): what it loses each time, more when it came back a few
+ * times, less when it is long ago, and half when the player does as well with it as with the
+ * better move. Before, it was all the points lost in every game. That put a small slip made 97
+ * times above a real blunder made 3 times.
+ */
+function weightOf(s: Spot, since: (gameId: string) => number): number {
+  const last = s.visits.findLast((v) => v.slip);
+  if (!last) return 0;
+  const age = Math.max(OLDEST, 0.5 ** (since(last.gameId) / HALF_AFTER));
+  const better = s.moves.find((m) => s.bestUci && sameMove(s.exampleFen, m.san, s.bestUci));
+  const times = Math.sqrt(Math.min(s.slips, ENOUGH_TIMES));
+  return averageLoss(s) * times * age * (scoresAsWell(s, better?.san) ? 0.5 : 1);
 }
 
 const costOf = (list: readonly SpotVisit[]) =>
@@ -401,6 +467,7 @@ export function makeSpot(
     status,
     streak,
     untested,
+    weight: 0,
   };
 }
 
@@ -422,9 +489,11 @@ export function spotGroup(s: Pick<Spot, 'status' | 'slips'>): SpotGroup {
   return s.slips > 1 ? 'repeated' : 'once';
 }
 
-/** The order of the page: group by group, costliest first in each. */
+/** The order of the page: group by group, the worst mistake first in each (D-658). */
 export const byWork = (a: Spot, b: Spot) =>
-  SPOT_GROUPS.indexOf(spotGroup(a)) - SPOT_GROUPS.indexOf(spotGroup(b)) || byCost(a, b);
+  SPOT_GROUPS.indexOf(spotGroup(a)) - SPOT_GROUPS.indexOf(spotGroup(b)) ||
+  b.weight - a.weight ||
+  byCost(a, b);
 
 // ---------------------------------------------------------------------------
 // One entry per line.
@@ -443,7 +512,7 @@ export interface Line<T extends Ranked> {
  * the same 12 games are eight repeated positions but one thing to learn. Two entries are
  * the same line when more than half of all their games are shared.
  *
- * `list` must be sorted: the first position of a line becomes its lead, so sort by cost.
+ * `list` must be sorted: the first position of a line becomes its lead, so sort by what matters.
  * Other costly positions are kept in `also`, because a second mistake two moves later
  * needs its own fix.
  */

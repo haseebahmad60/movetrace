@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   byCost,
   byWork,
+  KIND_FROM_MOVE,
   PHASES,
   type DejaVuFilter,
   type Line,
+  type MistakeFilter,
+  type MistakeGroup,
   type Phase,
   type Ranked,
   type Spot,
@@ -14,6 +17,7 @@ import { BoardPlaceholder, BoardStage, useRoomBesideBoard } from '../board/Board
 import { BoardStatus } from '../puzzles/puzzle-parts';
 import { Switcher } from '../ui/Switcher';
 import { Drill } from './Drill';
+import { KindList, KindView } from './KindView';
 import { ImportNews } from './ImportNews';
 import { SpotGroups, SpotList } from './SpotList';
 import { SpotView } from './SpotView';
@@ -37,7 +41,25 @@ import { reportError } from '../errors';
 import { restTime, type Made } from '../data/report';
 import { useKept } from '../ui/visits';
 
-type Sort = 'cost' | 'games' | 'score';
+/** Repeated positions, repeated pawns, or the same tactic in other positions (D-659). */
+type Tab = PatternKind | 'kinds';
+const TABS: [Tab, string][] = [
+  ['positions', 'Positions'],
+  ['kinds', 'Tactics'],
+  ['structures', 'Pawn structures'],
+];
+const ONE_OF: Record<Tab, string> = {
+  positions: 'repeated position',
+  kinds: 'tactic',
+  structures: 'pawn structure',
+};
+const LEAD: Record<Tab, string> = {
+  positions: 'Mistakes you repeat in the same position. What matters most comes first.',
+  kinds: `The same kind of mistake in different positions, from move ${KIND_FROM_MOVE} on.`,
+  structures: 'Pawn structures you reach again and again, the most expensive first.',
+};
+
+type Sort = 'worst' | 'cost' | 'games' | 'score';
 type Show = 'all' | 'work' | 'fixed';
 type PhaseFilter = 'all' | Phase;
 
@@ -81,7 +103,7 @@ const DEFAULT_FILTERS: Filters = {
   opening: '',
   result: '',
   minGames: 3,
-  sort: 'cost',
+  sort: 'worst',
   show: 'all',
 };
 
@@ -95,7 +117,8 @@ function toFilter(f: Filters, now: number): DejaVuFilter {
   };
 }
 
-const SORTS: Record<Exclude<Sort, 'cost'>, (a: Ranked, b: Ranked) => number> = {
+const SORTS: Record<Exclude<Sort, 'worst'>, (a: Ranked, b: Ranked) => number> = {
+  cost: byCost,
   games: (a, b) => b.games - a.games || byCost(a, b),
   score: (a, b) => a.scorePct - b.scorePct || b.games - a.games,
 };
@@ -104,10 +127,10 @@ const SORTS: Record<Exclude<Sort, 'cost'>, (a: Ranked, b: Ranked) => number> = {
 function arrange<T extends Ranked>(
   lines: Line<T>[],
   { sort, show }: Pick<Filters, 'sort' | 'show'>,
-  costOrder: (a: T, b: T) => number,
+  worstOrder: (a: T, b: T) => number,
   statusOf: (x: T) => string,
 ): Line<T>[] {
-  const order = sort === 'cost' ? costOrder : SORTS[sort];
+  const order = sort === 'worst' ? worstOrder : SORTS[sort];
   return lines
     .filter(({ lead }) =>
       show === 'all'
@@ -140,13 +163,13 @@ export interface DejaVuPageProps {
   opening?: string;
   /** The key of a repeated mistake whose drill starts straight away (the home page's advice). */
   drill?: string;
-  /** Opens the Puzzles page with only this pattern's puzzles. */
-  onPractice: (pattern: { kind: PatternKind; key: string }) => void;
+  /** Opens the Puzzles page with only these puzzles. */
+  onPractice: (filter: MistakeFilter) => void;
 }
 
 export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   // Kept, so Back from a game or a puzzle comes back to the same position (D-473).
-  const [tab, setTab] = useKept<PatternKind>('tab', 'positions');
+  const [tab, setTab] = useKept<Tab>('tab', 'positions');
   const [phase, setPhase] = useKept<PhaseFilter>('phase', 'all');
   const [pickedKey, setPickedKey] = useKept<string | null>('picked', null);
   const [filters, setFilters] = useKept<Filters>('filters', {
@@ -269,6 +292,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
         byCost,
         () => '',
       ),
+      kinds: data?.[p].kinds ?? [],
     });
     return {
       all: of('all'),
@@ -277,7 +301,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
       endgame: of('endgame'),
     };
   }, [data, filters]);
-  const { positions, structures } = lists[phase];
+  const { positions, structures, kinds } = lists[phase];
   // The questions about what is listed go to the engine in the background (D-241).
   const todo = useMemo(
     () =>
@@ -323,13 +347,15 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
       ? (again<StructureSpot>(data?.[phase].structures) ?? structures[0]?.lead ?? null)
       : null;
   const shown = spot ?? structure;
+  const kind = tab === 'kinds' ? (kinds.find((k) => k.motif === pickedKey) ?? kinds[0]) : undefined;
   useEffect(() => {
     opened.current = pickedKey === null && shown?.cost ? shown : null;
   });
-  const puzzles = shown
-    ? data!.mistakeKeys.filter((m) => m[tab] === shown.key && shown.gameIds.includes(m.gameId))
-        .length
-    : 0;
+  const puzzles =
+    shown && tab !== 'kinds'
+      ? data!.mistakeKeys.filter((m) => m[tab] === shown.key && shown.gameIds.includes(m.gameId))
+          .length
+      : 0;
   const pick = (x: Spot | StructureSpot | null) => {
     setPicked(x);
     setPickedKey(x?.key ?? null);
@@ -353,11 +379,16 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   };
   const filtered = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
 
+  const openKind = (k: MistakeGroup) => {
+    setPicked(null);
+    setPickedKey(k.motif);
+    toBoard();
+  };
   /** Of the positions, only the mistakes count: the rest needs no work. */
   const counted = (p: PhaseFilter): Line<Spot | StructureSpot>[] =>
     tab === 'positions' ? lists[p].positions.filter((l) => l.lead.cost > 0) : lists[p].structures;
   const count = (p: PhaseFilter) => {
-    const n = counted(p).length;
+    const n = tab === 'kinds' ? lists[p].kinds.length : counted(p).length;
     return n === MAX_LINES ? `${n}+` : n;
   };
   const choosePhase = (p: PhaseFilter) => {
@@ -366,7 +397,9 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   };
   /** One after the other: with the arrows on a phone, and after a drill. */
   const steps = counted(phase);
-  const at = steps.findIndex((l) => [l.lead, ...l.also].some((x) => x.key === shown?.key));
+  const [at, of] = kind
+    ? [kinds.indexOf(kind), kinds.length]
+    : [steps.findIndex((l) => [l.lead, ...l.also].some((x) => x.key === shown?.key)), steps.length];
   const next = steps[at + 1]?.lead;
 
   const top = (
@@ -374,17 +407,11 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
       <h1 className={roomBeside ? undefined : 'sr-only'}>Deja vu</h1>
       {roomBeside && (
         <p className="muted small stage-lead">
-          {checkIsNews(check) ? (
-            <RepeatCheckNote check={check} />
-          ) : tab === 'positions' ? (
-            'Mistakes you repeat in the same position, the most expensive first.'
-          ) : (
-            'Pawn structures you reach again and again, the most expensive first.'
-          )}
+          {checkIsNews(check) ? <RepeatCheckNote check={check} /> : LEAD[tab]}
         </p>
       )}
       <div className="views">
-        {(['positions', 'structures'] as PatternKind[]).map((t) => (
+        {TABS.map(([t, label]) => (
           <button
             key={t}
             type="button"
@@ -395,7 +422,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
               pick(null);
             }}
           >
-            {t === 'positions' ? 'Positions' : 'Pawn structures'}
+            {label}
           </button>
         ))}
       </div>
@@ -428,14 +455,14 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
               </option>
             ))}
           </select>
-          {at >= 0 && steps.length > 1 && (
+          {at >= 0 && of > 1 && (
             <Switcher
-              what={tab === 'positions' ? 'repeated position' : 'pawn structure'}
+              what={ONE_OF[tab]}
               at={at}
-              of={steps.length}
-              onPick={(i) => open(steps[i]!.lead)}
+              of={of}
+              onPick={(i) => (kind ? openKind(kinds[i]!) : open(steps[i]!.lead))}
             >
-              {at + 1} of {steps.length}
+              {at + 1} of {of}
             </Switcher>
           )}
         </div>
@@ -446,7 +473,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   const latest = news && news.news.length > 0 && <ImportNews data={news} onOpen={open} />;
   const notes = (
     <div className="dejavu-notes muted small">
-      <p>A point is a game: a win is 1, a draw is half.</p>
+      {tab !== 'kinds' && <p>A point is a game: a win is 1, a draw is half.</p>}
       {!roomBeside && checkIsNews(check) && (
         <p>
           <RepeatCheckNote check={check} />
@@ -539,27 +566,32 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
             <option value="loss">Losses</option>
           </select>
         </label>
-        <label>
-          Seen in at least
-          <select
-            value={filters.minGames}
-            onChange={(e) => set({ minGames: Number(e.target.value) })}
-          >
-            {[2, 3, 5, 10].map((n) => (
-              <option key={n} value={n}>
-                {n} games{n === DEFAULT_FILTERS.minGames && ', or wrong twice'}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Sort by
-          <select value={filters.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
-            <option value="cost">Most points lost</option>
-            <option value="games">Most games</option>
-            <option value="score">Lowest score first</option>
-          </select>
-        </label>
+        {tab !== 'kinds' && (
+          <>
+            <label>
+              Seen in at least
+              <select
+                value={filters.minGames}
+                onChange={(e) => set({ minGames: Number(e.target.value) })}
+              >
+                {[2, 3, 5, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {n} games{n === DEFAULT_FILTERS.minGames && ', or wrong twice'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Sort by
+              <select value={filters.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
+                <option value="worst">What matters most</option>
+                <option value="cost">Most points lost</option>
+                <option value="games">Most games</option>
+                <option value="score">Lowest score first</option>
+              </select>
+            </label>
+          </>
+        )}
         {tab === 'positions' && (
           <label>
             Show
@@ -608,7 +640,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   }
 
   const nothingYet = data && !filtered && !data.analyzed;
-  if (!data || !shown)
+  if (!data || (!shown && !kind))
     return (
       <section className="page-column">
         {nothingYet ? <h1>Deja vu</h1> : top}
@@ -630,15 +662,21 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
             {filterBox}
             <div className="panel dejavu-found" data-testid="dejavu-empty" aria-busy={!sameFilters}>
               <p>
-                {phase !== 'all' && lists.all[tab].length > 0
-                  ? `No ${tab === 'positions' ? 'position' : 'pawn structure'} repeats in ${filters.minGames} or more of your ${phase}s${filtered ? ' with these filters' : ''}.`
-                  : filtered
-                    ? 'Nothing repeats in the games these filters match.'
-                    : 'Nothing repeats in 3 or more of your games yet.'}
+                {tab === 'kinds'
+                  ? `No tactic went wrong in 3 or more games from move ${KIND_FROM_MOVE} on${phase === 'all' ? '' : `, in the ${phase}`}${filtered ? ', with these filters' : ''}.`
+                  : phase !== 'all' && lists.all[tab].length > 0
+                    ? `No ${tab === 'positions' ? 'position' : 'pawn structure'} repeats in ${filters.minGames} or more of your ${phase}s${filtered ? ' with these filters' : ''}.`
+                    : filtered
+                      ? 'Nothing repeats in the games these filters match.'
+                      : 'Nothing repeats in 3 or more of your games yet.'}
               </p>
-              <p className="muted">Deja vu needs a few dozen games. Import a few more months.</p>
+              <p className="muted">
+                {tab === 'kinds'
+                  ? 'This needs analyzed games, a few dozen or more.'
+                  : 'Deja vu needs a few dozen games. Import a few more months.'}
+              </p>
               <div className="row">
-                {filters.minGames > 2 && (
+                {filters.minGames > 2 && tab !== 'kinds' && (
                   <button type="button" onClick={() => set({ minGames: 2 })}>
                     Show what came up in 2 games
                   </button>
@@ -660,11 +698,14 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
       {latest}
       {filterBox}
       <div className="dejavu-found" aria-busy={!sameFilters}>
-        {tab === 'positions' ? (
+        {kind ? (
+          <KindList groups={kinds} selected={kind} onSelect={openKind} />
+        ) : tab === 'positions' ? (
           <SpotGroups
+            totals={filters.sort === 'cost'}
             lines={positions}
             openingOf={openingOf}
-            selected={shown.key}
+            selected={shown!.key}
             onSelect={(x) => open(x as Spot)}
           />
         ) : (
@@ -672,7 +713,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
             lines={structures}
             label="Pawn structures"
             openingOf={openingOf}
-            selected={shown.key}
+            selected={shown!.key}
             onSelect={(x) => open(x as StructureSpot)}
           />
         )}
@@ -682,7 +723,23 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
   );
   return (
     <section>
-      {spot && drilling && drillPositions(spot).length > 0 ? (
+      {kind ? (
+        <KindView
+          key={`${phase} ${kind.motif}`}
+          group={kind}
+          games={data.analyzed}
+          phase={phase === 'all' ? null : phase}
+          top={top}
+          side={side}
+          onPractice={() =>
+            onPractice({
+              motif: kind.motif,
+              fromMove: KIND_FROM_MOVE,
+              phase: phase === 'all' ? undefined : phase,
+            })
+          }
+        />
+      ) : spot && drilling && drillPositions(spot).length > 0 ? (
         <Drill
           key={spot.key}
           spot={spot}
@@ -700,7 +757,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
           also={positions.find((l) => l.lead.key === spot.key)?.also ?? []}
           puzzles={puzzles}
           onDrill={() => setDrill(true)}
-          onPractice={() => onPractice({ kind: 'positions', key: spot.key })}
+          onPractice={() => onPractice({ pattern: { kind: 'positions', key: spot.key } })}
           onOpen={open}
         />
       ) : structure ? (
@@ -710,7 +767,7 @@ export function DejaVuPage({ onPractice, opening, drill }: DejaVuPageProps) {
           spot={structure}
           phase={phase === 'all' ? null : phase}
           puzzles={puzzles}
-          onPractice={() => onPractice({ kind: 'structures', key: structure.key })}
+          onPractice={() => onPractice({ pattern: { kind: 'structures', key: structure.key } })}
         />
       ) : null}
     </section>

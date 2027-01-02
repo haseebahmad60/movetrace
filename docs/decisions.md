@@ -2058,3 +2058,24 @@ The numbers now are D-633 to D-636 together. 0.6 seconds of the answer is a paus
 **Chose:** Some seconds after the start, the app saves the Lichess puzzles near the player's level, about 400 KB, once. It doesn't do that with the phone's data saver on, or before there are games. If only one of two files of a theme is there, it uses that one.
 **Why:** His own puzzles worked offline, the Lichess ones didn't, unless the same file was opened before. The well-known puzzle apps for travelling have everything on the phone.
 **Considered:** All 20,665 puzzles with the app's files (2 MB for everyone, most of it far from their level).
+
+## D-657: Small slips of the first 5 moves stay on the Openings page
+
+**Chose:** Deja vu, its news after an import and the home page's advice leave out a mistake before move 6 that loses less than 20 points of win chance on average. One exception: a usual move with at least 5 games and a score under 40%. The Openings page still lists all of them, and its links still open the drill (`isEarlyTrifle` in `spots.ts`).
+**Why:** Haseeb wrote that Deja vu shows mistakes from the very first moves, which look childish. D-130 hid early positions only when nothing went wrong there. With two public players (about 890 games each) and the demo, 27 of 49 repeated mistakes were in moves 1 to 5.
+**Considered:** Hiding all of the first 5 moves (a real blunder in a trap would be gone). Only the limit of 20 points (in the demo, 5. e5 loses 19.5 points in 14 of 14 games and scores 21%, and it would be gone too).
+**Also:** The Deja vu puzzles are the same as before. Each of them is a mistake of 20 points or more.
+
+## D-658: What matters most comes first
+
+**Chose:** The order is the average loss of a mistake, times the square root of how often it happened (5 times at most), times how recent it is. It counts half after 200 games without it, and never less than a quarter. It counts half again when the player scores as well with it as with the better move (D-534). See `weightOf`. The list shows the loss each time in percent. "Most points lost" is still there as a sort.
+**Why:** The sum of all points (D-130) put a small slip made 97 times above a real blunder made 3 times.
+**Considered:** Only the average loss. Then a slip made twice stood above one made 14 times, and coming back is what Deja vu is about.
+**Trade-off:** The number on a row no longer explains the order alone. The home page still compares by points lost in recent games.
+
+## D-659: Later mistakes are grouped by tactic
+
+**Chose:** A new view in Deja vu, "Tactics": mistakes from move 9 on, grouped by what went wrong, when it happened in 3 or more analyzed games. It shows the newest 30 positions, the reason for each, and a button that opens them as puzzles (`sameKind`, `KindView.tsx`, and the puzzle filter `from=9`).
+**Why:** The same position hardly comes back after move 8: 2 of 49 repeated mistakes were later. But 162 of the demo's 226 mistakes are from move 9 on. Without this view, D-657 only makes the list shorter.
+**Considered:** The same pawn structure (no structure had later mistakes in 3 games). Showing each mistake alone (the Mistakes page does that).
+**Trade-off:** In the demo, 102 of 162 later mistakes have no tactic the engine's line can prove, so they are in no group. The page says so.
